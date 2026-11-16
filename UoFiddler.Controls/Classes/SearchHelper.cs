@@ -24,6 +24,14 @@ namespace UoFiddler.Controls.Classes
                 : FindEntryUsingStringComparison;
         }
 
+        /// <summary>
+        /// Name filter used by the list views: empty text matches everything.
+        /// </summary>
+        public static bool NameMatches(string name, string text)
+        {
+            return string.IsNullOrEmpty(text) || FindEntryUsingStringComparison(text, name).EntryFound;
+        }
+
         private static SearchResult FindEntryUsingStringComparison(string pattern, string input)
         {
             var found = !string.IsNullOrEmpty(input) && input.ContainsCaseInsensitive(pattern);

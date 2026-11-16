@@ -95,6 +95,7 @@ namespace UoFiddler.Controls.UserControls
             toolStripLabel2 = new ToolStripLabel();
             searchByNameToolStripTextBox = new ToolStripTextBox();
             searchByNameToolStripButton = new ToolStripButton();
+            filterByNameToolStripButton = new ToolStripButton();
             toolStripSeparator4 = new ToolStripSeparator();
             MiscToolStripDropDownButton = new ToolStripDropDownButton();
             ExportAllToolStripMenuItem = new ToolStripMenuItem();
@@ -475,7 +476,7 @@ namespace UoFiddler.Controls.UserControls
             // ToolStrip
             // 
             ToolStrip.GripStyle = ToolStripGripStyle.Hidden;
-            ToolStrip.Items.AddRange(new ToolStripItem[] { saveToolStripButton, toolStripSeparator5, ProgressBar, PreloadItemsToolStripButton, toolStripLabel1, searchByIdToolStripTextBox, toolStripLabel2, searchByNameToolStripTextBox, searchByNameToolStripButton, toolStripSeparator4, MiscToolStripDropDownButton });
+            ToolStrip.Items.AddRange(new ToolStripItem[] { saveToolStripButton, toolStripSeparator5, ProgressBar, PreloadItemsToolStripButton, toolStripLabel1, searchByIdToolStripTextBox, toolStripLabel2, searchByNameToolStripTextBox, searchByNameToolStripButton, filterByNameToolStripButton, toolStripSeparator4, MiscToolStripDropDownButton });
             ToolStrip.Location = new System.Drawing.Point(0, 0);
             ToolStrip.Name = "ToolStrip";
             ToolStrip.RenderMode = ToolStripRenderMode.System;
@@ -549,6 +550,16 @@ namespace UoFiddler.Controls.UserControls
             searchByNameToolStripButton.Size = new System.Drawing.Size(60, 25);
             searchByNameToolStripButton.Text = "Find next";
             searchByNameToolStripButton.Click += SearchByNameToolStripButton_Click;
+            //
+            // filterByNameToolStripButton
+            //
+            filterByNameToolStripButton.CheckOnClick = true;
+            filterByNameToolStripButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            filterByNameToolStripButton.Name = "filterByNameToolStripButton";
+            filterByNameToolStripButton.Size = new System.Drawing.Size(37, 25);
+            filterByNameToolStripButton.Text = "Filter";
+            filterByNameToolStripButton.ToolTipText = "Show only entries whose name matches";
+            filterByNameToolStripButton.CheckedChanged += FilterByNameToolStripButton_CheckedChanged;
             // 
             // toolStripSeparator4
             // 
@@ -731,6 +742,7 @@ namespace UoFiddler.Controls.UserControls
         private ToolStripLabel toolStripLabel2;
         private ToolStripTextBox searchByNameToolStripTextBox;
         private ToolStripButton searchByNameToolStripButton;
+        private ToolStripButton filterByNameToolStripButton;
         private ToolStripSeparator toolStripSeparator4;
         private ToolStripButton saveToolStripButton;
         private ToolStripSeparator toolStripSeparator5;

@@ -68,6 +68,12 @@ namespace UoFiddler.Controls.Forms
         private void Click_OK(object sender, EventArgs e)
         {
             int selected = _control.Selected;
+            if (selected < 0)
+            {
+                // The name filter hides every hue: nothing to apply
+                return;
+            }
+
             if (HueOnlyGray.Checked)
             {
                 selected ^= 0x8000;

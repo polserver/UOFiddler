@@ -58,6 +58,7 @@ namespace UoFiddler.Controls.UserControls
             HueNameToolStripLabel = new System.Windows.Forms.ToolStripLabel();
             HueNameToolStripTextBox = new System.Windows.Forms.ToolStripTextBox();
             SearchNameToolStripButton = new System.Windows.Forms.ToolStripButton();
+            FilterByNameToolStripButton = new System.Windows.Forms.ToolStripButton();
             ToolStripSeparator = new System.Windows.Forms.ToolStripSeparator();
             IndexOffsetButton = new System.Windows.Forms.ToolStripButton();
             contextMenuStrip1.SuspendLayout();
@@ -174,7 +175,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             HuesTopMenuToolStrip.Dock = System.Windows.Forms.DockStyle.None;
             HuesTopMenuToolStrip.GripStyle = System.Windows.Forms.ToolStripGripStyle.Hidden;
-            HuesTopMenuToolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { HueIndexToolStripLabel, HueIndexToolStripTextBox, HueNameToolStripLabel, HueNameToolStripTextBox, SearchNameToolStripButton, ToolStripSeparator, IndexOffsetButton });
+            HuesTopMenuToolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { HueIndexToolStripLabel, HueIndexToolStripTextBox, HueNameToolStripLabel, HueNameToolStripTextBox, SearchNameToolStripButton, FilterByNameToolStripButton, ToolStripSeparator, IndexOffsetButton });
             HuesTopMenuToolStrip.Location = new System.Drawing.Point(0, 0);
             HuesTopMenuToolStrip.Name = "HuesTopMenuToolStrip";
             HuesTopMenuToolStrip.Padding = new System.Windows.Forms.Padding(0, 4, 0, 4);
@@ -216,6 +217,16 @@ namespace UoFiddler.Controls.UserControls
             SearchNameToolStripButton.Size = new System.Drawing.Size(60, 20);
             SearchNameToolStripButton.Text = "Find next";
             SearchNameToolStripButton.Click += SearchNameToolStripButton_Click;
+            //
+            // FilterByNameToolStripButton
+            //
+            FilterByNameToolStripButton.CheckOnClick = true;
+            FilterByNameToolStripButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            FilterByNameToolStripButton.Name = "FilterByNameToolStripButton";
+            FilterByNameToolStripButton.Size = new System.Drawing.Size(37, 20);
+            FilterByNameToolStripButton.Text = "Filter";
+            FilterByNameToolStripButton.ToolTipText = "Show only entries whose name matches";
+            FilterByNameToolStripButton.CheckedChanged += FilterByNameToolStripButton_CheckedChanged;
             // 
             // ToolStripSeparator
             // 
@@ -276,6 +287,7 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ToolStripLabel HueNameToolStripLabel;
         private System.Windows.Forms.ToolStripTextBox HueNameToolStripTextBox;
         private System.Windows.Forms.ToolStripButton SearchNameToolStripButton;
+        private System.Windows.Forms.ToolStripButton FilterByNameToolStripButton;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator1;
         private System.Windows.Forms.ToolStripMenuItem exportAllHueNamesListToolStripMenuItem;
         private System.Windows.Forms.ToolStripSeparator ToolStripSeparator;
