@@ -68,6 +68,9 @@ namespace UoFiddler.Controls.UserControls
             _events.PreviewBackgroundColorChanged += OnPreviewBackgroundColorChanged;
 
             pictureBoxItem.BackColor = _settings.PreviewBackgroundColor;
+
+            _nameSearchDebouncer = new InputDebouncer(this, OnNameSearchDebounced);
+            searchByNameToolStripTextBox.TextChanged += SearchByNameToolStripTextBox_TextChanged;
         }
 
         private void InitLandTilesFlagsCheckBoxes()
@@ -127,6 +130,11 @@ namespace UoFiddler.Controls.UserControls
         // the modified color (formerly SelectedNode.ForeColor = Red).
         private int[] _itemIndices = Array.Empty<int>();
         private int[] _landIndices = Array.Empty<int>();
+        private ItemData? _itemFormFilter;
+        private LandData? _landFormFilter;
+        private string _nameFilter = string.Empty;
+        private bool _suppressNameFilterEvent;
+        private readonly InputDebouncer _nameSearchDebouncer;
         private readonly HashSet<int> _modifiedItems = new HashSet<int>();
         private readonly HashSet<int> _modifiedLand = new HashSet<int>();
 
@@ -380,7 +388,7 @@ namespace UoFiddler.Controls.UserControls
                 {
                     // Filter may have excluded the target — reset and retry so
                     // cross-tab "Select in TileData" navigation always lands.
-                    ResetLandView();
+                    ShowAllLand();
                     pos = Array.IndexOf(_landIndices, graphic);
                 }
 
@@ -398,7 +406,7 @@ namespace UoFiddler.Controls.UserControls
                 int pos = Array.IndexOf(_itemIndices, graphic);
                 if (pos < 0)
                 {
-                    ResetItemView();
+                    ShowAllItems();
                     pos = Array.IndexOf(_itemIndices, graphic);
                 }
 
@@ -464,12 +472,12 @@ namespace UoFiddler.Controls.UserControls
                 // the navigation always lands on the full selection.
                 if (land)
                 {
-                    ResetLandView();
+                    ShowAllLand();
                     indices = _landIndices;
                 }
                 else
                 {
-                    ResetItemView();
+                    ShowAllItems();
                     indices = _itemIndices;
                 }
 
@@ -516,20 +524,81 @@ namespace UoFiddler.Controls.UserControls
             return rows;
         }
 
+        /// <summary>
+        /// Drops the filter form's item filter; the quick name filter stays.
+        /// </summary>
         private void ResetItemView()
         {
-            int total = Client.TileData.ItemTable?.Length ?? 0;
-            _itemIndices = BuildIdentity(total);
-            listViewItem.VirtualListSize = total;
-            listViewItem.Invalidate();
+            _itemFormFilter = null;
+            RebuildItemIndices();
         }
 
+        /// <summary>
+        /// Drops the filter form's land filter; the quick name filter stays.
+        /// </summary>
         private void ResetLandView()
         {
-            int total = Client.TileData.LandTable?.Length ?? 0;
-            _landIndices = BuildIdentity(total);
-            listViewLand.VirtualListSize = total;
-            listViewLand.Invalidate();
+            _landFormFilter = null;
+            RebuildLandIndices();
+        }
+
+        /// <summary>
+        /// Drops every item filter, including the quick name filter, so navigation always lands.
+        /// </summary>
+        private void ShowAllItems()
+        {
+            _itemFormFilter = null;
+            if (ClearNameFilter())
+            {
+                RebuildLandIndices();
+            }
+
+            RebuildItemIndices();
+        }
+
+        /// <summary>
+        /// Drops every land filter, including the quick name filter, so navigation always lands.
+        /// </summary>
+        private void ShowAllLand()
+        {
+            _landFormFilter = null;
+            if (ClearNameFilter())
+            {
+                RebuildItemIndices();
+            }
+
+            RebuildLandIndices();
+        }
+
+        /// <summary>
+        /// Unchecks the Filter button without letting its CheckedChanged rebuild the lists, so the
+        /// caller rebuilds each list once. Returns true when the name filter was active.
+        /// </summary>
+        private bool ClearNameFilter()
+        {
+            // A pending tick would otherwise run a plain search once the button is unchecked
+            _nameSearchDebouncer.Cancel();
+
+            if (filterByNameToolStripButton.Checked)
+            {
+                _suppressNameFilterEvent = true;
+                try
+                {
+                    filterByNameToolStripButton.Checked = false;
+                }
+                finally
+                {
+                    _suppressNameFilterEvent = false;
+                }
+            }
+
+            if (_nameFilter.Length == 0)
+            {
+                return false;
+            }
+
+            _nameFilter = string.Empty;
+            return true;
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -575,6 +644,7 @@ namespace UoFiddler.Controls.UserControls
 
                 if (!string.IsNullOrEmpty(searchByNameToolStripTextBox.Text))
                 {
+                    SettleNameSearch();
                     if (keyData == Keys.F3)
                     {
                         SearchName(searchByNameToolStripTextBox.Text, true, tabcontrol.SelectedIndex != 0);
@@ -676,71 +746,8 @@ namespace UoFiddler.Controls.UserControls
 
         public void ApplyFilterItem(ItemData item)
         {
-            int total = Client.TileData.ItemTable?.Length ?? 0;
-            var matches = new List<int>(total);
-            for (int i = 0; i < total; ++i)
-            {
-                ref readonly ItemData row = ref Client.TileData.ItemTable[i];
-
-                if (!string.IsNullOrEmpty(item.Name) && row.Name.IndexOf(item.Name, StringComparison.OrdinalIgnoreCase) < 0)
-                {
-                    continue;
-                }
-                if (item.Animation != 0 && row.Animation != item.Animation)
-                {
-                    continue;
-                }
-                if (item.Weight != 0 && row.Weight != item.Weight)
-                {
-                    continue;
-                }
-                if (item.Quality != 0 && row.Quality != item.Quality)
-                {
-                    continue;
-                }
-                if (item.Quantity != 0 && row.Quantity != item.Quantity)
-                {
-                    continue;
-                }
-                if (item.Hue != 0 && row.Hue != item.Hue)
-                {
-                    continue;
-                }
-                if (item.StackingOffset != 0 && row.StackingOffset != item.StackingOffset)
-                {
-                    continue;
-                }
-                if (item.Value != 0 && row.Value != item.Value)
-                {
-                    continue;
-                }
-                if (item.Height != 0 && row.Height != item.Height)
-                {
-                    continue;
-                }
-                if (item.MiscData != 0 && row.MiscData != item.MiscData)
-                {
-                    continue;
-                }
-                if (item.Unk2 != 0 && row.Unk2 != item.Unk2)
-                {
-                    continue;
-                }
-                if (item.Unk3 != 0 && row.Unk3 != item.Unk3)
-                {
-                    continue;
-                }
-                if (item.Flags != 0 && (row.Flags & item.Flags) == 0)
-                {
-                    continue;
-                }
-
-                matches.Add(i);
-            }
-
-            _itemIndices = matches.ToArray();
-            listViewItem.VirtualListSize = _itemIndices.Length;
-            listViewItem.Invalidate();
+            _itemFormFilter = item;
+            RebuildItemIndices();
 
             if (_itemIndices.Length > 0)
             {
@@ -750,35 +757,293 @@ namespace UoFiddler.Controls.UserControls
 
         public void ApplyFilterLand(LandData land)
         {
-            int total = Client.TileData.LandTable?.Length ?? 0;
-            var matches = new List<int>(total);
-            for (int i = 0; i < total; ++i)
-            {
-                ref readonly LandData row = ref Client.TileData.LandTable[i];
-
-                if (!string.IsNullOrEmpty(land.Name) && row.Name.IndexOf(land.Name, StringComparison.OrdinalIgnoreCase) < 0)
-                {
-                    continue;
-                }
-                if (land.TextureId != 0 && row.TextureId != land.TextureId)
-                {
-                    continue;
-                }
-                if (land.Flags != 0 && (row.Flags & land.Flags) == 0)
-                {
-                    continue;
-                }
-
-                matches.Add(i);
-            }
-
-            _landIndices = matches.ToArray();
-            listViewLand.VirtualListSize = _landIndices.Length;
-            listViewLand.Invalidate();
+            _landFormFilter = land;
+            RebuildLandIndices();
 
             if (_landIndices.Length > 0)
             {
                 SelectLandRow(0);
+            }
+        }
+
+        /// <summary>
+        /// Rebuilds the item rows from the filter form's filter AND the quick name filter.
+        /// </summary>
+        private void RebuildItemIndices()
+        {
+            int[] selected = GetSelectedItemGraphics();
+            int primary = GetSelectedItemGraphic();
+
+            int total = Client.TileData.ItemTable?.Length ?? 0;
+            if (_itemFormFilter == null && _nameFilter.Length == 0)
+            {
+                _itemIndices = BuildIdentity(total);
+            }
+            else
+            {
+                var matches = new List<int>(total);
+                for (int i = 0; i < total; ++i)
+                {
+                    ref readonly ItemData row = ref Client.TileData.ItemTable[i];
+
+                    if (_nameFilter.Length > 0 && !SearchHelper.NameMatches(row.Name, _nameFilter))
+                    {
+                        continue;
+                    }
+
+                    if (_itemFormFilter is { } filter && !MatchesItemFilter(in row, in filter))
+                    {
+                        continue;
+                    }
+
+                    matches.Add(i);
+                }
+
+                _itemIndices = matches.ToArray();
+            }
+
+            listViewItem.VirtualListSize = _itemIndices.Length;
+            RestoreSelection(listViewItem, _itemIndices, selected, primary);
+            listViewItem.Invalidate();
+        }
+
+        /// <summary>
+        /// Rebuilds the land rows from the filter form's filter AND the quick name filter.
+        /// </summary>
+        private void RebuildLandIndices()
+        {
+            int[] selected = GetSelectedLandGraphics();
+            int primary = GetSelectedLandGraphic();
+
+            int total = Client.TileData.LandTable?.Length ?? 0;
+            if (_landFormFilter == null && _nameFilter.Length == 0)
+            {
+                _landIndices = BuildIdentity(total);
+            }
+            else
+            {
+                var matches = new List<int>(total);
+                for (int i = 0; i < total; ++i)
+                {
+                    ref readonly LandData row = ref Client.TileData.LandTable[i];
+
+                    if (_nameFilter.Length > 0 && !SearchHelper.NameMatches(row.Name, _nameFilter))
+                    {
+                        continue;
+                    }
+
+                    if (_landFormFilter is { } filter && !MatchesLandFilter(in row, in filter))
+                    {
+                        continue;
+                    }
+
+                    matches.Add(i);
+                }
+
+                _landIndices = matches.ToArray();
+            }
+
+            listViewLand.VirtualListSize = _landIndices.Length;
+            RestoreSelection(listViewLand, _landIndices, selected, primary);
+            listViewLand.Invalidate();
+        }
+
+        /// <summary>
+        /// Reselects, by graphic id, every previously selected entry still in <paramref name="indices"/>,
+        /// focusing the primary one when it survived. Rows that were filtered out are dropped; a list
+        /// with nothing selected (before, or nothing surviving) is left without a selection.
+        /// </summary>
+        private static void RestoreSelection(ListView listView, int[] indices, int[] selectedGraphics, int primaryGraphic)
+        {
+            if (selectedGraphics.Length == 0)
+            {
+                if (listView.SelectedIndices.Count > 0)
+                {
+                    listView.SelectedIndices.Clear();
+                }
+
+                return;
+            }
+
+            HashSet<int> wanted = new HashSet<int>(selectedGraphics);
+            List<int> rows = new List<int>(selectedGraphics.Length);
+            int primaryRow = -1;
+            for (int row = 0; row < indices.Length; ++row)
+            {
+                int graphic = indices[row];
+                if (!wanted.Contains(graphic))
+                {
+                    continue;
+                }
+
+                if (graphic == primaryGraphic)
+                {
+                    primaryRow = row;
+                }
+                else
+                {
+                    rows.Add(row);
+                }
+            }
+
+            // SelectRows focuses the last row it is given, so the primary goes last.
+            if (primaryRow >= 0)
+            {
+                rows.Add(primaryRow);
+            }
+
+            SelectRows(listView, rows, indices.Length);
+        }
+
+        private static bool MatchesItemFilter(in ItemData row, in ItemData item)
+        {
+            if (!string.IsNullOrEmpty(item.Name) && row.Name.IndexOf(item.Name, StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                return false;
+            }
+            if (item.Animation != 0 && row.Animation != item.Animation)
+            {
+                return false;
+            }
+            if (item.Weight != 0 && row.Weight != item.Weight)
+            {
+                return false;
+            }
+            if (item.Quality != 0 && row.Quality != item.Quality)
+            {
+                return false;
+            }
+            if (item.Quantity != 0 && row.Quantity != item.Quantity)
+            {
+                return false;
+            }
+            if (item.Hue != 0 && row.Hue != item.Hue)
+            {
+                return false;
+            }
+            if (item.StackingOffset != 0 && row.StackingOffset != item.StackingOffset)
+            {
+                return false;
+            }
+            if (item.Value != 0 && row.Value != item.Value)
+            {
+                return false;
+            }
+            if (item.Height != 0 && row.Height != item.Height)
+            {
+                return false;
+            }
+            if (item.MiscData != 0 && row.MiscData != item.MiscData)
+            {
+                return false;
+            }
+            if (item.Unk2 != 0 && row.Unk2 != item.Unk2)
+            {
+                return false;
+            }
+            if (item.Unk3 != 0 && row.Unk3 != item.Unk3)
+            {
+                return false;
+            }
+            if (item.Flags != 0 && (row.Flags & item.Flags) == 0)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool MatchesLandFilter(in LandData row, in LandData land)
+        {
+            if (!string.IsNullOrEmpty(land.Name) && row.Name.IndexOf(land.Name, StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                return false;
+            }
+            if (land.TextureId != 0 && row.TextureId != land.TextureId)
+            {
+                return false;
+            }
+            if (land.Flags != 0 && (row.Flags & land.Flags) == 0)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Applies the name box text as a filter on both lists when the Filter button is checked,
+        /// keeping each list's selection when it is still visible.
+        /// </summary>
+        private void ApplyNameFilter()
+        {
+            string filter = filterByNameToolStripButton.Checked ? searchByNameToolStripTextBox.Text : string.Empty;
+            if (filter == _nameFilter)
+            {
+                return;
+            }
+
+            // The rebuilds keep every selected entry that is still visible.
+            _nameFilter = filter;
+            if (!IsLoaded)
+            {
+                // OnLoad builds both lists with the filter
+                return;
+            }
+
+            RebuildItemIndices();
+            RebuildLandIndices();
+        }
+
+        private void FilterByNameToolStripButton_CheckedChanged(object sender, EventArgs e)
+        {
+            if (_suppressNameFilterEvent)
+            {
+                return;
+            }
+
+            _nameSearchDebouncer.Cancel();
+            ApplyNameFilter();
+        }
+
+        private void SearchByNameToolStripTextBox_TextChanged(object sender, EventArgs e)
+        {
+            _nameSearchDebouncer.Restart();
+        }
+
+        /// <summary>
+        /// Runs once typing in the name box pauses: filters both lists when the Filter button is checked,
+        /// otherwise selects the first match in the shown list.
+        /// </summary>
+        private void OnNameSearchDebounced()
+        {
+            if (filterByNameToolStripButton.Checked)
+            {
+                ApplyNameFilter();
+                return;
+            }
+
+            if (!IsLoaded)
+            {
+                return;
+            }
+
+            SearchName(searchByNameToolStripTextBox.Text, false, tabcontrol.SelectedIndex != 0);
+        }
+
+        /// <summary>
+        /// Before a find next/previous: a pending filter is applied so the lists match the text,
+        /// a pending plain search is dropped so it doesn't move the selection afterwards.
+        /// </summary>
+        private void SettleNameSearch()
+        {
+            if (filterByNameToolStripButton.Checked)
+            {
+                _nameSearchDebouncer.Flush();
+            }
+            else
+            {
+                _nameSearchDebouncer.Cancel();
             }
         }
 
@@ -2708,6 +2973,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (e.KeyCode == Keys.F3)
             {
+                SettleNameSearch();
                 if (e.Shift)
                 {
                     SearchNamePrevious(searchByNameToolStripTextBox.Text, landTilesSelected);
@@ -2719,11 +2985,16 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            SearchName(searchByNameToolStripTextBox.Text, false, landTilesSelected);
+            // Typing is handled by TextChanged through the debouncer; Enter runs it at once
+            if (e.KeyCode == Keys.Enter)
+            {
+                _nameSearchDebouncer.Flush();
+            }
         }
 
         private void SearchByNameToolStripButton_Click(object sender, EventArgs e)
         {
+            SettleNameSearch();
             var landTilesSelected = tabcontrol.SelectedIndex != 0;
 
             SearchName(searchByNameToolStripTextBox.Text, true, landTilesSelected);

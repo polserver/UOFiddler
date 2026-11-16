@@ -65,6 +65,9 @@ namespace UoFiddler.Controls.UserControls
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+
+            _nameSearchDebouncer = new InputDebouncer(this, OnNameSearchDebounced);
+            searchByNameToolStripTextBox.TextChanged += SearchByNameToolStripTextBox_TextChanged;
         }
 
         public bool IsLoaded { get; private set; }
@@ -81,6 +84,8 @@ namespace UoFiddler.Controls.UserControls
         private int _selectedGraphicId = -1;
         private readonly List<int> _tileList = new List<int>();
         private bool _showFreeSlots;
+        private string _nameFilter = string.Empty;
+        private readonly InputDebouncer _nameSearchDebouncer;
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public int SelectedGraphicId
@@ -105,6 +110,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 OnLoad(this, EventArgs.Empty);
             }
+
+            ClearNameFilterFor(graphic);
 
             if (_tileList.TrueForAll(t => t != graphic))
             {
@@ -212,19 +219,10 @@ namespace UoFiddler.Controls.UserControls
                 _changes.SetLoaded(FileChangeTracker.TileData, true);
                 _changes.SetLoaded(FileChangeTracker.Art, true);
 
-                _tileList.Clear();
                 _showFreeSlots = false;
                 showFreeSlotsToolStripMenuItem.Checked = false;
 
-                for (int i = 0; i < _landTileMax; ++i)
-                {
-                    if (Client.Art.IsValidLand(i))
-                    {
-                        _tileList.Add(i);
-                    }
-                }
-
-                LandTilesTileView.VirtualListSize = _tileList.Count;
+                RebuildTileList();
                 UpdateTileView();
 
                 if (!IsLoaded)
@@ -279,6 +277,13 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
+            // A renamed tile may enter or leave the filtered list
+            if (_nameFilter.Length > 0 && (_tileList.BinarySearch(id) >= 0) != BelongsInList(id))
+            {
+                RebuildTileList();
+                return;
+            }
+
             if (_selectedGraphicId != id)
             {
                 return;
@@ -301,29 +306,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (Client.Art.IsValidLand(index))
             {
-                bool done = false;
-                for (int i = 0; i < _tileList.Count; ++i)
-                {
-                    if (index < _tileList[i])
-                    {
-                        _tileList.Insert(i, index);
-                        done = true;
-                        break;
-                    }
-
-                    if (index != _tileList[i])
-                    {
-                        continue;
-                    }
-
-                    done = true;
-                    break;
-                }
-
-                if (!done)
-                {
-                    _tileList.Add(index);
-                }
+                InsertIntoList(index);
             }
             else
             {
@@ -358,18 +341,22 @@ namespace UoFiddler.Controls.UserControls
             }
             else
             {
-                int id = _selectedGraphicId;
-                ++id;
-
-                for (int i = _tileList.IndexOf(_selectedGraphicId) + 1; i < _tileList.Count; ++i, ++id)
+                // Selects the first listed tile after the next free slot; checking the art itself
+                // rather than gaps in the list, which the name filter also leaves
+                for (int id = _selectedGraphicId + 1; id < _landTileMax; ++id)
                 {
-                    if (id >= _tileList[i])
+                    if (Client.Art.IsValidLand(id))
                     {
                         continue;
                     }
 
-                    SelectedGraphicId = _tileList[i];
-                    LandTilesTileView.Invalidate();
+                    int position = ~_tileList.BinarySearch(id);
+                    if (position >= 0 && position < _tileList.Count)
+                    {
+                        SelectedGraphicId = _tileList[position];
+                        LandTilesTileView.Invalidate();
+                    }
+
                     break;
                 }
             }
@@ -707,32 +694,23 @@ namespace UoFiddler.Controls.UserControls
 
                     if (_showFreeSlots)
                     {
-                        SelectedGraphicId = index;
-                        UpdateToolStripLabels(index);
+                        // A slot hidden by the name filter is filled but not selected
+                        if (_tileList.BinarySearch(index) >= 0)
+                        {
+                            SelectedGraphicId = index;
+                            UpdateToolStripLabels(index);
+                        }
                     }
                     else
                     {
-                        bool done = false;
-                        for (int i = 0; i < _tileList.Count; ++i)
-                        {
-                            if (index >= _tileList[i])
-                            {
-                                continue;
-                            }
-
-                            _tileList.Insert(i, index);
-                            done = true;
-                            break;
-                        }
-
-                        if (!done)
-                        {
-                            _tileList.Add(index);
-                        }
+                        bool listed = InsertIntoList(index);
 
                         LandTilesTileView.VirtualListSize = _tileList.Count;
                         LandTilesTileView.Invalidate();
-                        SelectedGraphicId = index;
+                        if (listed)
+                        {
+                            SelectedGraphicId = index;
+                        }
                     }
                 }
             }
@@ -920,7 +898,8 @@ namespace UoFiddler.Controls.UserControls
 
                 using (new WaitCursorScope(this))
                 {
-                    foreach (var index in _tileList)
+                    // All land tiles, not only the ones the name filter shows
+                    for (int index = 0; index < _landTileMax; ++index)
                     {
                         if (!Client.Art.IsValidLand(index))
                         {
@@ -1085,7 +1064,10 @@ namespace UoFiddler.Controls.UserControls
 
                 LandTilesTileView.VirtualListSize = _tileList.Count;
                 LandTilesTileView.Invalidate();
-                SelectedGraphicId = index;
+                if (_tileList.BinarySearch(index) >= 0)
+                {
+                    SelectedGraphicId = index;
+                }
 
                 _changes.SetChanged(FileChangeTracker.Art, true);
             }
@@ -1224,29 +1206,7 @@ namespace UoFiddler.Controls.UserControls
 
                 _events.RaiseLandTileChanged(this, index);
 
-                bool done = false;
-
-                for (int i = 0; i < _tileList.Count; ++i)
-                {
-                    if (index > _tileList[i])
-                    {
-                        continue;
-                    }
-
-                    // Insert before the first larger id; the id may already be listed
-                    if (_tileList[i] != index)
-                    {
-                        _tileList.Insert(i, index);
-                    }
-
-                    done = true;
-                    break;
-                }
-
-                if (!done)
-                {
-                    _tileList.Add(index);
-                }
+                InsertIntoList(index);
             }
         }
 
@@ -1292,38 +1252,169 @@ namespace UoFiddler.Controls.UserControls
         private void ShowFreeSlotsToolStripMenuItem_Click(object sender, EventArgs e)
         {
             _showFreeSlots = !_showFreeSlots;
+            RebuildTileList();
+        }
 
-            if (_showFreeSlots)
+        /// <summary>
+        /// Rebuilds the id list from the valid land tiles, plus free slots and the name filter when they are on.
+        /// </summary>
+        private void RebuildTileList()
+        {
+            var prevSelected = SelectedGraphicId;
+
+            _tileList.Clear();
+            for (int i = 0; i < _landTileMax; ++i)
             {
-                for (int j = 0; j < _landTileMax; ++j)
+                if (BelongsInList(i))
                 {
-                    if (_tileList.Count > j)
-                    {
-                        if (_tileList[j] != j)
-                        {
-                            _tileList.Insert(j, j);
-                        }
-                    }
-                    else
-                    {
-                        _tileList.Insert(j, j);
-                    }
+                    _tileList.Add(i);
                 }
+            }
 
-                var prevSelected = SelectedGraphicId;
+            LandTilesTileView.VirtualListSize = _tileList.Count;
 
-                LandTilesTileView.VirtualListSize = _tileList.Count;
+            if (_tileList.Count == 0)
+            {
+                // Nothing matches the name filter: don't leave a hidden tile selected
+                ClearSelection();
+            }
+            else if (prevSelected >= 0)
+            {
+                // we have to invalidate focus so it will scroll to item
+                LandTilesTileView.FocusIndex = -1;
+                SelectedGraphicId = _tileList.BinarySearch(prevSelected) >= 0 ? prevSelected : _tileList[0];
+            }
 
-                if (prevSelected >= 0)
+            LandTilesTileView.Invalidate();
+        }
+
+        /// <summary>
+        /// Whether <paramref name="id"/> is shown: a valid land tile (or any id with free slots on) whose name
+        /// matches the name filter when it is on.
+        /// </summary>
+        private bool BelongsInList(int id)
+        {
+            // The name check runs first: it is a string compare, while the art check seeks the index
+            if (_nameFilter.Length > 0)
+            {
+                LandData[] table = Client.TileData.LandTable;
+                if (id >= table.Length || !SearchHelper.NameMatches(table[id].Name, _nameFilter))
                 {
-                    SelectedGraphicId = prevSelected;
+                    return false;
                 }
+            }
 
-                LandTilesTileView.Invalidate();
+            return _showFreeSlots || Client.Art.IsValidLand(id);
+        }
+
+        /// <summary>
+        /// Inserts <paramref name="id"/> into the sorted list unless it is there already or the name filter hides it.
+        /// </summary>
+        /// <returns>Whether the id is listed afterwards.</returns>
+        private bool InsertIntoList(int id)
+        {
+            int position = _tileList.BinarySearch(id);
+            if (position >= 0)
+            {
+                return true;
+            }
+
+            if (_nameFilter.Length > 0 && !BelongsInList(id))
+            {
+                return false;
+            }
+
+            _tileList.Insert(~position, id);
+            return true;
+        }
+
+        /// <summary>
+        /// Leaves no tile selected and clears the labels.
+        /// </summary>
+        private void ClearSelection()
+        {
+            LandTilesTileView.FocusIndex = -1;
+            _selectedGraphicId = -1;
+            NameLabel.Text = "Name:";
+            GraphicLabel.Text = "Graphic:";
+            FlagsLabel.Text = "Flags:";
+        }
+
+        /// <summary>
+        /// Applies the name box text as a list filter when the Filter button is checked.
+        /// </summary>
+        private void ApplyNameFilter()
+        {
+            string filter = filterByNameToolStripButton.Checked ? searchByNameToolStripTextBox.Text : string.Empty;
+            if (filter == _nameFilter)
+            {
+                return;
+            }
+
+            _nameFilter = filter;
+            if (!IsLoaded)
+            {
+                return;
+            }
+
+            RebuildTileList();
+        }
+
+        /// <summary>
+        /// Turns the name filter off so an id outside the filtered list can be selected.
+        /// </summary>
+        private void ClearNameFilterFor(int graphic)
+        {
+            if (_nameFilter.Length > 0 && _tileList.BinarySearch(graphic) < 0)
+            {
+                filterByNameToolStripButton.Checked = false; // raises CheckedChanged → ApplyNameFilter
+            }
+        }
+
+        private void FilterByNameToolStripButton_CheckedChanged(object sender, EventArgs e)
+        {
+            _nameSearchDebouncer.Cancel();
+            ApplyNameFilter();
+        }
+
+        private void SearchByNameToolStripTextBox_TextChanged(object sender, EventArgs e)
+        {
+            _nameSearchDebouncer.Restart();
+        }
+
+        /// <summary>
+        /// Runs once typing in the name box pauses: filters the list when the Filter button is checked,
+        /// otherwise selects the first matching tile.
+        /// </summary>
+        private void OnNameSearchDebounced()
+        {
+            if (filterByNameToolStripButton.Checked)
+            {
+                ApplyNameFilter();
+                return;
+            }
+
+            if (!IsLoaded)
+            {
+                return;
+            }
+
+            SearchName(searchByNameToolStripTextBox.Text, false);
+        }
+
+        /// <summary>
+        /// Before a find next/previous: a pending filter is applied so the list matches the text,
+        /// a pending plain search is dropped so it doesn't move the selection afterwards.
+        /// </summary>
+        private void SettleNameSearch()
+        {
+            if (filterByNameToolStripButton.Checked)
+            {
+                _nameSearchDebouncer.Flush();
             }
             else
             {
-                Reload();
+                _nameSearchDebouncer.Cancel();
             }
         }
 
@@ -1345,6 +1436,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 indexValue = maximumIndex;
             }
+
+            ClearNameFilterFor(indexValue);
 
             // we have to invalidate focus so it will scroll to item
             LandTilesTileView.FocusIndex = -1;
@@ -1391,6 +1484,7 @@ namespace UoFiddler.Controls.UserControls
 
                 if (!string.IsNullOrEmpty(searchByNameToolStripTextBox.Text))
                 {
+                    SettleNameSearch();
                     if (keyData == Keys.F3)
                     {
                         SearchName(searchByNameToolStripTextBox.Text, true);
@@ -1445,6 +1539,7 @@ namespace UoFiddler.Controls.UserControls
         {
             if (e.KeyCode == Keys.F3)
             {
+                SettleNameSearch();
                 if (e.Shift)
                 {
                     SearchNamePrevious(searchByNameToolStripTextBox.Text);
@@ -1456,11 +1551,16 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            SearchName(searchByNameToolStripTextBox.Text, false);
+            // Typing is handled by TextChanged through the debouncer; Enter runs it at once
+            if (e.KeyCode == Keys.Enter)
+            {
+                _nameSearchDebouncer.Flush();
+            }
         }
 
         private void SearchByNameToolStripButton_Click(object sender, EventArgs e)
         {
+            SettleNameSearch();
             SearchName(searchByNameToolStripTextBox.Text, true);
         }
     }

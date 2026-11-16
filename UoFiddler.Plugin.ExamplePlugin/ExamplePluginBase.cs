@@ -162,7 +162,7 @@ namespace UoFiddler.Plugin.ExamplePlugin
             // The client of the Items tab, whose ids are exported.
             UltimaClient client = _items.ItemsControl.Client;
             List<int> itemIds = new List<int>();
-            itemIds.AddRange(_items.ItemsControl.ItemList);
+            itemIds.AddRange(_items.ItemsControl.GetAllItemIds());
 
             string fileName = Path.Combine(_settings.OutputPath, "offset.cfg");
 

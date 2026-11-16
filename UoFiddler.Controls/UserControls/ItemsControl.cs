@@ -78,12 +78,17 @@ namespace UoFiddler.Controls.UserControls
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
             DetailTextBox.AddBasicContextMenu();
+
+            _nameSearchDebouncer = new InputDebouncer(this, OnNameSearchDebounced);
+            searchByNameToolStripTextBox.TextChanged += SearchByNameToolStripTextBox_TextChanged;
         }
 
         private static readonly Regex _hexIndexRegex = new(@"0[xX][0-9a-fA-F]+", RegexOptions.Compiled);
 
         private List<int> _itemList = new List<int>();
         private bool _showFreeSlots;
+        private string _nameFilter = string.Empty;
+        private readonly InputDebouncer _nameSearchDebouncer;
 
         private int _selectedGraphicId = -1;
 
@@ -101,7 +106,28 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
+        /// <summary>
+        /// Ids shown in the tile view, in view order (narrowed by the name filter when it is on).
+        /// </summary>
         public IReadOnlyList<int> ItemList { get => _itemList.AsReadOnly(); }
+
+        /// <summary>
+        /// Every valid static id, whatever the tile view shows.
+        /// </summary>
+        public List<int> GetAllItemIds()
+        {
+            bool[] validStatics = Client.Art.GetValidStatics();
+            List<int> ids = new List<int>(validStatics.Length);
+            for (int i = 0; i < validStatics.Length; ++i)
+            {
+                if (validStatics[i])
+                {
+                    ids.Add(i);
+                }
+            }
+
+            return ids;
+        }
 
         /// <summary>
         /// This control's tile view.
@@ -154,6 +180,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 OnLoad(this, EventArgs.Empty);
             }
+
+            ClearNameFilterFor(graphic);
 
             if (_itemList.TrueForAll(t => t != graphic))
             {
@@ -256,24 +284,7 @@ namespace UoFiddler.Controls.UserControls
                 _showFreeSlots = false;
                 showFreeSlotsToolStripMenuItem.Checked = false;
 
-                var prevSelected = SelectedGraphicId;
-
-                bool[] validStatics = Client.Art.GetValidStatics();
-                _itemList = new List<int>(validStatics.Length);
-                for (int i = 0; i < validStatics.Length; ++i)
-                {
-                    if (validStatics[i])
-                    {
-                        _itemList.Add(i);
-                    }
-                }
-
-                ItemsTileView.VirtualListSize = _itemList.Count;
-
-                if (prevSelected >= 0)
-                {
-                    SelectedGraphicId = _itemList.Contains(prevSelected) ? prevSelected : 0;
-                }
+                RebuildItemList();
 
                 if (!IsLoaded)
                 {
@@ -332,6 +343,13 @@ namespace UoFiddler.Controls.UserControls
 
             id -= 0x4000;
 
+            // A renamed item may enter or leave the filtered list
+            if (_nameFilter.Length > 0 && (_itemList.BinarySearch(id) >= 0) != BelongsInList(id))
+            {
+                RebuildItemList();
+                return;
+            }
+
             if (_selectedGraphicId != id)
             {
                 return;
@@ -355,29 +373,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (Client.Art.IsValidStatic(index))
             {
-                bool done = false;
-                for (int i = 0; i < _itemList.Count; ++i)
-                {
-                    if (index < _itemList[i])
-                    {
-                        _itemList.Insert(i, index);
-                        done = true;
-                        break;
-                    }
-
-                    if (index != _itemList[i])
-                    {
-                        continue;
-                    }
-
-                    done = true;
-                    break;
-                }
-
-                if (!done)
-                {
-                    _itemList.Add(index);
-                }
+                InsertIntoList(index);
             }
             else
             {
@@ -519,28 +515,23 @@ namespace UoFiddler.Controls.UserControls
             }
             else
             {
-                int id, i;
-
-                if (_selectedGraphicId > -1)
+                // Selects the first listed item after the next free slot; checking the art itself
+                // rather than gaps in the list, which the name filter also leaves
+                int maxId = Client.Art.GetMaxItemId();
+                for (int id = _selectedGraphicId + 1; id <= maxId; ++id)
                 {
-                    id = _selectedGraphicId + 1;
-                    i = _itemList.IndexOf(_selectedGraphicId) + 1;
-                }
-                else
-                {
-                    id = 0;
-                    i = 0;
-                }
-
-                for (; i < _itemList.Count; ++i, ++id)
-                {
-                    if (id >= _itemList[i])
+                    if (Client.Art.IsValidStatic(id))
                     {
                         continue;
                     }
 
-                    SelectedGraphicId = _itemList[i];
-                    ItemsTileView.Invalidate();
+                    int position = ~_itemList.BinarySearch(id);
+                    if (position >= 0 && position < _itemList.Count)
+                    {
+                        SelectedGraphicId = _itemList[position];
+                        ItemsTileView.Invalidate();
+                    }
+
                     break;
                 }
             }
@@ -921,37 +912,180 @@ namespace UoFiddler.Controls.UserControls
         private void OnClickShowFreeSlots(object sender, EventArgs e)
         {
             _showFreeSlots = !_showFreeSlots;
-            if (_showFreeSlots)
+            RebuildItemList();
+        }
+
+        /// <summary>
+        /// Rebuilds the id list from the valid statics, plus free slots and the name filter when they are on.
+        /// </summary>
+        private void RebuildItemList()
+        {
+            var prevSelected = SelectedGraphicId;
+
+            // Art validity for every id in one pass; free slots list every id
+            bool[] validStatics = _showFreeSlots ? null : Client.Art.GetValidStatics();
+            int staticLength = Client.Art.GetMaxItemId();
+            var list = new List<int>(staticLength + 1);
+            for (int i = 0; i <= staticLength; ++i)
             {
-                for (int j = 0; j <= Client.Art.GetMaxItemId(); ++j)
+                if (MatchesNameFilter(i) && (validStatics == null || validStatics[i]))
                 {
-                    if (_itemList.Count > j)
-                    {
-                        if (_itemList[j] != j)
-                        {
-                            _itemList.Insert(j, j);
-                        }
-                    }
-                    else
-                    {
-                        _itemList.Insert(j, j);
-                    }
+                    list.Add(i);
                 }
+            }
 
-                var prevSelected = SelectedGraphicId;
+            _itemList = list;
+            ItemsTileView.VirtualListSize = _itemList.Count;
 
-                ItemsTileView.VirtualListSize = _itemList.Count;
+            if (_itemList.Count == 0)
+            {
+                // Nothing matches the name filter: don't leave a hidden item selected
+                ClearSelection();
+            }
+            else if (prevSelected >= 0)
+            {
+                // we have to invalidate focus so it will scroll to item
+                ItemsTileView.FocusIndex = -1;
+                SelectedGraphicId = _itemList.BinarySearch(prevSelected) >= 0 ? prevSelected : _itemList[0];
+            }
 
-                if (prevSelected >= 0)
-                {
-                    SelectedGraphicId = prevSelected;
-                }
+            ItemsTileView.Invalidate();
+        }
 
-                ItemsTileView.Invalidate();
+        /// <summary>
+        /// Whether <paramref name="id"/> is shown: a valid static (or any id with free slots on) whose name
+        /// matches the name filter when it is on.
+        /// </summary>
+        private bool BelongsInList(int id)
+        {
+            // The name check runs first: it is a string compare, while the art check seeks the index
+            return MatchesNameFilter(id) && (_showFreeSlots || Client.Art.IsValidStatic(id));
+        }
+
+        /// <summary>
+        /// Whether <paramref name="id"/>'s tiledata name matches the name filter; true when the filter is off.
+        /// </summary>
+        private bool MatchesNameFilter(int id)
+        {
+            if (_nameFilter.Length == 0)
+            {
+                return true;
+            }
+
+            ItemData[] table = Client.TileData.ItemTable;
+            return id < table.Length && SearchHelper.NameMatches(table[id].Name, _nameFilter);
+        }
+
+        /// <summary>
+        /// Inserts <paramref name="id"/> into the sorted list unless it is there already or the name filter hides it.
+        /// </summary>
+        /// <returns>Whether the id is listed afterwards.</returns>
+        private bool InsertIntoList(int id)
+        {
+            int position = _itemList.BinarySearch(id);
+            if (position >= 0)
+            {
+                return true;
+            }
+
+            if (_nameFilter.Length > 0 && !BelongsInList(id))
+            {
+                return false;
+            }
+
+            _itemList.Insert(~position, id);
+            return true;
+        }
+
+        /// <summary>
+        /// Leaves no item selected and clears the labels and the detail pane.
+        /// </summary>
+        private void ClearSelection()
+        {
+            ItemsTileView.FocusIndex = -1;
+            _selectedGraphicId = -1;
+            NameLabel.Text = "Name:";
+            GraphicLabel.Text = "Graphic:";
+            DetailPictureBox.Image?.Dispose();
+            DetailPictureBox.Image = null;
+            DetailTextBox.Clear();
+        }
+
+        /// <summary>
+        /// Applies the name box text as a list filter when the Filter button is checked.
+        /// </summary>
+        private void ApplyNameFilter()
+        {
+            string filter = filterByNameToolStripButton.Checked ? searchByNameToolStripTextBox.Text : string.Empty;
+            if (filter == _nameFilter)
+            {
+                return;
+            }
+
+            _nameFilter = filter;
+            if (!IsLoaded)
+            {
+                return;
+            }
+
+            RebuildItemList();
+        }
+
+        /// <summary>
+        /// Turns the name filter off so an id outside the filtered list can be selected.
+        /// </summary>
+        private void ClearNameFilterFor(int graphic)
+        {
+            if (_nameFilter.Length > 0 && _itemList.BinarySearch(graphic) < 0)
+            {
+                filterByNameToolStripButton.Checked = false; // raises CheckedChanged → ApplyNameFilter
+            }
+        }
+
+        private void FilterByNameToolStripButton_CheckedChanged(object sender, EventArgs e)
+        {
+            _nameSearchDebouncer.Cancel();
+            ApplyNameFilter();
+        }
+
+        private void SearchByNameToolStripTextBox_TextChanged(object sender, EventArgs e)
+        {
+            _nameSearchDebouncer.Restart();
+        }
+
+        /// <summary>
+        /// Runs once typing in the name box pauses: filters the list when the Filter button is checked,
+        /// otherwise selects the first matching item.
+        /// </summary>
+        private void OnNameSearchDebounced()
+        {
+            if (filterByNameToolStripButton.Checked)
+            {
+                ApplyNameFilter();
+                return;
+            }
+
+            if (!IsLoaded)
+            {
+                return;
+            }
+
+            SearchName(searchByNameToolStripTextBox.Text, false);
+        }
+
+        /// <summary>
+        /// Before a find next/previous: a pending filter is applied so the list matches the text,
+        /// a pending plain search is dropped so it doesn't move the selection afterwards.
+        /// </summary>
+        private void SettleNameSearch()
+        {
+            if (filterByNameToolStripButton.Checked)
+            {
+                _nameSearchDebouncer.Flush();
             }
             else
             {
-                Reload();
+                _nameSearchDebouncer.Cancel();
             }
         }
 
@@ -1091,9 +1225,11 @@ namespace UoFiddler.Controls.UserControls
 
                 using (new WaitCursorScope(this))
                 {
-                    using (new ProgressBarDialog(_itemList.Count, $"Export to {fileExtension}", _events))
+                    // All items, not only the ones the name filter shows
+                    List<int> allIds = GetAllItemIds();
+                    using (new ProgressBarDialog(allIds.Count, $"Export to {fileExtension}", _events))
                     {
-                        foreach (var artItemIndex in _itemList)
+                        foreach (int artItemIndex in allIds)
                         {
                             _events.RaiseProgressChanged();
                             Application.DoEvents();
@@ -1307,11 +1443,7 @@ namespace UoFiddler.Controls.UserControls
                     // Ids that were free slots join the list when only valid items are shown
                     if (!_showFreeSlots)
                     {
-                        int position = _itemList.BinarySearch(id);
-                        if (position < 0)
-                        {
-                            _itemList.Insert(~position, id);
-                        }
+                        InsertIntoList(id);
                     }
                 }
             }
@@ -1755,10 +1887,13 @@ namespace UoFiddler.Controls.UserControls
                 ItemsTileView.VirtualListSize = _itemList.Count;
                 ItemsTileView.Invalidate();
 
-                SelectedGraphicId = index;
+                if (_itemList.BinarySearch(index) >= 0)
+                {
+                    SelectedGraphicId = index;
 
-                UpdateToolStripLabels(index);
-                UpdateDetail(index);
+                    UpdateToolStripLabels(index);
+                    UpdateDetail(index);
+                }
             }
         }
 
@@ -1795,45 +1930,30 @@ namespace UoFiddler.Controls.UserControls
 
                 if (_showFreeSlots)
                 {
-                    SelectedGraphicId = index;
+                    // An id hidden by the name filter is replaced but not selected
+                    if (_itemList.BinarySearch(index) >= 0)
+                    {
+                        SelectedGraphicId = index;
 
-                    UpdateToolStripLabels(index);
-                    UpdateDetail(index);
+                        UpdateToolStripLabels(index);
+                        UpdateDetail(index);
+                    }
                 }
                 else
                 {
-                    bool done = false;
-
-                    for (int i = 0; i < _itemList.Count; ++i)
-                    {
-                        if (index > _itemList[i])
-                        {
-                            continue;
-                        }
-
-                        // Insert before the first larger id; the id may already be listed
-                        if (_itemList[i] != index)
-                        {
-                            _itemList.Insert(i, index);
-                        }
-
-                        done = true;
-
-                        break;
-                    }
-
-                    if (!done)
-                    {
-                        _itemList.Add(index);
-                    }
+                    bool listed = InsertIntoList(index);
 
                     ItemsTileView.VirtualListSize = _itemList.Count;
                     ItemsTileView.Invalidate();
 
-                    SelectedGraphicId = index;
+                    // An id hidden by the name filter is replaced but not selected
+                    if (listed)
+                    {
+                        SelectedGraphicId = index;
 
-                    UpdateToolStripLabels(index);
-                    UpdateDetail(index);
+                        UpdateToolStripLabels(index);
+                        UpdateDetail(index);
+                    }
                 }
             }
         }
@@ -1958,6 +2078,8 @@ namespace UoFiddler.Controls.UserControls
                 indexValue = maximumIndex;
             }
 
+            ClearNameFilterFor(indexValue);
+
             // we have to invalidate focus so it will scroll to item
             ItemsTileView.FocusIndex = -1;
             SelectedGraphicId = indexValue;
@@ -2003,6 +2125,7 @@ namespace UoFiddler.Controls.UserControls
 
                 if (!string.IsNullOrEmpty(searchByNameToolStripTextBox.Text))
                 {
+                    SettleNameSearch();
                     if (keyData == Keys.F3)
                     {
                         SearchName(searchByNameToolStripTextBox.Text, true);
@@ -2057,6 +2180,7 @@ namespace UoFiddler.Controls.UserControls
         {
             if (e.KeyCode == Keys.F3)
             {
+                SettleNameSearch();
                 if (e.Shift)
                 {
                     SearchNamePrevious(searchByNameToolStripTextBox.Text);
@@ -2068,11 +2192,16 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            SearchName(searchByNameToolStripTextBox.Text, false);
+            // Typing is handled by TextChanged through the debouncer; Enter runs it at once
+            if (e.KeyCode == Keys.Enter)
+            {
+                _nameSearchDebouncer.Flush();
+            }
         }
 
         private void SearchByNameToolStripButton_Click(object sender, EventArgs e)
         {
+            SettleNameSearch();
             SearchName(searchByNameToolStripTextBox.Text, true);
         }
     }

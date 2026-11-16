@@ -61,12 +61,18 @@ namespace UoFiddler.Controls.UserControls
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
             pictureBox.MouseWheel += OnMouseWheel;
+
+            _nameSearchDebouncer = new InputDebouncer(this, OnNameSearchDebounced);
+            HueNameToolStripTextBox.TextChanged += HueNameToolStripTextBox_TextChanged;
         }
 
         private const int _itemHeight = 20;
         private int _selected;
         private bool _loaded;
         private int _row;
+        private int[] _visibleRows = [];
+        private string _nameFilter = string.Empty;
+        private readonly InputDebouncer _nameSearchDebouncer;
 
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool HuesEditable { get; set; } = true;
@@ -127,18 +133,11 @@ namespace UoFiddler.Controls.UserControls
                 pictureBox.ContextMenuStrip = new ContextMenuStrip();
             }
 
-            vScrollBar.Maximum = Client.Hues.List.Length;
             vScrollBar.Minimum = 0;
-            vScrollBar.Value = 0;
             vScrollBar.SmallChange = 1;
             vScrollBar.LargeChange = 10;
 
-            if (_selected > 0)
-            {
-                vScrollBar.Value = _selected;
-            }
-
-            pictureBox.Invalidate();
+            RebuildVisibleRows();
             if (!_loaded)
             {
                 _events.FilePathChanged += OnFilePathChangeEvent;
@@ -161,6 +160,13 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnHueChangeEvent()
         {
+            // A renamed hue may enter or leave the filtered list
+            if (_nameFilter.Length > 0 && !BuildVisibleRows().AsSpan().SequenceEqual(_visibleRows))
+            {
+                RebuildVisibleRows();
+                return;
+            }
+
             pictureBox.Invalidate();
         }
 
@@ -168,8 +174,126 @@ namespace UoFiddler.Controls.UserControls
 
         private int GetIndex(int y)
         {
-            int value = vScrollBar.Value + y;
-            return Client.Hues.List.Length > value ? value : _noSelectionValue;
+            int row = vScrollBar.Value + y;
+            return row < _visibleRows.Length ? _visibleRows[row] : _noSelectionValue;
+        }
+
+        /// <summary>
+        /// Rebuilds the row → hue index map from the name filter, keeps the selection when it is still
+        /// visible and scrolls to it.
+        /// </summary>
+        private void RebuildVisibleRows()
+        {
+            _visibleRows = BuildVisibleRows();
+
+            vScrollBar.Value = 0;
+            vScrollBar.Maximum = _visibleRows.Length;
+
+            if (_visibleRows.Length == 0)
+            {
+                // Nothing matches the name filter: don't leave a hidden hue selected
+                _selected = _noSelectionValue;
+            }
+            else if (Array.IndexOf(_visibleRows, _selected) < 0)
+            {
+                _selected = _visibleRows[0];
+            }
+
+            ScrollToHue(_selected);
+            pictureBox.Invalidate();
+        }
+
+        /// <summary>
+        /// The hue indexes the name filter shows, in order.
+        /// </summary>
+        private int[] BuildVisibleRows()
+        {
+            System.Collections.Generic.List<int> rows = new System.Collections.Generic.List<int>(Client.Hues.List.Length);
+            for (int i = 0; i < Client.Hues.List.Length; ++i)
+            {
+                if (_nameFilter.Length == 0 || SearchHelper.NameMatches(Client.Hues.List[i].Name, _nameFilter))
+                {
+                    rows.Add(i);
+                }
+            }
+
+            return rows.ToArray();
+        }
+
+        private void ScrollToHue(int hueIndex)
+        {
+            int row = Array.IndexOf(_visibleRows, hueIndex);
+            if (row < 0)
+            {
+                return;
+            }
+
+            vScrollBar.Value = Math.Min(Math.Max(row - 1, 0), Math.Max(vScrollBar.Maximum, 0));
+        }
+
+        /// <summary>
+        /// Applies the name box text as a list filter when the Filter button is checked.
+        /// </summary>
+        private void ApplyNameFilter()
+        {
+            string filter = FilterByNameToolStripButton.Checked ? HueNameToolStripTextBox.Text.Trim() : string.Empty;
+            if (filter == _nameFilter)
+            {
+                return;
+            }
+
+            _nameFilter = filter;
+            RebuildVisibleRows();
+        }
+
+        private void FilterByNameToolStripButton_CheckedChanged(object sender, EventArgs e)
+        {
+            _nameSearchDebouncer.Cancel();
+            if (_loaded)
+            {
+                ApplyNameFilter();
+            }
+        }
+
+        private void HueNameToolStripTextBox_TextChanged(object sender, EventArgs e)
+        {
+            _nameSearchDebouncer.Restart();
+        }
+
+        /// <summary>
+        /// Runs once typing in the name box pauses: filters the list when the Filter button is checked,
+        /// otherwise selects the first matching hue.
+        /// </summary>
+        private void OnNameSearchDebounced()
+        {
+            if (!_loaded)
+            {
+                return;
+            }
+
+            if (FilterByNameToolStripButton.Checked)
+            {
+                ApplyNameFilter();
+                return;
+            }
+
+            FindByName(0);
+        }
+
+        /// <summary>
+        /// Before a find next: a pending filter is applied so the list matches the text,
+        /// a pending plain search is dropped so it doesn't move the selection afterwards.
+        /// </summary>
+        private void SettleNameSearch()
+        {
+            if (FilterByNameToolStripButton.Checked)
+            {
+                _nameSearchDebouncer.Flush();
+            }
+            else
+            {
+                _nameSearchDebouncer.Cancel();
+            }
         }
 
         private void OnPaint(object sender, PaintEventArgs e)
@@ -291,7 +415,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnKeyDownReplace(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode != Keys.Enter)
+            if (e.KeyCode != Keys.Enter || _selected < 0)
             {
                 return;
             }
@@ -318,6 +442,11 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnExport(object sender, EventArgs e)
         {
+            if (_selected < 0)
+            {
+                return;
+            }
+
             string path = _settings.OutputPath;
             string fileName = Path.Combine(path, $"Hue {_selected}.txt");
             Client.Hues.List[_selected].Export(fileName);
@@ -326,6 +455,11 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnImport(object sender, EventArgs e)
         {
+            if (_selected < 0)
+            {
+                return;
+            }
+
             using (OpenFileDialog dialog = new OpenFileDialog { Multiselect = false, Title = "Choose txt file to import", CheckFileExists = true, Filter = "txt files (*.txt)|*.txt" })
             {
                 if (dialog.ShowDialog() != DialogResult.OK)
@@ -381,14 +515,13 @@ namespace UoFiddler.Controls.UserControls
                 indexValue = maximumIndex - 1;
             }
 
-            var scrollPosition = indexValue - 1;
-            if (scrollPosition < 0)
+            if (_nameFilter.Length > 0 && Array.IndexOf(_visibleRows, indexValue) < 0)
             {
-                scrollPosition = 0;
+                FilterByNameToolStripButton.Checked = false; // raises CheckedChanged → ApplyNameFilter
             }
 
             Selected = indexValue;
-            vScrollBar.Value = scrollPosition;
+            ScrollToHue(indexValue);
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -410,6 +543,7 @@ namespace UoFiddler.Controls.UserControls
             if (keyData == Keys.F3 && !HueNameToolStripTextBox.TextBox.Focused &&
                 !string.IsNullOrEmpty(HueNameToolStripTextBox.Text))
             {
+                SettleNameSearch();
                 FindByName(Selected);
                 return true;
             }
@@ -419,12 +553,17 @@ namespace UoFiddler.Controls.UserControls
 
         private void SearchNameToolStripButton_Click(object sender, EventArgs e)
         {
+            SettleNameSearch();
             FindByName(Selected);
         }
 
         private void HueNameToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
         {
-            FindByName(0);
+            // Typing is handled by TextChanged through the debouncer; Enter runs it at once
+            if (e.KeyCode == Keys.Enter)
+            {
+                _nameSearchDebouncer.Flush();
+            }
         }
 
         private void FindByName(int startIndex)
@@ -456,13 +595,13 @@ namespace UoFiddler.Controls.UserControls
             }
 
             Selected = searchResult.Index;
-            vScrollBar.Value = searchResult.Index - 1 < 0 ? 0 : searchResult.Index;
+            ScrollToHue(searchResult.Index);
         }
 
         private Hue FindByNameInternal(string search, int currentIndex)
         {
-            return Client.Hues.List.FirstOrDefault(hue =>
-                hue.Name.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0 && hue.Index > currentIndex);
+            return _visibleRows.Select(i => Client.Hues.List[i]).FirstOrDefault(hue =>
+                hue.Index > currentIndex && SearchHelper.NameMatches(hue.Name, search));
         }
 
         private void ExportAllHueNamesListToolStripMenuItem_Click(object sender, EventArgs e)
