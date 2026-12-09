@@ -46,7 +46,7 @@ namespace Ultima.Statics
         /// <summary>Highest id described by tiledata.mul. The count the client can actually resolve.</summary>
         TileData,
 
-        /// <summary>Highest id reported by <see cref="Art.GetMaxItemId"/>.</summary>
+        /// <summary>Highest id reported by <see cref="IArtStore.GetMaxItemId"/>.</summary>
         Art,
 
         /// <summary>0x3FFF, the pre-ML item id limit.</summary>
@@ -65,7 +65,7 @@ namespace Ultima.Statics
         /// <summary>Facet file index, used to resolve staidx{N}.mul / statics{N}.mul.</summary>
         public int FileIndex { get; set; }
 
-        /// <summary>Explicit source override. When null the files are resolved through <see cref="Files.GetFilePath"/>.</summary>
+        /// <summary>Explicit source override. When null the files are resolved through the client's files (<see cref="ResolveClient"/>).</summary>
         public string SourceIndexPath { get; set; }
 
         public string SourceStaticsPath { get; set; }
@@ -75,6 +75,21 @@ namespace Ultima.Statics
         /// filter needs. Without it those features are unavailable.
         /// </summary>
         public Map Map { get; set; }
+
+        /// <summary>
+        /// The client whose files, art and tile data the run uses. When null: the client of
+        /// <see cref="Map"/>, else <see cref="UltimaClient.Default"/>.
+        /// </summary>
+        public UltimaClient Client { get; set; }
+
+        /// <summary>
+        /// The client in force: <see cref="Client"/>, else the client of <see cref="Map"/>, else
+        /// <see cref="UltimaClient.Default"/>.
+        /// </summary>
+        public UltimaClient ResolveClient()
+        {
+            return Client ?? Map?.Client ?? UltimaClient.Default;
+        }
 
         public int BlockWidth { get; set; }
 
@@ -155,11 +170,12 @@ namespace Ultima.Statics
                     return 0x3FFF;
 
                 case ItemIdCeiling.Art:
-                    return Art.GetMaxItemId();
+                    return ResolveClient().Art.GetMaxItemId();
 
                 default:
-                    int count = TileData.ItemTable?.Length ?? 0;
-                    return count > 0 ? count - 1 : Art.GetMaxItemId();
+                    UltimaClient client = ResolveClient();
+                    int count = client.TileData.ItemTable?.Length ?? 0;
+                    return count > 0 ? count - 1 : client.Art.GetMaxItemId();
             }
         }
 

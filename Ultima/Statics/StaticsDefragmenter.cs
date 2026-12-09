@@ -44,6 +44,7 @@ namespace Ultima.Statics
 
         private int _maxItemId;
         private int _itemTableLength;
+        private ItemData[] _itemTable;
 
         public StaticsDefragmenter(StaticsDefragOptions options)
         {
@@ -163,7 +164,8 @@ namespace Ultima.Statics
 
             var stopwatch = Stopwatch.StartNew();
 
-            _itemTableLength = TileData.ItemTable?.Length ?? 0;
+            _itemTable = _options.ResolveClient().TileData.ItemTable;
+            _itemTableLength = _itemTable?.Length ?? 0;
             _maxItemId = _options.ResolveMaxItemId();
             result.MaxItemIdUsed = _maxItemId;
 
@@ -299,7 +301,7 @@ namespace Ultima.Statics
                 string.Format(CultureInfo.InvariantCulture, "staidx holds {0:N0} blocks", result.SourceIndexEntries)
             };
 
-            string mapPath = Files.GetFilePath($"map{_options.FileIndex}.mul");
+            string mapPath = _options.ResolveClient().Files.GetFilePath($"map{_options.FileIndex}.mul");
             if (mapPath != null)
             {
                 // Skipped for map{N}LegacyMUL.uop - the UOP chunking makes length / 196 meaningless.
@@ -433,7 +435,7 @@ namespace Ultima.Statics
 
             Tile landTile = land[((tile.Y & 0x7) << 3) + (tile.X & 0x7)];
 
-            return tile.Z < landTile.Z && TileData.ItemTable[tile.Id].Height + tile.Z < landTile.Z;
+            return tile.Z < landTile.Z && _itemTable[tile.Id].Height + tile.Z < landTile.Z;
         }
 
         private void ApplyBlockFilters(int bx, int by, StaticsDefragResult result)
@@ -510,7 +512,7 @@ namespace Ultima.Statics
                 return false;
             }
 
-            return (TileData.ItemTable[id].Flags & _options.CollapseFlagMask) != 0;
+            return (_itemTable[id].Flags & _options.CollapseFlagMask) != 0;
         }
 
         private uint CollapseKey(StaticTile tile)
@@ -550,7 +552,7 @@ namespace Ultima.Statics
             return result != 0 ? result : left.Hue.CompareTo(right.Hue);
         }
 
-        private static string ResolveSource(string explicitPath, string fileName)
+        private string ResolveSource(string explicitPath, string fileName)
         {
             if (!string.IsNullOrEmpty(explicitPath))
             {
@@ -562,7 +564,7 @@ namespace Ultima.Statics
                 return Path.GetFullPath(explicitPath);
             }
 
-            string path = Files.GetFilePath(fileName);
+            string path = _options.ResolveClient().Files.GetFilePath(fileName);
 
             if (path == null)
             {

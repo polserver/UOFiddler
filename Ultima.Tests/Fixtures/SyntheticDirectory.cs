@@ -94,6 +94,7 @@ namespace Ultima.Tests.Fixtures
             Sounds.Initialize();
             Animdata.Initialize();
             Multis.Reload();
+            Map.Reload();
 
             try
             {

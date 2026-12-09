@@ -42,7 +42,17 @@ namespace Ultima.Uop
         /// </summary>
         public static string ClientUopPath(FileType type, int mapIndex = 0)
         {
-            return Files.GetFilePath(For(type, mapIndex).Uop);
+            return ClientUopPath(UltimaClient.Default, type, mapIndex);
+        }
+
+        /// <summary>
+        /// Asks <paramref name="client"/> for the type's uop.
+        /// </summary>
+        public static string ClientUopPath(UltimaClient client, FileType type, int mapIndex = 0)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
+            return client.Files.GetFilePath(For(type, mapIndex).Uop);
         }
 
         /// <summary>
@@ -50,7 +60,17 @@ namespace Ultima.Uop
         /// </summary>
         public static string ClientMulPath(FileType type, int mapIndex = 0)
         {
-            return Files.GetFilePath(For(type, mapIndex).Mul);
+            return ClientMulPath(UltimaClient.Default, type, mapIndex);
+        }
+
+        /// <summary>
+        /// Asks <paramref name="client"/> for the type's mul.
+        /// </summary>
+        public static string ClientMulPath(UltimaClient client, FileType type, int mapIndex = 0)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
+            return client.Files.GetFilePath(For(type, mapIndex).Mul);
         }
 
         /// <summary>

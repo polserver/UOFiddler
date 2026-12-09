@@ -32,11 +32,23 @@ namespace Ultima
         /// </summary>
         /// <param name="language"></param>
         /// <param name="decompress"></param>
-        public StringList(string language, bool decompress)
+        public StringList(string language, bool decompress) : this(UltimaClient.Default, language, decompress)
         {
+        }
+
+        /// <summary>
+        /// Initialize <see cref="StringList"/> of Language from the cliloc file of <paramref name="client"/>
+        /// </summary>
+        /// <param name="client"></param>
+        /// <param name="language"></param>
+        /// <param name="decompress"></param>
+        public StringList(UltimaClient client, string language, bool decompress)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
             _decompress = decompress;
             Language = language;
-            LoadEntry(Files.GetFilePath($"cliloc.{language}"));
+            LoadEntry(client.Files.GetFilePath($"cliloc.{language}"));
         }
 
         /// <summary>

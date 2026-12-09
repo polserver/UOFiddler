@@ -395,7 +395,8 @@ namespace Ultima.Maps
             Normalise(options, result, source, destination);
 
             WarnAboutOverrides(options.SourceDirectory, options.SourceFileIndex, "source", result);
-            WarnAboutOverrides(ClientDirectory(options.Destination.FileIndex), options.Destination.FileIndex, "destination", result);
+            WarnAboutOverrides(ClientDirectory(options.Destination.Client.Files, options.Destination.FileIndex),
+                options.Destination.FileIndex, "destination", result);
 
             result.ZAdjust = options.ZAdjust;
 
@@ -598,7 +599,9 @@ namespace Ultima.Maps
         private static void CopyLand(MapRegionCopyOptions options, MapRegionCopyResult result,
             MapSize source, MapSize destination)
         {
-            var sourceMatrix = new TileMatrix(options.SourceFileIndex, options.SourceFileIndex,
+            // Read from the source folder; the destination's client only supplies the art the
+            // source's diff statics are checked against, which this copy never reads.
+            var sourceMatrix = new TileMatrix(options.Destination.Client, options.SourceFileIndex, options.SourceFileIndex,
                 source.Width, source.Height, options.SourceDirectory);
 
             TileMatrix destinationMatrix = options.Destination.Tiles;
@@ -699,8 +702,9 @@ namespace Ultima.Maps
 
             int destinationIndexFile = options.Destination.FileIndex;
 
-            string destinationIndex = ResolveLoaded($"staidx{destinationIndexFile}.mul");
-            string destinationStatics = ResolveLoaded($"statics{destinationIndexFile}.mul");
+            ClientFiles destinationFiles = options.Destination.Client.Files;
+            string destinationIndex = ResolveLoaded(destinationFiles, $"staidx{destinationIndexFile}.mul");
+            string destinationStatics = ResolveLoaded(destinationFiles, $"statics{destinationIndexFile}.mul");
 
             string outputIndex = Path.Combine(options.OutputDirectory, $"staidx{destinationIndexFile}.mul");
             string outputStatics = Path.Combine(options.OutputDirectory, $"statics{destinationIndexFile}.mul");
@@ -830,9 +834,9 @@ namespace Ultima.Maps
             return Path.GetFullPath(path);
         }
 
-        private static string ResolveLoaded(string fileName)
+        private static string ResolveLoaded(ClientFiles files, string fileName)
         {
-            string path = Files.GetFilePath(fileName);
+            string path = files.GetFilePath(fileName);
 
             if (path == null)
             {
@@ -854,9 +858,9 @@ namespace Ultima.Maps
                 $"The output directory holds a file being read ({outputPath}). Choose a different output directory.");
         }
 
-        private static string ClientDirectory(int fileIndex)
+        private static string ClientDirectory(ClientFiles files, int fileIndex)
         {
-            string path = Files.GetFilePath($"staidx{fileIndex}.mul") ?? Files.GetFilePath($"map{fileIndex}.mul");
+            string path = files.GetFilePath($"staidx{fileIndex}.mul") ?? files.GetFilePath($"map{fileIndex}.mul");
 
             return path == null ? null : Path.GetDirectoryName(path);
         }

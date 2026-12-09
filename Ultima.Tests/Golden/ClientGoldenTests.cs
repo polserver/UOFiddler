@@ -83,6 +83,9 @@ namespace Ultima.Tests.Golden
 
             Directory.CreateDirectory(_tempRoot);
 
+            // As UoFiddler's Program.Main does: the CSV reports are written in code page 1252.
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
             // Same order as MainForm.ReloadFiles.
             TestClient.PointAt(_clientDir);
             Art.Reload();

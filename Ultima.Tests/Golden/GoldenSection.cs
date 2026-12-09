@@ -121,6 +121,7 @@ namespace Ultima.Tests.Golden
             try
             {
                 System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+                bool failed = false;
                 try
                 {
                     save(directory);
@@ -129,6 +130,7 @@ namespace Ultima.Tests.Golden
                 {
                     Note($"save {key}", ex);
                     Add($"save.{key}", "EX:" + ex.GetType().Name);
+                    failed = true;
                 }
 
                 Console.WriteLine($"  {Name} save {key}: {watch.Elapsed.TotalSeconds:F1}s");
@@ -137,7 +139,8 @@ namespace Ultima.Tests.Golden
                     .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
                     .ToArray();
 
-                if (files.Length == 0)
+                // A save that threw and wrote nothing is already recorded by its exception.
+                if (files.Length == 0 && !failed)
                 {
                     Add($"save.{key}", "<no files>");
                 }

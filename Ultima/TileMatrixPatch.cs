@@ -13,8 +13,8 @@ namespace Ultima
 
         private readonly int _blockWidth;
         private readonly int _blockHeight;
-
-        private static StaticTile[] _tileBuffer = new StaticTile[128];
+        private readonly Tile[] _invalidLandBlock;
+        private readonly HuedTile[][][] _emptyStaticBlock;
 
         /// <remarks>
         /// The arrays are only allocated when the matching diff files are present, and a client can
@@ -40,10 +40,10 @@ namespace Ultima
         {
             if (x < 0 || y < 0 || x >= _blockWidth || y >= _blockHeight)
             {
-                return TileMatrix.InvalidLandBlock;
+                return _invalidLandBlock;
             }
 
-            return LandBlocks?[x]?[y] ?? TileMatrix.InvalidLandBlock;
+            return LandBlocks?[x]?[y] ?? _invalidLandBlock;
         }
 
         public Tile GetLandTile(int x, int y)
@@ -70,10 +70,10 @@ namespace Ultima
         {
             if (x < 0 || y < 0 || x >= _blockWidth || y >= _blockHeight)
             {
-                return TileMatrix.EmptyStaticBlock;
+                return _emptyStaticBlock;
             }
 
-            return StaticBlocks?[x]?[y] ?? TileMatrix.EmptyStaticBlock;
+            return StaticBlocks?[x]?[y] ?? _emptyStaticBlock;
         }
 
         public HuedTile[] GetStaticTiles(int x, int y)
@@ -82,16 +82,27 @@ namespace Ultima
         }
 
         public TileMatrixPatch(TileMatrix matrix, int index, string path)
+            : this(matrix, index, path, path == null ? matrix.Owner.Files : null)
+        {
+        }
+
+        /// <summary>
+        /// Reads the diff files from <paramref name="path"/> or, when that is null, through
+        /// <paramref name="files"/>, making static ids legal with the art of the matrix's client.
+        /// </summary>
+        internal TileMatrixPatch(TileMatrix matrix, int index, string path, ClientFiles files)
         {
             _blockWidth = matrix.BlockWidth;
             _blockHeight = matrix.BlockHeight;
+            _invalidLandBlock = matrix.InvalidBlock;
+            _emptyStaticBlock = matrix.EmptyBlock;
 
             LandBlocksCount = StaticBlocksCount = 0;
             string mapDataPath, mapIndexPath;
             if (path == null)
             {
-                mapDataPath = Files.GetFilePath($"mapdif{index}.mul");
-                mapIndexPath = Files.GetFilePath($"mapdifl{index}.mul");
+                mapDataPath = files.GetFilePath($"mapdif{index}.mul");
+                mapIndexPath = files.GetFilePath($"mapdifl{index}.mul");
             }
             else
             {
@@ -117,9 +128,9 @@ namespace Ultima
             string staDataPath, staIndexPath, staLookupPath;
             if (path == null)
             {
-                staDataPath = Files.GetFilePath($"stadif{index}.mul");
-                staIndexPath = Files.GetFilePath($"stadifl{index}.mul");
-                staLookupPath = Files.GetFilePath($"stadifi{index}.mul");
+                staDataPath = files.GetFilePath($"stadif{index}.mul");
+                staIndexPath = files.GetFilePath($"stadifl{index}.mul");
+                staLookupPath = files.GetFilePath($"stadifi{index}.mul");
             }
             else
             {
@@ -148,7 +159,7 @@ namespace Ultima
             }
 
             StaticBlocks = new HuedTile[matrix.BlockWidth][][][][];
-            StaticBlocksCount = PatchStatics(matrix, staDataPath, staIndexPath, staLookupPath);
+            StaticBlocksCount = PatchStatics(matrix, staDataPath, staIndexPath, staLookupPath, matrix.Owner.Art);
         }
 
         private int PatchLand(TileMatrix matrix, string dataPath, string indexPath)
@@ -190,7 +201,7 @@ namespace Ultima
             }
         }
 
-        private int PatchStatics(TileMatrix matrix, string dataPath, string indexPath, string lookupPath)
+        private int PatchStatics(TileMatrix matrix, string dataPath, string indexPath, string lookupPath, IArtStore art)
         {
             using (var fsData = new FileStream(dataPath, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var fsIndex = new FileStream(indexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -201,6 +212,7 @@ namespace Ultima
                     (int)(lookupReader.BaseStream.Length / 12));
 
                 var lists = new HuedTileList[8][];
+                var tileBuffer = new StaticTile[128];
 
                 for (int x = 0; x < 8; ++x)
                 {
@@ -236,7 +248,7 @@ namespace Ultima
                             StaticBlocks[blockX] = new HuedTile[matrix.BlockHeight][][][];
                         }
 
-                        StaticBlocks[blockX][blockY] = TileMatrix.EmptyStaticBlock;
+                        StaticBlocks[blockX][blockY] = _emptyStaticBlock;
                         continue;
                     }
 
@@ -244,19 +256,19 @@ namespace Ultima
 
                     int tileCount = length / 7;
 
-                    if (_tileBuffer.Length < tileCount)
+                    if (tileBuffer.Length < tileCount)
                     {
-                        _tileBuffer = new StaticTile[tileCount];
+                        tileBuffer = new StaticTile[tileCount];
                     }
 
-                    StaticTile[] staTiles = _tileBuffer;
+                    StaticTile[] staTiles = tileBuffer;
 
                     fsData.ReadExactly(MemoryMarshal.AsBytes(staTiles.AsSpan(0, tileCount)));
 
                     for (int j = 0; j < tileCount; ++j)
                     {
                         StaticTile cur = staTiles[j];
-                        lists[cur.X & 0x7][cur.Y & 0x7].Add(Art.GetLegalItemId(cur.Id), cur.Hue, cur.Z);
+                        lists[cur.X & 0x7][cur.Y & 0x7].Add(art.GetLegalItemId(cur.Id), cur.Hue, cur.Z);
                     }
 
                     var tiles = new HuedTile[8][][];

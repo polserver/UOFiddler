@@ -350,8 +350,9 @@ namespace Ultima.Maps
         {
             int fileIndex = options.Map.FileIndex;
 
-            string sourceIndex = Resolve($"staidx{fileIndex}.mul");
-            string sourceStatics = Resolve($"statics{fileIndex}.mul");
+            ClientFiles files = options.Map.Client.Files;
+            string sourceIndex = Resolve(files, $"staidx{fileIndex}.mul");
+            string sourceStatics = Resolve(files, $"statics{fileIndex}.mul");
 
             string outputIndex = Path.Combine(options.OutputDirectory, $"staidx{fileIndex}.mul");
             string outputStatics = Path.Combine(options.OutputDirectory, $"statics{fileIndex}.mul");
@@ -454,9 +455,9 @@ namespace Ultima.Maps
             options.Progress?.Report(new MapCopyProgress { Stage = stage, BlocksDone = done, BlocksTotal = total });
         }
 
-        private static string Resolve(string fileName)
+        private static string Resolve(ClientFiles files, string fileName)
         {
-            string path = Files.GetFilePath(fileName);
+            string path = files.GetFilePath(fileName);
 
             if (path == null)
             {
