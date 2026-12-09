@@ -15,6 +15,7 @@ using System.Text;
 using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Forms;
 
 namespace UoFiddler
@@ -27,8 +28,9 @@ namespace UoFiddler
         [STAThread]
         private static void Main()
         {
-            string fiddlerAppDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UoFiddler");
-            string logFileName = Path.Combine(fiddlerAppDataPath, "log", "uo-fiddler-log.txt");
+            AppPaths paths = new AppPaths();
+            Options.AppDataPath = paths.AppDataPath;
+            string logFileName = Path.Combine(paths.LogPath, "uo-fiddler-log.txt");
 
             var serilogLogger = new LoggerConfiguration()
                                 .MinimumLevel.Information()
@@ -43,7 +45,7 @@ namespace UoFiddler
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
             var services = new ServiceCollection();
-            Startup.ConfigureServices(services, serilogLogger);
+            Startup.ConfigureServices(services, serilogLogger, paths);
             using var serviceProvider = services.BuildServiceProvider();
 
             try

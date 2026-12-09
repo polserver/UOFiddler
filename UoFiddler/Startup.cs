@@ -24,9 +24,11 @@ namespace UoFiddler
     /// </summary>
     internal static class Startup
     {
-        internal static void ConfigureServices(IServiceCollection services, ILogger serilogLogger)
+        internal static void ConfigureServices(IServiceCollection services, ILogger serilogLogger, AppPaths paths)
         {
             services.AddLogging(b => b.AddSerilog(serilogLogger, dispose: true));
+
+            services.AddSingleton(paths);
 
             // The plugin loader is a process-wide singleton (GlobalPlugins.Plugins), registered as the existing instance.
             services.AddSingleton(GlobalPlugins.Plugins);

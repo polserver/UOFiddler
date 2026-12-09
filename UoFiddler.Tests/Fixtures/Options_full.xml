@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic profile: every setting FiddlerOptions.LoadProfile reads, each set away from its default.
+     $OUTPUT$ and $ROOT$ are replaced with temp folders by the tests. -->
+<Options>
+  <OutputPath path="$OUTPUT$" />
+  <ItemSize width="64" height="80" />
+  <ItemClip active="False" />
+  <CacheData active="False" />
+  <SaveFormat value="Uop" />
+  <TileFocusColor value="#123456" />
+  <TileSelectionColor value="Orange" />
+  <RemoveTileBorder active="True" />
+  <PreviewBackgroundColor value="#0A0B0C" />
+  <HueEditorPreview preset="Custom" item="4660" gump="50" body="987" facing="5" />
+  <NewMapSize active="True" />
+  <UseMapDiff active="True" />
+  <PolSoundIdOffset active="True" />
+  <UpdateCheck active="True" />
+  <SendCharToLoc cmd="[go" args="{4} {1},{2},{3} &quot;{5}&quot; &amp; done" />
+  <MapNames map0="Facet Zero" map1="Facet One" map2="Facet Two" map3="Facet Three" map4="Facet Four" map5="Facet Fünf" />
+  <ExternTool name="Tool A" path="C:\Tools\a.exe">
+    <Args name="First arg" arg="--alpha" />
+    <Args name="Second arg" arg="--beta &quot;x y&quot;" />
+  </ExternTool>
+  <ExternTool name="Tool B" path="D:\Other Tools\b.exe" />
+  <Plugin name="UoFiddler.Plugin.Compare.dll" />
+  <Plugin name="UoFiddler.Plugin.SendItem.dll" />
+  <PluginSetting name="Sample.Zeta" value="last" />
+  <PluginSetting name="Sample.Alpha" value="1;2;3" />
+  <PluginSetting name="Sample.Empty" value="" />
+  <RootPath path="$ROOT$" />
+  <Paths key="art.mul" value="art.mul" />
+  <Paths key="artidx.mul" value="$ROOT$\custom\artidx.mul" />
+  <Paths key="hues.mul" value="" />
+  <TabView tab="2" />
+  <TabView tab="9" />
+  <TabView tab="22" />
+  <ViewState Active="True" Maximised="True" PositionX="120" PositionY="45" Height="700" Width="1100" />
+  <TileDataDirectlySaveOnChange value="True" />
+</Options>

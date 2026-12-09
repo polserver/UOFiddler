@@ -46,7 +46,7 @@ namespace UoFiddler
             }
             Application.ApplicationExit += OnApplicationExit;
 
-            FiddlerOptions.Startup();
+            FiddlerOptions.Startup(services.GetRequiredService<AppPaths>());
 
             _logger.LogInformation("Starting loading profile form...");
             DialogResult profileResult;

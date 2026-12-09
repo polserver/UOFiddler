@@ -46,6 +46,11 @@ jobs:
         env:
           Configuration: ${{ matrix.configuration }}
 
+      - name: Run app tests
+        run: dotnet test --project UoFiddler.Tests --configuration $env:Configuration --no-build
+        env:
+          Configuration: ${{ matrix.configuration }}
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7.0.2
         with:
