@@ -23,15 +23,15 @@ namespace Ultima
     /// </summary>
     public sealed class MultiMapStore : IMultiMapStore
     {
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
         private readonly Lock _bufferLock = new();
         private byte[] _streamBuffer;
 
-        public MultiMapStore(UltimaClient client)
+        public MultiMapStore(ClientFiles files)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
 
-            _client = client;
+            _files = files;
         }
 
         /// <summary>
@@ -39,7 +39,7 @@ namespace Ultima
         /// </summary>
         public unsafe Bitmap GetMultiMap()
         {
-            string path = _client.Files.GetFilePath("Multimap.rle");
+            string path = _files.GetFilePath("Multimap.rle");
             if (path == null)
             {
                 return null;
@@ -106,7 +106,7 @@ namespace Ultima
         /// <returns>Bitmap</returns>
         public unsafe Bitmap GetFacetImage(int id)
         {
-            string path = _client.Files.GetFilePath($"facet0{id}.mul");
+            string path = _files.GetFilePath($"facet0{id}.mul");
             if (path == null)
             {
                 return null;

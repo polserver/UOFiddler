@@ -1,3 +1,14 @@
+/***************************************************************************
+ *
+ * $Author: Turley
+ *
+ * "THE BEER-WARE LICENSE"
+ * As long as you retain this notice you can do whatever you want with
+ * this stuff. If we meet some day, and you think this stuff is worth it,
+ * you can buy me a beer in return.
+ *
+ ***************************************************************************/
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -6,27 +17,32 @@ using System.Text;
 namespace Ultima
 {
     /// <summary>
-    /// Provides methods to interact with the Ultima Online client.
+    /// The running Ultima Online game client: finds its window, reads the player's location from its
+    /// memory and sends it text.
     /// </summary>
-    public static class Client
+    public sealed class GameClientProcess : IGameClientProcess, IDisposable
     {
         // ReSharper disable once InconsistentNaming
         private const int WM_CHAR = 0x102;
 
-        private static ClientWindowHandle _handle = ClientWindowHandle.Invalid;
+        private ClientWindowHandle _handle = ClientWindowHandle.Invalid;
 
-        private static WindowProcessStream _procStream;
-        private static LocationPointer _locationPointer;
+        private WindowProcessStream _procStream;
+        private LocationPointer _locationPointer;
+        private bool _disposed;
 
         /// <summary>
         /// Gets a <see cref="ProcessStream" /> instance which can be used to read the memory. Null is returned if the Client is not running.
         /// </summary>
-        public static ProcessStream ProcessStream
+        public ProcessStream ProcessStream
         {
             get
             {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+
                 if (_procStream == null || _procStream.Window != Handle)
                 {
+                    _procStream?.Dispose();
                     _procStream = Running ? new WindowProcessStream(Handle) : null;
                 }
 
@@ -45,7 +61,7 @@ namespace Ultima
         ///     <seealso cref="ProcessStream" />
         ///     <returns>True if the location was found, false if not</returns>
         /// </summary>
-        public static bool FindLocation(ref int x, ref int y, ref int z, ref int facet)
+        public bool FindLocation(ref int x, ref int y, ref int z, ref int facet)
         {
             LocationPointer lp = LocationPointer;
             ProcessStream pc = ProcessStream;
@@ -212,7 +228,7 @@ namespace Ultima
         ///     <seealso cref="ProcessStream" />
         /// </summary>
         /// <returns>The calibrated memory location -or- 0 if it could not be found.</returns>
-        public static void Calibrate(int x, int y, int z)
+        public void Calibrate(int x, int y, int z)
         {
             _locationPointer = null;
 
@@ -254,7 +270,7 @@ namespace Ultima
         /// Attempts to automatically calibrate the <see cref="FindLocation" /> method.
         /// </summary>
         /// <returns>The calibrated memory location -or- 0 if it could not be found.</returns>
-        public static void Calibrate()
+        public void Calibrate()
         {
             Calibrate(CalibrationInfo.Get());
         }
@@ -263,7 +279,7 @@ namespace Ultima
         /// Attempts to automatically calibrate the <see cref="FindLocation" /> method.
         /// </summary>
         /// <returns>The calibrated memory location -or- 0 if it could not be found.</returns>
-        public static void Calibrate(CalibrationInfo[] info)
+        public void Calibrate(CalibrationInfo[] info)
         {
             _locationPointer = null;
 
@@ -365,7 +381,7 @@ namespace Ultima
         /// <seealso cref="FindLocation" />
         /// <seealso cref="Calibrate" />
         /// </summary>
-        public static LocationPointer LocationPointer
+        public LocationPointer LocationPointer
         {
             get { return _locationPointer; }
             set { _locationPointer = value; }
@@ -375,7 +391,7 @@ namespace Ultima
         /// Gets the current window handle. A value of <c>ClientHandle.Invalid</c> is returned if the Client is not currently running.
         /// <seealso cref="Running" />
         /// </summary>
-        public static ClientWindowHandle Handle
+        public ClientWindowHandle Handle
         {
             get
             {
@@ -394,7 +410,7 @@ namespace Ultima
         /// Whether or not the Client is currently running.
         /// <seealso cref="ClientWindowHandle" />
         /// </summary>
-        public static bool Running
+        public bool Running
         {
             get
             {
@@ -405,12 +421,12 @@ namespace Ultima
         /// <summary>
         /// Is Client Iris2
         /// </summary>
-        public static bool IsIris2 { get; set; }
+        public bool IsIris2 { get; set; }
 
         /// <summary>
         /// ClassicUO or OrionUO clients based on sdl_app
         /// </summary>
-        public static bool IsAlternativeClient { get; set; }
+        public bool IsAlternativeClient { get; set; }
 
         private static void SendChar(ClientWindowHandle hWnd, char c)
         {
@@ -424,7 +440,7 @@ namespace Ultima
         /// Brings the Client window to the foreground.
         /// </summary>
         /// <returns>True if the Client is running, false if not.</returns>
-        public static bool BringToTop()
+        public bool BringToTop()
         {
             ClientWindowHandle hWnd = Handle;
 
@@ -444,7 +460,7 @@ namespace Ultima
         /// Sends a <see cref="string" /> of characters (<paramref name="text" />) to the Client. The string is followed by a carriage return and line feed.
         /// </summary>
         /// <returns>True if the Client is running, false if not.</returns>
-        public static bool SendText(string text)
+        public bool SendText(string text)
         {
             ClientWindowHandle hWnd = Handle;
 
@@ -486,12 +502,12 @@ namespace Ultima
         ///     .
         /// </summary>
         /// <returns>True if the Client is running, false if not.</returns>
-        public static bool SendText(string format, params object[] args)
+        public bool SendText(string format, params object[] args)
         {
             return SendText(String.Format(format, args));
         }
 
-        private static ClientWindowHandle FindHandle()
+        private ClientWindowHandle FindHandle()
         {
             ClientWindowHandle hWnd;
 
@@ -518,6 +534,16 @@ namespace Ultima
             }
 
             return ClientWindowHandle.Invalid;
+        }
+
+        /// <summary>
+        /// Closes the stream opened on the client's process memory.
+        /// </summary>
+        public void Dispose()
+        {
+            _disposed = true;
+            _procStream?.Dispose();
+            _procStream = null;
         }
 
         /// <summary> Get the text for the window pointed to by hWnd </summary>

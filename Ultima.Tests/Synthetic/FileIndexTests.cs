@@ -57,7 +57,7 @@ namespace Ultima.Tests.Synthetic
             });
             using UltimaClient client = dir.OpenClient();
 
-            using FileIndex index = new FileIndex(client, IdxName, MulName, 2, -1);
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 2, -1);
 
             await Assert.That(index.Valid(1, out int length, out int extra, out bool patched)).IsTrue();
             await Assert.That(length).IsEqualTo(3);
@@ -82,7 +82,7 @@ namespace Ultima.Tests.Synthetic
             dir.Write(MulName, new byte[] { 0xAA, 0xBB, 0xCC });
             using UltimaClient client = dir.OpenClient();
 
-            using FileIndex index = new FileIndex(client, IdxName, MulName, 4, -1);
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 4, -1);
 
             for (int slot = 0; slot < 3; ++slot)
             {
@@ -103,7 +103,7 @@ namespace Ultima.Tests.Synthetic
             dir.Write(MulName, new byte[] { 1 });
             using UltimaClient client = dir.OpenClient();
 
-            using FileIndex index = new FileIndex(client, IdxName, MulName, 1, -1);
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 1, -1);
 
             await Assert.That(index.Valid(0, out int length, out int extra, out bool _)).IsTrue();
             await Assert.That(length).IsEqualTo(0);
@@ -117,7 +117,7 @@ namespace Ultima.Tests.Synthetic
             MulFixture.Write(dir, IdxName, MulName, new[] { new MulEntry(new byte[] { 1 }) });
             using UltimaClient client = dir.OpenClient();
 
-            using FileIndex index = new FileIndex(client, IdxName, MulName, 4, -1);
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 4, -1);
 
             foreach (int id in new[] { -1, 4, 5, int.MinValue, int.MaxValue })
             {
@@ -137,7 +137,7 @@ namespace Ultima.Tests.Synthetic
             });
             using UltimaClient client = dir.OpenClient();
 
-            using FileIndex index = new FileIndex(client, IdxName, MulName, 4, -1);
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 4, -1);
 
             await Assert.That(index.IndexLength).IsEqualTo(4L);
             await Assert.That(index.IdxLength).IsEqualTo(24L);
@@ -159,7 +159,7 @@ namespace Ultima.Tests.Synthetic
             });
             using UltimaClient client = dir.OpenClient();
 
-            using FileIndex index = new FileIndex(client, IdxName, MulName, 2, -1);
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 2, -1);
 
             await Assert.That(index.IndexLength).IsEqualTo(2L);
             // IdxLength is the size of the file, not of the loaded part.
@@ -173,7 +173,7 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory dir = new SyntheticDirectory();
             using UltimaClient client = dir.OpenClient();
 
-            using FileIndex index = new FileIndex(client, IdxName, MulName, 4, -1);
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 4, -1);
 
             await Assert.That(index.FileAccessor).IsNull();
             await Assert.That(index.MulPath).IsNull();
@@ -191,7 +191,7 @@ namespace Ultima.Tests.Synthetic
             dir.Write(IdxName, RawIdx((0, 1, 0)));
             using UltimaClient client = dir.OpenClient();
 
-            using FileIndex index = new FileIndex(client, IdxName, MulName, 1, -1);
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 1, -1);
 
             await Assert.That(index.FileAccessor).IsNull();
         }
@@ -210,7 +210,7 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient client = dir.OpenClient();
 
             using FileIndex index = new FileIndex(
-                client, "artidx.mul", "art.mul", "artlegacymul.uop", 0x14000, 4, ".tga", 0x13FDC, false);
+                client.Files, () => client.Verdata, "artidx.mul", "art.mul", "artlegacymul.uop", 0x14000, 4, ".tga", 0x13FDC, false);
 
             await Assert.That(index.MulPath!.EndsWith("artlegacymul.uop")).IsTrue();
             // idxLength is the length the old idx would have had, in entries.
@@ -251,7 +251,7 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient client = dir.OpenClient();
 
             using FileIndex index = new FileIndex(
-                client, "gumpidx.mul", "gumpart.mul", "gumpartlegacymul.uop", 0x12000, 12, ".tga", -1, true);
+                client.Files, () => client.Verdata, "gumpidx.mul", "gumpart.mul", "gumpartlegacymul.uop", 0x12000, 12, ".tga", -1, true);
 
             IEntry entry = index[3];
             await Assert.That(entry.Extra1).IsEqualTo(30);
@@ -267,7 +267,7 @@ namespace Ultima.Tests.Synthetic
             MulFixture.Write(dir, IdxName, MulName, new[] { new MulEntry(new byte[] { 1 }, 0) });
             using UltimaClient client = dir.OpenClient();
 
-            using FileIndex index = new FileIndex(client, IdxName, MulName, 2, -1);
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 2, -1);
             index.CacheDimensions(0, 30, 20);
             index.CacheDimensions(-1, 5, 5);
             index.CacheDimensions(9, 5, 5);

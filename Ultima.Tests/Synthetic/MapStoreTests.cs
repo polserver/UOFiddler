@@ -247,7 +247,7 @@ namespace Ultima.Tests.Synthetic
         {
             StaticsDefragOptions options = new StaticsDefragOptions { FileIndex = FacetFileIndex };
 
-            await Assert.That(() => options.ResolveClient()).Throws<InvalidOperationException>();
+            await Assert.That(() => options.ResolveFiles()).Throws<InvalidOperationException>();
             await Assert.That(() => StaticsDefragmenter.Defrag(options)).Throws<InvalidOperationException>();
         }
 

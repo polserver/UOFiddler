@@ -37,13 +37,13 @@ namespace Ultima
             "unifont12.mul"
         };
 
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _clientFiles;
 
-        public UnicodeFontStore(UltimaClient client)
+        public UnicodeFontStore(ClientFiles files)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
 
-            _client = client;
+            _clientFiles = files;
             Initialize();
         }
 
@@ -60,7 +60,7 @@ namespace Ultima
         {
             for (int i = 0; i < _files.Length; i++)
             {
-                string filePath = _client.Files.GetFilePath(_files[i]);
+                string filePath = _clientFiles.GetFilePath(_files[i]);
                 if (filePath == null)
                 {
                     // Not in this client: drop the previous font.

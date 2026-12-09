@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Microsoft.Extensions.Logging;
 
 namespace Ultima.Uop
 {
@@ -167,7 +168,7 @@ namespace Ultima.Uop
 
                 string outputUop = Path.Combine(outputDirectory, uopName);
 
-                LegacyMulFileConverter.ToUop(temporaryMul, temporaryIdx, outputUop, type, mapIndex,
+                new LegacyMulFileConverter(client.LoggerFactory.CreateLogger<LegacyMulFileConverter>()).ToUop(temporaryMul, temporaryIdx, outputUop, type, mapIndex,
                     UopFileNames.DefaultCompression(type), housingBin, progress, componentsFile);
 
                 return new ClientFileSaveResult(outputDirectory, new[] { uopName }, warnings);
@@ -214,7 +215,7 @@ namespace Ultima.Uop
             string housingBin = Path.Combine(temporaryDirectory, "housing.bin");
             string componentsFile = MultiComponentSidecar.GetDefaultPath(temporaryMul);
 
-            new LegacyMulFileConverter().FromUop(clientUop, temporaryMul, temporaryIdx,
+            new LegacyMulFileConverter(client.LoggerFactory.CreateLogger<LegacyMulFileConverter>()).FromUop(clientUop, temporaryMul, temporaryIdx,
                 FileType.MultiCollection, 0, housingBin, null, componentsFile);
 
             if (!File.Exists(housingBin))

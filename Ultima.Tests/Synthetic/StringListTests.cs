@@ -53,10 +53,10 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
             using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
 
-            StringList firstList = new StringList(first, "enu", false);
-            StringList secondList = new StringList(second, "enu", false);
-            StringList secondGerman = new StringList(second, "deu", false);
-            StringList firstGerman = new StringList(first, "deu", false);
+            StringList firstList = new StringList(first.Files, "enu", false);
+            StringList secondList = new StringList(second.Files, "enu", false);
+            StringList secondGerman = new StringList(second.Files, "deu", false);
+            StringList firstGerman = new StringList(first.Files, "deu", false);
 
             await Assert.That(firstList.Language).IsEqualTo("enu");
             await Assert.That(firstList.Entries.Count).IsEqualTo(2);
@@ -77,7 +77,7 @@ namespace Ultima.Tests.Synthetic
             dir.Write("cliloc.enu", source);
             using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
 
-            StringList list = new StringList(client, "enu", false);
+            StringList list = new StringList(client.Files, "enu", false);
             string saved = Path.Combine(dir.Output, "cliloc.enu");
             list.SaveStringList(saved);
 
@@ -91,7 +91,7 @@ namespace Ultima.Tests.Synthetic
             dir.Write("cliloc.enu", Cliloc((1, 0, "a")));
             using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
 
-            StringList list = new StringList(client, "enu", false);
+            StringList list = new StringList(client.Files, "enu", false);
 
             await Assert.That(list.Entries.Count).IsEqualTo(1);
             await Assert.That(FileHandles.CanDelete(dir.FilePath("cliloc.enu"))).IsTrue();

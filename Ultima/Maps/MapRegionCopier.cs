@@ -59,7 +59,7 @@ namespace Ultima.Maps
             Normalise(options, result, source, destination);
 
             WarnAboutOverrides(options.SourceDirectory, options.SourceFileIndex, "source", result);
-            WarnAboutOverrides(ClientDirectory(options.Destination.Client.Files, options.Destination.FileIndex),
+            WarnAboutOverrides(ClientDirectory(options.Destination.Store.Files, options.Destination.FileIndex),
                 options.Destination.FileIndex, "destination", result);
 
             result.ZAdjust = options.ZAdjust;
@@ -90,7 +90,7 @@ namespace Ultima.Maps
         /// </summary>
         private static void SurveyZ(MapRegionCopyOptions options, MapRegionCopyResult result, MapSize source)
         {
-            MapRegionZSurvey survey = MapRegionZSurvey.Survey(options.Destination.Client, options.SourceDirectory,
+            MapRegionZSurvey survey = MapRegionZSurvey.Survey(options.Destination.Store, options.SourceDirectory,
                 options.SourceFileIndex, source, result.Source, options.CopyLand, options.CopyStatics, options.Progress,
                 options.CancellationToken);
 
@@ -265,7 +265,7 @@ namespace Ultima.Maps
         {
             // Read from the source folder; the destination's client only supplies the art the
             // source's diff statics are checked against, which this copy never reads.
-            var sourceMatrix = new TileMatrix(options.Destination.Client, options.SourceFileIndex, options.SourceFileIndex,
+            var sourceMatrix = new TileMatrix(options.Destination.Store, options.SourceFileIndex, options.SourceFileIndex,
                 source.Width, source.Height, options.SourceDirectory);
 
             TileMatrix destinationMatrix = options.Destination.Tiles;
@@ -366,7 +366,7 @@ namespace Ultima.Maps
 
             int destinationIndexFile = options.Destination.FileIndex;
 
-            ClientFiles destinationFiles = options.Destination.Client.Files;
+            ClientFiles destinationFiles = options.Destination.Store.Files;
             string destinationIndex = ResolveLoaded(destinationFiles, $"staidx{destinationIndexFile}.mul");
             string destinationStatics = ResolveLoaded(destinationFiles, $"statics{destinationIndexFile}.mul");
 

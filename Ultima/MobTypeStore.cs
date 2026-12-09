@@ -44,7 +44,7 @@ namespace Ultima
             "equipment"
         };
 
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
         private readonly Dictionary<int, Entry> _entries = new();
 
         private struct Entry
@@ -53,11 +53,11 @@ namespace Ultima
             public uint Flags;
         }
 
-        public MobTypeStore(UltimaClient client)
+        public MobTypeStore(ClientFiles files)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
 
-            _client = client;
+            _files = files;
             Reload();
         }
 
@@ -68,7 +68,7 @@ namespace Ultima
             _entries.Clear();
             IsLoaded = false;
 
-            string path = _client.Files.GetFilePath("mobtypes.txt");
+            string path = _files.GetFilePath("mobtypes.txt");
             if (path == null)
             {
                 return;

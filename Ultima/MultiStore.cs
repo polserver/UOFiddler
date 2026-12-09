@@ -37,7 +37,11 @@ namespace Ultima
         /// </remarks>
         public const int MaximumMultiIndex = 0x2710;
 
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
+        private readonly Func<VerdataPatches> _verdata;
+        private readonly ClientOptions _options;
+        private readonly Func<IArtStore> _art;
+        private readonly MultiTileSources _sources;
         private MultiComponentList[] _components = new MultiComponentList[MaximumMultiIndex];
         private FileIndex _fileIndex;
         private bool _disposed;
@@ -65,11 +69,23 @@ namespace Ultima
         /// </summary>
         private static readonly ulong _housingBinIdentifier = UopUtils.HashFileName("build/multicollection/housing.bin");
 
-        public MultiStore(UltimaClient client)
+        /// <summary>
+        /// Reads the multi index. Art and tile data are asked for only when a multi is read or drawn.
+        /// </summary>
+        public MultiStore(ClientFiles files, Func<VerdataPatches> verdata, ClientOptions options, Func<IArtStore> art,
+            Func<ITileDataStore> tileData)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(verdata);
+            ArgumentNullException.ThrowIfNull(options);
+            ArgumentNullException.ThrowIfNull(art);
+            ArgumentNullException.ThrowIfNull(tileData);
 
-            _client = client;
+            _files = files;
+            _verdata = verdata;
+            _options = options;
+            _art = art;
+            _sources = new MultiTileSources(art, tileData, options);
             _fileIndex = CreateIndex();
         }
 
@@ -79,13 +95,13 @@ namespace Ultima
         /// </summary>
         public HashSet<ushort> DynamicItemIds
         {
-            get => _client.Options.DynamicMultiItemIds;
-            set => _client.Options.DynamicMultiItemIds = value;
+            get => _options.DynamicMultiItemIds;
+            set => _options.DynamicMultiItemIds = value;
         }
 
         private FileIndex CreateIndex()
         {
-            return new FileIndex(_client, "Multi.idx", "Multi.mul", MaximumMultiIndex, 14);
+            return new FileIndex(_files, _verdata, "Multi.idx", "Multi.mul", MaximumMultiIndex, 14);
         }
 
         /// <summary>
@@ -144,13 +160,13 @@ namespace Ultima
 
                 // leaveOpen: stream is owned by the shared FileIndex; the
                 // BinaryReader is throwaway and must not close it.
-                if (_client.Art.IsUOAHS())
+                if (_art().IsUOAHS())
                 {
-                    return new MultiComponentList(_client, new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true), length / 16, true);
+                    return new MultiComponentList(_sources, new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true), length / 16, true);
                 }
                 else
                 {
-                    return new MultiComponentList(_client, new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true), length / 12, false);
+                    return new MultiComponentList(_sources, new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true), length / 12, false);
                 }
             }
             catch
@@ -173,7 +189,7 @@ namespace Ultima
         {
             try
             {
-                return _components[index] = new MultiComponentList(_client, fileName, type);
+                return _components[index] = new MultiComponentList(_sources, fileName, type);
             }
             catch
             {
@@ -185,7 +201,7 @@ namespace Ultima
         {
             try
             {
-                return new MultiComponentList(_client, fileName, type);
+                return new MultiComponentList(_sources, fileName, type);
             }
             catch
             {
@@ -207,7 +223,7 @@ namespace Ultima
                     }
 
                     int count = Convert.ToInt32(split[2]);
-                    multiComponentLists.Add(new MultiComponentList(_client, ip, count));
+                    multiComponentLists.Add(new MultiComponentList(_sources, ip, count));
                 }
             }
             return multiComponentLists;
@@ -296,7 +312,7 @@ namespace Ultima
                                     arr.Add(tempItem);
                                 }
 
-                                data[1] = new MultiComponentList(_client, arr);
+                                data[1] = new MultiComponentList(_sources, arr);
                                 break;
                         }
 
@@ -308,7 +324,7 @@ namespace Ultima
             }
         }
 
-        public bool HasUopFile => !string.IsNullOrEmpty(_client.Files.GetFilePath("multicollection.uop"));
+        public bool HasUopFile => !string.IsNullOrEmpty(_files.GetFilePath("multicollection.uop"));
 
         public void ReloadUop()
         {
@@ -337,7 +353,7 @@ namespace Ultima
         {
             _uopLoaded = true;
 
-            string path = _client.Files.GetFilePath("multicollection.uop");
+            string path = _files.GetFilePath("multicollection.uop");
             if (path == null)
             {
                 return;
@@ -469,7 +485,7 @@ namespace Ultima
 
                     if (tiles.Count > 0)
                     {
-                        _uopComponents[multiId] = new MultiComponentList(_client, tiles);
+                        _uopComponents[multiId] = new MultiComponentList(_sources, tiles);
                     }
                 }
             }
@@ -534,7 +550,7 @@ namespace Ultima
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            bool isUOAHS = _client.Art.IsUOAHS();
+            bool isUOAHS = _art().IsUOAHS();
 
             string idx = Path.Combine(path, "multi.idx");
             string mul = Path.Combine(path, "multi.mul");

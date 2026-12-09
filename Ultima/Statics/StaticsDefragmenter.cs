@@ -164,7 +164,7 @@ namespace Ultima.Statics
 
             var stopwatch = Stopwatch.StartNew();
 
-            _itemTable = _options.ResolveClient().TileData.ItemTable;
+            _itemTable = _options.ResolveTileData().ItemTable;
             _itemTableLength = _itemTable?.Length ?? 0;
             _maxItemId = _options.ResolveMaxItemId();
             result.MaxItemIdUsed = _maxItemId;
@@ -301,7 +301,7 @@ namespace Ultima.Statics
                 string.Format(CultureInfo.InvariantCulture, "staidx holds {0:N0} blocks", result.SourceIndexEntries)
             };
 
-            string mapPath = _options.ResolveClient().Files.GetFilePath($"map{_options.FileIndex}.mul");
+            string mapPath = _options.ResolveFiles().GetFilePath($"map{_options.FileIndex}.mul");
             if (mapPath != null)
             {
                 // Skipped for map{N}LegacyMUL.uop - the UOP chunking makes length / 196 meaningless.
@@ -564,7 +564,7 @@ namespace Ultima.Statics
                 return Path.GetFullPath(explicitPath);
             }
 
-            string path = _options.ResolveClient().Files.GetFilePath(fileName);
+            string path = _options.ResolveFiles().GetFilePath(fileName);
 
             if (path == null)
             {

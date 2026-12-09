@@ -60,6 +60,11 @@ namespace UoFiddler.Plugin.ExamplePlugin
         private UltimaClient _client;
 
         /// <summary>
+        /// The running game client, set in <see cref="Initialize()"/>.
+        /// </summary>
+        private IGameClientProcess _gameClient;
+
+        /// <summary>
         /// Receives the application's services. Plugins that don't need them can keep overriding Initialize() only.
         /// </summary>
         public override void Initialize(IServiceProvider services)
@@ -75,6 +80,7 @@ namespace UoFiddler.Plugin.ExamplePlugin
             // The client the application has loaded; Host is set before Initialize is called.
             _client = Host.Services.GetRequiredService<ClientSessions>().Primary;
             _ = _client.Files.RootDirectory;
+            _gameClient = Host.Services.GetRequiredService<IGameClientProcess>();
 
             // Subscribe here, not in the constructor: the Manage Plugins form constructs disabled plugins too.
             PluginEvents.ModifyItemsControlContextMenuEvent += EventsModifyItemsControlContextMenuEvent;
@@ -92,7 +98,7 @@ namespace UoFiddler.Plugin.ExamplePlugin
                 Tag = tabControl.TabCount + 1, // at end used for undock/dock feature to define the order
                 Text = "PluginTest"
             };
-            page.Controls.Add(new ExampleControl());
+            page.Controls.Add(new ExampleControl(_gameClient));
             tabControl.TabPages.Add(page);
         }
 

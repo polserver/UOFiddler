@@ -20,7 +20,7 @@ namespace Ultima
     {
         private const int _recordSize = 64 + 4;
 
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
 
         private int[] _header;
         private byte[] _unknown;
@@ -36,11 +36,11 @@ namespace Ultima
         /// </summary>
         public int SlotCount { get; private set; }
 
-        public AnimdataStore(UltimaClient client)
+        public AnimdataStore(ClientFiles files)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
 
-            _client = client;
+            _files = files;
             Initialize();
         }
 
@@ -55,7 +55,7 @@ namespace Ultima
             _unknown = null;
             SlotCount = 0;
 
-            string path = _client.Files.GetFilePath("animdata.mul");
+            string path = _files.GetFilePath("animdata.mul");
             if (path == null)
             {
                 return;

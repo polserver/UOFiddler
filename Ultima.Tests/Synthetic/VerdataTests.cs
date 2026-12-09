@@ -147,7 +147,7 @@ namespace Ultima.Tests.Synthetic
             dir.Write("verdata.mul", VerdataFixture.Build((77, 1, 0x00010003, new byte[] { 7, 8, 9 })));
             using UltimaClient client = dir.OpenClient();
 
-            using FileIndex index = new FileIndex(client, "lightidx.mul", "light.mul", 2, 77);
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, "lightidx.mul", "light.mul", 2, 77);
 
             await Assert.That(index.Valid(0, out int _, out int _, out bool firstPatched)).IsTrue();
             await Assert.That(firstPatched).IsFalse();

@@ -21,7 +21,9 @@ namespace Ultima
 {
     public sealed class TextureStore : ITextureStore
     {
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
+        private readonly Func<VerdataPatches> _verdata;
+        private readonly ClientOptions _options;
         private FileIndex _fileIndex;
         private bool _disposed;
         private Bitmap[] _cache = new Bitmap[0x4000];
@@ -31,12 +33,16 @@ namespace Ultima
         // which is also the read cache, so there is no other way to tell an edit from a disk load.
         private readonly ModifiedIndexTracker _modified = new ModifiedIndexTracker();
 
-        public TextureStore(UltimaClient client)
+        public TextureStore(ClientFiles files, Func<VerdataPatches> verdata, ClientOptions options)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(verdata);
+            ArgumentNullException.ThrowIfNull(options);
 
-            _client = client;
-            _fileIndex = new FileIndex(_client, "Texidx.mul", "Texmaps.mul", 0x4000, 10);
+            _files = files;
+            _verdata = verdata;
+            _options = options;
+            _fileIndex = new FileIndex(_files, _verdata, "Texidx.mul", "Texmaps.mul", 0x4000, 10);
         }
 
         private struct Checksums
@@ -54,7 +60,7 @@ namespace Ultima
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             _fileIndex?.Dispose();
-            _fileIndex = new FileIndex(_client, "Texidx.mul", "Texmaps.mul", 0x4000, 10);
+            _fileIndex = new FileIndex(_files, _verdata, "Texidx.mul", "Texmaps.mul", 0x4000, 10);
             _cache = new Bitmap[0x4000];
             _removed = new bool[0x4000];
             _patched.Clear();
@@ -239,7 +245,7 @@ namespace Ultima
                     bmp.UnlockBits(bd);
                 }
 
-                if (_client.Options.CacheData)
+                if (_options.CacheData)
                 {
                     _cache[index] = bmp;
                 }

@@ -42,7 +42,9 @@ namespace Ultima
         /// </summary>
         private const int _defaultIdxEntryCount = 0x10000;
 
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
+        private readonly Func<VerdataPatches> _verdata;
+        private readonly ClientOptions _options;
         private FileIndex _fileIndex;
         private bool _disposed;
 
@@ -82,12 +84,16 @@ namespace Ultima
         /// </summary>
         private const int _contentPeekWindow = 4096;
 
-        public GumpStore(UltimaClient client)
+        public GumpStore(ClientFiles files, Func<VerdataPatches> verdata, ClientOptions options)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(verdata);
+            ArgumentNullException.ThrowIfNull(options);
 
-            _client = client;
-            _cache = new LruBitmapCache(client.Options.CacheCapacityGumps);
+            _files = files;
+            _verdata = verdata;
+            _options = options;
+            _cache = new LruBitmapCache(options.CacheCapacityGumps);
             LoadIndex();
         }
 
@@ -101,7 +107,7 @@ namespace Ultima
             {
                 _fileIndex?.Dispose();
                 _fileIndex = new FileIndex(
-                    _client, "Gumpidx.mul", "Gumpart.mul", "gumpartLegacyMUL.uop", _maxGumpIndex, 12, ".tga", -1, true);
+                    _files, _verdata, "Gumpidx.mul", "Gumpart.mul", "gumpartLegacyMUL.uop", _maxGumpIndex, 12, ".tga", -1, true);
                 _indexLength = _fileIndex.IndexLength > 0 ? (int)_fileIndex.IndexLength : _maxGumpIndex;
             }
             catch
@@ -872,7 +878,7 @@ namespace Ultima
                         return null;
                     }
 
-                    if (_client.Options.CacheData)
+                    if (_options.CacheData)
                     {
                         _cache.Set(index, bmp);
                     }
@@ -1085,7 +1091,7 @@ namespace Ultima
                     return;
                 }
 
-                if (_client.Options.CacheData)
+                if (_options.CacheData)
                 {
                     _cache.Set(index, bmp);
                 }

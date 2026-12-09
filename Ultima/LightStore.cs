@@ -19,18 +19,24 @@ namespace Ultima
 {
     public sealed class LightStore : ILightStore
     {
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
+        private readonly Func<VerdataPatches> _verdata;
+        private readonly ClientOptions _options;
         private FileIndex _fileIndex;
         private bool _disposed;
         private Bitmap[] _cache = new Bitmap[100];
         private bool[] _removed = new bool[100];
 
-        public LightStore(UltimaClient client)
+        public LightStore(ClientFiles files, Func<VerdataPatches> verdata, ClientOptions options)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(verdata);
+            ArgumentNullException.ThrowIfNull(options);
 
-            _client = client;
-            _fileIndex = new FileIndex(_client, "lightidx.mul", "light.mul", 100, -1);
+            _files = files;
+            _verdata = verdata;
+            _options = options;
+            _fileIndex = new FileIndex(_files, _verdata, "lightidx.mul", "light.mul", 100, -1);
         }
 
         /// <summary>
@@ -41,7 +47,7 @@ namespace Ultima
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             _fileIndex?.Dispose();
-            _fileIndex = new FileIndex(_client, "lightidx.mul", "light.mul", 100, -1);
+            _fileIndex = new FileIndex(_files, _verdata, "lightidx.mul", "light.mul", 100, -1);
             _cache = new Bitmap[100];
             _removed = new bool[100];
         }
@@ -52,7 +58,7 @@ namespace Ultima
         /// <returns></returns>
         public int GetCount()
         {
-            string idxPath = _client.Files.GetFilePath("lightidx.mul");
+            string idxPath = _files.GetFilePath("lightidx.mul");
             if (idxPath == null)
             {
                 return 0;
@@ -205,7 +211,7 @@ namespace Ultima
                     bmp.UnlockBits(bd);
                 }
 
-                if (_client.Options.CacheData)
+                if (_options.CacheData)
                 {
                     _cache[index] = bmp;
                 }

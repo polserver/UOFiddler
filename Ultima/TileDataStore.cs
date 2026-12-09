@@ -31,16 +31,19 @@ namespace Ultima
         /// </summary>
         public const string ItemValueColumnName = "Value";
 
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
+        private readonly IArtStore _art;
 
         private int[] _landHeader;
         private int[] _itemHeader;
 
-        public TileDataStore(UltimaClient client)
+        public TileDataStore(ClientFiles files, IArtStore art)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(art);
 
-            _client = client;
+            _files = files;
+            _art = art;
             Initialize();
         }
 
@@ -58,7 +61,7 @@ namespace Ultima
 
         public unsafe void Initialize()
         {
-            string filePath = _client.Files.GetFilePath("tiledata.mul");
+            string filePath = _files.GetFilePath("tiledata.mul");
             if (filePath == null)
             {
                 InitializeEmpty();
@@ -67,7 +70,7 @@ namespace Ultima
 
             using (FileStream fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                bool useNeWTileDataFormat = _client.Art.IsUOAHS();
+                bool useNeWTileDataFormat = _art.IsUOAHS();
                 _landHeader = new int[512];
                 int j = 0;
                 LandTable = new LandData[0x4000];
@@ -154,7 +157,7 @@ namespace Ultima
                 LandTable[i].Name = string.Empty;
             }
 
-            int itemLength = Math.Max(0x4000, (_client.Art.GetMaxItemId() + 1 + 0xFFF) & ~0xFFF);
+            int itemLength = Math.Max(0x4000, (_art.GetMaxItemId() + 1 + 0xFFF) & ~0xFFF);
             _itemHeader = new int[itemLength / 32];
             ItemTable = new ItemData[itemLength];
             HeightTable = new int[itemLength];
@@ -174,7 +177,7 @@ namespace Ultima
             using (BinaryWriter bin = new BinaryWriter(fs))
             {
                 int j = 0;
-                bool useNewTileDataFormat = _client.Art.IsUOAHS();
+                bool useNewTileDataFormat = _art.IsUOAHS();
                 for (int i = 0; i < 0x4000; ++i)
                 {
                     if ((i & 0x1F) == 0)
@@ -276,7 +279,7 @@ namespace Ultima
                     tex.Write($";{tile.Unk3}");
 
                     Array enumValues = Enum.GetValues(typeof(TileFlag));
-                    int maxLength = _client.Art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
+                    int maxLength = _art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
                     for (int t = 1; t < maxLength; ++t)
                     {
                         tex.Write($";{((tile.Flags & (TileFlag)enumValues.GetValue(t)) != 0 ? "1" : "0")}");
@@ -290,7 +293,7 @@ namespace Ultima
         private string GetTileFlagColumnNames()
         {
             string[] enumNames = Enum.GetNames(typeof(TileFlag));
-            int maxLength = _client.Art.IsUOAHS() ? enumNames.Length : (enumNames.Length / 2) + 1;
+            int maxLength = _art.IsUOAHS() ? enumNames.Length : (enumNames.Length / 2) + 1;
 
             // full column string length for latest client is around ~580 characters
             const int capacity = 600;
@@ -326,7 +329,7 @@ namespace Ultima
                     tex.Write($";0x{tile.TextureId:X4}");
 
                     Array enumValues = Enum.GetValues(typeof(TileFlag));
-                    int maxLength = _client.Art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
+                    int maxLength = _art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
                     for (int t = 1; t < maxLength; ++t)
                     {
                         tex.Write($";{((tile.Flags & (TileFlag)enumValues.GetValue(t)) != 0 ? "1" : "0")}");
@@ -343,7 +346,7 @@ namespace Ultima
                 return;
             }
 
-            bool extendedFlags = _client.Art.IsUOAHS();
+            bool extendedFlags = _art.IsUOAHS();
             using (StreamReader sr = TileDataCsv.OpenCsv(fileName))
             {
                 int valueColumn = -1;
@@ -395,7 +398,7 @@ namespace Ultima
                 return;
             }
 
-            bool extendedFlags = _client.Art.IsUOAHS();
+            bool extendedFlags = _art.IsUOAHS();
             using (StreamReader sr = TileDataCsv.OpenCsv(fileName))
             {
                 Dictionary<int, TileFlag> flagColumns = null;

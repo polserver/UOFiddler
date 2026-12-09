@@ -20,15 +20,15 @@ namespace Ultima
 {
     public sealed class SpeechStore : ISpeechStore
     {
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
 
         public List<SpeechEntry> Entries { get; private set; }
 
-        public SpeechStore(UltimaClient client)
+        public SpeechStore(ClientFiles files)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
 
-            _client = client;
+            _files = files;
             Initialize();
         }
 
@@ -37,7 +37,7 @@ namespace Ultima
         /// </summary>
         public void Initialize()
         {
-            string path = _client.Files.GetFilePath("speech.mul");
+            string path = _files.GetFilePath("speech.mul");
             if (path == null)
             {
                 Entries = new List<SpeechEntry>(0);

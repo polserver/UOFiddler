@@ -44,6 +44,19 @@ namespace Ultima.Maps
         {
             ArgumentNullException.ThrowIfNull(client);
 
+            return Survey(client.Maps, directory, fileIndex, size, region, land, statics, progress, cancellationToken);
+        }
+
+        /// <summary>
+        /// <see cref="Survey(UltimaClient, string, int, MapSize, BlockRectangle, bool, bool, IProgress{MapCopyProgress}, CancellationToken)"/>
+        /// with the art and diff setting of <paramref name="maps"/>.
+        /// </summary>
+        internal static MapRegionZSurvey Survey(MapStore maps, string directory, int fileIndex, MapSize size,
+            BlockRectangle region, bool land, bool statics,
+            IProgress<MapCopyProgress> progress, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(maps);
+
             if (size.IsEmpty)
             {
                 throw new ArgumentException("The map size is not known.", nameof(size));
@@ -57,7 +70,7 @@ namespace Ultima.Maps
             if (land)
             {
                 // Reads the folder's files.
-                var matrix = new TileMatrix(client, fileIndex, fileIndex, size.Width, size.Height, directory);
+                var matrix = new TileMatrix(maps, fileIndex, fileIndex, size.Width, size.Height, directory);
 
                 try
                 {

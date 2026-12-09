@@ -24,7 +24,7 @@ namespace Ultima
 {
     public sealed class MultiComponentList
     {
-        private readonly UltimaClient _client;
+        private readonly MultiTileSources _sources;
         private readonly Point _min;
         private readonly Point _max;
 
@@ -43,10 +43,10 @@ namespace Ultima
         public int Surface { get; private set; }
 
         /// <summary>
-        /// The client whose art and tile data this list draws and measures with. <see cref="Empty"/>
-        /// has none and never reads it.
+        /// The art and tile data this list draws and measures with. <see cref="Empty"/> has none and
+        /// never reads them.
         /// </summary>
-        private UltimaClient Client => _client;
+        private MultiTileSources Sources => _sources;
 
         public struct MultiTileEntry
         {
@@ -79,7 +79,7 @@ namespace Ultima
                 {
                     foreach (var mTile in Tiles[x][y])
                     {
-                        Bitmap bmp = Client.Art.GetStatic(mTile.Id);
+                        Bitmap bmp = Sources.Art.GetStatic(mTile.Id);
 
                         if (bmp == null)
                         {
@@ -129,7 +129,7 @@ namespace Ultima
                 {
                     foreach (var mTile in Tiles[x][y])
                     {
-                        Bitmap bmp = Client.Art.GetStatic(mTile.Id);
+                        Bitmap bmp = Sources.Art.GetStatic(mTile.Id);
 
                         if (bmp == null)
                         {
@@ -160,16 +160,16 @@ namespace Ultima
             return canvas;
         }
 
-        internal MultiComponentList(UltimaClient client, BinaryReader reader, int count, bool useNewMultiFormat)
+        internal MultiComponentList(MultiTileSources sources, BinaryReader reader, int count, bool useNewMultiFormat)
         {
-            _client = client;
+            _sources = sources;
             _min = _max = Point.Empty;
 
             SortedTiles = new MultiTileEntry[count];
 
             for (int i = 0; i < count; ++i)
             {
-                SortedTiles[i].ItemId = Client.Art.GetLegalItemId(reader.ReadUInt16());
+                SortedTiles[i].ItemId = Sources.Art.GetLegalItemId(reader.ReadUInt16());
                 SortedTiles[i].OffsetX = reader.ReadInt16();
                 SortedTiles[i].OffsetY = reader.ReadInt16();
                 SortedTiles[i].OffsetZ = reader.ReadInt16();
@@ -210,10 +210,15 @@ namespace Ultima
         /// A list read from <paramref name="fileName"/> and bound to <paramref name="client"/>.
         /// </summary>
         public MultiComponentList(UltimaClient client, string fileName, MultiImportType type)
+            : this(MultiTileSources.From(client), fileName, type)
         {
-            ArgumentNullException.ThrowIfNull(client);
+        }
 
-            _client = client;
+        internal MultiComponentList(MultiTileSources sources, string fileName, MultiImportType type)
+        {
+            ArgumentNullException.ThrowIfNull(sources);
+
+            _sources = sources;
             _min = _max = Point.Empty;
 
             int itemCount;
@@ -438,7 +443,7 @@ namespace Ultima
                     }
                 case MultiImportType.WSC:
                     {
-                        HashSet<ushort> dynamicItemIds = Client.Options.DynamicMultiItemIds;
+                        HashSet<ushort> dynamicItemIds = Sources.Options.DynamicMultiItemIds;
                         itemCount = 0;
                         using (var ip = new StreamReader(fileName))
                         {
@@ -984,10 +989,15 @@ namespace Ultima
         /// A list bound to <paramref name="client"/>: it draws and measures with that client's art and tile data.
         /// </summary>
         public MultiComponentList(UltimaClient client, List<MultiTileEntry> arr)
+            : this(MultiTileSources.From(client), arr)
         {
-            ArgumentNullException.ThrowIfNull(client);
+        }
 
-            _client = client;
+        internal MultiComponentList(MultiTileSources sources, List<MultiTileEntry> arr)
+        {
+            ArgumentNullException.ThrowIfNull(sources);
+
+            _sources = sources;
             _min = _max = Point.Empty;
             int itemCount = arr.Count;
             SortedTiles = new MultiTileEntry[itemCount];
@@ -1030,9 +1040,9 @@ namespace Ultima
             ConvertList();
         }
 
-        internal MultiComponentList(UltimaClient client, StreamReader stream, int count)
+        internal MultiComponentList(MultiTileSources sources, StreamReader stream, int count)
         {
-            _client = client;
+            _sources = sources;
             int itemCount = 0;
             _min = _max = Point.Empty;
             SortedTiles = new MultiTileEntry[count];
@@ -1111,7 +1121,7 @@ namespace Ultima
                 int xOffset = SortedTiles[i].OffsetX + _center.X;
                 int yOffset = SortedTiles[i].OffsetY + _center.Y;
 
-                tiles[xOffset][yOffset].Add(Client.Art, SortedTiles[i].ItemId, (sbyte)SortedTiles[i].OffsetZ,
+                tiles[xOffset][yOffset].Add(Sources.Art, SortedTiles[i].ItemId, (sbyte)SortedTiles[i].OffsetZ,
                     (sbyte)SortedTiles[i].Flags, SortedTiles[i].Unk1);
             }
 
@@ -1129,7 +1139,7 @@ namespace Ultima
 
                     if (Tiles[x][y].Length > 1)
                     {
-                        Array.Sort(Tiles[x][y], (a, b) => MTile.Compare(a, b, Client.TileData));
+                        Array.Sort(Tiles[x][y], (a, b) => MTile.Compare(a, b, Sources.TileData));
                     }
 
                     if (Tiles[x][y].Length > 0)
@@ -1145,10 +1155,15 @@ namespace Ultima
         /// <see cref="MTileList.Add(IArtStore, ushort, sbyte, sbyte, int)"/> of the same client.
         /// </summary>
         public MultiComponentList(UltimaClient client, MTileList[][] newTiles, int count, int width, int height)
+            : this(MultiTileSources.From(client), newTiles, count, width, height)
         {
-            ArgumentNullException.ThrowIfNull(client);
+        }
 
-            _client = client;
+        internal MultiComponentList(MultiTileSources sources, MTileList[][] newTiles, int count, int width, int height)
+        {
+            ArgumentNullException.ThrowIfNull(sources);
+
+            _sources = sources;
             _min = _max = Point.Empty;
             SortedTiles = new MultiTileEntry[count];
             _center = new Point((int)Math.Round(width / 2.0) - 1, (int)Math.Round(height / 2.0) - 1);

@@ -67,7 +67,7 @@ namespace Ultima
         }
 
         private readonly string _mulPath;
-        private readonly UltimaClient _client;
+        private readonly Func<VerdataPatches> _verdata;
 
         /// <summary>
         /// Absolute path to the .mul or .uop file backing this index, or null
@@ -76,28 +76,29 @@ namespace Ultima
         /// </summary>
         public string MulPath => _mulPath;
 
-        public FileIndex(UltimaClient client, string idxFile, string mulFile, int length, int file) : this(client,
-            idxFile, mulFile, null, length, file, ".dat", -1, false)
+        public FileIndex(ClientFiles files, Func<VerdataPatches> verdata, string idxFile, string mulFile, int length,
+            int file) : this(files, verdata, idxFile, mulFile, null, length, file, ".dat", -1, false)
         {
         }
 
         /// <summary>
-        /// Reads the index of <paramref name="client"/>'s file, preferring <paramref name="uopFile"/> when it
-        /// exists, and applies the client's verdata patches for <paramref name="file"/> (none when -1).
+        /// Reads the index of a file in <paramref name="files"/>, preferring <paramref name="uopFile"/> when it
+        /// exists, and applies the verdata patches for <paramref name="file"/> (none when -1).
+        /// <paramref name="verdata"/> is only called when there are patches to look for.
         /// </summary>
-        public FileIndex(UltimaClient client, string idxFile, string mulFile, string uopFile, int length, int file,
-            string uopEntryExtension, int idxLength, bool hasExtra)
+        public FileIndex(ClientFiles files, Func<VerdataPatches> verdata, string idxFile, string mulFile, string uopFile,
+            int length, int file, string uopEntryExtension, int idxLength, bool hasExtra)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(verdata);
 
-            _client = client;
+            _verdata = verdata;
 
             string idxPath = null;
             string uopPath = null;
 
             _mulPath = null;
 
-            ClientFiles files = client.Files;
             Dictionary<string, string> paths = files.Paths;
 
             if (paths?.Count > 0)
@@ -141,7 +142,7 @@ namespace Ultima
                 return;
             }
 
-            Entry5D[] verdataPatches = client.Verdata.Patches;
+            Entry5D[] verdataPatches = verdata().Patches;
             foreach (Entry5D patch in verdataPatches)
             {
                 if (patch.File != file || patch.Index < 0 || patch.Index >= length)
@@ -154,19 +155,19 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Reads a whole idx/mul pair of <paramref name="client"/> and applies the client's verdata
+        /// Reads a whole idx/mul pair in <paramref name="files"/> and applies the verdata
         /// patches for <paramref name="file"/> (none when -1).
         /// </summary>
-        public FileIndex(UltimaClient client, string idxFile, string mulFile, int file)
+        public FileIndex(ClientFiles files, Func<VerdataPatches> verdata, string idxFile, string mulFile, int file)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(verdata);
 
-            _client = client;
+            _verdata = verdata;
 
             string idxPath = null;
             _mulPath = null;
 
-            ClientFiles files = client.Files;
             Dictionary<string, string> paths = files.Paths;
 
             if (paths?.Count > 0)
@@ -189,7 +190,7 @@ namespace Ultima
                 return;
             }
 
-            foreach (Entry5D patch in client.Verdata.Patches)
+            foreach (Entry5D patch in verdata().Patches)
             {
                 if (patch.File != file || patch.Index < 0 || patch.Index >= FileAccessor.IndexLength)
                 {
@@ -249,7 +250,7 @@ namespace Ultima
                 patched = true;
 
                 // A private copy: the verdata stream is shared by every client file and every thread.
-                return _client.Verdata.ReadPatch(e.Lookup, length);
+                return _verdata().ReadPatch(e.Lookup, length);
             }
 
             if (e.Length < 0)
@@ -316,7 +317,7 @@ namespace Ultima
                 patched = true;
 
                 // A private copy: the verdata stream is shared by every client file and every thread.
-                return _client.Verdata.ReadPatch(e.Lookup, length);
+                return _verdata().ReadPatch(e.Lookup, length);
             }
 
             if (e.Length < 0)

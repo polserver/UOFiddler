@@ -23,13 +23,13 @@ namespace Ultima
     /// </summary>
     public sealed class AsciiFontStore : IAsciiFontStore
     {
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
 
-        public AsciiFontStore(UltimaClient client)
+        public AsciiFontStore(ClientFiles files)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
 
-            _client = client;
+            _files = files;
             Initialize();
         }
 
@@ -44,7 +44,7 @@ namespace Ultima
         /// </summary>
         public unsafe void Initialize()
         {
-            string path = _client.Files.GetFilePath("fonts.mul");
+            string path = _files.GetFilePath("fonts.mul");
             if (path == null)
             {
                 // No fonts in this client: drop the previous fonts.

@@ -40,7 +40,12 @@ namespace Ultima
         /// </summary>
         public const int PaletteCapacity = 0x100;
 
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
+        private readonly Func<VerdataPatches> _verdata;
+        private readonly Func<IHueStore> _hues;
+        private readonly Func<IBodyConverterStore> _bodyConverter;
+        private readonly Func<IBodyTableStore> _bodyTable;
+        private readonly IMobTypeStore _mobTypes;
 
         // LRU decode cache shared by the MUL and UOP paths. Bitmaps it returns
         // are cache-owned and borrowed by callers — do NOT dispose them; clone
@@ -62,24 +67,41 @@ namespace Ultima
 
         private bool _disposed;
 
-        public AnimationStore(UltimaClient client)
+        /// <summary>
+        /// Reads the anim indexes and the UOP animation tables. <paramref name="mobTypes"/> is read
+        /// now; hues and the body tables are asked for on first use.
+        /// </summary>
+        public AnimationStore(ClientFiles files, Func<VerdataPatches> verdata, ClientOptions options,
+            IMobTypeStore mobTypes, Func<IHueStore> hues, Func<IBodyConverterStore> bodyConverter,
+            Func<IBodyTableStore> bodyTable)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(verdata);
+            ArgumentNullException.ThrowIfNull(options);
+            ArgumentNullException.ThrowIfNull(mobTypes);
+            ArgumentNullException.ThrowIfNull(hues);
+            ArgumentNullException.ThrowIfNull(bodyConverter);
+            ArgumentNullException.ThrowIfNull(bodyTable);
 
-            _client = client;
-            _cache = new LruAnimationCache(client.Options.CacheCapacityAnimations);
+            _files = files;
+            _verdata = verdata;
+            _mobTypes = mobTypes;
+            _hues = hues;
+            _bodyConverter = bodyConverter;
+            _bodyTable = bodyTable;
+            _cache = new LruAnimationCache(options.CacheCapacityAnimations);
             CreateIndexes();
-            _uop = new AnimationsUopLoader(client, _cache);
+            _uop = new AnimationsUopLoader(files, mobTypes, hues, _cache);
         }
 
         private void CreateIndexes()
         {
-            _fileIndex = new FileIndex(_client, "Anim.idx", "Anim.mul", 0x40000, 6);
-            _fileIndex2 = new FileIndex(_client, "Anim2.idx", "Anim2.mul", 0x10000, -1);
-            _fileIndex3 = new FileIndex(_client, "Anim3.idx", "Anim3.mul", 0x20000, -1);
-            _fileIndex4 = new FileIndex(_client, "Anim4.idx", "Anim4.mul", 0x20000, -1);
-            _fileIndex5 = new FileIndex(_client, "Anim5.idx", "Anim5.mul", 0x20000, -1);
-            _fileIndex6 = new FileIndex(_client, "Anim6.idx", "Anim6.mul", 0x20000, -1);
+            _fileIndex = new FileIndex(_files, _verdata, "Anim.idx", "Anim.mul", 0x40000, 6);
+            _fileIndex2 = new FileIndex(_files, _verdata, "Anim2.idx", "Anim2.mul", 0x10000, -1);
+            _fileIndex3 = new FileIndex(_files, _verdata, "Anim3.idx", "Anim3.mul", 0x20000, -1);
+            _fileIndex4 = new FileIndex(_files, _verdata, "Anim4.idx", "Anim4.mul", 0x20000, -1);
+            _fileIndex5 = new FileIndex(_files, _verdata, "Anim5.idx", "Anim5.mul", 0x20000, -1);
+            _fileIndex6 = new FileIndex(_files, _verdata, "Anim6.idx", "Anim6.mul", 0x20000, -1);
         }
 
         private void DisposeIndexes()
@@ -115,8 +137,8 @@ namespace Ultima
 
             CreateIndexes();
 
-            _client.BodyConverter.Initialize();
-            _client.BodyTable.Initialize();
+            _bodyConverter().Initialize();
+            _bodyTable().Initialize();
             _uop.Reload();
 
             // _table is derived from bodyconv.def + body.def and is built lazily/cached. The defs were
@@ -155,7 +177,7 @@ namespace Ultima
                 Translate(ref body, ref hue);
             }
 
-            int fileType = _client.BodyConverter.Convert(ref body);
+            int fileType = _bodyConverter().Convert(ref body);
 
             // Key off the post-Translate inputs; the decode below mutates `hue`
             // into its resolved index, so reproduce that on a cache hit.
@@ -217,7 +239,7 @@ namespace Ultima
 
                 Hue hueObject;
 
-                Hue[] hues = _client.Hues.List;
+                Hue[] hues = _hues().List;
                 if (hue >= 0 && hue < hues.Length)
                 {
                     hueObject = hues[hue];
@@ -348,7 +370,7 @@ namespace Ultima
             body = table & 0x7FFF;
 
             int vhue = (hue & 0x3FFF) - 1;
-            if (vhue < 0 || vhue >= _client.Hues.List.Length)
+            if (vhue < 0 || vhue >= _hues().List.Length)
             {
                 hue = (table >> 15) & 0xFFFF;
             }
@@ -358,8 +380,8 @@ namespace Ultima
         {
             _table = new int[MaxAnimationValue + 1];
 
-            Dictionary<int, BodyTableEntry> entries = _client.BodyTable.Entries;
-            BodyConverterStore bodyConverter = _client.BodyConverter;
+            Dictionary<int, BodyTableEntry> entries = _bodyTable().Entries;
+            IBodyConverterStore bodyConverter = _bodyConverter();
 
             for (int i = 0; i < _table.Length; ++i)
             {
@@ -392,7 +414,7 @@ namespace Ultima
             }
 
             Translate(ref body);
-            int fileType = _client.BodyConverter.Convert(ref body);
+            int fileType = _bodyConverter().Convert(ref body);
 
             // Guard against actions past the body's physical block (see
             // GetActionCapacity) so we never probe another body's idx records.
@@ -490,7 +512,7 @@ namespace Ultima
             // 22-action id range) would walk into the next body's records.
             int capacity = GetActionCapacity(body, fileType);
 
-            if (_client.MobTypes.IsLoaded)
+            if (_mobTypes.IsLoaded)
             {
                 return Math.Min(MobTypeStore.GetActionCount(GetBodyMobType(body, fileType)), capacity);
             }
@@ -507,12 +529,12 @@ namespace Ultima
         /// </summary>
         public MobType GetBodyMobType(int body, int fileType)
         {
-            MobTypeStore mobTypes = _client.MobTypes;
+            IMobTypeStore mobTypes = _mobTypes;
             if (mobTypes.IsLoaded)
             {
                 // For anim.mul (fileType=1) in-file id == server id.
                 // For anim2..6 reverse-lookup bodyconv.def to find the server id.
-                int serverBody = fileType == 1 ? body : _client.BodyConverter.GetTrueBody(fileType, body);
+                int serverBody = fileType == 1 ? body : _bodyConverter().GetTrueBody(fileType, body);
                 if (serverBody >= 0 && mobTypes.TryGet(serverBody, out MobType mt, out _))
                 {
                     return mt;
@@ -685,7 +707,7 @@ namespace Ultima
             }
 
             Translate(ref body);
-            int fileType = _client.BodyConverter.Convert(ref body);
+            int fileType = _bodyConverter().Convert(ref body);
 
             return fileType == 1 ? "anim.mul" : $"anim{fileType}.mul"; // covers anim2–anim6
         }

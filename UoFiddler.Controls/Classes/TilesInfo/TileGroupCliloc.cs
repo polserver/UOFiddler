@@ -32,7 +32,7 @@ namespace UoFiddler.Controls.Classes.TilesInfo
                 _listClient = client;
                 try
                 {
-                    _list = new StringList(client, "enu", false);
+                    _list = new StringList(client.Files, "enu", false);
                 }
                 catch
                 {

@@ -23,14 +23,14 @@ namespace Ultima
     {
         private const int _maxHueCount = 3000;
 
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
         private int[] _header;
 
-        public HueStore(UltimaClient client)
+        public HueStore(ClientFiles files)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
 
-            _client = client;
+            _files = files;
             Initialize();
         }
 
@@ -41,7 +41,7 @@ namespace Ultima
         /// </summary>
         public void Initialize()
         {
-            string path = _client.Files.GetFilePath("hues.mul");
+            string path = _files.GetFilePath("hues.mul");
             int index = 0;
 
             Hue[] list = new Hue[_maxHueCount];

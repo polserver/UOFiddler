@@ -11,6 +11,18 @@ namespace Ultima.Uop
 {
     public class LegacyMulFileConverter
     {
+        private readonly ILogger _logger;
+
+        /// <summary>
+        /// A converter that reports skipped entries and sidecar problems to <paramref name="logger"/>.
+        /// </summary>
+        public LegacyMulFileConverter(ILogger logger)
+        {
+            ArgumentNullException.ThrowIfNull(logger);
+
+            _logger = logger;
+        }
+
         /// <summary>
         /// One row of a block's entry table, as read back when unpacking. The pack direction hands
         /// its rows to <see cref="UopContainerWriter"/> instead.
@@ -102,7 +114,7 @@ namespace Ultima.Uop
         //
         // MUL -> UOP
         //
-        public static void ToUop(string inFile, string inFileIdx, string outFile, FileType type, int typeIndex, CompressionFlag compressionFlag = CompressionFlag.None, string housingBinFile = "", IProgress<int> progress = null, string componentsFile = "")
+        public void ToUop(string inFile, string inFileIdx, string outFile, FileType type, int typeIndex, CompressionFlag compressionFlag = CompressionFlag.None, string housingBinFile = "", IProgress<int> progress = null, string componentsFile = "")
         {
             if (type == FileType.MultiCollection)
             {
@@ -129,7 +141,7 @@ namespace Ultima.Uop
             if (type == FileType.MultiCollection && componentTable == null)
             {
                 // Not fatal - a shard may have no component ids. The UI confirms first; this covers other callers.
-                AppLog.For(typeof(LegacyMulFileConverter)).LogWarning(
+                _logger.LogWarning(
                     "No multi component sidecar at {Path} - every tile in {OutFile} will be written with zero " +
                     "component ids, so boats lose their tiller man, hatch and planks and customisable houses lose their doors.",
                     MultiComponentSidecar.ResolvePath(inFile, componentsFile), outFile);
@@ -152,7 +164,7 @@ namespace Ultima.Uop
 
             if (counters.EmptyIdxEntriesSkipped > 0)
             {
-                AppLog.For(typeof(LegacyMulFileConverter)).LogWarning(
+                _logger.LogWarning(
                     "{Count} rows in {IdxFile} have a valid offset but a zero length. A zero byte entry is not a "
                     + "usable asset, so those ids were left out of {OutFile} - unpacking it writes them back as the "
                     + "-1 unused sentinel the client itself uses.",
@@ -161,7 +173,7 @@ namespace Ultima.Uop
 
             if (counters.OutOfRangeIdxEntriesSkipped > 0)
             {
-                AppLog.For(typeof(LegacyMulFileConverter)).LogWarning(
+                _logger.LogWarning(
                     "{Count} rows in {IdxFile} point past the end of {InFile}. Those ids were left out of {OutFile} "
                     + "rather than packed from truncated data.",
                     counters.OutOfRangeIdxEntriesSkipped, inFileIdx, inFile, outFile);
@@ -169,7 +181,7 @@ namespace Ultima.Uop
 
             if (counters.UnrepresentableMultiFlagTiles > 0)
             {
-                AppLog.For(typeof(LegacyMulFileConverter)).LogWarning(
+                _logger.LogWarning(
                     "{Count} tiles in {InFile} carry multi.mul flag or extra bits outside the 0/1 range EA uses. " +
                     "MultiCollection.uop stores a single 16 bit visibility word, so only the visible and 0x0100 bits " +
                     "survive and the remaining bits were dropped.",
@@ -489,21 +501,19 @@ namespace Ultima.Uop
             }
         }
 
-        private static void ReportComponentSidecarProblems(MultiComponentSidecar.Table componentTable)
+        private void ReportComponentSidecarProblems(MultiComponentSidecar.Table componentTable)
         {
             if (componentTable == null)
             {
                 return;
             }
 
-            ILogger logger = AppLog.For(typeof(LegacyMulFileConverter));
-
-            logger.LogInformation("UopPacker merged {RowCount} component rows from {Path}",
+            _logger.LogInformation("UopPacker merged {RowCount} component rows from {Path}",
                 componentTable.RowCount, componentTable.Path);
 
             foreach (string problem in componentTable.Problems)
             {
-                logger.LogWarning("UopPacker component sidecar: {Problem}", problem);
+                _logger.LogWarning("UopPacker component sidecar: {Problem}", problem);
             }
         }
 
@@ -840,7 +850,7 @@ namespace Ultima.Uop
         /// For some reason some of the maps have extra 196 and the end after unpacking.
         /// A lot of tools expect exact mul file size so we remove excessive bytes.
         /// </remarks>
-        private static void CheckAndFixMapFiles(string outFile, FileType type, int typeIndex)
+        private void CheckAndFixMapFiles(string outFile, FileType type, int typeIndex)
         {
             if (type != FileType.MapLegacyMul)
             {
@@ -898,7 +908,7 @@ namespace Ultima.Uop
                  */
                 if (sizeDiff >= _mapChunkSize)
                 {
-                    AppLog.For(typeof(LegacyMulFileConverter)).LogInformation(
+                    _logger.LogInformation(
                         "{OutFile} is {Actual:N0} bytes, {Diff:N0} more than the stock facet {Index} size of {Expected:N0}. " +
                         "That is more than one {ChunkSize:N0} byte chunk of padding, so it looks like a custom map and was left untrimmed.",
                         outFile, mapFile.Length, sizeDiff, typeIndex, expectedSize, _mapChunkSize);

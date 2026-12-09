@@ -20,7 +20,7 @@ namespace Ultima.Statics
         /// <summary>Facet file index, used to resolve staidx{N}.mul / statics{N}.mul.</summary>
         public int FileIndex { get; set; }
 
-        /// <summary>Explicit source override. When null the files are resolved through the client's files (<see cref="ResolveClient"/>).</summary>
+        /// <summary>Explicit source override. When null the files are resolved through the client's files (<see cref="ResolveFiles"/>).</summary>
         public string SourceIndexPath { get; set; }
 
         public string SourceStaticsPath { get; set; }
@@ -38,13 +38,35 @@ namespace Ultima.Statics
         public UltimaClient Client { get; set; }
 
         /// <summary>
-        /// The client in force: <see cref="Client"/>, else the client of <see cref="Map"/>.
+        /// The client files in force: those of <see cref="Client"/>, else those of <see cref="Map"/>'s store.
         /// </summary>
         /// <exception cref="InvalidOperationException">Neither <see cref="Client"/> nor <see cref="Map"/> is set.</exception>
-        public UltimaClient ResolveClient()
+        public ClientFiles ResolveFiles()
         {
-            return Client ?? Map?.Client
-                ?? throw new InvalidOperationException("The defrag options need a Client or a Map to read the client's files from.");
+            return Client?.Files ?? Map?.Store.Files ?? throw NoSource();
+        }
+
+        /// <summary>
+        /// The art in force: that of <see cref="Client"/>, else that of <see cref="Map"/>'s store.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">Neither <see cref="Client"/> nor <see cref="Map"/> is set.</exception>
+        public IArtStore ResolveArt()
+        {
+            return Client?.Art ?? Map?.Store.Art ?? throw NoSource();
+        }
+
+        /// <summary>
+        /// The tile data in force: that of <see cref="Client"/>, else that of <see cref="Map"/>'s store.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">Neither <see cref="Client"/> nor <see cref="Map"/> is set.</exception>
+        public ITileDataStore ResolveTileData()
+        {
+            return Client?.TileData ?? Map?.Store.TileData ?? throw NoSource();
+        }
+
+        private static InvalidOperationException NoSource()
+        {
+            return new InvalidOperationException("The defrag options need a Client or a Map to read the client's files from.");
         }
 
         public int BlockWidth { get; set; }
@@ -126,12 +148,11 @@ namespace Ultima.Statics
                     return 0x3FFF;
 
                 case ItemIdCeiling.Art:
-                    return ResolveClient().Art.GetMaxItemId();
+                    return ResolveArt().GetMaxItemId();
 
                 default:
-                    UltimaClient client = ResolveClient();
-                    int count = client.TileData.ItemTable?.Length ?? 0;
-                    return count > 0 ? count - 1 : client.Art.GetMaxItemId();
+                    int count = ResolveTileData().ItemTable?.Length ?? 0;
+                    return count > 0 ? count - 1 : ResolveArt().GetMaxItemId();
             }
         }
 

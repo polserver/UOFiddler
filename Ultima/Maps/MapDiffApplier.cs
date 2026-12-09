@@ -164,7 +164,7 @@ namespace Ultima.Maps
         {
             int fileIndex = options.Map.FileIndex;
 
-            ClientFiles files = options.Map.Client.Files;
+            ClientFiles files = options.Map.Store.Files;
             string sourceIndex = Resolve(files, $"staidx{fileIndex}.mul");
             string sourceStatics = Resolve(files, $"statics{fileIndex}.mul");
 

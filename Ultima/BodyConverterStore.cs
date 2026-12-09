@@ -20,7 +20,7 @@ namespace Ultima
     /// </summary>
     public sealed class BodyConverterStore : IBodyConverterStore
     {
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
 
         // Reverse maps: in-file body id → server body id (first match wins,
         // matching the historical linear-scan behavior of GetTrueBody).
@@ -30,11 +30,11 @@ namespace Ultima
         private Dictionary<int, int> _reverse4;
         private Dictionary<int, int> _reverse5;
 
-        public BodyConverterStore(UltimaClient client)
+        public BodyConverterStore(ClientFiles files)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
 
-            _client = client;
+            _files = files;
             Initialize();
         }
 
@@ -49,7 +49,7 @@ namespace Ultima
         /// </summary>
         public void Initialize()
         {
-            string path = _client.Files.GetFilePath("bodyconv.def");
+            string path = _files.GetFilePath("bodyconv.def");
             if (path == null)
             {
                 // No conversions in this client: drop the previous client's tables.
