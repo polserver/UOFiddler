@@ -15,51 +15,6 @@ using System.Threading;
 
 namespace Ultima.Statics
 {
-    /// <summary>
-    /// What to do with a static whose in-block offset is outside the 0..7 range the format allows.
-    /// The client masks these with &amp; 7 when reading, so they show up in the wrong cell.
-    /// </summary>
-    public enum OutOfBlockAction
-    {
-        Drop,
-        Mask,
-        Keep
-    }
-
-    /// <summary>
-    /// Byte pattern written for a block that ends up with no statics.
-    /// </summary>
-    public enum EmptyBlockStyle
-    {
-        /// <summary>lookup/length/extra all -1, as shipped by the client and written by UOFiddler today.</summary>
-        NegativeOne,
-
-        /// <summary>lookup -1, length 0, extra 0.</summary>
-        Zero
-    }
-
-    /// <summary>
-    /// Where the "this item id does not exist" ceiling comes from.
-    /// </summary>
-    public enum ItemIdCeiling
-    {
-        /// <summary>Highest id described by tiledata.mul. The count the client can actually resolve.</summary>
-        TileData,
-
-        /// <summary>Highest id reported by <see cref="IArtStore.GetMaxItemId"/>.</summary>
-        Art,
-
-        /// <summary>0x3FFF, the pre-ML item id limit.</summary>
-        Legacy
-    }
-
-    public sealed class StaticsDefragProgress
-    {
-        public int BlocksDone { get; init; }
-        public int BlocksTotal { get; init; }
-        public long TilesWritten { get; init; }
-    }
-
     public sealed class StaticsDefragOptions
     {
         /// <summary>Facet file index, used to resolve staidx{N}.mul / statics{N}.mul.</summary>

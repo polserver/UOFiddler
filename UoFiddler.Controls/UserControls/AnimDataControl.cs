@@ -162,7 +162,7 @@ namespace UoFiddler.Controls.UserControls
                 }
                 else
                 {
-                    // Art.GetStatic returns cache-owned bitmaps; clone so the
+                    // ArtStore.GetStatic returns cache-owned bitmaps; clone so the
                     // picture box can own and dispose its frames safely.
                     frame = new Bitmap(frame);
                 }

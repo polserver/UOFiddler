@@ -8,7 +8,7 @@ namespace Ultima
 
     /// <summary>
     /// Represents item tile data.
-    /// <seealso cref="TileData" />
+    /// <seealso cref="TileDataStore" />
     /// <seealso cref="LandData" />
     /// </summary>
     public struct ItemData
@@ -61,7 +61,7 @@ namespace Ultima
 
         /// <summary>
         /// Gets the animation body index of this item.
-        /// <seealso cref="Animations" />
+        /// <seealso cref="AnimationStore" />
         /// </summary>
         public short Animation { get; set; }
 
@@ -183,7 +183,7 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Reads a CSV row from <see cref="TileData.ExportItemDataToCsv"/>.
+        /// Reads a CSV row from <see cref="TileDataStore.ExportItemDataToCsv"/>.
         /// </summary>
         /// <param name="split">The row's columns.</param>
         /// <param name="valueColumn">

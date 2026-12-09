@@ -15,15 +15,7 @@ using System.Collections.Generic;
 namespace Ultima
 {
     /// <summary>
-    /// Single source of truth for <c>mobtypes.txt</c>.
-    ///
-    /// The client uses this file (when present) to decide a body's category
-    /// (MONSTER / ANIMAL / SEA_MONSTER / HUMAN / EQUIPMENT) and per-body
-    /// optional-action flags. Without it, UOFiddler falls back to the
-    /// historical body-id range convention (0–199 = monster, 200–399 = animal,
-    /// 400+ = human/equipment).
-    /// The file is read per client by <see cref="MobTypeStore"/>; this class forwards to
-    /// <see cref="UltimaClient.Default"/> and holds the per-category action counts, which need no client.
+    /// The <c>mobtypes.txt</c> of <see cref="UltimaClient.Default"/>; see <see cref="MobTypeStore"/>.
     /// </summary>
     [Obsolete("Use UltimaClient.MobTypes (IMobTypeStore) of the client you work with.")]
     public static class MobTypes

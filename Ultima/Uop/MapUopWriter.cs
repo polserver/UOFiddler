@@ -16,21 +16,6 @@ using Ultima.Helpers;
 namespace Ultima.Uop
 {
     /// <summary>
-    /// What to put in the extra block every shipped map container carries past the end of its facet.
-    /// </summary>
-    public enum MapTrailingBlock
-    {
-        /// <summary>Write only the facet's own blocks. Smaller, and the client reads it fine.</summary>
-        None,
-
-        /// <summary>Write one empty block past the end, matching the shape of the shipped files.</summary>
-        Empty,
-
-        /// <summary>Write a block supplied by the caller, for passing a source container's through.</summary>
-        Supplied
-    }
-
-    /// <summary>
     /// Writes a map{N}LegacyMUL.uop one land block at a time, so a caller that is already producing
     /// blocks does not have to spill a whole map{N}.mul to disk first.
     /// </summary>

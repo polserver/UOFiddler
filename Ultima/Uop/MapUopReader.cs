@@ -17,26 +17,6 @@ using Ultima.Helpers;
 namespace Ultima.Uop
 {
     /// <summary>
-    /// One entry of a map UOP, resolved to where its payload actually starts in the file.
-    /// </summary>
-    public readonly struct MapUopEntry
-    {
-        public MapUopEntry(long offset, int length)
-        {
-            Offset = offset;
-            Length = length;
-        }
-
-        /// <summary>Byte offset of the payload, past the entry header.</summary>
-        public long Offset { get; }
-
-        /// <summary>Payload length in bytes. Map entries are stored, so this is also the decompressed length.</summary>
-        public int Length { get; }
-
-        public bool IsPresent => Length > 0;
-    }
-
-    /// <summary>
     /// Reads the entry table of a map{N}LegacyMUL.uop.
     /// </summary>
     /// <remarks>

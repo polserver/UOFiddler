@@ -17,7 +17,7 @@ namespace Ultima.Tests.Fixtures
 {
     /// <summary>
     /// Synthetic art: land and static entry encoders, and art.mul / artidx.mul builders in the shape
-    /// <see cref="Art.Save"/> writes, so a loaded fixture saves back to the same bytes.
+    /// <see cref="ArtStore.Save"/> writes, so a loaded fixture saves back to the same bytes.
     /// </summary>
     public static class ArtFixture
     {
@@ -88,7 +88,7 @@ namespace Ultima.Tests.Fixtures
 
         /// <summary>
         /// Encodes a static from 1555 pixels (bit 15 set = opaque, transparent pixels are skipped) the
-        /// way <see cref="Art.Save"/> does: header 1234, width, height, a row offset table, then per row
+        /// way <see cref="ArtStore.Save"/> does: header 1234, width, height, a row offset table, then per row
         /// (skip, run, colors...) runs ended by (0, 0). Colors are stored with bit 15 flipped.
         /// </summary>
         public static byte[] EncodeStatic(int width, int height, ushort[] pixels)
@@ -183,7 +183,7 @@ namespace Ultima.Tests.Fixtures
         public const int StaticHeight = 4;
 
         /// <summary>
-        /// An art idx/mul as <see cref="Art.Save"/> writes it: <paramref name="slotCount"/> rows, an
+        /// An art idx/mul as <see cref="ArtStore.Save"/> writes it: <paramref name="slotCount"/> rows, an
         /// unused slot is (-1, 0, -1), a used one has extra 0. Keys of <paramref name="entries"/> are slots
         /// (static id + <see cref="StaticBase"/>).
         /// </summary>

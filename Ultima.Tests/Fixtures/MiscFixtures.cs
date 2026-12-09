@@ -18,7 +18,7 @@ namespace Ultima.Tests.Fixtures
 {
     /// <summary>
     /// Synthetic skills.idx/skills.mul: an entry is an action byte, the name and a terminating 0, the
-    /// idx extra is the skill's own value. An unused slot is (-1, 0, 0), as <see cref="Skills.Save"/>
+    /// idx extra is the skill's own value. An unused slot is (-1, 0, 0), as <see cref="SkillStore.Save"/>
     /// writes it.
     /// </summary>
     public static class SkillsFixture
@@ -93,7 +93,7 @@ namespace Ultima.Tests.Fixtures
     /// <summary>
     /// Synthetic soundidx.mul/sound.mul: an entry is a 0x28 byte name block followed by 16 bit PCM
     /// samples, the idx extra is the sound id + 1. An unused slot is (-1, -1, -1), as
-    /// <see cref="Sounds.Save"/> writes it.
+    /// <see cref="SoundStore.Save"/> writes it.
     /// </summary>
     public static class SoundFixture
     {
@@ -134,7 +134,7 @@ namespace Ultima.Tests.Fixtures
     /// <summary>
     /// Synthetic multi.idx/multi.mul: a tile is item id, x, y, z (int16) and flags (int32), followed by
     /// an int32 of its own in the High Seas layout. The idx extra is 0 and an unused slot is
-    /// (-1, -1, -1), as <see cref="Multis.Save"/> writes them.
+    /// (-1, -1, -1), as <see cref="MultiStore.Save"/> writes them.
     /// </summary>
     public static class MultiFixture
     {

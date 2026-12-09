@@ -29,7 +29,7 @@ namespace Ultima
         /// working set to a few hundred MB of bitmaps even after a full
         /// 0x14000-id scan, while keeping recent thumbnails warm. Reading
         /// happens at static-ctor time so set this before first use, or call
-        /// <see cref="Ultima.Art.SetCacheCapacity"/> at runtime.
+        /// <see cref="ArtStore.SetCacheCapacity"/> at runtime.
         /// </summary>
         public int CacheCapacityArt { get; set; } = 4096;
 
@@ -37,7 +37,7 @@ namespace Ultima
         /// Initial LRU capacity for the Gumps read cache. Default 2048 —
         /// gumps are larger on average than statics, so the cap is lower
         /// to keep total memory comparable. Adjust via
-        /// <see cref="Ultima.Gumps.SetCacheCapacity"/> at runtime.
+        /// <see cref="GumpStore.SetCacheCapacity"/> at runtime.
         /// </summary>
         public int CacheCapacityGumps { get; set; } = 2048;
 
@@ -46,7 +46,7 @@ namespace Ultima
         /// file format previously without a decode cache). Counts whole
         /// AnimationFrame[] entries — thumbnails are 1 frame, player directions
         /// a handful. Default 1024 keeps the visible grid + scroll working set
-        /// warm. Adjust via <see cref="Ultima.Animations.SetCacheCapacity"/> at
+        /// warm. Adjust via <see cref="AnimationStore.SetCacheCapacity"/> at
         /// runtime.
         /// </summary>
         public int CacheCapacityAnimations { get; set; } = 1024;

@@ -18,7 +18,12 @@ namespace Ultima
 {
     /// <summary>
     /// The <c>mobtypes.txt</c> of one <see cref="UltimaClient"/>, read when the store is created.
-    /// See <see cref="MobTypes"/> for what the file means.
+    ///
+    /// The client uses this file (when present) to decide a body's category
+    /// (MONSTER / ANIMAL / SEA_MONSTER / HUMAN / EQUIPMENT) and per-body
+    /// optional-action flags. Without it, UOFiddler falls back to the
+    /// historical body-id range convention (0–199 = monster, 200–399 = animal,
+    /// 400+ = human/equipment).
     /// </summary>
     public sealed class MobTypeStore : IMobTypeStore
     {

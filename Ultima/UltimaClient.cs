@@ -16,31 +16,6 @@ using System.Threading;
 namespace Ultima
 {
     /// <summary>
-    /// The parts of a client <see cref="UltimaClient.Reload"/> can re-read.
-    /// </summary>
-    public enum ClientData
-    {
-        Verdata,
-        Art,
-        TileData,
-        Hues,
-        AsciiFonts,
-        UnicodeFonts,
-        Animdata,
-        Light,
-        Skills,
-        Sounds,
-        Textures,
-        Gumps,
-        Animations,
-        RadarColors,
-        Maps,
-        Multis,
-        Speech,
-        AnimationEdit
-    }
-
-    /// <summary>
     /// One client install: its file paths, options and everything read from it. Several can be
     /// open at once. The static SDK classes forward to <see cref="Default"/>.
     /// </summary>
