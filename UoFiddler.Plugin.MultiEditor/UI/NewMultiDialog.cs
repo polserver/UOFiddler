@@ -167,7 +167,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             var found = new List<FoundationEntry>();
-            for (int id = 0; id < Multis.MaximumMultiIndex; id++)
+            for (int id = 0; id < MultiStore.MaximumMultiIndex; id++)
             {
                 MultiComponentList list = client.Multis.GetComponents(id);
                 if (list != null && list != MultiComponentList.Empty && IsFoundation(list))

@@ -376,7 +376,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 token.ThrowIfCancellationRequested();
                 files++;
 
-                Multis.ImportType? type = MultiFileImport.Detect(file);
+                MultiImportType? type = MultiFileImport.Detect(file);
                 if (type != null)
                 {
                     string relative = Path.GetRelativePath(folder, file);

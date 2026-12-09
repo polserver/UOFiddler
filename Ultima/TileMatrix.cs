@@ -673,7 +673,7 @@ namespace Ultima
         }
     }
 
-    public struct MTile : IComparable
+    public struct MTile
     {
         public ushort Id { get; internal set; }
         public sbyte Z { get; set; }
@@ -684,37 +684,25 @@ namespace Ultima
 
         public int Solver { get; set; }
 
-        public MTile(ushort id, sbyte z)
+        public MTile(IArtStore art, ushort id, sbyte z)
         {
-            Id = Art.GetLegalItemId(id);
+            Id = art.GetLegalItemId(id);
             Z = z;
             Flag = 1;
             Solver = 0;
             Unk1 = 0;
         }
 
-        public MTile(ushort id, sbyte z, sbyte flag)
+        public MTile(IArtStore art, ushort id, sbyte z, sbyte flag)
         {
-            Id = Art.GetLegalItemId(id);
+            Id = art.GetLegalItemId(id);
             Z = z;
             Flag = flag;
             Solver = 0;
             Unk1 = 0;
         }
 
-        public MTile(ushort id, sbyte z, sbyte flag, int unk1)
-        {
-            Id = Art.GetLegalItemId(id);
-            Z = z;
-            Flag = flag;
-            Solver = 0;
-            Unk1 = unk1;
-        }
-
-        /// <summary>
-        /// A tile whose id is made legal by <paramref name="art"/> instead of the default client's art.
-        /// </summary>
-        internal MTile(IArtStore art, ushort id, sbyte z, sbyte flag, int unk1)
+        public MTile(IArtStore art, ushort id, sbyte z, sbyte flag, int unk1)
         {
             Id = art.GetLegalItemId(id);
             Z = z;
@@ -723,47 +711,32 @@ namespace Ultima
             Unk1 = unk1;
         }
 
-        public void Set(ushort id, sbyte z)
+        public void Set(IArtStore art, ushort id, sbyte z)
         {
-            Id = Art.GetLegalItemId(id);
+            Id = art.GetLegalItemId(id);
             Z = z;
         }
 
-        public void Set(ushort id, sbyte z, sbyte flag)
+        public void Set(IArtStore art, ushort id, sbyte z, sbyte flag)
         {
-            Id = Art.GetLegalItemId(id);
+            Id = art.GetLegalItemId(id);
             Z = z;
             Flag = flag;
         }
 
-        public void Set(ushort id, sbyte z, sbyte flag, int unk1)
+        public void Set(IArtStore art, ushort id, sbyte z, sbyte flag, int unk1)
         {
-            Id = Art.GetLegalItemId(id);
+            Id = art.GetLegalItemId(id);
             Z = z;
             Flag = flag;
             Unk1 = unk1;
-        }
-
-        public int CompareTo(object x)
-        {
-            if (x == null)
-            {
-                return 1;
-            }
-
-            if (!(x is MTile))
-            {
-                throw new ArgumentNullException();
-            }
-
-            return Compare(this, (MTile)x, UltimaClient.Default.TileData);
         }
 
         /// <summary>
         /// Orders two tiles the way the client draws them, reading item heights and flags from
         /// <paramref name="tileData"/>.
         /// </summary>
-        internal static int Compare(MTile ours, MTile theirs, ITileDataStore tileData)
+        public static int Compare(MTile ours, MTile theirs, ITileDataStore tileData)
         {
             ItemData ourData = tileData.ItemTable[ours.Id];
             ItemData theirData = tileData.ItemTable[theirs.Id];
@@ -811,7 +784,7 @@ namespace Ultima
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    public struct Tile : IComparable
+    public struct Tile
     {
         public ushort Id { get; internal set; }
 
@@ -829,32 +802,24 @@ namespace Ultima
             Z = z;
         }
 
-        public int CompareTo(object x)
+        /// <summary>
+        /// Orders two tiles by Z, then item height, then background flag, read from
+        /// <paramref name="tileData"/>.
+        /// </summary>
+        public static int Compare(Tile ours, Tile theirs, ITileDataStore tileData)
         {
-            if (x == null)
+            if (ours.Z > theirs.Z)
             {
                 return 1;
             }
 
-            if (!(x is Tile))
-            {
-                throw new ArgumentNullException();
-            }
-
-            var a = (Tile)x;
-
-            if (Z > a.Z)
-            {
-                return 1;
-            }
-
-            if (a.Z > Z)
+            if (theirs.Z > ours.Z)
             {
                 return -1;
             }
 
-            ItemData ourData = TileData.ItemTable[Id];
-            ItemData theirData = TileData.ItemTable[a.Id];
+            ItemData ourData = tileData.ItemTable[ours.Id];
+            ItemData theirData = tileData.ItemTable[theirs.Id];
 
             if (ourData.Height > theirData.Height)
             {

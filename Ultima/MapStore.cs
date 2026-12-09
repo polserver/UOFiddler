@@ -88,6 +88,11 @@ namespace Ultima
         }
 
         /// <summary>
+        /// Altitude-shading settings of every facet of this client. They survive <see cref="Reload"/>.
+        /// </summary>
+        public MapShadingOptions Shading { get; } = new MapShadingOptions();
+
+        /// <summary>
         /// Whether mapdif/stadif patches are applied when blocks are read. Setting it reloads the facets.
         /// </summary>
         public bool UseDiff

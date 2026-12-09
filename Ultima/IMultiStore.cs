@@ -35,9 +35,14 @@ namespace Ultima
 
         void Add(int index, MultiComponentList comp);
 
-        MultiComponentList ImportFromFile(int index, string fileName, Multis.ImportType type);
+        /// <summary>
+        /// Item ids a WSC import marks as dynamic (flags 0); null for none.
+        /// </summary>
+        HashSet<ushort> DynamicItemIds { get; set; }
 
-        MultiComponentList LoadFromFile(string fileName, Multis.ImportType type);
+        MultiComponentList ImportFromFile(int index, string fileName, MultiImportType type);
+
+        MultiComponentList LoadFromFile(string fileName, MultiImportType type);
 
         List<MultiComponentList> LoadFromCache(string fileName);
 

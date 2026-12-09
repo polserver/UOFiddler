@@ -9,11 +9,16 @@
  *
  ***************************************************************************/
 
+using System;
 using System.Windows.Forms;
 
 namespace UoFiddler.Controls.Forms
 {
-    public partial class ProgressBarDialog : Form
+    /// <summary>
+    /// A step progress bar. For a file save, hand the dialog to the store's save method as its
+    /// <see cref="IProgress{T}"/>: every report advances the bar by one step, synchronously.
+    /// </summary>
+    public partial class ProgressBarDialog : Form, IProgress<int>
     {
         public ProgressBarDialog()
         {
@@ -22,6 +27,12 @@ namespace UoFiddler.Controls.Forms
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
         }
 
+        /// <param name="max">Number of steps.</param>
+        /// <param name="desc">Caption.</param>
+        /// <param name="useFileSaveEvent">
+        /// True for a file save, where the dialog is passed to the save as its progress sink; false to
+        /// advance on <see cref="Classes.ControlEvents.ProgressChangeEvent"/> instead.
+        /// </param>
         public ProgressBarDialog(int max, string desc, bool useFileSaveEvent = true)
         {
             InitializeComponent();
@@ -30,16 +41,17 @@ namespace UoFiddler.Controls.Forms
             progressBar.Minimum = 0;
             progressBar.Value = 0;
             progressBar.Step = 1;
-            if (useFileSaveEvent)
-            {
-                Ultima.Files.FileSaveEvent += OnChangeEvent;
-            }
-            else
+            if (!useFileSaveEvent)
             {
                 Classes.ControlEvents.ProgressChangeEvent += OnChangeEvent;
             }
 
             Show();
+        }
+
+        void IProgress<int>.Report(int value)
+        {
+            progressBar.PerformStep();
         }
 
         private void OnChangeEvent()

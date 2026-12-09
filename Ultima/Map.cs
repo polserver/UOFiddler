@@ -3,7 +3,6 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Text;
-using System.Threading;
 using Ultima.Statics;
 
 namespace Ultima
@@ -118,69 +117,44 @@ namespace Ultima
         private readonly UltimaClient _client;
         private bool _disposed;
 
-        // Bumped by every shading change; a facet whose lit cache was built under an older value drops it.
-        private static int _shadingGeneration;
+        // The shading options and generation the lit cache was built under; either changing drops it.
+        private MapShadingOptions _litShading;
         private int _litGeneration;
 
-        private static int _altitudeIntensity = 15;
-        private static AltitudeShadingPreset _shadingPreset = AltitudeShadingPreset.Normal;
-        private static AltitudeShadingSettings _customShadingSettings = AltitudeShadingSettings.GetPreset(AltitudeShadingPreset.Soft);
-
         /// <summary>
-        /// Controls the intensity of altitude-based shading (1-20, lower = more contrast)
-        /// Default is 15 for subtle effect
+        /// The default client's <see cref="MapShadingOptions.AltitudeIntensity"/>.
         /// </summary>
         public static int AltitudeIntensity
         {
-            get => _altitudeIntensity;
-            set
-            {
-                if (_altitudeIntensity == value)
-                {
-                    return;
-                }
-                _altitudeIntensity = value;
-                InvalidateAltitudeShadingCache();
-            }
+            get => UltimaClient.Default.Maps.Shading.AltitudeIntensity;
+            set => UltimaClient.Default.Maps.Shading.AltitudeIntensity = value;
         }
 
         /// <summary>
-        /// Current altitude shading preset
+        /// The default client's <see cref="MapShadingOptions.ShadingPreset"/>.
         /// </summary>
         public static AltitudeShadingPreset ShadingPreset
         {
-            get => _shadingPreset;
-            set
-            {
-                if (_shadingPreset == value)
-                {
-                    return;
-                }
-                _shadingPreset = value;
-                InvalidateAltitudeShadingCache();
-            }
+            get => UltimaClient.Default.Maps.Shading.ShadingPreset;
+            set => UltimaClient.Default.Maps.Shading.ShadingPreset = value;
         }
 
         /// <summary>
-        /// Custom altitude shading settings (used when ShadingPreset is Custom)
+        /// The default client's <see cref="MapShadingOptions.CustomShadingSettings"/>.
         /// </summary>
         public static AltitudeShadingSettings CustomShadingSettings
         {
-            get => _customShadingSettings;
-            set
-            {
-                _customShadingSettings = value;
-                InvalidateAltitudeShadingCache();
-            }
+            get => UltimaClient.Default.Maps.Shading.CustomShadingSettings;
+            set => UltimaClient.Default.Maps.Shading.CustomShadingSettings = value;
         }
 
         /// <summary>
-        /// Clears the cached altitude-shaded color blocks across all map instances of every client.
-        /// Call after changing any shading parameter so the next paint re-shades.
+        /// Clears the cached altitude-shaded color blocks of the default client's facets
+        /// (<see cref="MapShadingOptions.InvalidateAltitudeShadingCache"/>).
         /// </summary>
         public static void InvalidateAltitudeShadingCache()
         {
-            Interlocked.Increment(ref _shadingGeneration);
+            UltimaClient.Default.Maps.Shading.InvalidateAltitudeShadingCache();
         }
 
         private void ClearLitCache()
@@ -631,10 +605,12 @@ namespace Ultima
         {
             TileMatrix matrix = Tiles;
 
-            int generation = Volatile.Read(ref _shadingGeneration);
-            if (_litGeneration != generation)
+            MapShadingOptions shading = Client.Maps.Shading;
+            int generation = shading.Generation;
+            if (_litShading != shading || _litGeneration != generation)
             {
                 ClearLitCache();
+                _litShading = shading;
                 _litGeneration = generation;
             }
 
@@ -677,7 +653,7 @@ namespace Ultima
             {
                 ushort[] colors = GetRenderedBlock(x, y, statics);
                 sbyte[] altitudes = GetAltitudeBlockCached(x, y, statics);
-                cache[y][x] = data = ProcessBlockWithAltitude(colors, altitudes);
+                cache[y][x] = data = ProcessBlockWithAltitude(colors, altitudes, shading);
             }
 
             return data;
@@ -1438,15 +1414,13 @@ namespace Ultima
         /// <summary>
         /// Process colors with altitude-based shading (translates Pascal ProcessBlock/ProcessQuad/ProcessColor)
         /// </summary>
-        private static ushort[] ProcessBlockWithAltitude(ushort[] colors, sbyte[] altitudes)
+        private static ushort[] ProcessBlockWithAltitude(ushort[] colors, sbyte[] altitudes, MapShadingOptions shading)
         {
             // Get current shading settings based on preset
-            AltitudeShadingSettings settings = ShadingPreset == AltitudeShadingPreset.Custom 
-                ? CustomShadingSettings 
-                : AltitudeShadingSettings.GetPreset(ShadingPreset);
+            AltitudeShadingSettings settings = shading.Current;
 
             // Use configurable intensity (lower = more contrast, higher = softer)
-            int maxSlope = Math.Clamp(AltitudeIntensity, 1, 20);
+            int maxSlope = Math.Clamp(shading.AltitudeIntensity, 1, 20);
 
             ushort[] processed = new ushort[64];
             Array.Copy(colors, processed, 64);

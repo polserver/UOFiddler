@@ -48,65 +48,7 @@ namespace Ultima
             return UltimaClient.Default.Hues.GetHue(index);
         }
 
-        public static unsafe void ApplyTo(Bitmap bmp, ushort[] colors, bool onlyHueGrayPixels)
-        {
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadWrite, PixelFormat.Format16bppArgb1555);
-
-            int stride = bd.Stride >> 1;
-            int width = bd.Width;
-            int height = bd.Height;
-            int delta = stride - width;
-
-            ushort* pBuffer = (ushort*)bd.Scan0;
-            ushort* pLineEnd = pBuffer + width;
-            ushort* pImageEnd = pBuffer + (stride * height);
-
-            if (onlyHueGrayPixels)
-            {
-                while (pBuffer < pImageEnd)
-                {
-                    while (pBuffer < pLineEnd)
-                    {
-                        int c = *pBuffer;
-                        if (c != 0)
-                        {
-                            int r = (c >> 10) & 0x1F;
-                            int g = (c >> 5) & 0x1F;
-                            int b = c & 0x1F;
-                            if (r == g && r == b)
-                            {
-                                *pBuffer = (ushort)(colors[(c >> 10) & 0x1F] | 0x8000);
-                            }
-                        }
-                        ++pBuffer;
-                    }
-
-                    pBuffer += delta;
-                    pLineEnd += stride;
-                }
-            }
-            else
-            {
-                while (pBuffer < pImageEnd)
-                {
-                    while (pBuffer < pLineEnd)
-                    {
-                        if (*pBuffer != 0)
-                        {
-                            *pBuffer = (ushort)(colors[(*pBuffer >> 10) & 0x1F] | 0x8000);
-                        }
-
-                        ++pBuffer;
-                    }
-
-                    pBuffer += delta;
-                    pLineEnd += stride;
-                }
-            }
-
-            bmp.UnlockBits(bd);
-        }
+        public static unsafe void ApplyTo(Bitmap bmp, ushort[] colors, bool onlyHueGrayPixels) => HueHelpers.ApplyTo(bmp, colors, onlyHueGrayPixels);
     }
 
     public sealed class Hue

@@ -18,6 +18,23 @@ namespace Ultima
 {
     public sealed class SkillGroupStore : ISkillGroupStore
     {
+        /// <summary>
+        /// Skill entries the client reads and writes, whatever skills.idx holds (measured on client 7.0.117.0).
+        /// Skills past this are not shown in the client's skill groups.
+        /// </summary>
+        public const int ClientSkillLimit = 58;
+
+        /// <summary>
+        /// Groups the client allows, Misc included. Its loader does not check this, so a file with more
+        /// groups overruns the client's name table (measured on client 7.0.117.0).
+        /// </summary>
+        public const int ClientGroupLimit = 12;
+
+        /// <summary>
+        /// Longest group name: names are 17-character slots that the client reads up to a NUL.
+        /// </summary>
+        public const int MaxNameLength = 16;
+
         private const int _nameSlot = 17;
 
         private readonly UltimaClient _client;
@@ -156,9 +173,9 @@ namespace Ultima
                 return slot;
             }
 
-            if (name.Length > SkillGroups.MaxNameLength)
+            if (name.Length > MaxNameLength)
             {
-                name = name.Substring(0, SkillGroups.MaxNameLength);
+                name = name.Substring(0, MaxNameLength);
             }
 
             // 8-bit names are written back byte for byte as loaded (Latin-1)

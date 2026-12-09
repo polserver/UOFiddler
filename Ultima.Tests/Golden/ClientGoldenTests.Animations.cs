@@ -70,7 +70,7 @@ namespace Ultima.Tests.Golden
                     int length = Animations.GetAnimLength(body, ft);
                     h.Add(length);
                     h.Add((int)Animations.GetBodyMobType(body, ft));
-                    h.Add(Animations.GetActionCapacity(body, ft));
+                    h.Add(AnimationStore.GetActionCapacity(body, ft));
 
                     bool any = false;
                     for (int action = 0; action < Math.Min(length, _mulActionSample); ++action)
@@ -126,7 +126,7 @@ namespace Ultima.Tests.Golden
         {
             Animations.Reload();
 
-            s.Chunked("body", 0, Animations.MaxAnimationValue, 0x80, (h, body) =>
+            s.Chunked("body", 0, AnimationStore.MaxAnimationValue, 0x80, (h, body) =>
             {
                 h.Add(Animations.IsUopBody(body));
                 s.Try(h, $"body {body} file", () => h.Add(Animations.GetFileName(body)));
@@ -249,7 +249,7 @@ namespace Ultima.Tests.Golden
             s.Hash("bodyconv.table4", h => h.Add(BodyConverter.Table4));
             s.Hash("bodyconv.table5", h => h.Add(BodyConverter.Table5));
 
-            s.Chunked("bodyconv", 0, Animations.MaxAnimationValue, 0x400, (h, body) =>
+            s.Chunked("bodyconv", 0, AnimationStore.MaxAnimationValue, 0x400, (h, body) =>
             {
                 bool contains = BodyConverter.Contains(body);
                 h.Add(contains);
@@ -278,7 +278,7 @@ namespace Ultima.Tests.Golden
             });
 
             s.Add("mobtypes.loaded", MobTypes.IsLoaded);
-            s.Chunked("mobtypes", 0, MobTypes.MaxBody + 1, 0x400, (h, body) =>
+            s.Chunked("mobtypes", 0, MobTypeStore.MaxBody + 1, 0x400, (h, body) =>
             {
                 bool found = MobTypes.TryGet(body, out MobType type, out uint flags);
                 h.Add(found);

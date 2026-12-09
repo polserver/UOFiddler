@@ -1885,7 +1885,7 @@ namespace UoFiddler.Controls.Forms
 
                 using (StreamReader sr = new StreamReader(dialog.FileName))
                 {
-                    ushort[] palette = new ushort[Animations.PaletteCapacity];
+                    ushort[] palette = new ushort[AnimationStore.PaletteCapacity];
 
                     int i = 0;
                     while (sr.ReadLine() is { } line)
@@ -1895,7 +1895,7 @@ namespace UoFiddler.Controls.Forms
                             continue;
                         }
 
-                        if (i >= Animations.PaletteCapacity)
+                        if (i >= AnimationStore.PaletteCapacity)
                         {
                             break;
                         }
@@ -1952,7 +1952,7 @@ namespace UoFiddler.Controls.Forms
                 // 2 = 35-action (human). Bodies with another count (9-action sea monsters)
                 // use their whole idx block, as the export writes them.
                 int vdActionCount = _client.AnimationEdit.GetVdActionCount(_currentBody, _fileType);
-                int currentType = AnimationEdit.GetVdType(vdActionCount);
+                int currentType = AnimationEditStore.GetVdType(vdActionCount);
                 if (currentType < 0)
                 {
                     MessageBox.Show($"A body with {vdActionCount} actions can't be imported from a .vd.",
@@ -1973,7 +1973,7 @@ namespace UoFiddler.Controls.Forms
                             return;
                         }
 
-                        if (animType == AnimationEdit.ActionVdType)
+                        if (animType == AnimationEditStore.ActionVdType)
                         {
                             MessageBox.Show("This .vd holds a single action. Use Import.. > Action from .vd on an action instead.",
                                 "Import", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -2212,7 +2212,7 @@ namespace UoFiddler.Controls.Forms
                         return;
                     }
 
-                    if (animType != AnimationEdit.ActionVdType)
+                    if (animType != AnimationEditStore.ActionVdType)
                     {
                         MessageBox.Show("This .vd holds a whole body. Use Import.. > Body from .vd on the body instead.",
                             "Import", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -5132,7 +5132,7 @@ namespace UoFiddler.Controls.Forms
         public void PaletteConverter(int selector, AnimIdx animIdx)
         {
             int i;
-            for (i = 0; i < Animations.PaletteCapacity; i++)
+            for (i = 0; i < AnimationStore.PaletteCapacity; i++)
             {
                 int blueTemp = (animIdx.Palette[i] - 0x8000) / 0x20;
                 blueTemp *= 0x20;
@@ -5176,7 +5176,7 @@ namespace UoFiddler.Controls.Forms
                 animIdx.Palette[i] = (ushort)contaFinal;
             }
 
-            for (i = 0; i < Animations.PaletteCapacity; i++)
+            for (i = 0; i < AnimationStore.PaletteCapacity; i++)
             {
                 if (animIdx.Palette[i] < 0x8000)
                 {
@@ -5191,7 +5191,7 @@ namespace UoFiddler.Controls.Forms
             redP /= 8;
             greenP /= 8;
             blueP /= 8;
-            for (i = 0; i < Animations.PaletteCapacity; i++)
+            for (i = 0; i < AnimationStore.PaletteCapacity; i++)
             {
                 int blueTemp = (animIdx.Palette[i] - 0x8000) / 0x20;
                 blueTemp *= 0x20;
@@ -5246,7 +5246,7 @@ namespace UoFiddler.Controls.Forms
                 animIdx.Palette[i] = (ushort)contaFinal;
             }
 
-            for (i = 0; i < Animations.PaletteCapacity; i++)
+            for (i = 0; i < AnimationStore.PaletteCapacity; i++)
             {
                 if (animIdx.Palette[i] < 0x8000)
                 {

@@ -13,6 +13,7 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
+using Ultima.Helpers;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -175,7 +176,7 @@ namespace Ultima.Tests.Synthetic
                 Bitmap viaTable = Pixels.Create(3, 2, SamplePixels());
 
                 hue.ApplyTo(viaInstance, grayOnly);
-                Hues.ApplyTo(viaTable, hue.Colors, grayOnly);
+                HueHelpers.ApplyTo(viaTable, hue.Colors, grayOnly);
 
                 await Assert.That(Pixels.Format(Pixels.Read(viaTable)))
                     .IsEqualTo(Pixels.Format(Pixels.Read(viaInstance)));

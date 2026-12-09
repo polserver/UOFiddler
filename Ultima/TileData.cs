@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text;
 using Ultima.Helpers;
 
 namespace Ultima
@@ -57,18 +56,13 @@ namespace Ultima
         /// </summary>
         /// <param name="split">The row's columns.</param>
         /// <param name="flagColumns">
-        /// Flag columns found from the CSV header (<see cref="TileData.FindFlagColumns"/>). Null reads the
+        /// Flag columns found from the CSV header (<see cref="TileDataCsv.FindFlagColumns"/>). Null reads the
         /// flags by position in the column order used before flag 39 was named.
         /// </param>
-        public void ReadData(string[] split, IReadOnlyDictionary<int, TileFlag> flagColumns = null)
-        {
-            ReadData(split, flagColumns, Art.IsUOAHS());
-        }
-
-        /// <summary>
-        /// Reads a CSV row with the flag layout given by <paramref name="extendedFlags"/> instead of the
-        /// default client's art: true when the row has the flags above bit 31 (the High Seas layout).
-        /// </summary>
+        /// <param name="extendedFlags">
+        /// True when the row has the flags above bit 31 (the High Seas layout); a client's
+        /// <see cref="IArtStore.IsUOAHS"/> answers it.
+        /// </param>
         public void ReadData(string[] split, IReadOnlyDictionary<int, TileFlag> flagColumns, bool extendedFlags)
         {
             int i = 1;
@@ -77,7 +71,7 @@ namespace Ultima
 
             if (flagColumns != null)
             {
-                Flags = TileData.ReadFlagColumns(split, flagColumns, Flags);
+                Flags = TileDataCsv.ReadFlagColumns(split, flagColumns, Flags);
                 return;
             }
 
@@ -660,18 +654,13 @@ namespace Ultima
         /// without one, which leaves <see cref="Value"/> unchanged.
         /// </param>
         /// <param name="flagColumns">
-        /// Flag columns found from the CSV header (<see cref="TileData.FindFlagColumns"/>). Null reads the
+        /// Flag columns found from the CSV header (<see cref="TileDataCsv.FindFlagColumns"/>). Null reads the
         /// flags by position in the column order used before flag 39 was named.
         /// </param>
-        public void ReadData(string[] split, int valueColumn = -1, IReadOnlyDictionary<int, TileFlag> flagColumns = null)
-        {
-            ReadData(split, valueColumn, flagColumns, Art.IsUOAHS());
-        }
-
-        /// <summary>
-        /// Reads a CSV row with the flag layout given by <paramref name="extendedFlags"/> instead of the
-        /// default client's art: true when the row has the flags above bit 31 (the High Seas layout).
-        /// </summary>
+        /// <param name="extendedFlags">
+        /// True when the row has the flags above bit 31 (the High Seas layout); a client's
+        /// <see cref="IArtStore.IsUOAHS"/> answers it.
+        /// </param>
         public void ReadData(string[] split, int valueColumn, IReadOnlyDictionary<int, TileFlag> flagColumns, bool extendedFlags)
         {
             if (valueColumn > 0 && valueColumn < split.Length)
@@ -697,7 +686,7 @@ namespace Ultima
 
             if (flagColumns != null)
             {
-                Flags = TileData.ReadFlagColumns(split, flagColumns, Flags);
+                Flags = TileDataCsv.ReadFlagColumns(split, flagColumns, Flags);
                 return;
             }
 
@@ -1413,91 +1402,13 @@ namespace Ultima
             UltimaClient.Default.TileData.ExportItemDataToCsv(fileName);
         }
 
-        /// <summary>
-        /// Opens a tiledata CSV in the encoding the exports write (Windows-1252), unless the file starts
-        /// with a byte order mark, as one saved from a spreadsheet as UTF-8 does.
-        /// </summary>
-        public static StreamReader OpenCsv(string fileName)
-        {
-            return new StreamReader(fileName, Encoding.GetEncoding(1252), detectEncodingFromByteOrderMarks: true);
-        }
+        public static StreamReader OpenCsv(string fileName) => TileDataCsv.OpenCsv(fileName);
 
-        /// <summary>
-        /// Flag columns of a CSV header row, matched by flag name: column index to flag. Null when the
-        /// header names no flag, so the caller falls back to reading flags by position.
-        /// </summary>
-        public static Dictionary<int, TileFlag> FindFlagColumns(string headerLine)
-        {
-            string[] flagNames = Enum.GetNames<TileFlag>();
-            TileFlag[] flagValues = Enum.GetValues<TileFlag>();
-            var byName = new Dictionary<string, TileFlag>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < flagNames.Length; ++i)
-            {
-                if (flagValues[i] != TileFlag.None)
-                {
-                    byName[flagNames[i]] = flagValues[i];
-                }
-            }
+        public static Dictionary<int, TileFlag> FindFlagColumns(string headerLine) => TileDataCsv.FindFlagColumns(headerLine);
 
-            var columns = new Dictionary<int, TileFlag>();
-            string[] names = headerLine.Split(';');
-            for (int i = 1; i < names.Length; ++i)
-            {
-                if (byName.TryGetValue(names[i].Trim(), out TileFlag flag))
-                {
-                    columns[i] = flag;
-                }
-            }
+        public const string ItemValueColumnName = TileDataStore.ItemValueColumnName;
 
-            return columns.Count > 0 ? columns : null;
-        }
-
-        /// <summary>
-        /// Flags of a CSV row read by header. A flag without a column, as in a CSV from before it was
-        /// named, keeps its value from <paramref name="current"/>.
-        /// </summary>
-        internal static TileFlag ReadFlagColumns(string[] split, IReadOnlyDictionary<int, TileFlag> columns, TileFlag current)
-        {
-            TileFlag covered = TileFlag.None;
-            TileFlag set = TileFlag.None;
-            foreach (KeyValuePair<int, TileFlag> column in columns)
-            {
-                if (column.Key >= split.Length)
-                {
-                    continue;
-                }
-
-                covered |= column.Value;
-                if (Convert.ToByte(split[column.Key]) != 0)
-                {
-                    set |= column.Value;
-                }
-            }
-
-            return (current & ~covered) | set;
-        }
-
-        /// <summary>
-        /// Header name of the item CSV column that holds <see cref="ItemData.Value"/>.
-        /// </summary>
-        public const string ItemValueColumnName = "Value";
-
-        /// <summary>
-        /// Column of <see cref="ItemValueColumnName"/> in an item CSV header row, or -1 when it has none.
-        /// </summary>
-        public static int FindItemValueColumn(string headerLine)
-        {
-            string[] names = headerLine.Split(';');
-            for (int i = 1; i < names.Length; ++i)
-            {
-                if (string.Equals(names[i].Trim(), ItemValueColumnName, StringComparison.OrdinalIgnoreCase))
-                {
-                    return i;
-                }
-            }
-
-            return -1;
-        }
+        public static int FindItemValueColumn(string headerLine) => TileDataCsv.FindItemValueColumn(headerLine);
 
         /// <summary>
         /// Exports <see cref="LandData"/> to csv file

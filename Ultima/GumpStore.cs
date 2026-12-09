@@ -659,7 +659,7 @@ namespace Ultima
 
                 fixed (ushort* destPtr = destination)
                 {
-                    return Gumps.DecodeRle(
+                    return GumpCodec.DecodeRle(
                         data.AsSpan(dataOffset, dataLength - dataOffset), destPtr, width, height, width);
                 }
             }
@@ -857,7 +857,7 @@ namespace Ultima
                     bool decoded;
                     try
                     {
-                        decoded = Gumps.DecodeRle(
+                        decoded = GumpCodec.DecodeRle(
                             data.AsSpan(dataOffset, dataLength - dataOffset), (ushort*)bd.Scan0,
                             (int)width, (int)height, bd.Stride >> 1);
                     }
@@ -1084,7 +1084,7 @@ namespace Ultima
                 bool decoded;
                 try
                 {
-                    decoded = Gumps.DecodeRle(
+                    decoded = GumpCodec.DecodeRle(
                         data.AsSpan(dataOffset, dataLength - dataOffset), (ushort*)bd.Scan0,
                         (int)width, (int)height, bd.Stride >> 1);
                 }

@@ -39,7 +39,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private bool SecLoaded => _session.Client != null;
 
-        private Animdata.AnimdataEntry SecEntry(int id) => _session.Client?.Animdata.GetAnimData(id);
+        private AnimdataEntry SecEntry(int id) => _session.Client?.Animdata.GetAnimData(id);
 
         private IEnumerable<int> SecKeys() =>
             _session.Client != null ? _session.Client.Animdata.AnimData.Keys : Array.Empty<int>();
@@ -616,7 +616,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
             else
             {
-                Primary.Animdata.AnimData[id] = new Animdata.AnimdataEntry(
+                Primary.Animdata.AnimData[id] = new AnimdataEntry(
                     (sbyte[])src.FrameData.Clone(),
                     src.Unknown,
                     src.FrameCount,

@@ -18,22 +18,11 @@ namespace Ultima
     /// </summary>
     public sealed class SkillGroups
     {
-        /// <summary>
-        /// Skill entries the client reads and writes, whatever skills.idx holds (measured on client 7.0.117.0).
-        /// Skills past this are not shown in the client's skill groups.
-        /// </summary>
-        public const int ClientSkillLimit = 58;
+        public const int ClientSkillLimit = SkillGroupStore.ClientSkillLimit;
 
-        /// <summary>
-        /// Groups the client allows, Misc included. Its loader does not check this, so a file with more
-        /// groups overruns the client's name table (measured on client 7.0.117.0).
-        /// </summary>
-        public const int ClientGroupLimit = 12;
+        public const int ClientGroupLimit = SkillGroupStore.ClientGroupLimit;
 
-        /// <summary>
-        /// Longest group name: names are 17-character slots that the client reads up to a NUL.
-        /// </summary>
-        public const int MaxNameLength = 16;
+        public const int MaxNameLength = SkillGroupStore.MaxNameLength;
 
         /// <summary>
         /// Groups in file order; index 0 is always Misc.

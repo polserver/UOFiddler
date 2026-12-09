@@ -111,7 +111,7 @@ namespace Ultima.Uop
             long tilesInModel = 0;
             long tilesInClientUop = 0;
 
-            for (int index = 0; index < Multis.MaximumMultiIndex; ++index)
+            for (int index = 0; index < MultiStore.MaximumMultiIndex; ++index)
             {
                 MultiComponentList fromMul = client.Multis.GetComponents(index);
 

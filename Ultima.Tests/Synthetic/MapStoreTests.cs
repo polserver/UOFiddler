@@ -570,7 +570,7 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
-        public async Task Shading_changes_reach_the_facets_of_every_client()
+        public async Task Shading_changes_reach_every_facet_of_their_own_client_only()
         {
             using SyntheticDirectory firstDir = new SyntheticDirectory();
             using SyntheticDirectory secondDir = new SyntheticDirectory();
@@ -578,27 +578,72 @@ namespace Ultima.Tests.Synthetic
             Write(secondDir, 16);
             using UltimaClient first = Open(firstDir);
             using UltimaClient second = Open(secondDir);
-            AltitudeShadingPreset preset = Map.ShadingPreset;
+            using Map created = first.Maps.CreateMap(_fileIndex, 0, _size, _size);
+            first.Maps.Custom = first.Maps.CreateMap(firstDir.Path, _fileIndex, 0, _size, _size);
+
+            first.Maps.Shading.ShadingPreset = AltitudeShadingPreset.Soft;
+            ushort[] feluccaSoft = Lit(first.Maps.Felucca);
+            ushort[] createdSoft = Lit(created);
+            ushort[] customSoft = Lit(first.Maps.Custom);
+            ushort[] secondBefore = Lit(second.Maps.Felucca);
+
+            first.Maps.Shading.ShadingPreset = AltitudeShadingPreset.Sharp;
+            ushort[] feluccaSharp = Lit(first.Maps.Felucca);
+
+            await Assert.That(second.Maps.Shading.ShadingPreset).IsEqualTo(AltitudeShadingPreset.Normal);
+            await Assert.That(feluccaSharp.SequenceEqual(feluccaSoft)).IsFalse();
+            await Assert.That(Lit(created)).IsEquivalentTo(feluccaSharp);
+            await Assert.That(Lit(first.Maps.Custom)).IsEquivalentTo(feluccaSharp);
+            await Assert.That(createdSoft).IsEquivalentTo(feluccaSoft);
+            await Assert.That(customSoft).IsEquivalentTo(feluccaSoft);
+            await Assert.That(Lit(second.Maps.Felucca)).IsEquivalentTo(secondBefore);
+
+            first.Maps.Reload();
+            await Assert.That(first.Maps.Shading.ShadingPreset).IsEqualTo(AltitudeShadingPreset.Sharp);
+            await Assert.That(Lit(first.Maps.Felucca)).IsEquivalentTo(feluccaSharp);
+
+            first.Maps.Shading.ShadingPreset = AltitudeShadingPreset.Soft;
+            await Assert.That(Lit(first.Maps.Felucca)).IsEquivalentTo(feluccaSoft);
+            await Assert.That(Lit(created)).IsEquivalentTo(feluccaSoft);
+
+            first.Maps.Shading.AltitudeIntensity = 5;
+            await Assert.That(Lit(created).SequenceEqual(feluccaSoft)).IsFalse();
+            await Assert.That(Lit(second.Maps.Felucca)).IsEquivalentTo(secondBefore);
+        }
+
+        [Test]
+        public async Task Static_shading_settings_are_the_default_clients()
+        {
+            using SyntheticDirectory firstDir = new SyntheticDirectory();
+            using SyntheticDirectory secondDir = new SyntheticDirectory();
+            Write(firstDir, 17);
+            Write(secondDir, 18);
+            using UltimaClient first = Open(firstDir);
+            using UltimaClient second = Open(secondDir);
+            using Map publicMap = new Map(firstDir.Path, _fileIndex, 0, _size, _size);
+            UltimaClient previous = UltimaClient.Default;
             try
             {
-                Map.ShadingPreset = AltitudeShadingPreset.Soft;
-                ushort[] firstSoft = Lit(first.Maps.Felucca);
-                ushort[] secondSoft = Lit(second.Maps.Felucca);
+                ushort[] normal = Lit(first.Maps.Felucca);
+                first.Maps.Shading.ShadingPreset = AltitudeShadingPreset.Sharp;
+                ushort[] sharp = Lit(first.Maps.Felucca);
+                first.Maps.Shading.ShadingPreset = AltitudeShadingPreset.Normal;
 
+                UltimaClient.SetDefault(first);
                 Map.ShadingPreset = AltitudeShadingPreset.Sharp;
-                ushort[] firstSharp = Lit(first.Maps.Felucca);
-                ushort[] secondSharp = Lit(second.Maps.Felucca);
+                await Assert.That(first.Maps.Shading.ShadingPreset).IsEqualTo(AltitudeShadingPreset.Sharp);
+                await Assert.That(second.Maps.Shading.ShadingPreset).IsEqualTo(AltitudeShadingPreset.Normal);
+                await Assert.That(Lit(first.Maps.Felucca)).IsEquivalentTo(sharp);
 
-                Map.ShadingPreset = AltitudeShadingPreset.Soft;
-
-                await Assert.That(firstSharp.SequenceEqual(firstSoft)).IsFalse();
-                await Assert.That(secondSharp.SequenceEqual(secondSoft)).IsFalse();
-                await Assert.That(Lit(first.Maps.Felucca)).IsEquivalentTo(firstSoft);
-                await Assert.That(Lit(second.Maps.Felucca)).IsEquivalentTo(secondSoft);
+                // A facet built with a public constructor shades with whichever client is the default.
+                await Assert.That(Lit(publicMap)).IsEquivalentTo(sharp);
+                UltimaClient.SetDefault(second);
+                await Assert.That(Map.ShadingPreset).IsEqualTo(AltitudeShadingPreset.Normal);
+                await Assert.That(Lit(publicMap)).IsEquivalentTo(normal);
             }
             finally
             {
-                Map.ShadingPreset = preset;
+                UltimaClient.SetDefault(previous);
             }
         }
 

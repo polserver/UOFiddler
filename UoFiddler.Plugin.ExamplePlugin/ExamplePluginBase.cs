@@ -154,7 +154,7 @@ namespace UoFiddler.Plugin.ExamplePlugin
                     continue;
                 }
 
-                Art.Measure(client.Art.GetStatic(itemId), out int xMin, out int yMin, out int xMax, out int yMax);
+                ArtCodec.Measure(client.Art.GetStatic(itemId), out int xMin, out int yMin, out int xMax, out int yMax);
 
                 sb.AppendFormat("Item 0x{0:X4}", itemId).AppendLine();
                 sb.AppendLine("{");

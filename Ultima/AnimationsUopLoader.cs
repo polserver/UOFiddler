@@ -262,7 +262,7 @@ namespace Ultima
                 while (true);
 
                 // Scan all plausible body IDs for sequence entries
-                for (int animId = 0; animId < Animations.MaxAnimationValue; animId++)
+                for (int animId = 0; animId < AnimationStore.MaxAnimationValue; animId++)
                 {
                     ulong hash = UopUtils.HashFileName($"build/animationsequence/{animId:D8}.bin");
                     if (!seqEntries.TryGetValue(hash, out var entry))
@@ -494,7 +494,7 @@ namespace Ultima
 
             // UOP path leaves `hue` unchanged for the caller, so the key uses
             // the raw input hue and the hit path does not touch `hue`.
-            long cacheKey = Animations.BuildAnimationKey(body, action, direction, 0, firstFrame, hue, isUop: true);
+            long cacheKey = AnimationStore.BuildAnimationKey(body, action, direction, 0, firstFrame, hue, isUop: true);
             if (_cache.TryGet(cacheKey, out AnimationFrame[] cachedFrames))
             {
                 return cachedFrames;
@@ -653,7 +653,7 @@ namespace Ultima
             }
 
             var result = new List<AnimationFrame>();
-            var palette = new ushort[Animations.PaletteCapacity];
+            var palette = new ushort[AnimationStore.PaletteCapacity];
 
             foreach (var (pos, frameId, pixelOffset) in filled)
             {
@@ -678,7 +678,7 @@ namespace Ultima
 
                 // Palette is ARGB1555 stored with bit 15 cleared; set alpha bit on all non-zero entries.
                 // Index 0 stays 0 (transparent); all others get bit 15 set to make them opaque.
-                for (int i = 0; i < Animations.PaletteCapacity; i++)
+                for (int i = 0; i < AnimationStore.PaletteCapacity; i++)
                 {
                     ushort raw = reader.ReadUInt16();
                     palette[i] = raw == 0 ? (ushort)0 : (ushort)(raw | 0x8000);

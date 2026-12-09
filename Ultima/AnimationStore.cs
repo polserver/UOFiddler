@@ -23,6 +23,23 @@ namespace Ultima
     /// </summary>
     public sealed class AnimationStore : IAnimationStore, IDisposable
     {
+        /// <summary>
+        /// Highest body id the animation tables address (bodyconv.def says it's the maximum animation value, so max bodyId?).
+        /// </summary>
+        public const int MaxAnimationValue = 2048;
+
+        /// <summary>
+        /// Upper bound on the action index for UOP bodies. Mirrors the UOP loader's internal
+        /// scan range and is exposed so callers (e.g. the animation tree) can probe actions with
+        /// an early-exit loop instead of enumerating the full set.
+        /// </summary>
+        public const int MaxAnimActions = AnimationsUopLoader._maxAnimActions;
+
+        /// <summary>
+        /// Colors in a frame palette.
+        /// </summary>
+        public const int PaletteCapacity = 0x100;
+
         private readonly UltimaClient _client;
 
         // LRU decode cache shared by the MUL and UOP paths. Bitmaps it returns
@@ -143,7 +160,7 @@ namespace Ultima
             // Key off the post-Translate inputs; the decode below mutates `hue`
             // into its resolved index, so reproduce that on a cache hit.
             int lookupHue = hue;
-            long cacheKey = Animations.BuildAnimationKey(body, action, direction, fileType, firstFrame, lookupHue, isUop: false);
+            long cacheKey = BuildAnimationKey(body, action, direction, fileType, firstFrame, lookupHue, isUop: false);
             if (_cache.TryGet(cacheKey, out AnimationFrame[] cachedFrames))
             {
                 hue = (lookupHue & 0x3FFF) - 1;
@@ -166,7 +183,7 @@ namespace Ultima
             int read = stream.ReadAtLeast(_streamBuffer.AsSpan(0, length), length, throwOnEndOfStream: false);
 
             // Too short to hold a palette and a frame count: decoding it would read stale buffer bytes.
-            if (read < (Animations.PaletteCapacity * 2) + 4)
+            if (read < (PaletteCapacity * 2) + 4)
             {
                 return null;
             }
@@ -177,9 +194,9 @@ namespace Ultima
             AnimationFrame[] frames;
             using (var bin = new BinaryReader(memoryStream))
             {
-                var palette = new ushort[Animations.PaletteCapacity];
+                var palette = new ushort[PaletteCapacity];
 
-                for (int i = 0; i < Animations.PaletteCapacity; ++i)
+                for (int i = 0; i < PaletteCapacity; ++i)
                 {
                     palette[i] = (ushort)(bin.ReadUInt16() ^ 0x8000);
                 }
@@ -255,9 +272,9 @@ namespace Ultima
             // full re-open.
             using (var bin = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true))
             {
-                var palette = new ushort[Animations.PaletteCapacity];
+                var palette = new ushort[PaletteCapacity];
 
-                for (int i = 0; i < Animations.PaletteCapacity; ++i)
+                for (int i = 0; i < PaletteCapacity; ++i)
                 {
                     palette[i] = (ushort)(bin.ReadUInt16() ^ 0x8000);
                 }
@@ -339,7 +356,7 @@ namespace Ultima
 
         private void LoadTable()
         {
-            _table = new int[Animations.MaxAnimationValue + 1];
+            _table = new int[MaxAnimationValue + 1];
 
             Dictionary<int, BodyTableEntry> entries = _client.BodyTable.Entries;
             BodyConverterStore bodyConverter = _client.BodyConverter;
@@ -379,7 +396,7 @@ namespace Ultima
 
             // Guard against actions past the body's physical block (see
             // GetActionCapacity) so we never probe another body's idx records.
-            if (action < 0 || action >= Animations.GetActionCapacity(body, fileType))
+            if (action < 0 || action >= GetActionCapacity(body, fileType))
             {
                 return false;
             }
@@ -413,7 +430,7 @@ namespace Ultima
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            if (action < 0 || action >= Animations.GetActionCapacity(body, fileType))
+            if (action < 0 || action >= GetActionCapacity(body, fileType))
             {
                 return false;
             }
@@ -471,11 +488,11 @@ namespace Ultima
             // index + action*5, so a count larger than the block (e.g. a body
             // classed HUMAN/35 in mobtypes.txt but sitting in a 110-record/
             // 22-action id range) would walk into the next body's records.
-            int capacity = Animations.GetActionCapacity(body, fileType);
+            int capacity = GetActionCapacity(body, fileType);
 
             if (_client.MobTypes.IsLoaded)
             {
-                return Math.Min(MobTypes.GetActionCount(GetBodyMobType(body, fileType)), capacity);
+                return Math.Min(MobTypeStore.GetActionCount(GetBodyMobType(body, fileType)), capacity);
             }
 
             return Math.Min(GetAnimLengthLegacy(body, fileType), capacity);
@@ -532,7 +549,7 @@ namespace Ultima
 
         private static int GetAnimLengthLegacy(int body, int fileType)
         {
-            return MobTypes.GetActionCount(LegacyRangeToMobType(body, fileType));
+            return MobTypeStore.GetActionCount(LegacyRangeToMobType(body, fileType));
         }
 
         /// <summary>
@@ -687,6 +704,64 @@ namespace Ultima
             DisposeIndexes();
             _uop.Dispose();
             _cache.Dispose();
+        }
+
+        /// <summary>
+        /// Maximum number of action slots physically reserved for <paramref name="body"/>
+        /// in the given anim file. This is the idx stride (records per body) divided
+        /// by the 5 stored directions and mirrors the id-range branches of the
+        /// stores' index lookup exactly. It is the hard upper bound for any
+        /// action index, independent of the body's mobtype category, and exists so
+        /// action enumeration can never cross a body boundary.
+        /// </summary>
+        public static int GetActionCapacity(int body, int fileType)
+        {
+            switch (fileType)
+            {
+                case 2:
+                    return body < 200 ? 22 : 13;
+                case 3:
+                    if (body < 300)
+                    {
+                        return 13;
+                    }
+
+                    return body < 400 ? 22 : 35;
+                case 5:
+                    if ((body < 200) && (body != 34))
+                    {
+                        return 22;
+                    }
+
+                    return body < 400 ? 13 : 35;
+                case 1:
+                case 4:
+                case 6:
+                default:
+                    if (body < 200)
+                    {
+                        return 22;
+                    }
+
+                    return body < 400 ? 13 : 35;
+            }
+        }
+
+        /// <summary>
+        /// Packs the parameters that uniquely identify a decoded frame set into
+        /// a single cache key. For the MUL path pass the post-Translate body,
+        /// fileType and resolved hue; for the UOP path pass the raw body with
+        /// <paramref name="isUop"/> set (fileType is irrelevant there).
+        /// </summary>
+        internal static long BuildAnimationKey(int body, int action, int direction, int fileType, bool firstFrame, int hue, bool isUop)
+        {
+            return ((long)(body & 0xFFFFF))
+                 | ((long)(action & 0x7F) << 20)
+                 | ((long)(direction & 0x7) << 27)
+                 | ((long)(fileType & 0x7) << 30)
+                 | ((firstFrame ? 1L : 0L) << 33)
+                 | ((long)(hue & 0xFFFF) << 34)
+                 | ((isUop ? 1L : 0L) << 50);
         }
     }
 }

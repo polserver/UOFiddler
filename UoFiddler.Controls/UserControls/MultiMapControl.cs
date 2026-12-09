@@ -338,7 +338,7 @@ namespace UoFiddler.Controls.UserControls
                         using (FileStream fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.Write))
                         {
                             BinaryWriter bin = new BinaryWriter(fs, Encoding.Unicode);
-                            Ultima.MultiMap.SaveMultiMap(image, bin);
+                            MultiMapCodec.SaveMultiMap(image, bin);
                         }
 
                         FileSavedDialog.Show(FindForm(), fileName, "MultiMap saved successfully.");
@@ -369,7 +369,7 @@ namespace UoFiddler.Controls.UserControls
                         Bitmap image = new Bitmap(dialog.FileName);
                         string path = Options.OutputPath;
                         string fileName = Path.Combine(path, "facet.mul");
-                        Ultima.MultiMap.SaveFacetImage(fileName, image);
+                        MultiMapCodec.SaveFacetImage(fileName, image);
 
                         FileSavedDialog.Show(FindForm(), fileName, "Facet saved successfully.");
                     }

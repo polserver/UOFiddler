@@ -40,20 +40,7 @@ namespace Ultima
             return UltimaClient.Default.AnimationEdit.GetVdActionCount(body, fileType);
         }
 
-        /// <summary>
-        /// .vd header type for a body with <paramref name="actionCount"/> actions: 0 = 22 (monster),
-        /// 1 = 13 (animal), 2 = 35 (human), or -1 when no type has that many.
-        /// </summary>
-        public static short GetVdType(int actionCount)
-        {
-            switch (actionCount)
-            {
-                case 22: return 0;
-                case 13: return 1;
-                case 35: return 2;
-                default: return -1;
-            }
-        }
+        public static short GetVdType(int actionCount) => AnimationEditStore.GetVdType(actionCount);
 
         /// <summary>
         /// Reads a body .vd, positioned after its 4-byte header, into <paramref name="body"/>. The file must
@@ -87,10 +74,7 @@ namespace Ultima
             UltimaClient.Default.AnimationEdit.ExportRemappedToVD(fileType, body, layout, sourceActions, file, scale);
         }
 
-        /// <summary>
-        /// .vd header type of a file that holds one action (5 directions). Body files use 0, 1 and 2.
-        /// </summary>
-        public const short ActionVdType = 3;
+        public const short ActionVdType = AnimationEditStore.ActionVdType;
 
         /// <summary>
         /// True when <paramref name="action"/> of <paramref name="body"/> has idx records in the given anim file.

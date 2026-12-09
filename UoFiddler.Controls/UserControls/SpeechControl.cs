@@ -128,10 +128,10 @@ namespace UoFiddler.Controls.UserControls
             switch (e.ColumnIndex)
             {
                 case 0:
-                    Client.Speech.Entries.Sort(new SpeechList.IdComparer(_sortOrder == SortOrder.Descending));
+                    Client.Speech.Entries.Sort(new SpeechIdComparer(_sortOrder == SortOrder.Descending));
                     break;
                 case 1:
-                    Client.Speech.Entries.Sort(new SpeechList.KeyWordComparer(_sortOrder == SortOrder.Descending));
+                    Client.Speech.Entries.Sort(new SpeechKeyWordComparer(_sortOrder == SortOrder.Descending));
                     break;
             }
 

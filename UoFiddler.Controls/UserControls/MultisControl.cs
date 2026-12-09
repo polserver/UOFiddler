@@ -440,8 +440,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void RebuildMulIds(bool includeEmpty)
         {
-            var ids = new List<int>(Multis.MaximumMultiIndex);
-            for (int i = 0; i < Multis.MaximumMultiIndex; ++i)
+            var ids = new List<int>(MultiStore.MaximumMultiIndex);
+            for (int i = 0; i < MultiStore.MaximumMultiIndex; ++i)
             {
                 if (includeEmpty || Client.Multis.GetComponents(i) != MultiComponentList.Empty)
                 {
@@ -1060,8 +1060,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            var ids = new List<int>(Multis.MaximumMultiIndex);
-            for (int i = 0; i < Multis.MaximumMultiIndex; ++i)
+            var ids = new List<int>(MultiStore.MaximumMultiIndex);
+            for (int i = 0; i < MultiStore.MaximumMultiIndex; ++i)
             {
                 if (Client.Multis.GetUopComponents(i) != MultiComponentList.Empty)
                 {

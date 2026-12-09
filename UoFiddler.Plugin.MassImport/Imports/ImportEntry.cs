@@ -111,7 +111,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
             FlagColumns = null;
             try
             {
-                using (StreamReader sr = Ultima.TileData.OpenCsv(fileName))
+                using (StreamReader sr = Ultima.TileDataCsv.OpenCsv(fileName))
                 {
                     while (sr.ReadLine() is { } line)
                     {
@@ -124,8 +124,8 @@ namespace UoFiddler.Plugin.MassImport.Imports
 
                         if (line.StartsWith("ID;"))
                         {
-                            ItemValueColumn = Ultima.TileData.FindItemValueColumn(line);
-                            FlagColumns = Ultima.TileData.FindFlagColumns(line);
+                            ItemValueColumn = Ultima.TileDataCsv.FindItemValueColumn(line);
+                            FlagColumns = Ultima.TileDataCsv.FindFlagColumns(line);
                             continue;
                         }
 

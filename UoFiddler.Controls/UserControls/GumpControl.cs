@@ -749,7 +749,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ClientFileSaveCommand.Run(this, Client, FileType.GumpartLegacyMul, path => Client.Gumps.Save(path, FileSaveEventProgress.Instance), "Gumps",
+            ClientFileSaveCommand.Run(this, Client, FileType.GumpartLegacyMul, (path, progress) => Client.Gumps.Save(path, progress), "Gumps",
                 createProgress: () => new ProgressBarDialog(Client.Gumps.GetCount(), "Save"));
         }
 

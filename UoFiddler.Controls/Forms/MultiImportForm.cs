@@ -78,7 +78,7 @@ namespace UoFiddler.Controls.Forms
                 return;
             }
 
-            Multis.ImportType type = (Multis.ImportType)importTypeComboBox.SelectedIndex;
+            MultiImportType type = (MultiImportType)importTypeComboBox.SelectedIndex;
             MultiComponentList multi = _client.Multis.ImportFromFile(_id, filenameTextBox.Text, type);
 
             _changeMultiAction(_id, multi);

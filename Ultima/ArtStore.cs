@@ -161,7 +161,7 @@ namespace Ultima
             index = GetLegalItemId(index);
             index += 0x4000;
 
-            if (bmp != null && !Art.ValidateStaticSize(bmp, out int estimatedSize))
+            if (bmp != null && !ArtCodec.ValidateStaticSize(bmp, out int estimatedSize))
             {
                 throw new ArgumentException(
                     $"Image is too large for MUL format. Estimated size: {estimatedSize} ushorts (max: 65535). " +
@@ -545,7 +545,7 @@ namespace Ultima
                     stream.ReadExactly(buffer, 0, length);
 
                     ReadOnlySpan<byte> entry = buffer.AsSpan(0, length);
-                    if (!Art.TryReadStaticSize(entry, out width, out height))
+                    if (!ArtCodec.TryReadStaticSize(entry, out width, out height))
                     {
                         return false;
                     }
@@ -557,7 +557,7 @@ namespace Ultima
 
                     fixed (ushort* destPtr = destination)
                     {
-                        return Art.DecodeStatic(entry, destPtr, width, height, width);
+                        return ArtCodec.DecodeStatic(entry, destPtr, width, height, width);
                     }
                 }
                 finally
@@ -593,7 +593,7 @@ namespace Ultima
                 ObjectDisposedException.ThrowIf(_disposed, this);
 
                 Stream stream = _fileIndex.Seek(index, out int length, out _, out patched);
-                if (stream == null || length < Art.LandTileBytes)
+                if (stream == null || length < ArtCodec.LandTileBytes)
                 {
                     return false;
                 }
@@ -692,7 +692,7 @@ namespace Ultima
             try
             {
                 stream.ReadExactly(buffer, 0, length);
-                return Art.DecodeStaticBitmap(buffer.AsSpan(0, length));
+                return ArtCodec.DecodeStaticBitmap(buffer.AsSpan(0, length));
             }
             finally
             {
@@ -702,7 +702,7 @@ namespace Ultima
 
         private static unsafe Bitmap LoadLand(Stream stream, int length)
         {
-            if (length < Art.LandTileBytes)
+            if (length < ArtCodec.LandTileBytes)
             {
                 return null;
             }
@@ -865,7 +865,7 @@ namespace Ultima
                         else
                         {
                             // Validate static art size before encoding
-                            if (!Art.ValidateStaticSize(bmp, out int estimatedSize))
+                            if (!ArtCodec.ValidateStaticSize(bmp, out int estimatedSize))
                             {
                                 // Skip this image and write empty entry
                                 binidx.Write(-1); // lookup

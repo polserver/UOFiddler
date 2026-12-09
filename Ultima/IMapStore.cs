@@ -33,6 +33,11 @@ namespace Ultima
 
         bool UseDiff { get; set; }
 
+        /// <summary>
+        /// Altitude-shading settings of every facet of this client.
+        /// </summary>
+        MapShadingOptions Shading { get; }
+
         void StartUpSetDiff(bool value);
 
         void Reload();

@@ -129,10 +129,10 @@ namespace UoFiddler.Controls.UserControls
                 Tag = id
             };
 
-            if (id >= SkillGroups.ClientSkillLimit)
+            if (id >= SkillGroupStore.ClientSkillLimit)
             {
                 node.ForeColor = Color.Gray;
-                node.ToolTipText = $"The client only reads the first {SkillGroups.ClientSkillLimit} skill entries; this skill won't appear in its skill groups.";
+                node.ToolTipText = $"The client only reads the first {SkillGroupStore.ClientSkillLimit} skill entries; this skill won't appear in its skill groups.";
             }
 
             return node;
@@ -170,14 +170,14 @@ namespace UoFiddler.Controls.UserControls
 
             var lines = new List<string>
             {
-                $"{groups} groups including Misc (client limit {SkillGroups.ClientGroupLimit}). " +
-                $"{entries} skills, {Client.Skills.SkillEntries.Count} in skills.idx; the client reads the first {SkillGroups.ClientSkillLimit}.",
+                $"{groups} groups including Misc (client limit {SkillGroupStore.ClientGroupLimit}). " +
+                $"{entries} skills, {Client.Skills.SkillEntries.Count} in skills.idx; the client reads the first {SkillGroupStore.ClientSkillLimit}.",
             };
 
             bool warn = false;
-            if (groups > SkillGroups.ClientGroupLimit)
+            if (groups > SkillGroupStore.ClientGroupLimit)
             {
-                lines.Add($"More than {SkillGroups.ClientGroupLimit} groups: the client can't load this file safely.");
+                lines.Add($"More than {SkillGroupStore.ClientGroupLimit} groups: the client can't load this file safely.");
                 warn = true;
             }
 
@@ -292,9 +292,9 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickAdd(object sender, EventArgs e)
         {
-            if (treeView1.Nodes.Count >= SkillGroups.ClientGroupLimit)
+            if (treeView1.Nodes.Count >= SkillGroupStore.ClientGroupLimit)
             {
-                MessageBox.Show($"The client supports at most {SkillGroups.ClientGroupLimit} groups, Misc included.",
+                MessageBox.Show($"The client supports at most {SkillGroupStore.ClientGroupLimit} groups, Misc included.",
                     "Skill Groups", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -356,9 +356,9 @@ namespace UoFiddler.Controls.UserControls
             {
                 error = "Name cannot be empty.";
             }
-            else if (name.Length > SkillGroups.MaxNameLength)
+            else if (name.Length > SkillGroupStore.MaxNameLength)
             {
-                error = $"Name can be at most {SkillGroups.MaxNameLength} characters.";
+                error = $"Name can be at most {SkillGroupStore.MaxNameLength} characters.";
             }
             else if (name.Any(c => c > 127))
             {

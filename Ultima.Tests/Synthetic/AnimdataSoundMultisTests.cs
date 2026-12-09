@@ -60,7 +60,7 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(Animdata.SlotCount).IsEqualTo(11);
 
             byte[] expected = AnimdataFixture.Record(2, 3);
-            Animdata.AnimdataEntry entry = Animdata.GetAnimData(2);
+            AnimdataEntry entry = Animdata.GetAnimData(2);
             await Assert.That(entry.FrameCount).IsEqualTo((byte)3);
             await Assert.That(entry.Unknown).IsEqualTo(expected[64]);
             await Assert.That(entry.FrameInterval).IsEqualTo(expected[66]);
@@ -103,7 +103,7 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory dir = new SyntheticDirectory();
             Load(dir, BuildFile());
 
-            Animdata.AnimData[40] = new Animdata.AnimdataEntry(new sbyte[64], 1, 5, 2, 0);
+            Animdata.AnimData[40] = new AnimdataEntry(new sbyte[64], 1, 5, 2, 0);
             Animdata.Save(dir.Output);
 
             byte[] saved = dir.ReadOutput("animdata.mul");
@@ -283,7 +283,7 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(Multis.GetComponents(1)).IsEqualTo(MultiComponentList.Empty);
             await Assert.That(Multis.GetComponents(3)).IsEqualTo(MultiComponentList.Empty);
             await Assert.That(Multis.GetComponents(-1)).IsEqualTo(MultiComponentList.Empty);
-            await Assert.That(Multis.GetComponents(Multis.MaximumMultiIndex)).IsEqualTo(MultiComponentList.Empty);
+            await Assert.That(Multis.GetComponents(MultiStore.MaximumMultiIndex)).IsEqualTo(MultiComponentList.Empty);
         }
 
         [Test]

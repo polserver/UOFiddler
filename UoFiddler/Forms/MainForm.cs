@@ -46,18 +46,20 @@ namespace UoFiddler.Forms
 
         private readonly ILogger<MainForm> _log;
         private readonly UltimaClient _client;
+        private readonly IClientLocator _clientLocator;
 
         private StatusStrip _statusStrip;
         private ToolStripStatusLabel _statusLabel;
         private ToolStripProgressBar _statusProgress;
         private readonly Dictionary<TabPage, string> _tabTitles = new();
 
-        public MainForm() : this(AppLog.For<MainForm>(), null) { }
+        public MainForm() : this(AppLog.For<MainForm>(), null, null) { }
 
-        public MainForm(ILogger<MainForm> logger, ClientSessions sessions)
+        public MainForm(ILogger<MainForm> logger, ClientSessions sessions, IClientLocator clientLocator)
         {
             _log = logger;
             _client = sessions?.Primary ?? PrimaryClient.Current;
+            _clientLocator = clientLocator;
             InitializeComponent();
             InitializeStatusStrip();
             InitializeUnsavedTabMarkers();
@@ -131,7 +133,7 @@ namespace UoFiddler.Forms
         {
             if (_pathSettingsForm == null || _pathSettingsForm.IsDisposed)
             {
-                _pathSettingsForm = new PathSettingsForm(_client);
+                _pathSettingsForm = new PathSettingsForm(_client, _clientLocator);
             }
             else
             {

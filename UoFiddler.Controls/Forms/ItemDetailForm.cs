@@ -40,7 +40,7 @@ namespace UoFiddler.Controls.Forms
         private bool _animate;
         private Timer _animationTimer;
         private int _frame;
-        private Animdata.AnimdataEntry _info;
+        private AnimdataEntry _info;
 
         private int _hue = -1;
 

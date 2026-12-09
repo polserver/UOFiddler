@@ -22,6 +22,11 @@ namespace Ultima
     /// </summary>
     public sealed class AnimationEditStore : IAnimationEditStore, IDisposable
     {
+        /// <summary>
+        /// .vd header type of a file that holds one action (5 directions). Body files use 0, 1 and 2.
+        /// </summary>
+        public const short ActionVdType = 3;
+
         private readonly UltimaClient _client;
 
         private FileIndex _fileIndex;
@@ -270,7 +275,7 @@ namespace Ultima
             // body's records. Replaces a prior off-by-one GetAnimLength check
             // (animCount < action) that both missed the boundary and used the
             // now-clamped category count.
-            if (action < 0 || action >= Animations.GetActionCapacity(body, fileType))
+            if (action < 0 || action >= AnimationStore.GetActionCapacity(body, fileType))
             {
                 return false;
             }
@@ -297,7 +302,7 @@ namespace Ultima
         public int GetVdActionCount(int body, int fileType)
         {
             int animLength = _client.Animations.GetAnimLength(body, fileType);
-            return AnimationEdit.GetVdType(animLength) >= 0 ? animLength : Animations.GetActionCapacity(body, fileType);
+            return GetVdType(animLength) >= 0 ? animLength : AnimationStore.GetActionCapacity(body, fileType);
         }
 
         /// <summary>
@@ -408,7 +413,7 @@ namespace Ultima
                 EnsureFramesFit(anims[i], $"Body {body}, action {i / 5}, direction {i % 5}");
             }
 
-            WriteBodyVD(file, AnimationEdit.GetVdType(animLength), anims);
+            WriteBodyVD(file, GetVdType(animLength), anims);
         }
 
         /// <summary>
@@ -420,8 +425,8 @@ namespace Ultima
         /// <exception cref="InvalidOperationException">A frame does not fit its run headers. Nothing is written.</exception>
         public void ExportRemappedToVD(int fileType, int body, MobType layout, IReadOnlyList<int> sourceActions, string file, double scale = 1.0)
         {
-            int layoutActions = MobTypes.GetActionCount(layout == MobType.Equipment ? MobType.Human : layout);
-            int vdActions = AnimationEdit.GetVdType(layoutActions) >= 0 ? layoutActions : 22;
+            int layoutActions = MobTypeStore.GetActionCount(layout == MobType.Equipment ? MobType.Human : layout);
+            int vdActions = GetVdType(layoutActions) >= 0 ? layoutActions : 22;
 
             var anims = new AnimIdx[vdActions * 5];
             for (int target = 0; target < layoutActions && target < sourceActions.Count; ++target)
@@ -440,7 +445,7 @@ namespace Ultima
                 }
             }
 
-            WriteBodyVD(file, AnimationEdit.GetVdType(vdActions), anims);
+            WriteBodyVD(file, GetVdType(vdActions), anims);
         }
 
         /// <summary>
@@ -479,7 +484,7 @@ namespace Ultima
         /// </summary>
         public bool IsActionInRange(int fileType, int body, int action)
         {
-            if (body < 0 || action < 0 || action >= Animations.GetActionCapacity(body, fileType))
+            if (body < 0 || action < 0 || action >= AnimationStore.GetActionCapacity(body, fileType))
             {
                 return false;
             }
@@ -512,7 +517,7 @@ namespace Ultima
             using (var bin = new BinaryWriter(fs))
             {
                 bin.Write((short)6);
-                bin.Write(AnimationEdit.ActionVdType);
+                bin.Write(ActionVdType);
                 long indexPos = bin.BaseStream.Position;
                 long animPos = bin.BaseStream.Position + (12 * 5);
                 for (int dir = 0; dir < 5; ++dir)
@@ -676,6 +681,21 @@ namespace Ultima
 
             _disposed = true;
             DisposeIndexes();
+        }
+
+        /// <summary>
+        /// .vd header type for a body with <paramref name="actionCount"/> actions: 0 = 22 (monster),
+        /// 1 = 13 (animal), 2 = 35 (human), or -1 when no type has that many.
+        /// </summary>
+        public static short GetVdType(int actionCount)
+        {
+            switch (actionCount)
+            {
+                case 22: return 0;
+                case 13: return 1;
+                case 35: return 2;
+                default: return -1;
+            }
         }
     }
 }

@@ -19,7 +19,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     internal class ImportEntryMulti : ImportEntry
     {
-        public override int MaxIndex => Multis.MaximumMultiIndex - 1;
+        public override int MaxIndex => MultiStore.MaximumMultiIndex - 1;
 
         public override string Name => "Multi";
 
@@ -29,27 +29,27 @@ namespace UoFiddler.Plugin.MassImport.Imports
             {
                 var fileExtension = Path.GetExtension(File);
 
-                Multis.ImportType importType;
+                MultiImportType importType;
 
                 switch (fileExtension)
                 {
                     case ".txt":
-                        importType = Multis.ImportType.TXT;
+                        importType = MultiImportType.TXT;
                         break;
                     case ".wsc":
-                        importType = Multis.ImportType.WSC;
+                        importType = MultiImportType.WSC;
                         break;
                     case ".uoa":
-                        importType = Multis.ImportType.UOA;
+                        importType = MultiImportType.UOA;
                         break;
                     case ".uoab":
-                        importType = Multis.ImportType.UOAB;
+                        importType = MultiImportType.UOAB;
                         break;
                     case ".csv":
-                        importType = Multis.ImportType.CSV;
+                        importType = MultiImportType.CSV;
                         break;
                     default:
-                        importType = Multis.ImportType.TXT;
+                        importType = MultiImportType.TXT;
                         break;
                 }
 

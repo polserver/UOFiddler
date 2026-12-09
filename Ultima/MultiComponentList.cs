@@ -49,10 +49,13 @@ namespace Ultima
         private UltimaClient Client => _client ?? UltimaClient.Default;
 
         /// <summary>
-        /// Item ids an import marks as dynamic. Import-time setting of the host, not client data, so it is
-        /// shared by every client.
+        /// The default client's <see cref="MultiStore.DynamicItemIds"/>.
         /// </summary>
-        public static HashSet<ushort> DynamicItemIds { get; set; }
+        public static HashSet<ushort> DynamicItemIds
+        {
+            get => UltimaClient.Default.Multis.DynamicItemIds;
+            set => UltimaClient.Default.Multis.DynamicItemIds = value;
+        }
 
         public struct MultiTileEntry
         {
@@ -217,7 +220,7 @@ namespace Ultima
             ConvertList();
         }
 
-        public MultiComponentList(string fileName, Multis.ImportType type)
+        public MultiComponentList(string fileName, MultiImportType type)
             : this((UltimaClient)null, fileName, type)
         {
         }
@@ -225,7 +228,7 @@ namespace Ultima
         /// <summary>
         /// A list read from <paramref name="fileName"/> and bound to <paramref name="client"/>.
         /// </summary>
-        public MultiComponentList(UltimaClient client, string fileName, Multis.ImportType type)
+        public MultiComponentList(UltimaClient client, string fileName, MultiImportType type)
         {
             _client = client;
             _min = _max = Point.Empty;
@@ -235,7 +238,7 @@ namespace Ultima
 
             switch (type)
             {
-                case Multis.ImportType.TXT:
+                case MultiImportType.TXT:
                     {
                         itemCount = 0;
                         using (var ip = new StreamReader(fileName))
@@ -297,7 +300,7 @@ namespace Ultima
                         }
                         break;
                     }
-                case Multis.ImportType.UOA:
+                case MultiImportType.UOA:
                     {
                         itemCount = 0;
 
@@ -374,7 +377,7 @@ namespace Ultima
 
                         break;
                     }
-                case Multis.ImportType.UOAB:
+                case MultiImportType.UOAB:
                     {
                         using (var fs = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.Read))
                         using (var reader = new BinaryReader(fs))
@@ -450,8 +453,9 @@ namespace Ultima
                         }
                         break;
                     }
-                case Multis.ImportType.WSC:
+                case MultiImportType.WSC:
                     {
+                        HashSet<ushort> dynamicItemIds = Client.Multis.DynamicItemIds;
                         itemCount = 0;
                         using (var ip = new StreamReader(fileName))
                         {
@@ -484,7 +488,7 @@ namespace Ultima
                                 {
                                     if (tempItem.ItemId != 0xFFFF)
                                     {
-                                        if (DynamicItemIds != null && DynamicItemIds.Contains(tempItem.ItemId))
+                                        if (dynamicItemIds != null && dynamicItemIds.Contains(tempItem.ItemId))
                                         {
                                             tempItem.Flags = 0;
                                         }
@@ -546,7 +550,7 @@ namespace Ultima
 
                             if (tempItem.ItemId != 0xFFFF)
                             {
-                                if (DynamicItemIds?.Contains(tempItem.ItemId) == true)
+                                if (dynamicItemIds?.Contains(tempItem.ItemId) == true)
                                 {
                                     tempItem.Flags = 0;
                                 }
@@ -576,7 +580,7 @@ namespace Ultima
 
                         break;
                     }
-                case Multis.ImportType.CSV: 
+                case MultiImportType.CSV: 
                     {
                         const string headerCheck = "TileID,OffsetX";
 
@@ -662,25 +666,25 @@ namespace Ultima
 
                         break;
                     }
-                case Multis.ImportType.UOX3:
+                case MultiImportType.UOX3:
                     parsed = ReadUox3(fileName);
                     break;
-                case Multis.ImportType.XML:
+                case MultiImportType.XML:
                     parsed = ReadXml(fileName);
                     break;
-                case Multis.ImportType.UOH:
+                case MultiImportType.UOH:
                     parsed = ReadUoh(fileName);
                     break;
-                case Multis.ImportType.WORLDFORGE:
+                case MultiImportType.WORLDFORGE:
                     parsed = ReadWorldForge(fileName);
                     break;
-                case Multis.ImportType.MULTIFORGE:
+                case MultiImportType.MULTIFORGE:
                     parsed = ReadMultiforge(fileName);
                     break;
-                case Multis.ImportType.CENTREDCSV:
+                case MultiImportType.CENTREDCSV:
                     parsed = ReadCentredCsv(fileName);
                     break;
-                case Multis.ImportType.TILESENTRY:
+                case MultiImportType.TILESENTRY:
                     // Every entry in one; ReadTilesEntries keeps them apart.
                     parsed = ReadTilesEntries(fileName).SelectMany(e => e.Tiles).ToList();
                     break;
