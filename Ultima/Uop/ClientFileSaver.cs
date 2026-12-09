@@ -63,7 +63,15 @@ namespace Ultima.Uop
         /// </summary>
         public static bool ClientUsesUop(FileType type, int mapIndex = 0)
         {
-            return UopFileNames.ClientUopPath(type, mapIndex) != null;
+            return ClientUsesUop(UltimaClient.Default, type, mapIndex);
+        }
+
+        /// <summary>
+        /// Whether <paramref name="client"/> keeps this type in a uop.
+        /// </summary>
+        public static bool ClientUsesUop(UltimaClient client, FileType type, int mapIndex = 0)
+        {
+            return UopFileNames.ClientUopPath(client, type, mapIndex) != null;
         }
 
         /// <summary>
@@ -73,12 +81,22 @@ namespace Ultima.Uop
         /// </summary>
         public static IReadOnlyList<string> Preflight(FileType type, ContainerFormat format, int mapIndex = 0)
         {
+            return Preflight(UltimaClient.Default, type, format, mapIndex);
+        }
+
+        /// <summary>
+        /// <see cref="Preflight(FileType, ContainerFormat, int)"/> for the multis of <paramref name="client"/>.
+        /// </summary>
+        public static IReadOnlyList<string> Preflight(UltimaClient client, FileType type, ContainerFormat format, int mapIndex = 0)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
             if (type != FileType.MultiCollection || format != ContainerFormat.Uop)
             {
                 return Array.Empty<string>();
             }
 
-            if (UopFileNames.ClientUopPath(FileType.MultiCollection) == null)
+            if (UopFileNames.ClientUopPath(client, FileType.MultiCollection) == null)
             {
                 return Array.Empty<string>();
             }
@@ -95,7 +113,7 @@ namespace Ultima.Uop
 
             for (int index = 0; index < Multis.MaximumMultiIndex; ++index)
             {
-                MultiComponentList fromMul = Multis.GetComponents(index);
+                MultiComponentList fromMul = client.Multis.GetComponents(index);
 
                 if (fromMul != MultiComponentList.Empty)
                 {
@@ -103,7 +121,7 @@ namespace Ultima.Uop
                     tilesInModel += fromMul.SortedTiles.Length;
                 }
 
-                MultiComponentList fromUop = Multis.GetUopComponents(index);
+                MultiComponentList fromUop = client.Multis.GetUopComponents(index);
 
                 if (fromUop != MultiComponentList.Empty)
                 {
@@ -136,6 +154,19 @@ namespace Ultima.Uop
         public static ClientFileSaveResult Save(FileType type, string outputDirectory, ContainerFormat format,
             Action<string> writeMul, int mapIndex = 0, IProgress<int> progress = null)
         {
+            return Save(UltimaClient.Default, type, outputDirectory, format, writeMul, mapIndex, progress);
+        }
+
+        /// <summary>
+        /// <see cref="Save(FileType, string, ContainerFormat, Action{string}, int, IProgress{int})"/> for
+        /// <paramref name="client"/>, whose MultiCollection.uop a multi UOP save takes housing.bin and the
+        /// component ids from.
+        /// </summary>
+        public static ClientFileSaveResult Save(UltimaClient client, FileType type, string outputDirectory,
+            ContainerFormat format, Action<string> writeMul, int mapIndex = 0, IProgress<int> progress = null)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
             if (string.IsNullOrWhiteSpace(outputDirectory))
             {
                 throw new ArgumentException("No output directory was given.", nameof(outputDirectory));
@@ -179,7 +210,7 @@ namespace Ultima.Uop
                 {
                     // Unpacks the client's own file first, for the two things the in-memory multi model
                     // cannot supply. writeMul then overwrites the mul and idx it left behind.
-                    (housingBin, componentsFile) = PrepareMultiCollection(temporaryDirectory, temporaryMul,
+                    (housingBin, componentsFile) = PrepareMultiCollection(client, temporaryDirectory, temporaryMul,
                         temporaryIdx, warnings);
                 }
 
@@ -215,10 +246,10 @@ namespace Ultima.Uop
         /// drops the component ids (see Multis.LoadUop) and multi.mul has nowhere to keep either, so the
         /// only honest source for both is the client's own file.
         /// </remarks>
-        private static (string HousingBin, string ComponentsFile) PrepareMultiCollection(string temporaryDirectory,
-            string temporaryMul, string temporaryIdx, ICollection<string> warnings)
+        private static (string HousingBin, string ComponentsFile) PrepareMultiCollection(UltimaClient client,
+            string temporaryDirectory, string temporaryMul, string temporaryIdx, ICollection<string> warnings)
         {
-            string clientUop = UopFileNames.ClientUopPath(FileType.MultiCollection);
+            string clientUop = UopFileNames.ClientUopPath(client, FileType.MultiCollection);
 
             if (clientUop == null)
             {
@@ -229,7 +260,7 @@ namespace Ultima.Uop
                     + "housing.bin of your own.");
             }
 
-            if (UopFileNames.ClientMulPath(FileType.MultiCollection) == null)
+            if (UopFileNames.ClientMulPath(client, FileType.MultiCollection) == null)
             {
                 throw new InvalidOperationException(
                     "This client has no multi.mul, so the multi list was never loaded and packing it would "

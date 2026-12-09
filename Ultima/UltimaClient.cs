@@ -147,6 +147,13 @@ namespace Ultima
         public MultiStore Multis => GetOrCreate(ref _multis, client => new MultiStore(client));
         // Gump, font, multi and string stores end
 
+        private MapStore _maps;
+
+        /// <summary>
+        /// The facets and the Use Map Diff setting. Facet files are opened on first read.
+        /// </summary>
+        public MapStore Maps => GetOrCreate(ref _maps, client => new MapStore(client));
+
         /// <summary>
         /// The hues, read on first use.
         /// </summary>

@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Text;
+using System.Threading;
 using Ultima.Statics;
 
 namespace Ultima
@@ -102,12 +103,24 @@ namespace Ultima
         }
     }
 
-    public sealed class Map
+    /// <summary>
+    /// One facet: its block grid (<see cref="Tiles"/>) and the radar-colour renderings drawn from it.
+    /// A facet made by a <see cref="MapStore"/> reads that store's client; one made with a public
+    /// constructor follows <see cref="UltimaClient.Default"/> at the time of use. The static members
+    /// forward to <see cref="UltimaClient.Default"/>'s <see cref="UltimaClient.Maps"/>, except the
+    /// altitude-shading settings, which are drawing preferences shared by every facet of every client.
+    /// </summary>
+    public sealed class Map : IDisposable
     {
         private TileMatrix _tiles;
         private readonly int _mapId;
         private readonly string _path;
-        private static bool _useDiff;
+        private readonly UltimaClient _client;
+        private bool _disposed;
+
+        // Bumped by every shading change; a facet whose lit cache was built under an older value drops it.
+        private static int _shadingGeneration;
+        private int _litGeneration;
 
         private static int _altitudeIntensity = 15;
         private static AltitudeShadingPreset _shadingPreset = AltitudeShadingPreset.Normal;
@@ -162,17 +175,12 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Clears the cached altitude-shaded color blocks across all map instances.
+        /// Clears the cached altitude-shaded color blocks across all map instances of every client.
         /// Call after changing any shading parameter so the next paint re-shades.
         /// </summary>
         public static void InvalidateAltitudeShadingCache()
         {
-            Felucca.ClearLitCache();
-            Trammel.ClearLitCache();
-            Ilshenar.ClearLitCache();
-            Malas.ClearLitCache();
-            Tokuno.ClearLitCache();
-            TerMur.ClearLitCache();
+            Interlocked.Increment(ref _shadingGeneration);
         }
 
         private void ClearLitCache()
@@ -183,46 +191,89 @@ namespace Ultima
             _litCacheNoStaticsNoPatch = null;
         }
 
+        /// <summary>
+        /// The default client's Use Map Diff setting (<see cref="MapStore.UseDiff"/>). Setting it
+        /// reloads the default client's facets.
+        /// </summary>
         public static bool UseDiff
         {
-            get { return _useDiff; }
-            set
-            {
-                _useDiff = value;
-                Reload();
-            }
+            get => UltimaClient.Default.Maps.UseDiff;
+            set => UltimaClient.Default.Maps.UseDiff = value;
         }
 
-        public static Map Felucca = new Map(0, 0, 6144, 4096);
-        public static Map Trammel = new Map(0, 1, 6144, 4096);
-        public static readonly Map Ilshenar = new Map(2, 2, 2304, 1600);
-        public static readonly Map Malas = new Map(3, 3, 2560, 2048);
-        public static readonly Map Tokuno = new Map(4, 4, 1448, 1448);
-        public static readonly Map TerMur = new Map(5, 5, 1280, 4096);
-        public static Map Custom;
+        public static Map Felucca
+        {
+            get => UltimaClient.Default.Maps.Felucca;
+            set => UltimaClient.Default.Maps.Felucca = value;
+        }
+
+        public static Map Trammel
+        {
+            get => UltimaClient.Default.Maps.Trammel;
+            set => UltimaClient.Default.Maps.Trammel = value;
+        }
+
+        public static Map Ilshenar => UltimaClient.Default.Maps.Ilshenar;
+
+        public static Map Malas => UltimaClient.Default.Maps.Malas;
+
+        public static Map Tokuno => UltimaClient.Default.Maps.Tokuno;
+
+        public static Map TerMur => UltimaClient.Default.Maps.TerMur;
+
+        public static Map Custom
+        {
+            get => UltimaClient.Default.Maps.Custom;
+            set => UltimaClient.Default.Maps.Custom = value;
+        }
 
         public static void StartUpSetDiff(bool value)
         {
-            _useDiff = value;
+            UltimaClient.Default.Maps.StartUpSetDiff(value);
         }
 
         public Map(int fileIndex, int mapId, int width, int height)
+            : this(null, null, fileIndex, mapId, width, height)
         {
-            FileIndex = fileIndex;
-            _mapId = mapId;
-            Width = width;
-            Height = height;
-            _path = null;
         }
 
         public Map(string path, int fileIndex, int mapId, int width, int height)
+            : this(null, path, fileIndex, mapId, width, height)
         {
+        }
+
+        /// <summary>
+        /// A facet of <paramref name="client"/>'s own files.
+        /// </summary>
+        internal Map(UltimaClient client, int fileIndex, int mapId, int width, int height)
+            : this(client, null, fileIndex, mapId, width, height)
+        {
+        }
+
+        /// <summary>
+        /// A facet whose art, tile data, hues, radar colors and diff setting come from
+        /// <paramref name="client"/> (null: <see cref="UltimaClient.Default"/> at the time of use), and
+        /// whose files come from <paramref name="path"/> or, when that is null, from the client.
+        /// </summary>
+        internal Map(UltimaClient client, string path, int fileIndex, int mapId, int width, int height)
+        {
+            _client = client;
             FileIndex = fileIndex;
             _mapId = mapId;
             Width = width;
             Height = height;
             _path = path;
         }
+
+        /// <summary>
+        /// The client this facet reads.
+        /// </summary>
+        internal UltimaClient Client => _client ?? UltimaClient.Default;
+
+        /// <summary>
+        /// The Use Map Diff setting of <see cref="Client"/>.
+        /// </summary>
+        private bool DiffOn => Client.Maps.UseDiff;
 
         /// <summary>
         /// Closes the map and statics files if they were opened, without creating the tile matrix.
@@ -233,43 +284,41 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Sets cache-vars to null
+        /// Closes the files of the default client's facets and drops their blocks and caches
+        /// (<see cref="MapStore.Reload"/>).
         /// </summary>
         public static void Reload()
         {
-            Felucca.Tiles.CloseStreams();
-            Trammel.Tiles.CloseStreams();
-            Ilshenar.Tiles.CloseStreams();
-            Malas.Tiles.CloseStreams();
-            Tokuno.Tiles.CloseStreams();
-            TerMur.Tiles.CloseStreams();
+            UltimaClient.Default.Maps.Reload();
+        }
 
-            Felucca.Tiles.StaticIndexInit = false;
-            Trammel.Tiles.StaticIndexInit = false;
-            Ilshenar.Tiles.StaticIndexInit = false;
-            Malas.Tiles.StaticIndexInit = false;
-            Tokuno.Tiles.StaticIndexInit = false;
-            TerMur.Tiles.StaticIndexInit = false;
+        /// <summary>
+        /// Closes the files and drops the blocks and rendered caches; the next read opens the files
+        /// again. The cached-flags of <see cref="IsCached"/> are kept, as they always were.
+        /// </summary>
+        internal void Unload()
+        {
+            _tiles?.CloseStreams();
+            _tiles = null;
 
-            Felucca._cache = Trammel._cache = Ilshenar._cache = Malas._cache = Tokuno._cache = TerMur._cache = null;
-            Felucca._tiles = Trammel._tiles = Ilshenar._tiles = Malas._tiles = Tokuno._tiles = TerMur._tiles = null;
-            Felucca._cacheNoStatics =
-                Trammel._cacheNoStatics =
-                Ilshenar._cacheNoStatics = Malas._cacheNoStatics = Tokuno._cacheNoStatics = TerMur._cacheNoStatics = null;
-            Felucca._cacheNoPatch =
-                Trammel._cacheNoPatch =
-                Ilshenar._cacheNoPatch = Malas._cacheNoPatch = Tokuno._cacheNoPatch = TerMur._cacheNoPatch = null;
-            Felucca._cacheNoStaticsNoPatch =
-                Trammel._cacheNoStaticsNoPatch =
-                Ilshenar._cacheNoStaticsNoPatch =
-                Malas._cacheNoStaticsNoPatch = Tokuno._cacheNoStaticsNoPatch = TerMur._cacheNoStaticsNoPatch = null;
+            _cache = null;
+            _cacheNoStatics = null;
+            _cacheNoPatch = null;
+            _cacheNoStaticsNoPatch = null;
 
-            foreach (Map m in new[] { Felucca, Trammel, Ilshenar, Malas, Tokuno, TerMur })
-            {
-                m.ClearMipCaches();
-                m.ClearAltitudeCaches();
-                m.ClearLitCache();
-            }
+            ClearMipCaches();
+            ClearAltitudeCaches();
+            ClearLitCache();
+        }
+
+        /// <summary>
+        /// Closes the map and statics files for good: <see cref="Tiles"/> throws
+        /// <see cref="ObjectDisposedException"/> afterwards.
+        /// </summary>
+        public void Dispose()
+        {
+            _disposed = true;
+            _tiles?.Dispose();
         }
 
         private void ClearMipCaches()
@@ -313,7 +362,9 @@ namespace Ultima
         {
             get
             {
-                return _tiles ??= new TileMatrix(FileIndex, _mapId, Width, Height, _path);
+                ObjectDisposedException.ThrowIf(_disposed, this);
+
+                return _tiles ??= new TileMatrix(_client, FileIndex, _mapId, Width, Height, _path);
             }
         }
 
@@ -395,7 +446,7 @@ namespace Ultima
 
         public bool IsCached(bool statics)
         {
-            if (UseDiff)
+            if (DiffOn)
             {
                 return !statics ? _isCachedNoStatics : _isCachedDefault;
             }
@@ -422,14 +473,14 @@ namespace Ultima
 
             if (cache[y][x] == null)
             {
-                cache[y][x] = RenderBlock(x, y, statics, UseDiff);
+                cache[y][x] = RenderBlock(x, y, statics, DiffOn);
             }
         }
 
         private ushort[][][] EnsureColorCacheArray(bool statics)
         {
             ushort[][][] cache;
-            if (UseDiff)
+            if (DiffOn)
             {
                 cache = statics ? _cache : _cacheNoStatics;
                 if (cache == null)
@@ -456,7 +507,7 @@ namespace Ultima
         /// </summary>
         public void MarkPreloaded(bool statics)
         {
-            if (UseDiff)
+            if (DiffOn)
             {
                 if (statics) _isCachedDefault = true;
                 else _isCachedNoStatics = true;
@@ -477,8 +528,9 @@ namespace Ultima
                 return _black ??= new ushort[64];
             }
 
+            bool diff = DiffOn;
             ushort[][][] cache;
-            if (UseDiff)
+            if (diff)
             {
                 cache = (statics ? _cache : _cacheNoStatics);
             }
@@ -489,7 +541,7 @@ namespace Ultima
 
             if (cache == null)
             {
-                if (UseDiff)
+                if (diff)
                 {
                     if (statics)
                     {
@@ -522,7 +574,7 @@ namespace Ultima
 
             if (data == null)
             {
-                cache[y][x] = data = RenderBlock(x, y, statics, UseDiff);
+                cache[y][x] = data = RenderBlock(x, y, statics, diff);
             }
 
             return data;
@@ -538,7 +590,7 @@ namespace Ultima
             }
 
             sbyte[][][] cache;
-            if (UseDiff)
+            if (DiffOn)
             {
                 cache = statics ? _altitudeCache : _altitudeCacheNoStatics;
             }
@@ -550,7 +602,7 @@ namespace Ultima
             if (cache == null)
             {
                 cache = new sbyte[_tiles.BlockHeight][][];
-                if (UseDiff)
+                if (DiffOn)
                 {
                     if (statics) _altitudeCache = cache; else _altitudeCacheNoStatics = cache;
                 }
@@ -579,13 +631,20 @@ namespace Ultima
         {
             TileMatrix matrix = Tiles;
 
+            int generation = Volatile.Read(ref _shadingGeneration);
+            if (_litGeneration != generation)
+            {
+                ClearLitCache();
+                _litGeneration = generation;
+            }
+
             if (x < 0 || y < 0 || x >= matrix.BlockWidth || y >= matrix.BlockHeight)
             {
                 return _black ??= new ushort[64];
             }
 
             ushort[][][] cache;
-            if (UseDiff)
+            if (DiffOn)
             {
                 cache = statics ? _litCache : _litCacheNoStatics;
             }
@@ -597,7 +656,7 @@ namespace Ultima
             if (cache == null)
             {
                 cache = new ushort[_tiles.BlockHeight][][];
-                if (UseDiff)
+                if (DiffOn)
                 {
                     if (statics) _litCache = cache; else _litCacheNoStatics = cache;
                 }
@@ -634,7 +693,7 @@ namespace Ultima
             }
 
             ushort[][][] cache;
-            if (UseDiff)
+            if (DiffOn)
             {
                 cache = statics ? _cacheHalf : _cacheHalfNoStatics;
             }
@@ -646,7 +705,7 @@ namespace Ultima
             if (cache == null)
             {
                 cache = new ushort[_tiles.BlockHeight][][];
-                if (UseDiff)
+                if (DiffOn)
                 {
                     if (statics) _cacheHalf = cache; else _cacheHalfNoStatics = cache;
                 }
@@ -693,7 +752,7 @@ namespace Ultima
             }
 
             ushort[][][] cache;
-            if (UseDiff)
+            if (DiffOn)
             {
                 cache = statics ? _cacheQuarter : _cacheQuarterNoStatics;
             }
@@ -705,7 +764,7 @@ namespace Ultima
             if (cache == null)
             {
                 cache = new ushort[_tiles.BlockHeight][][];
-                if (UseDiff)
+                if (DiffOn)
                 {
                     if (statics) _cacheQuarter = cache; else _cacheQuarterNoStatics = cache;
                 }
@@ -741,9 +800,12 @@ namespace Ultima
 
             Tile[] tiles = _tiles.GetLandBlock(x, y, diff);
 
-            fixed (ushort* pColors = RadarCol.Colors)
+            UltimaClient client = Client;
+            IHueStore hues = client.Hues;
+
+            fixed (ushort* pColors = client.RadarColors.Colors)
             {
-                fixed (int* pHeight = TileData.HeightTable)
+                fixed (int* pHeight = client.TileData.HeightTable)
                 {
                     fixed (Tile* ptTiles = tiles)
                     {
@@ -852,7 +914,7 @@ namespace Ultima
                                         }
                                         else
                                         {
-                                            *pvData++ = Hues.GetHue(highHue - 1).Colors[(pColors[highId + 0x4000] >> 10) & 0x1F];
+                                            *pvData++ = hues.GetHue(highHue - 1).Colors[(pColors[highId + 0x4000] >> 10) & 0x1F];
                                         }
 
                                         ++pTiles;
@@ -1065,85 +1127,22 @@ namespace Ultima
             StaticsDefragmenter.Defrag(options);
         }
 
+        /// <summary>
+        /// <see cref="MapStore.RewriteMap"/> of the default client.
+        /// </summary>
         public static void RewriteMap(string path, int mapIndex, int width, int height)
         {
-            string mapPath = Files.GetFilePath($"map{mapIndex}.mul");
-            BinaryReader mapReader;
-            if (mapPath != null)
-            {
-                FileStream mapStream = new FileStream(mapPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-                mapReader = new BinaryReader(mapStream);
-            }
-            else
-            {
-                return;
-            }
-
-            int blockX = width >> 3;
-            int blockY = height >> 3;
-
-            string mulPath = Path.Combine(path, $"map{mapIndex}.mul");
-
-            using (var fileStream = new FileStream(mulPath, FileMode.Create, FileAccess.Write, FileShare.Write))
-            {
-                var memoryStream = new MemoryStream();
-                using (var binaryWriter = new BinaryWriter(memoryStream))
-                {
-                    for (int x = 0; x < blockX; ++x)
-                    {
-                        for (int y = 0; y < blockY; ++y)
-                        {
-                            try
-                            {
-                                mapReader.BaseStream.Seek(((x * blockY) + y) * 196, SeekOrigin.Begin);
-                                int header = mapReader.ReadInt32();
-                                binaryWriter.Write(header);
-                                for (int i = 0; i < 64; ++i)
-                                {
-                                    short tileId = mapReader.ReadInt16();
-                                    sbyte z = mapReader.ReadSByte();
-
-                                    if (tileId is < 0 or >= 0x4000)
-                                    {
-                                        tileId = 0;
-                                    }
-
-                                    binaryWriter.Write(tileId);
-                                    binaryWriter.Write(z);
-                                }
-                            }
-                            catch // fill rest
-                            {
-                                binaryWriter.BaseStream.Seek(((x * blockY) + y) * 196, SeekOrigin.Begin);
-                                for (; x < blockX; ++x)
-                                {
-                                    for (; y < blockY; ++y)
-                                    {
-                                        binaryWriter.Write(0);
-                                        for (int i = 0; i < 64; ++i)
-                                        {
-                                            binaryWriter.Write((short)0);
-                                            binaryWriter.Write((sbyte)0);
-                                        }
-                                    }
-                                    y = 0;
-                                }
-                            }
-                        }
-                    }
-
-                    memoryStream.WriteTo(fileStream);
-                }
-            }
-
-            mapReader.Close();
+            UltimaClient.Default.Maps.RewriteMap(path, mapIndex, width, height);
         }
 
         public void ReportInvisibleStatics(string reportFile)
         {
             reportFile = Path.Combine(reportFile, $"staticReport-{_mapId}.csv");
+            ItemData[] items = Client.TileData.ItemTable;
 
-            using (var tex = new StreamWriter(new FileStream(reportFile, FileMode.Create, FileAccess.ReadWrite), Encoding.GetEncoding(1252)))
+            // The encoding first: when code page 1252 is not registered the file is not created.
+            Encoding encoding = Encoding.GetEncoding(1252);
+            using (var tex = new StreamWriter(new FileStream(reportFile, FileMode.Create, FileAccess.ReadWrite), encoding))
             {
                 tex.WriteLine("x;y;z;Static");
 
@@ -1156,7 +1155,7 @@ namespace Ultima
                         foreach (HuedTile currentStatic in Tiles.GetStaticTiles(x, y))
                         {
                             if (currentStatic.Z < currentTile.Z &&
-                                TileData.ItemTable[currentStatic.Id].Height + currentStatic.Z < currentTile.Z)
+                                items[currentStatic.Id].Height + currentStatic.Z < currentTile.Z)
                             {
                                 tex.WriteLine("{0};{1};{2};0x{3:X}", x, y, currentStatic.Z, currentStatic.Id);
                             }
@@ -1169,8 +1168,10 @@ namespace Ultima
         public void ReportInvalidMapIDs(string reportFile)
         {
             reportFile = Path.Combine(reportFile, $"ReportInvalidMapIDs-{_mapId}.csv");
+            IArtStore art = Client.Art;
 
-            using (var tex = new StreamWriter(new FileStream(reportFile, FileMode.Create, FileAccess.ReadWrite), Encoding.GetEncoding(1252)))
+            Encoding encoding = Encoding.GetEncoding(1252);
+            using (var tex = new StreamWriter(new FileStream(reportFile, FileMode.Create, FileAccess.ReadWrite), encoding))
             {
                 tex.WriteLine("x;y;z;Static;LandTile");
 
@@ -1180,14 +1181,14 @@ namespace Ultima
                     {
                         Tile currentTile = Tiles.GetLandTile(x, y);
 
-                        if (!Art.IsValidLand(currentTile.Id))
+                        if (!art.IsValidLand(currentTile.Id))
                         {
                             tex.WriteLine("{0};{1};{2};0;0x{3:X}", x, y, currentTile.Z, currentTile.Id);
                         }
 
                         foreach (HuedTile currentStatics in Tiles.GetStaticTiles(x, y))
                         {
-                            if (!Art.IsValidStatic(currentStatics.Id))
+                            if (!art.IsValidStatic(currentStatics.Id))
                             {
                                 tex.WriteLine("{0};{1};{2};0x{3:X};0", x, y, currentStatics.Z, currentStatics.Id);
                             }
@@ -1345,11 +1346,12 @@ namespace Ultima
                 return altitudeData;
             }
 
-            Tile[] tiles = _tiles.GetLandBlock(x, y, UseDiff);
+            bool diff = DiffOn;
+            Tile[] tiles = _tiles.GetLandBlock(x, y, diff);
 
             unsafe
             {
-                fixed (int* pHeight = TileData.HeightTable)
+                fixed (int* pHeight = Client.TileData.HeightTable)
                 {
                     fixed (Tile* ptTiles = tiles)
                     {
@@ -1366,7 +1368,7 @@ namespace Ultima
 
                                 if (drawStatics)
                                 {
-                                    HuedTile[][][] statics = _tiles.GetStaticBlock(x, y, UseDiff);
+                                    HuedTile[][][] statics = _tiles.GetStaticBlock(x, y, diff);
                                     HuedTile[] curStatics = statics[p][k];
 
                                     if (curStatics.Length > 0)

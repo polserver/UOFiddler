@@ -19,14 +19,21 @@
 .PARAMETER Slow
     Also run the saves that take long (UOFIDDLER_GOLDEN_SLOW=1).
 
+.PARAMETER Filter
+    TUnit tree-node filter selecting the golden tests to run. Defaults to every golden test. With
+    -Update only the sections of the selected tests are rewritten, so a new section can be captured
+    on its own, e.g. -Filter '/*/Ultima.Tests.Golden/ClientGoldenTests/MapSaveGolden'.
+
 .EXAMPLE
     ./run-goldens.ps1 -Update
     ./run-goldens.ps1 -Clients F:\UOClients\UOClassic_7.0.114.4
+    ./run-goldens.ps1 -Update -Filter '/*/Ultima.Tests.Golden/ClientGoldenTests/MapSaveGolden'
 #>
 param(
     [string[]] $Clients,
     [switch] $Update,
-    [switch] $Slow
+    [switch] $Slow,
+    [string] $Filter = '/*/Ultima.Tests.Golden/*/*'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -97,7 +104,7 @@ foreach ($client in $Clients) {
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         # Only the golden tests: the synthetic ones re-point the SDK's process-wide state.
-        & $exe --treenode-filter "/*/Ultima.Tests.Golden/*/*" --output Detailed --progress off *> $log
+        & $exe --treenode-filter $Filter --output Detailed --progress off *> $log
         $exitCode = $LASTEXITCODE
     }
     finally {

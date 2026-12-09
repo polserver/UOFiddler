@@ -53,23 +53,19 @@ namespace Ultima.Uop
         }
 
         /// <summary>
-        /// Tiles whose multi.mul flags/extra carry bits the uop visibility word cannot represent.
-        /// Thread static so parallel conversions do not mix counts.
+        /// What one <see cref="ToUop"/> call dropped or narrowed, logged when it finishes.
         /// </summary>
-        [ThreadStatic]
-        private static int _unrepresentableMultiFlagTiles;
+        private sealed class PackCounters
+        {
+            /// <summary>Tiles whose multi.mul flags/extra carry bits the uop visibility word cannot represent.</summary>
+            public int UnrepresentableMultiFlagTiles;
 
-        /// <summary>
-        /// Idx rows dropped because they carry no data.
-        /// </summary>
-        [ThreadStatic]
-        private static int _emptyIdxEntriesSkipped;
+            /// <summary>Idx rows dropped because they carry no data.</summary>
+            public int EmptyIdxEntriesSkipped;
 
-        /// <summary>
-        /// Idx rows dropped because they point outside the mul.
-        /// </summary>
-        [ThreadStatic]
-        private static int _outOfRangeIdxEntriesSkipped;
+            /// <summary>Idx rows dropped because they point outside the mul.</summary>
+            public int OutOfRangeIdxEntriesSkipped;
+        }
 
         /// <summary>
         /// Identifier for "build/multicollection/housing.bin" inside MultiCollection.uop
@@ -139,13 +135,11 @@ namespace Ultima.Uop
                     MultiComponentSidecar.ResolvePath(inFile, componentsFile), outFile);
             }
 
-            _unrepresentableMultiFlagTiles = 0;
-            _emptyIdxEntriesSkipped = 0;
-            _outOfRangeIdxEntriesSkipped = 0;
+            var counters = new PackCounters();
 
             try
             {
-                WriteUop(inFile, inFileIdx, outFile, type, typeIndex, compressionFlag, housingBinFile, progress, componentTable);
+                WriteUop(inFile, inFileIdx, outFile, type, typeIndex, compressionFlag, housingBinFile, progress, componentTable, counters);
             }
             catch
             {
@@ -156,30 +150,30 @@ namespace Ultima.Uop
 
             ReportComponentSidecarProblems(componentTable);
 
-            if (_emptyIdxEntriesSkipped > 0)
+            if (counters.EmptyIdxEntriesSkipped > 0)
             {
                 AppLog.For(typeof(LegacyMulFileConverter)).LogWarning(
                     "{Count} rows in {IdxFile} have a valid offset but a zero length. A zero byte entry is not a "
                     + "usable asset, so those ids were left out of {OutFile} - unpacking it writes them back as the "
                     + "-1 unused sentinel the client itself uses.",
-                    _emptyIdxEntriesSkipped, inFileIdx, outFile);
+                    counters.EmptyIdxEntriesSkipped, inFileIdx, outFile);
             }
 
-            if (_outOfRangeIdxEntriesSkipped > 0)
+            if (counters.OutOfRangeIdxEntriesSkipped > 0)
             {
                 AppLog.For(typeof(LegacyMulFileConverter)).LogWarning(
                     "{Count} rows in {IdxFile} point past the end of {InFile}. Those ids were left out of {OutFile} "
                     + "rather than packed from truncated data.",
-                    _outOfRangeIdxEntriesSkipped, inFileIdx, inFile, outFile);
+                    counters.OutOfRangeIdxEntriesSkipped, inFileIdx, inFile, outFile);
             }
 
-            if (_unrepresentableMultiFlagTiles > 0)
+            if (counters.UnrepresentableMultiFlagTiles > 0)
             {
                 AppLog.For(typeof(LegacyMulFileConverter)).LogWarning(
                     "{Count} tiles in {InFile} carry multi.mul flag or extra bits outside the 0/1 range EA uses. " +
                     "MultiCollection.uop stores a single 16 bit visibility word, so only the visible and 0x0100 bits " +
                     "survive and the remaining bits were dropped.",
-                    _unrepresentableMultiFlagTiles, inFile);
+                    counters.UnrepresentableMultiFlagTiles, inFile);
             }
         }
 
@@ -202,7 +196,7 @@ namespace Ultima.Uop
             }
         }
 
-        private static void WriteUop(string inFile, string inFileIdx, string outFile, FileType type, int typeIndex, CompressionFlag compressionFlag, string housingBinFile, IProgress<int> progress, MultiComponentSidecar.Table componentTable)
+        private static void WriteUop(string inFile, string inFileIdx, string outFile, FileType type, int typeIndex, CompressionFlag compressionFlag, string housingBinFile, IProgress<int> progress, MultiComponentSidecar.Table componentTable, PackCounters counters)
         {
             /*
              * The shipped client files come in two shapes, and which shape a type uses depends on the client
@@ -281,7 +275,7 @@ namespace Ultima.Uop
                         // thing, so drop those rows rather than pack empty uop entries; unpacking restores the -1.
                         if (size <= 0)
                         {
-                            ++_emptyIdxEntriesSkipped;
+                            ++counters.EmptyIdxEntriesSkipped;
                             continue;
                         }
 
@@ -289,7 +283,7 @@ namespace Ultima.Uop
                         // points past the end of the mul would otherwise be packed from truncated data.
                         if (offset >= mulLength || (long)offset + size > mulLength)
                         {
-                            ++_outOfRangeIdxEntriesSkipped;
+                            ++counters.OutOfRangeIdxEntriesSkipped;
                             continue;
                         }
 
@@ -371,7 +365,7 @@ namespace Ultima.Uop
 
                         if (type == FileType.MultiCollection && idxEntries[j].Id != _housingBinSentinelId)
                         {
-                            byte[] multiData = BuildMultiUopEntryFromMul(data, idxEntries[j].Id, componentTable);
+                            byte[] multiData = BuildMultiUopEntryFromMul(data, idxEntries[j].Id, componentTable, counters);
 
                             decompressedSize = multiData.Length;
 
@@ -1050,7 +1044,7 @@ namespace Ultima.Uop
             }
         }
 
-        private static byte[] BuildMultiUopEntryFromMul(byte[] mulData, int multiId, MultiComponentSidecar.Table components)
+        private static byte[] BuildMultiUopEntryFromMul(byte[] mulData, int multiId, MultiComponentSidecar.Table components, PackCounters counters)
         {
             if (mulData.Length % _mulRowSize != 0)
             {
@@ -1109,7 +1103,7 @@ namespace Ultima.Uop
                  */
                 if ((mulFlag & ~1) != 0 || (mulExtra & ~1) != 0)
                 {
-                    ++_unrepresentableMultiFlagTiles;
+                    ++counters.UnrepresentableMultiFlagTiles;
                 }
 
                 // Exact inverse of WriteMultiUopEntryToMul.

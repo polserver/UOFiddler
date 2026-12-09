@@ -127,7 +127,17 @@ namespace Ultima.Maps
         /// </summary>
         public static bool TryDetect(int fileIndex, out MapSize size, out string evidence)
         {
-            return TryDetect(Files.GetFilePath, fileIndex, out size, out evidence);
+            return TryDetect(UltimaClient.Default, fileIndex, out size, out evidence);
+        }
+
+        /// <summary>
+        /// Detects the shape of a facet in <paramref name="client"/>'s files.
+        /// </summary>
+        public static bool TryDetect(UltimaClient client, int fileIndex, out MapSize size, out string evidence)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
+            return TryDetect(client.Files.GetFilePath, fileIndex, out size, out evidence);
         }
 
         private static bool TryDetect(Func<string, string> resolve, int fileIndex, out MapSize size, out string evidence)

@@ -7,7 +7,7 @@ using Ultima.Uop;
 
 namespace Ultima
 {
-    public sealed class TileMatrix
+    public sealed class TileMatrix : IDisposable
     {
         /// <summary>On disk size of one land block: a 4-byte header plus 64 three-byte tiles.</summary>
         public const int MapBlockSize = 196;
@@ -22,8 +22,33 @@ namespace Ultima
         private bool[][] _removedStaticBlock;
         private List<StaticTile>[][] _staticTilesToAdd;
 
-        public static Tile[] InvalidLandBlock { get; private set; }
-        public static HuedTile[][][] EmptyStaticBlock { get; private set; }
+        /// <summary>
+        /// The client whose art and diff setting this matrix reads; null follows
+        /// <see cref="UltimaClient.Default"/> at the time of use.
+        /// </summary>
+        private readonly UltimaClient _client;
+
+        // Returned for blocks outside the grid and blocks without statics. Each matrix has its own, so
+        // a caller writing into one cannot reach another matrix (they used to be swapped for fresh ones
+        // whenever any matrix was constructed).
+        private readonly Tile[] _invalidLandBlock = new Tile[64];
+        private readonly HuedTile[][][] _emptyStaticBlock = CreateEmptyStaticBlock();
+
+        // Scratch space of ReadStaticBlock, per matrix so two maps can be read on two threads.
+        private HuedTileList[][] _lists;
+        private byte[] _buffer;
+
+        private bool _disposed;
+
+        /// <summary>
+        /// 64 empty land tiles, the value of a block outside the grid. A matrix returns its own copy.
+        /// </summary>
+        public static Tile[] InvalidLandBlock { get; } = new Tile[64];
+
+        /// <summary>
+        /// 8 x 8 empty cells, the value of a block without statics. A matrix returns its own copy.
+        /// </summary>
+        public static HuedTile[][][] EmptyStaticBlock { get; } = CreateEmptyStaticBlock();
 
         private FileStream _map;
         private FileStream _statics;
@@ -45,10 +70,48 @@ namespace Ultima
         private readonly string _indexPath;
         private readonly string _staticsPath;
 
+        internal Tile[] InvalidBlock => _invalidLandBlock;
+
+        internal HuedTile[][][] EmptyBlock => _emptyStaticBlock;
+
+        /// <summary>
+        /// The client this matrix reads.
+        /// </summary>
+        internal UltimaClient Owner => _client ?? UltimaClient.Default;
+
+        /// <summary>
+        /// Closes the map and statics files. They are opened again by the next read.
+        /// </summary>
         public void CloseStreams()
         {
             _map?.Close();
             _statics?.Close();
+        }
+
+        /// <summary>
+        /// Closes the map and statics files for good: later reads throw <see cref="ObjectDisposedException"/>.
+        /// </summary>
+        public void Dispose()
+        {
+            _disposed = true;
+            CloseStreams();
+        }
+
+        private static HuedTile[][][] CreateEmptyStaticBlock()
+        {
+            var block = new HuedTile[8][][];
+
+            for (int i = 0; i < 8; ++i)
+            {
+                block[i] = new HuedTile[8][];
+
+                for (int j = 0; j < 8; ++j)
+                {
+                    block[i][j] = Array.Empty<HuedTile>();
+                }
+            }
+
+            return block;
         }
 
         public bool AllFilesExist()
@@ -57,7 +120,19 @@ namespace Ultima
         }
 
         public TileMatrix(int fileIndex, int mapId, int width, int height, string path)
+            : this(null, fileIndex, mapId, width, height, path)
         {
+        }
+
+        /// <summary>
+        /// A matrix whose files, art and diff setting come from <paramref name="client"/>; null follows
+        /// <see cref="UltimaClient.Default"/> (paths are resolved here, the rest at the time of use).
+        /// </summary>
+        internal TileMatrix(UltimaClient client, int fileIndex, int mapId, int width, int height, string path)
+        {
+            _client = client;
+            ClientFiles files = path == null ? Owner.Files : null;
+
             Width = width;
             Height = height;
             BlockWidth = width >> 3;
@@ -65,10 +140,10 @@ namespace Ultima
 
             if (path == null)
             {
-                _mapPath = Files.GetFilePath($"map{fileIndex}.mul");
+                _mapPath = files.GetFilePath($"map{fileIndex}.mul");
                 if (string.IsNullOrEmpty(_mapPath) || !File.Exists(_mapPath))
                 {
-                    _mapPath = Files.GetFilePath($"map{fileIndex}LegacyMUL.uop");
+                    _mapPath = files.GetFilePath($"map{fileIndex}LegacyMUL.uop");
                 }
 
                 if (_mapPath?.EndsWith(".uop") == true)
@@ -96,7 +171,7 @@ namespace Ultima
 
             if (path == null)
             {
-                _indexPath = Files.GetFilePath($"staidx{fileIndex}.mul");
+                _indexPath = files.GetFilePath($"staidx{fileIndex}.mul");
             }
             else
             {
@@ -109,7 +184,7 @@ namespace Ultima
 
             if (path == null)
             {
-                _staticsPath = Files.GetFilePath($"statics{fileIndex}.mul");
+                _staticsPath = files.GetFilePath($"statics{fileIndex}.mul");
             }
             else
             {
@@ -120,27 +195,14 @@ namespace Ultima
                 }
             }
 
-            EmptyStaticBlock = new HuedTile[8][][];
-
-            for (int i = 0; i < 8; ++i)
-            {
-                EmptyStaticBlock[i] = new HuedTile[8][];
-
-                for (int j = 0; j < 8; ++j)
-                {
-                    EmptyStaticBlock[i][j] = Array.Empty<HuedTile>();
-                }
-            }
-
-            // 64 tiles, not 196 - 196 is the on-disk byte size of a block (4-byte header plus
-            // 64 three-byte tiles), which is a different thing. A caller that enumerates the block
-            // rather than indexing 0..63 used to get 196 tiles back and write a malformed block.
-            InvalidLandBlock = new Tile[64];
-
+            // The invalid land block holds 64 tiles, not 196 - 196 is the on-disk byte size of a block
+            // (4-byte header plus 64 three-byte tiles), which is a different thing. A caller that
+            // enumerates the block rather than indexing 0..63 used to get 196 tiles back and write a
+            // malformed block.
             _landTiles = new Tile[BlockWidth][][];
             _staticTiles = new HuedTile[BlockWidth][][][][];
 
-            Patch = new TileMatrixPatch(this, mapId, path);
+            Patch = new TileMatrixPatch(this, mapId, path, files);
         }
 
         // TODO: unused?
@@ -163,7 +225,7 @@ namespace Ultima
         {
             if (x < 0 || y < 0 || x >= BlockWidth || y >= BlockHeight)
             {
-                return EmptyStaticBlock;
+                return _emptyStaticBlock;
             }
 
             if (_staticTiles[x] == null)
@@ -173,7 +235,7 @@ namespace Ultima
 
             HuedTile[][][] tiles = _staticTiles[x][y] ?? (_staticTiles[x][y] = ReadStaticBlock(x, y));
 
-            if (Map.UseDiff && patch && Patch.StaticBlocksCount > 0 && Patch.StaticBlocks[x]?[y] != null)
+            if (patch && Patch.StaticBlocksCount > 0 && UseDiff && Patch.StaticBlocks[x]?[y] != null)
             {
                 tiles = Patch.StaticBlocks[x][y];
             }
@@ -210,7 +272,7 @@ namespace Ultima
         {
             if (x < 0 || y < 0 || x >= BlockWidth || y >= BlockHeight)
             {
-                return InvalidLandBlock;
+                return _invalidLandBlock;
             }
 
             if (_landTiles[x] == null)
@@ -220,7 +282,7 @@ namespace Ultima
 
             Tile[] tiles = _landTiles[x][y] ?? (_landTiles[x][y] = ReadLandBlock(x, y));
 
-            if (Map.UseDiff && patch && Patch.LandBlocksCount > 0 && Patch.LandBlocks[x]?[y] != null)
+            if (patch && Patch.LandBlocksCount > 0 && UseDiff && Patch.LandBlocks[x]?[y] != null)
             {
                 tiles = Patch.LandBlocks[x][y];
             }
@@ -265,11 +327,15 @@ namespace Ultima
             }
         }
 
-        private static HuedTileList[][] _lists;
-        private static byte[] _buffer;
+        /// <summary>
+        /// The client's Use Map Diff setting (<see cref="MapStore.UseDiff"/>).
+        /// </summary>
+        private bool UseDiff => Owner.Maps.UseDiff;
 
         private unsafe HuedTile[][][] ReadStaticBlock(int x, int y)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
             if (!StaticIndexInit)
             {
                 InitStatics();
@@ -284,7 +350,7 @@ namespace Ultima
 
             if (_statics == null)
             {
-                return EmptyStaticBlock;
+                return _emptyStaticBlock;
             }
 
             int lookup = _staticIndex[(x * BlockHeight) + y].Lookup;
@@ -292,7 +358,7 @@ namespace Ultima
 
             if (lookup < 0 || length <= 0)
             {
-                return EmptyStaticBlock;
+                return _emptyStaticBlock;
             }
 
             int count = length / 7;
@@ -322,6 +388,7 @@ namespace Ultima
             }
 
             HuedTileList[][] lists = _lists;
+            IArtStore art = Owner.Art;
 
             ReadOnlySpan<StaticTile> staticTiles = MemoryMarshal.Cast<byte, StaticTile>(
                 _buffer.AsSpan(0, count * sizeof(StaticTile)));
@@ -329,7 +396,7 @@ namespace Ultima
             for (int i = 0; i < count; ++i)
             {
                 StaticTile cur = staticTiles[i];
-                lists[cur.X & 0x7][cur.Y & 0x7].Add(Art.GetLegalItemId(cur.Id), cur.Hue, cur.Z);
+                lists[cur.X & 0x7][cur.Y & 0x7].Add(art.GetLegalItemId(cur.Id), cur.Hue, cur.Z);
             }
 
             var tiles = new HuedTile[8][][];
@@ -437,6 +504,8 @@ namespace Ultima
 
         private void EnsureMapStream()
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
             if (_map?.CanRead == true && _map.CanSeek)
             {
                 return;
@@ -512,7 +581,7 @@ namespace Ultima
                 _staticTiles[blockX] = new HuedTile[BlockHeight][][][];
             }
 
-            _staticTiles[blockX][blockY] = EmptyStaticBlock;
+            _staticTiles[blockX][blockY] = _emptyStaticBlock;
         }
 
         public bool IsStaticBlockRemoved(int blockX, int blockY)
