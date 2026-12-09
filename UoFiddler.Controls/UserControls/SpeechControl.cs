@@ -16,6 +16,7 @@ using System.IO;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -24,6 +25,8 @@ namespace UoFiddler.Controls.UserControls
     public partial class SpeechControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
@@ -38,11 +41,15 @@ namespace UoFiddler.Controls.UserControls
         private int _sortColumn;
         private bool _loaded;
 
-        public SpeechControl(UltimaClient client)
+        public SpeechControl(UltimaClient client, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -72,7 +79,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Options.LoadedUltimaClass["Speech"] = true;
+            _changes.SetLoaded(FileChangeTracker.Speech, true);
 
             _sortOrder = SortOrder.Ascending;
             _sortColumn = 2;
@@ -139,7 +146,7 @@ namespace UoFiddler.Controls.UserControls
         {
             Client.Speech.Entries[e.RowIndex].KeyWord ??= string.Empty;
 
-            Options.ChangedUltimaClass["Speech"] = true;
+            _changes.SetChanged(FileChangeTracker.Speech, true);
         }
 
         private void FindId(int index)
@@ -319,14 +326,14 @@ namespace UoFiddler.Controls.UserControls
         {
             dataGridView1.CancelEdit();
 
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             string fileName = Path.Combine(path, "speech.mul");
 
             Client.Speech.SaveSpeechList(fileName);
 
             dataGridView1.Invalidate();
 
-            Options.ChangedUltimaClass["Speech"] = false;
+            _changes.SetChanged(FileChangeTracker.Speech, false);
 
             FileSavedDialog.Show(FindForm(), fileName, "Speech saved successfully.");
         }
@@ -339,7 +346,7 @@ namespace UoFiddler.Controls.UserControls
             dataGridView1.Rows[^1].Selected = true;
             dataGridView1.FirstDisplayedScrollingRowIndex = dataGridView1.Rows.Count - 1;
 
-            Options.ChangedUltimaClass["Speech"] = true;
+            _changes.SetChanged(FileChangeTracker.Speech, true);
         }
 
         private void OnDeleteEntry(object sender, EventArgs e)
@@ -353,12 +360,12 @@ namespace UoFiddler.Controls.UserControls
 
             dataGridView1.Invalidate();
 
-            Options.ChangedUltimaClass["Speech"] = true;
+            _changes.SetChanged(FileChangeTracker.Speech, true);
         }
 
         private void OnClickExport(object sender, EventArgs e)
         {
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             string fileName = Path.Combine(path, "Speech.csv");
 
             Client.Speech.ExportToCsv(fileName);
@@ -378,7 +385,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (dialog.ShowDialog() == DialogResult.OK)
             {
-                Options.ChangedUltimaClass["Speech"] = true;
+                _changes.SetChanged(FileChangeTracker.Speech, true);
 
                 Client.Speech.ImportFromCsv(dialog.FileName);
 

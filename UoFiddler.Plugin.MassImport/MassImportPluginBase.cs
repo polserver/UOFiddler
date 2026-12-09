@@ -12,6 +12,7 @@
 using System;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 
 namespace UoFiddler.Plugin.MassImport
@@ -43,11 +44,18 @@ namespace UoFiddler.Plugin.MassImport
         /// </summary>
         private readonly UltimaClient _client;
 
-        public MassImportPluginBase(UltimaClient client)
+        /// <summary>
+        /// The profile's settings: the save format option.
+        /// </summary>
+        private readonly ProfileSettings _settings;
+
+        public MassImportPluginBase(UltimaClient client, ProfileSettings settings)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(settings);
 
             _client = client;
+            _settings = settings;
         }
 
         public override void Initialize()
@@ -77,7 +85,7 @@ namespace UoFiddler.Plugin.MassImport
                 return;
             }
 
-            _importForm = new Forms.MassImportForm(_client)
+            _importForm = new Forms.MassImportForm(_client, _settings)
             {
                 TopMost = true
             };

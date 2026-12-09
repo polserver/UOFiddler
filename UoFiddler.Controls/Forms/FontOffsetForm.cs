@@ -26,7 +26,7 @@ namespace UoFiddler.Controls.Forms
         {
             InitializeComponent();
             _client = client;
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
             CharLabel.Text = $"Character: '{(char)ch}' 0x{ch:X}";
             offsetx.Value = _client.UnicodeFonts.Fonts[font].Chars[ch].XOffset;
             offsety.Value = _client.UnicodeFonts.Fonts[font].Chars[ch].YOffset;

@@ -13,6 +13,7 @@ using System;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Controls.UserControls;
 using UoFiddler.Plugin.Compare.Classes;
@@ -61,13 +62,20 @@ namespace UoFiddler.Plugin.Compare
         /// </summary>
         private readonly ClientSessions _sessions;
 
-        public ComparePluginBase(UltimaClient client, ClientSessions sessions)
+        /// <summary>
+        /// The app's settings: dark mode and the export file name format.
+        /// </summary>
+        private readonly AppSettings _appSettings;
+
+        public ComparePluginBase(UltimaClient client, ClientSessions sessions, AppSettings appSettings)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(sessions);
+            ArgumentNullException.ThrowIfNull(appSettings);
 
             _client = client;
             _sessions = sessions;
+            _appSettings = appSettings;
         }
 
         public override void Initialize()
@@ -84,15 +92,16 @@ namespace UoFiddler.Plugin.Compare
         {
             ThemedTabControl compareTabs = new ThemedTabControl
             {
-                Dock = DockStyle.Fill
+                Dock = DockStyle.Fill,
+                DarkMode = _appSettings.DarkMode
             };
-            AddPage(compareTabs, "Items", new CompareItemControl(_client, _sessions));
-            AddPage(compareTabs, "Land", new CompareLandControl(_client, _sessions));
+            AddPage(compareTabs, "Items", new CompareItemControl(_client, _sessions, _appSettings));
+            AddPage(compareTabs, "Land", new CompareLandControl(_client, _sessions, _appSettings));
             AddPage(compareTabs, "CliLocs", new CompareCliLocControl());
             AddPage(compareTabs, "Hues", new CompareHuesControl(_client, _sessions));
-            AddPage(compareTabs, "Gumps", new CompareGumpControl(_client, _sessions));
+            AddPage(compareTabs, "Gumps", new CompareGumpControl(_client, _sessions, _appSettings));
             AddPage(compareTabs, "Map", new CompareMapControl(_client));
-            AddPage(compareTabs, "Texture", new CompareTextureControl(_client, _sessions));
+            AddPage(compareTabs, "Texture", new CompareTextureControl(_client, _sessions, _appSettings));
             AddPage(compareTabs, "AnimData", new CompareAnimDataControl(_client, _sessions));
             AddPage(compareTabs, "RadarCol", new CompareRadarColControl(_client, _sessions));
             AddPage(compareTabs, "TileData", new CompareTileDataControl(_client, _sessions));

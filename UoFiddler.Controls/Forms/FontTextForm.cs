@@ -14,24 +14,30 @@ using System.Drawing;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Forms
 {
     public partial class FontTextForm : Form
     {
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
         private readonly int _type;
         private readonly int _font;
 
-        public FontTextForm(UltimaClient client, int type, int font)
+        public FontTextForm(UltimaClient client, int type, int font, AppSettings appSettings)
         {
+            ArgumentNullException.ThrowIfNull(appSettings);
+
+            _appSettings = appSettings;
+
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
             TopMost = true;
             _client = client;
             _type = type;
             _font = font;
-            pictureBox1.BackColor = Options.DarkMode ? Color.LightGray : Color.White;
+            pictureBox1.BackColor = _appSettings.DarkMode ? Color.LightGray : Color.White;
             Text = _type == 1
                 ? $"Unicode Font: {font}"
                 : $"ASCII Font: {font}";

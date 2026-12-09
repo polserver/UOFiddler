@@ -13,6 +13,7 @@ using System;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls;
 
@@ -107,7 +108,7 @@ namespace UoFiddler.Classes
             {
                 ProfileSession session = scope.ServiceProvider.GetRequiredService<ProfileSession>();
                 _profileStore.Save(session.ProfileName, session.Settings, scope.ServiceProvider.GetRequiredService<UltimaClient>());
-                MapControl.SaveMapOverlays();
+                MapControl.SaveMapOverlays(scope.ServiceProvider.GetRequiredService<AppPaths>());
 
                 _log.LogInformation("Profile session closed: {ProfileName}", session.ProfileName);
                 return session.ProfileName;

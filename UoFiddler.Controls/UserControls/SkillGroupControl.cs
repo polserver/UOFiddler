@@ -17,6 +17,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -29,17 +30,27 @@ namespace UoFiddler.Controls.UserControls
     public partial class SkillGroupControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public SkillGroupControl(UltimaClient client)
+        public SkillGroupControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings,
+            FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -48,7 +59,7 @@ namespace UoFiddler.Controls.UserControls
         private bool _loaded;
         private int _invalidGroupCount;
 
-        private static Color MiscColor => Options.DarkMode ? Color.CornflowerBlue : Color.Blue;
+        private Color MiscColor => _appSettings.DarkMode ? Color.CornflowerBlue : Color.Blue;
 
         /// <summary>
         /// ReLoads if loaded
@@ -70,7 +81,7 @@ namespace UoFiddler.Controls.UserControls
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["SkillGrp"] = true;
+                _changes.SetLoaded(FileChangeTracker.SkillGroups, true);
 
                 var groupNodes = new List<TreeNode>();
                 foreach (SkillGroup group in Client.SkillGroups.List)
@@ -156,7 +167,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void MarkChanged()
         {
-            Options.ChangedUltimaClass["SkillGrp"] = true;
+            _changes.SetChanged(FileChangeTracker.SkillGroups, true);
             UpdateStatus();
         }
 
@@ -187,7 +198,7 @@ namespace UoFiddler.Controls.UserControls
             lines.Add(@"After replacing skillgrp.mul, delete the copies the client keeps in its Desktop\<account>\<shard>\<character> and Desktop\common folders.");
 
             StatusLabel.Text = string.Join(Environment.NewLine, lines);
-            StatusLabel.ForeColor = warn ? (Options.DarkMode ? Color.OrangeRed : Color.Red) : SystemColors.ControlText;
+            StatusLabel.ForeColor = warn ? (_appSettings.DarkMode ? Color.OrangeRed : Color.Red) : SystemColors.ControlText;
         }
 
         private void OnClickSave(object sender, EventArgs e)
@@ -208,13 +219,13 @@ namespace UoFiddler.Controls.UserControls
 
             Client.SkillGroups.SkillList.Clear();
             Client.SkillGroups.SkillList.AddRange(assignment);
-            Client.SkillGroups.Save(Options.OutputPath);
+            Client.SkillGroups.Save(_settings.OutputPath);
 
             _invalidGroupCount = 0;
-            Options.ChangedUltimaClass["SkillGrp"] = false;
+            _changes.SetChanged(FileChangeTracker.SkillGroups, false);
             UpdateStatus();
 
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, "SkillGrp saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "SkillGrp saved successfully.");
         }
 
         private void OnNodeMouseClick(object sender, TreeNodeMouseClickEventArgs e)

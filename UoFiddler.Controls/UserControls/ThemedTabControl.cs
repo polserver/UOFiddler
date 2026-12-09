@@ -8,10 +8,10 @@
  ***************************************************************************/
 
 using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Controls.UserControls
 {
@@ -29,19 +29,34 @@ namespace UoFiddler.Controls.UserControls
         private static readonly Color _darkSelectedTab = Color.FromArgb(60, 60, 60);
         private static readonly Color _darkBorder = Color.FromArgb(75, 75, 75);
 
-        public ThemedTabControl()
-        {
-            if (Dark)
-            {
-                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
-                         ControlStyles.ResizeRedraw, true);
-            }
-        }
-
         /// <summary>The font handle given to the native control while it is user painted; ours to delete.</summary>
         private IntPtr _fontHandle;
 
-        private static bool Dark => Options.DarkMode;
+        private bool _darkMode;
+
+        /// <summary>
+        /// Paints the tab strip dark. Off by default; the owner sets it from the app's dark mode setting right
+        /// after creating the control.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool DarkMode
+        {
+            get => _darkMode;
+            set
+            {
+                if (_darkMode == value)
+                {
+                    return;
+                }
+
+                _darkMode = value;
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                         ControlStyles.ResizeRedraw, value);
+                SetNativeFont();
+                Invalidate();
+            }
+        }
 
         protected override void OnHandleCreated(EventArgs e)
         {
@@ -100,14 +115,14 @@ namespace UoFiddler.Controls.UserControls
         }
 
         public Color TabBackColor(bool selected) =>
-            Dark ? (selected ? _darkSelectedTab : _darkTab) : (selected ? SystemColors.Window : SystemColors.Control);
+            _darkMode ? (selected ? _darkSelectedTab : _darkTab) : (selected ? SystemColors.Window : SystemColors.Control);
 
         public Color TabTextColor(bool selected) =>
-            Dark ? (selected ? Color.FromArgb(240, 240, 240) : Color.FromArgb(200, 200, 200)) : (selected ? SystemColors.WindowText : SystemColors.ControlText);
+            _darkMode ? (selected ? Color.FromArgb(240, 240, 240) : Color.FromArgb(200, 200, 200)) : (selected ? SystemColors.WindowText : SystemColors.ControlText);
 
         /// <summary>A glyph drawn on a tab (a close button's cross) when the mouse is not on it.</summary>
         public Color GlyphColor(bool selected) =>
-            Dark ? (selected ? Color.FromArgb(220, 220, 220) : Color.FromArgb(150, 150, 150)) : (selected ? SystemColors.WindowText : SystemColors.GrayText);
+            _darkMode ? (selected ? Color.FromArgb(220, 220, 220) : Color.FromArgb(150, 150, 150)) : (selected ? SystemColors.WindowText : SystemColors.GrayText);
 
         /// <summary>
         /// The wheel over the tab strip switches tabs: down (towards you) to the next tab, up to the

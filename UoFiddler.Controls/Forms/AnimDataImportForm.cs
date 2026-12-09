@@ -13,9 +13,14 @@ namespace UoFiddler.Controls.Forms
         public Action OnAfterImport { get; set; }
 
         private readonly UltimaClient _client;
+        private readonly FileChangeTracker _changes;
 
-        public AnimDataImportForm(UltimaClient client)
+        public AnimDataImportForm(UltimaClient client, FileChangeTracker changes)
         {
+            ArgumentNullException.ThrowIfNull(changes);
+
+            _changes = changes;
+
             InitializeComponent();
             _client = client;
             cboConflictAction.SelectedItem = "skip";
@@ -36,7 +41,7 @@ namespace UoFiddler.Controls.Forms
 
                 // Since everything processed, set AnimData
                 _client.Animdata.AnimData = workingAnimData;
-                Options.ChangedUltimaClass["Animdata"] = true;
+                _changes.SetChanged(FileChangeTracker.AnimData, true);
 
                 try
                 {

@@ -18,19 +18,25 @@ using System.Windows.Forms;
 using Ultima;
 using Ultima.Maps;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Forms
 {
     public sealed partial class MapRegionCopyResultForm : Form
     {
         private readonly UltimaClient _client;
+        private readonly ProfileSettings _settings;
         private readonly MapRegionCopyResult _result;
 
-        public MapRegionCopyResultForm(UltimaClient client, MapRegionCopyResult result)
+        public MapRegionCopyResultForm(UltimaClient client, MapRegionCopyResult result, ProfileSettings settings)
         {
+            ArgumentNullException.ThrowIfNull(settings);
+
+            _settings = settings;
+
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _client = client;
             _result = result;
@@ -185,7 +191,7 @@ namespace UoFiddler.Controls.Forms
                 Title = "Save the copy report",
                 Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*",
                 FileName = "map-copy.txt",
-                InitialDirectory = Options.OutputPath
+                InitialDirectory = _settings.OutputPath
             })
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)

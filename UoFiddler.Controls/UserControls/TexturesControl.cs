@@ -19,6 +19,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -27,17 +28,26 @@ namespace UoFiddler.Controls.UserControls
     public partial class TexturesControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public TexturesControl(UltimaClient client)
+        public TexturesControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -132,7 +142,7 @@ namespace UoFiddler.Controls.UserControls
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["Texture"] = true;
+                _changes.SetLoaded(FileChangeTracker.Texture, true);
 
                 _textureList.Clear();
 
@@ -304,7 +314,7 @@ namespace UoFiddler.Controls.UserControls
 
             TextureTileView.Invalidate();
 
-            Options.ChangedUltimaClass["Texture"] = true;
+            _changes.SetChanged(FileChangeTracker.Texture, true);
         }
 
         private void OnClickCopyImage(object sender, EventArgs e)
@@ -381,7 +391,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             TextureTileView.Invalidate();
-            Options.ChangedUltimaClass["Texture"] = true;
+            _changes.SetChanged(FileChangeTracker.Texture, true);
         }
 
         /// <summary>
@@ -444,7 +454,7 @@ namespace UoFiddler.Controls.UserControls
 
                     TextureTileView.Invalidate();
 
-                    Options.ChangedUltimaClass["Texture"] = true;
+                    _changes.SetChanged(FileChangeTracker.Texture, true);
                 }
             }
         }
@@ -533,13 +543,13 @@ namespace UoFiddler.Controls.UserControls
 
                 TextureTileView.Invalidate();
 
-                Options.ChangedUltimaClass["Texture"] = true;
+                _changes.SetChanged(FileChangeTracker.Texture, true);
             }
         }
 
         private void OnTextChangedInsert(object sender, EventArgs e)
         {
-            Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+            Color invalidColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
             if (Utils.ConvertStringToInt(InsertText.Text, out int index, 0, 0x3FFF))
             {
                 InsertText.ForeColor = Client.Textures.TestTexture(index) ? invalidColor : SystemColors.ControlText;
@@ -618,7 +628,7 @@ namespace UoFiddler.Controls.UserControls
                         TextureTileView.Invalidate();
                         SelectedTextureId = index;
 
-                        Options.ChangedUltimaClass["Texture"] = true;
+                        _changes.SetChanged(FileChangeTracker.Texture, true);
                     }
                     else
                     {
@@ -633,12 +643,12 @@ namespace UoFiddler.Controls.UserControls
         {
             using (new WaitCursorScope(this))
             {
-                Client.Textures.Save(Options.OutputPath);
+                Client.Textures.Save(_settings.OutputPath);
             }
 
-            Options.ChangedUltimaClass["Texture"] = false;
+            _changes.SetChanged(FileChangeTracker.Texture, false);
 
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, "Files saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Files saved successfully.");
         }
 
         private void OnClickExportBmp(object sender, EventArgs e)
@@ -690,14 +700,14 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                string fileName = Path.Combine(Options.OutputPath, $"Texture {Utils.FormatExportId(index)}.{fileExtension}");
+                string fileName = Path.Combine(_settings.OutputPath, $"Texture {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
                 using (Bitmap bit = new Bitmap(texture))
                 {
                     bit.Save(fileName, imageFormat);
                 }
             }
 
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, $"{ids.Count} textures saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, $"{ids.Count} textures saved successfully.");
         }
 
         private void ExportTextureImage(int index, ImageFormat imageFormat)
@@ -708,7 +718,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
-            string fileName = Path.Combine(Options.OutputPath, $"Texture {Utils.FormatExportId(index)}.{fileExtension}");
+            string fileName = Path.Combine(_settings.OutputPath, $"Texture {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
             using (Bitmap bit = new Bitmap(Client.Textures.GetTexture(index)))
             {
@@ -859,7 +869,7 @@ namespace UoFiddler.Controls.UserControls
                             continue;
                         }
 
-                        string fileName = Path.Combine(dialog.SelectedPath, $"Texture {Utils.FormatExportId(index)}.{fileExtension}");
+                        string fileName = Path.Combine(dialog.SelectedPath, $"Texture {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
                         var texture = Client.Textures.GetTexture(index);
                         if (texture is null)
                         {
@@ -921,7 +931,7 @@ namespace UoFiddler.Controls.UserControls
                 TextureTileView.Invalidate();
                 SelectedTextureId = index;
 
-                Options.ChangedUltimaClass["Texture"] = true;
+                _changes.SetChanged(FileChangeTracker.Texture, true);
             }
         }
 
@@ -986,19 +996,19 @@ namespace UoFiddler.Controls.UserControls
 
         public void UpdateTileView()
         {
-            TextureTileView.TileBorderColor = Options.RemoveTileBorder
+            TextureTileView.TileBorderColor = _settings.RemoveTileBorder
                 ? Color.Transparent
                 : Color.Gray;
 
-            var sameFocusColor = TextureTileView.TileFocusColor == Options.TileFocusColor;
-            var sameSelectionColor = TextureTileView.TileHighlightColor == Options.TileSelectionColor;
+            var sameFocusColor = TextureTileView.TileFocusColor == _settings.TileFocusColor;
+            var sameSelectionColor = TextureTileView.TileHighlightColor == _settings.TileSelectionColor;
             if (sameFocusColor && sameSelectionColor)
             {
                 return;
             }
 
-            TextureTileView.TileFocusColor = Options.TileFocusColor;
-            TextureTileView.TileHighlightColor = Options.TileSelectionColor;
+            TextureTileView.TileFocusColor = _settings.TileFocusColor;
+            TextureTileView.TileHighlightColor = _settings.TileSelectionColor;
             TextureTileView.Invalidate();
         }
 

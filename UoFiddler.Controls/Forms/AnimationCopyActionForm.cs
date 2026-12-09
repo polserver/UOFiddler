@@ -30,7 +30,7 @@ namespace UoFiddler.Controls.Forms
         {
             _client = client;
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _fileType = fileType;
             _sourceBody = sourceBody;

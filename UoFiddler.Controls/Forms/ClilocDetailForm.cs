@@ -24,7 +24,7 @@ namespace UoFiddler.Controls.Forms
         {
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
             TopMost = true;
             NumberLabel.Text = $"Nr: {number}";
             TextBox.AppendText(text);

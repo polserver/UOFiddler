@@ -26,7 +26,7 @@ namespace UoFiddler.Controls.Forms
         {
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _refreshMap = refreshMap;
             _map = map;

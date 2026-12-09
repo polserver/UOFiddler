@@ -71,6 +71,7 @@ namespace UoFiddler.Controls.UserControls
         private double _saturation;
         private double _value;
         private bool _updating;
+        private bool _darkMode;
 
         public HueColorPicker()
         {
@@ -115,7 +116,7 @@ namespace UoFiddler.Controls.UserControls
             _noteLabel = new Label
             {
                 Dock = DockStyle.Fill,
-                ForeColor = Options.DarkMode ? Color.Orange : Color.DarkOrange,
+                ForeColor = Color.DarkOrange,
                 Text = string.Empty,
                 Margin = new Padding(0, 2, 6, 0),
             };
@@ -257,12 +258,28 @@ namespace UoFiddler.Controls.UserControls
         }
 
         /// <summary>
+        /// Uses the colours meant for a dark background. Off by default; the owner sets it from the app's dark mode
+        /// setting right after creating the picker.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool DarkMode
+        {
+            get => _darkMode;
+            set
+            {
+                _darkMode = value;
+                _noteLabel.ForeColor = value ? Color.Orange : Color.DarkOrange;
+            }
+        }
+
+        /// <summary>
         /// Opens a picker in a drop-down under <paramref name="owner"/>. <paramref name="changed"/>
         /// gets every change; the drop-down closes on a click outside it.
         /// </summary>
-        public static void ShowDropDown(Control owner, Color initial, Action<Color> changed)
+        public static void ShowDropDown(Control owner, Color initial, bool darkMode, Action<Color> changed)
         {
-            var picker = new HueColorPicker();
+            var picker = new HueColorPicker { DarkMode = darkMode };
             picker.SetColor(initial, true);
             picker.ColorChanging += (_, color) => changed(color);
             picker.ColorCommitted += (_, color) => changed(color);
@@ -489,7 +506,7 @@ namespace UoFiddler.Controls.UserControls
             }
             else if (text.Trim().Length > 0 && text != HueColorText.ToHex(_color))
             {
-                _hexTextBox.BackColor = Options.DarkMode ? Color.DarkRed : Color.MistyRose;
+                _hexTextBox.BackColor = _darkMode ? Color.DarkRed : Color.MistyRose;
             }
         }
 

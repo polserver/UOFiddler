@@ -18,6 +18,7 @@ using System.IO;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -26,17 +27,30 @@ namespace UoFiddler.Controls.UserControls
     public partial class AnimDataControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppPaths _paths;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public AnimDataControl(UltimaClient client)
+        public AnimDataControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
+            FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _paths = paths;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -199,9 +213,9 @@ namespace UoFiddler.Controls.UserControls
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["Animdata"] = true;
-                Options.LoadedUltimaClass["TileData"] = true;
-                Options.LoadedUltimaClass["Art"] = true;
+                _changes.SetLoaded(FileChangeTracker.AnimData, true);
+                _changes.SetLoaded(FileChangeTracker.TileData, true);
+                _changes.SetLoaded(FileChangeTracker.Art, true);
 
                 treeView1.BeginUpdate();
                 treeView1.Nodes.Clear();
@@ -220,11 +234,11 @@ namespace UoFiddler.Controls.UserControls
 
                     if (!Client.Art.IsValidStatic(id))
                     {
-                        node.ForeColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+                        node.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
                     }
                     else if ((Client.TileData.ItemTable[id].Flags & TileFlag.Animation) == 0)
                     {
-                        node.ForeColor = Options.DarkMode ? Color.CornflowerBlue : Color.Blue;
+                        node.ForeColor = _appSettings.DarkMode ? Color.CornflowerBlue : Color.Blue;
                     }
 
                     // TODO: find a better approach to this
@@ -232,7 +246,7 @@ namespace UoFiddler.Controls.UserControls
                     if (animdataEntry.FrameCount > 64)
                     {
                         animdataEntry.FrameCount = 64;
-                        Options.ChangedUltimaClass["Animdata"] = true;
+                        _changes.SetChanged(FileChangeTracker.AnimData, true);
                     }
 
                     treeView1.Nodes.Add(node);
@@ -315,7 +329,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _exportForm = new AnimDataExportForm(Client)
+            _exportForm = new AnimDataExportForm(Client, _settings)
             {
                 TopMost = true
             };
@@ -330,7 +344,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _importForm = new AnimDataImportForm(Client)
+            _importForm = new AnimDataImportForm(Client, _changes)
             {
                 TopMost = true,
                 OnAfterImport = Reload
@@ -358,7 +372,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _selAnimdataEntry.FrameStart = (byte)numericUpDownStartDelay.Value;
-            Options.ChangedUltimaClass["Animdata"] = true;
+            _changes.SetChanged(FileChangeTracker.AnimData, true);
         }
 
         private void OnValueChangedFrameDelay(object sender, EventArgs e)
@@ -376,7 +390,7 @@ namespace UoFiddler.Controls.UserControls
             _selAnimdataEntry.FrameInterval = (byte)numericUpDownFrameDelay.Value;
             MainPictureBox.FrameDelay = (100 * _selAnimdataEntry.FrameInterval) + 1;
 
-            Options.ChangedUltimaClass["Animdata"] = true;
+            _changes.SetChanged(FileChangeTracker.AnimData, true);
         }
 
         private void OnClickFrameDown(object sender, EventArgs e)
@@ -416,7 +430,7 @@ namespace UoFiddler.Controls.UserControls
             listNode.Nodes[index + 1].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
 
             treeViewFrames.SelectedNode = treeViewFrames.Nodes[index + 1];
-            Options.ChangedUltimaClass["Animdata"] = true;
+            _changes.SetChanged(FileChangeTracker.AnimData, true);
         }
 
         private void OnClickFrameUp(object sender, EventArgs e)
@@ -456,7 +470,7 @@ namespace UoFiddler.Controls.UserControls
             listNode.Nodes[index - 1].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
             treeViewFrames.SelectedNode = treeViewFrames.Nodes[index - 1];
 
-            Options.ChangedUltimaClass["Animdata"] = true;
+            _changes.SetChanged(FileChangeTracker.AnimData, true);
         }
 
         private void OnTextChanged(object sender, EventArgs e)
@@ -475,12 +489,12 @@ namespace UoFiddler.Controls.UserControls
             if (canDone)
             {
                 textBoxAddFrame.ForeColor = !Client.Art.IsValidStatic(index)
-                    ? (Options.DarkMode ? Color.OrangeRed : Color.Red)
-                    : (Options.DarkMode ? Color.White : Color.Black);
+                    ? (_appSettings.DarkMode ? Color.OrangeRed : Color.Red)
+                    : (_appSettings.DarkMode ? Color.White : Color.Black);
             }
             else
             {
-                textBoxAddFrame.ForeColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+                textBoxAddFrame.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
             }
         }
 
@@ -550,7 +564,7 @@ namespace UoFiddler.Controls.UserControls
                 treeView1.SelectedNode.Parent.Nodes.Add(subNode);
             }
 
-            Options.ChangedUltimaClass["Animdata"] = true;
+            _changes.SetChanged(FileChangeTracker.AnimData, true);
         }
 
         private void OnClickRemove(object sender, EventArgs e)
@@ -597,18 +611,18 @@ namespace UoFiddler.Controls.UserControls
             }
             treeViewFrames.EndUpdate();
             treeView1.EndUpdate();
-            Options.ChangedUltimaClass["Animdata"] = true;
+            _changes.SetChanged(FileChangeTracker.AnimData, true);
         }
 
         private void OnClickSave(object sender, EventArgs e)
         {
             using (new WaitCursorScope(this))
             {
-                Client.Animdata.Save(Options.OutputPath);
-                Options.ChangedUltimaClass["Animdata"] = false;
+                Client.Animdata.Save(_settings.OutputPath);
+                _changes.SetChanged(FileChangeTracker.AnimData, false);
             }
 
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, "File saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "File saved successfully.");
         }
 
         private void OnClickRemoveAnim(object sender, EventArgs e)
@@ -619,7 +633,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             Client.Animdata.AnimData.Remove(CurrentSelect);
-            Options.ChangedUltimaClass["Animdata"] = true;
+            _changes.SetChanged(FileChangeTracker.AnimData, true);
             treeView1.SelectedNode.Remove();
         }
 
@@ -636,12 +650,12 @@ namespace UoFiddler.Controls.UserControls
             if (Utils.ConvertStringToInt(AddTextBox.Text, out int index, 0, Client.Art.GetMaxItemId()))
             {
                 AddTextBox.ForeColor = Client.Animdata.GetAnimData(index) != null
-                    ? (Options.DarkMode ? Color.OrangeRed : Color.Red)
-                    : (Options.DarkMode ? Color.White : Color.Black);
+                    ? (_appSettings.DarkMode ? Color.OrangeRed : Color.Red)
+                    : (_appSettings.DarkMode ? Color.White : Color.Black);
             }
             else
             {
-                AddTextBox.ForeColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+                AddTextBox.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
             }
         }
 
@@ -671,7 +685,7 @@ namespace UoFiddler.Controls.UserControls
 
             if ((Client.TileData.ItemTable[index].Flags & TileFlag.Animation) == 0)
             {
-                node.ForeColor = Options.DarkMode ? Color.CornflowerBlue : Color.Blue;
+                node.ForeColor = _appSettings.DarkMode ? Color.CornflowerBlue : Color.Blue;
             }
             treeView1.Nodes.Add(node);
 
@@ -682,7 +696,7 @@ namespace UoFiddler.Controls.UserControls
             node.Nodes.Add(subNode);
             node.EnsureVisible();
             treeView1.SelectedNode = node;
-            Options.ChangedUltimaClass["Animdata"] = true;
+            _changes.SetChanged(FileChangeTracker.AnimData, true);
         }
 
         private void ContextMenuStrip1_Opening(object sender, CancelEventArgs e)
@@ -716,8 +730,8 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _showForm = _customHue == 0
-                ? new HuePopUpForm(Client, ChangeHue, 1)
-                : new HuePopUpForm(Client, ChangeHue, _customHue - 1);
+                ? new HuePopUpForm(Client, ChangeHue, 1, _paths, _appSettings, _settings, _changes)
+                : new HuePopUpForm(Client, ChangeHue, _customHue - 1, _paths, _appSettings, _settings, _changes);
 
             _showForm.TopMost = true;
             _showForm.Show();
@@ -727,7 +741,7 @@ namespace UoFiddler.Controls.UserControls
         {
             if (_selAnimdataEntry != null)
             {
-                var outputFile = Path.Combine(Options.OutputPath, $"AnimData {Utils.FormatExportId(_currentSelect)}.gif");
+                var outputFile = Path.Combine(_settings.OutputPath, $"AnimData {Utils.FormatExportId(_currentSelect, _appSettings)}.gif");
                 MainPictureBox.Frames.ToGif(outputFile, delay: 150, showFrameBounds: MainPictureBox.ShowFrameBounds);
                 MessageBox.Show($"Saved to {outputFile}");
             }

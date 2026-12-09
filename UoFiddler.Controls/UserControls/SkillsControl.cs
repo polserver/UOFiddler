@@ -15,6 +15,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -23,17 +24,23 @@ namespace UoFiddler.Controls.UserControls
     public partial class SkillsControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public SkillsControl(UltimaClient client)
+        public SkillsControl(UltimaClient client, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             _source = new BindingSource();
@@ -82,7 +89,7 @@ namespace UoFiddler.Controls.UserControls
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["Skills"] = true;
+                _changes.SetLoaded(FileChangeTracker.Skills, true);
 
                 _source.DataSource = Client.Skills.SkillEntries;
                 dataGridView1.DataSource = _source;
@@ -113,9 +120,9 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private static void Source_ListChanged(object sender, System.ComponentModel.ListChangedEventArgs e)
+        private void Source_ListChanged(object sender, System.ComponentModel.ListChangedEventArgs e)
         {
-            Options.ChangedUltimaClass["Skills"] = true;
+            _changes.SetChanged(FileChangeTracker.Skills, true);
         }
 
         private void OnFilePathChangeEvent()
@@ -126,11 +133,11 @@ namespace UoFiddler.Controls.UserControls
         private void OnClickSave(object sender, EventArgs e)
         {
             dataGridView1.CancelEdit();
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             Client.Skills.Save(path);
-            Options.ChangedUltimaClass["Skills"] = false;
+            _changes.SetChanged(FileChangeTracker.Skills, false);
 
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, "Skills saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Skills saved successfully.");
         }
 
         private void OnClickAdd(object sender, EventArgs e)

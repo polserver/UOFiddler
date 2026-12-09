@@ -18,6 +18,7 @@ using System.Windows.Forms;
 using System.Windows.Forms.VisualStyles;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -26,17 +27,30 @@ namespace UoFiddler.Controls.UserControls
     public partial class HuesControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppPaths _paths;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public HuesControl(UltimaClient client)
+        public HuesControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
+            FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _paths = paths;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -99,7 +113,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Options.LoadedUltimaClass["Hues"] = true;
+            _changes.SetLoaded(FileChangeTracker.Hues, true);
 
             if (!HuesEditable)
             {
@@ -242,15 +256,15 @@ namespace UoFiddler.Controls.UserControls
 
             if (Selected >= 0)
             {
-                new HueEditForm(Client, Selected).Show();
+                new HueEditForm(Client, Selected, _paths, _appSettings, _settings, _changes).Show();
             }
         }
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             Client.Hues.Save(path);
-            Options.ChangedUltimaClass["Hues"] = false;
+            _changes.SetChanged(FileChangeTracker.Hues, false);
 
             FileSavedDialog.Show(FindForm(), path, "Files saved successfully.");
         }
@@ -259,7 +273,7 @@ namespace UoFiddler.Controls.UserControls
         {
             ReplaceText.ForeColor = Utils.ConvertStringToInt(ReplaceText.Text, out _, 1, 3000)
                 ? SystemColors.ControlText
-                : (Options.DarkMode ? Color.OrangeRed : Color.Red);
+                : (_appSettings.DarkMode ? Color.OrangeRed : Color.Red);
         }
 
         private void OnKeyDownReplace(object sender, KeyEventArgs e)
@@ -285,13 +299,13 @@ namespace UoFiddler.Controls.UserControls
             target.TableEnd = source.TableEnd;
 
             ControlEvents.FireHueChangeEvent();
-            Options.ChangedUltimaClass["Hues"] = true;
+            _changes.SetChanged(FileChangeTracker.Hues, true);
             pictureBox.Invalidate();
         }
 
         private void OnExport(object sender, EventArgs e)
         {
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             string fileName = Path.Combine(path, $"Hue {_selected}.txt");
             Client.Hues.List[_selected].Export(fileName);
             FileSavedDialog.Show(FindForm(), fileName, "Hue saved successfully.");
@@ -309,7 +323,7 @@ namespace UoFiddler.Controls.UserControls
                 Client.Hues.List[_selected].Import(dialog.FileName);
             }
 
-            Options.ChangedUltimaClass["Hues"] = true;
+            _changes.SetChanged(FileChangeTracker.Hues, true);
             ControlEvents.FireHueChangeEvent();
         }
 
@@ -440,7 +454,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ExportAllHueNamesListToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            string fileName = Path.Combine(Options.OutputPath, "Hue names list.txt");
+            string fileName = Path.Combine(_settings.OutputPath, "Hue names list.txt");
 
             Client.Hues.ExportHueList(fileName);
 

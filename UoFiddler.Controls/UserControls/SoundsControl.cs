@@ -19,6 +19,7 @@ using System.Windows.Forms;
 using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -27,6 +28,9 @@ namespace UoFiddler.Controls.UserControls
     public partial class SoundsControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
@@ -50,11 +54,17 @@ namespace UoFiddler.Controls.UserControls
         // across all list items, recreated each reload (the control Font may change).
         private Font _underlineFont;
 
-        public SoundsControl(UltimaClient client)
+        public SoundsControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -95,7 +105,7 @@ namespace UoFiddler.Controls.UserControls
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["Sound"] = true;
+                _changes.SetLoaded(FileChangeTracker.Sound, true);
 
                 int? oldItem = null;
 
@@ -123,7 +133,7 @@ namespace UoFiddler.Controls.UserControls
 
                             if (translated)
                             {
-                                item.ForeColor = Options.DarkMode ? Color.CornflowerBlue : Color.Blue;
+                                item.ForeColor = _appSettings.DarkMode ? Color.CornflowerBlue : Color.Blue;
                                 item.Font = _underlineFont;
                             }
 
@@ -134,7 +144,7 @@ namespace UoFiddler.Controls.UserControls
                             cache.Add(new ListViewItem($"0x{i:X3} ")
                             {
                                 Tag = i,
-                                ForeColor = Options.DarkMode ? Color.OrangeRed : Color.Red
+                                ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red
                             });
                         }
                     }
@@ -168,9 +178,9 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private static int GetSoundIdOffset()
+        private int GetSoundIdOffset()
         {
-            return Options.PolSoundIdOffset ? 1 : 0;
+            return _settings.PolSoundIdOffset ? 1 : 0;
         }
 
         private void OnSpTimerTick(object sender, EventArgs eventArgs)
@@ -432,7 +442,7 @@ namespace UoFiddler.Controls.UserControls
 
             Client.Sounds.IsValidSound(id, out string name, out _);
 
-            string fileName = Path.Combine(Options.OutputPath, $"{name}");
+            string fileName = Path.Combine(_settings.OutputPath, $"{name}");
 
             if (!fileName.EndsWith(".wav"))
             {
@@ -453,7 +463,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            ClientFileSaveCommand.Run(this, Client, FileType.SoundLegacyMul, Client.Sounds.Save, "Sound");
+            ClientFileSaveCommand.Run(this, Client, _settings, _changes, FileType.SoundLegacyMul, Client.Sounds.Save, FileChangeTracker.Sound);
         }
 
         private void OnClickRemove(object sender, EventArgs e)
@@ -483,17 +493,17 @@ namespace UoFiddler.Controls.UserControls
             else
             {
                 selected.Text = $"0x{id + _soundIdOffset:X3}";
-                selected.ForeColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+                selected.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
                 selected.Font = Font;
             }
 
             AfterSelect(this, e);
-            Options.ChangedUltimaClass["Sound"] = true;
+            _changes.SetChanged(FileChangeTracker.Sound, true);
         }
 
         private void OnClickExportSoundListCsv(object sender, EventArgs e)
         {
-            string fileName = Path.Combine(Options.OutputPath, "SoundList.csv");
+            string fileName = Path.Combine(_settings.OutputPath, "SoundList.csv");
 
             Client.Sounds.SaveSoundListToCsv(fileName, _soundIdOffset);
 
@@ -628,7 +638,7 @@ namespace UoFiddler.Controls.UserControls
             item.EnsureVisible();
             listView.Invalidate();
 
-            Options.ChangedUltimaClass["Sound"] = true;
+            _changes.SetChanged(FileChangeTracker.Sound, true);
         }
 
         private void NextFreeSlotToolStripMenuItem_Click(object sender, EventArgs e)
@@ -714,7 +724,7 @@ namespace UoFiddler.Controls.UserControls
                 sound.Name = newName;
                 if (oldName != newName)
                 {
-                    Options.ChangedUltimaClass["Sound"] = true;
+                    _changes.SetChanged(FileChangeTracker.Sound, true);
                 }
             }
 
@@ -850,7 +860,7 @@ namespace UoFiddler.Controls.UserControls
                     ? $"0x{i:X4} {name}"
                     : $"{name}";
 
-                string path = Path.Combine(Options.OutputPath, fileName);
+                string path = Path.Combine(_settings.OutputPath, fileName);
 
                 if (!path.EndsWith(".wav"))
                 {

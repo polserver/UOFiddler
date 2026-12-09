@@ -22,6 +22,7 @@ using System.Windows.Forms;
 using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 using UoFiddler.Controls.UserControls.TileView;
@@ -31,17 +32,30 @@ namespace UoFiddler.Controls.UserControls
     public partial class ItemsControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppPaths _paths;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public ItemsControl(UltimaClient client)
+        public ItemsControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
+            FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _paths = paths;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -86,25 +100,25 @@ namespace UoFiddler.Controls.UserControls
         /// </summary>
         public void UpdateTileView()
         {
-            var newSize = new Size(Options.ArtItemSizeWidth, Options.ArtItemSizeHeight);
+            var newSize = new Size(_settings.ArtItemSizeWidth, _settings.ArtItemSizeHeight);
 
-            ItemsTileView.TileBorderColor = Options.RemoveTileBorder
+            ItemsTileView.TileBorderColor = _settings.RemoveTileBorder
                 ? Color.Transparent
                 : Color.Gray;
 
-            var sameBackColor = ItemsTileView.BackColor == Options.PreviewBackgroundColor;
-            ItemsTileView.BackColor = Options.PreviewBackgroundColor;
+            var sameBackColor = ItemsTileView.BackColor == _settings.PreviewBackgroundColor;
+            ItemsTileView.BackColor = _settings.PreviewBackgroundColor;
 
             var sameTileSize = ItemsTileView.TileSize == newSize;
-            var sameFocusColor = ItemsTileView.TileFocusColor == Options.TileFocusColor;
-            var sameSelectionColor = ItemsTileView.TileHighlightColor == Options.TileSelectionColor;
+            var sameFocusColor = ItemsTileView.TileFocusColor == _settings.TileFocusColor;
+            var sameSelectionColor = ItemsTileView.TileHighlightColor == _settings.TileSelectionColor;
             if (sameTileSize && sameFocusColor && sameSelectionColor && sameBackColor)
             {
                 return;
             }
 
-            ItemsTileView.TileFocusColor = Options.TileFocusColor;
-            ItemsTileView.TileHighlightColor = Options.TileSelectionColor;
+            ItemsTileView.TileFocusColor = _settings.TileFocusColor;
+            ItemsTileView.TileHighlightColor = _settings.TileSelectionColor;
 
             ItemsTileView.TileSize = newSize;
             ItemsTileView.Invalidate();
@@ -218,10 +232,10 @@ namespace UoFiddler.Controls.UserControls
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["TileData"] = true;
-                Options.LoadedUltimaClass["Art"] = true;
-                Options.LoadedUltimaClass["Animdata"] = true;
-                Options.LoadedUltimaClass["Hues"] = true;
+                _changes.SetLoaded(FileChangeTracker.TileData, true);
+                _changes.SetLoaded(FileChangeTracker.Art, true);
+                _changes.SetLoaded(FileChangeTracker.AnimData, true);
+                _changes.SetLoaded(FileChangeTracker.Hues, true);
 
                 if (!IsLoaded) // only once
                 {
@@ -282,7 +296,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnPreviewBackgroundColorChanged()
         {
-            ItemsTileView.BackColor = Options.PreviewBackgroundColor;
+            ItemsTileView.BackColor = _settings.PreviewBackgroundColor;
             ItemsTileView.Invalidate();
             if (_selectedGraphicId != -1)
             {
@@ -377,7 +391,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Options.PreviewBackgroundColor = colorDialog.Color;
+            _settings.PreviewBackgroundColor = colorDialog.Color;
             ControlEvents.FirePreviewBackgroundColorChangeEvent();
         }
 
@@ -413,7 +427,7 @@ namespace UoFiddler.Controls.UserControls
                 Bitmap newBit = new Bitmap(DetailPictureBox.Size.Width, DetailPictureBox.Size.Height);
                 using (Graphics newGraph = Graphics.FromImage(newBit))
                 {
-                    newGraph.Clear(Options.PreviewBackgroundColor);
+                    newGraph.Clear(_settings.PreviewBackgroundColor);
                 }
 
                 DetailPictureBox.Image?.Dispose();
@@ -427,7 +441,7 @@ namespace UoFiddler.Controls.UserControls
                 Bitmap newBit = new Bitmap(DetailPictureBox.Size.Width, DetailPictureBox.Size.Height);
                 using (Graphics newGraph = Graphics.FromImage(newBit))
                 {
-                    newGraph.Clear(Options.PreviewBackgroundColor);
+                    newGraph.Clear(_settings.PreviewBackgroundColor);
                     newGraph.DrawImage(bit, (DetailPictureBox.Size.Width - bit.Width) / 2, 5);
                 }
 
@@ -471,7 +485,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Options.PreviewBackgroundColor = colorDialog.Color;
+            _settings.PreviewBackgroundColor = colorDialog.Color;
             ControlEvents.FirePreviewBackgroundColorChangeEvent();
         }
 
@@ -607,7 +621,7 @@ namespace UoFiddler.Controls.UserControls
                 UpdateDetail(SelectedGraphicId);
             }
 
-            Options.ChangedUltimaClass["Art"] = true;
+            _changes.SetChanged(FileChangeTracker.Art, true);
         }
 
         private void OnClickReplace(object sender, EventArgs e)
@@ -668,7 +682,7 @@ namespace UoFiddler.Controls.UserControls
                     UpdateToolStripLabels(_selectedGraphicId);
                     UpdateDetail(_selectedGraphicId);
 
-                    Options.ChangedUltimaClass["Art"] = true;
+                    _changes.SetChanged(FileChangeTracker.Art, true);
                 }
             }
         }
@@ -758,7 +772,7 @@ namespace UoFiddler.Controls.UserControls
                 UpdateToolStripLabels(_selectedGraphicId);
                 UpdateDetail(_selectedGraphicId);
 
-                Options.ChangedUltimaClass["Art"] = true;
+                _changes.SetChanged(FileChangeTracker.Art, true);
             }
         }
 
@@ -802,12 +816,12 @@ namespace UoFiddler.Controls.UserControls
             }
             ItemsTileView.Invalidate();
 
-            Options.ChangedUltimaClass["Art"] = true;
+            _changes.SetChanged(FileChangeTracker.Art, true);
         }
 
         private void OnTextChangedInsert(object sender, EventArgs e)
         {
-            Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+            Color invalidColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
             if (Utils.ConvertStringToInt(InsertText.Text, out int index, 0, Client.Art.GetMaxItemId()))
             {
                 InsertText.ForeColor = Client.Art.IsValidStatic(index) ? invalidColor : SystemColors.ControlText;
@@ -891,7 +905,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ClientFileSaveCommand.Run(this, Client, FileType.ArtLegacyMul, (path, progress) => Client.Art.Save(path, progress), "Art",
+            ClientFileSaveCommand.Run(this, Client, _settings, _changes, FileType.ArtLegacyMul, (path, progress) => Client.Art.Save(path, progress), FileChangeTracker.Art,
                 createProgress: () => new ProgressBarDialog(Client.Art.GetIdxLength(), "Save"));
         }
 
@@ -981,14 +995,14 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                string fileName = Path.Combine(Options.OutputPath, $"Item {Utils.FormatExportId(index)}.{fileExtension}");
+                string fileName = Path.Combine(_settings.OutputPath, $"Item {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
                 using (Bitmap bit = new Bitmap(artBitmap))
                 {
                     bit.Save(fileName, imageFormat);
                 }
             }
 
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, $"{ids.Count} items saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, $"{ids.Count} items saved successfully.");
         }
 
         private void ExportItemImage(int index, ImageFormat imageFormat)
@@ -999,7 +1013,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
-            string fileName = Path.Combine(Options.OutputPath, $"Item {Utils.FormatExportId(index)}.{fileExtension}");
+            string fileName = Path.Combine(_settings.OutputPath, $"Item {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
             using (Bitmap bit = new Bitmap(Client.Art.GetStatic(index)))
             {
@@ -1081,7 +1095,7 @@ namespace UoFiddler.Controls.UserControls
                                 continue;
                             }
 
-                            string fileName = Path.Combine(dialog.SelectedPath, $"Item {Utils.FormatExportId(index)}.{fileExtension}");
+                            string fileName = Path.Combine(dialog.SelectedPath, $"Item {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
                             var artBitmap = Client.Art.GetStatic(index);
                             if (artBitmap is null)
                             {
@@ -1118,14 +1132,14 @@ namespace UoFiddler.Controls.UserControls
             {
                 Description = "Select the folder to save the packed sheet in",
                 ShowNewFolderButton = true,
-                SelectedPath = SpriteSheetPacker.LastFolder
+                SelectedPath = SpriteSheetPacker.GetLastFolder(_settings.OutputPath)
             };
             if (folderDialog.ShowDialog(this) != DialogResult.OK)
             {
                 return;
             }
 
-            SpriteSheetPacker.LastFolder = folderDialog.SelectedPath;
+            SpriteSheetPacker.SetLastFolder(folderDialog.SelectedPath);
 
             string baseName;
             int count;
@@ -1193,7 +1207,7 @@ namespace UoFiddler.Controls.UserControls
                     return null;
                 }
 
-                string baseName = Path.Combine(outDir, $"items_{Utils.FormatExportId(startId)}-{Utils.FormatExportId(endId)}");
+                string baseName = Path.Combine(outDir, $"items_{Utils.FormatExportId(startId, _appSettings)}-{Utils.FormatExportId(endId, _appSettings)}");
                 string imageFile = baseName + ".png";
                 List<PackedRect> rects = entries.Select(entry => entry.Frame).ToList();
 
@@ -1228,7 +1242,7 @@ namespace UoFiddler.Controls.UserControls
 
             using var fileDialog = new OpenFileDialog
             {
-                InitialDirectory = SpriteSheetPacker.LastFolder,
+                InitialDirectory = SpriteSheetPacker.GetLastFolder(_settings.OutputPath),
                 Filter = "Packed sheet (*.json)|*.json|All files (*.*)|*.*",
                 Title = "Select the Json file of a packed item sheet"
             };
@@ -1237,7 +1251,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            SpriteSheetPacker.LastFolder = Path.GetDirectoryName(fileDialog.FileName);
+            SpriteSheetPacker.SetLastFolder(Path.GetDirectoryName(fileDialog.FileName));
 
             // Read and check the whole sheet before anything is replaced
             var items = new List<(int Id, Bitmap Bitmap)>();
@@ -1301,7 +1315,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            Options.ChangedUltimaClass["Art"] = true;
+            _changes.SetChanged(FileChangeTracker.Art, true);
 
             ItemsTileView.VirtualListSize = _itemList.Count;
             ItemsTileView.Invalidate();
@@ -1463,7 +1477,7 @@ namespace UoFiddler.Controls.UserControls
             var selected = ItemsTileView.SelectedIndices.Contains(e.Index);
             if (!selected)
             {
-                e.Graphics.Clear(Options.PreviewBackgroundColor);
+                e.Graphics.Clear(_settings.PreviewBackgroundColor);
             }
 
             var bitmap = Client.Art.GetStatic(_itemList[e.Index], out bool patched);
@@ -1485,7 +1499,7 @@ namespace UoFiddler.Controls.UserControls
                     e.Graphics.FillRectangle(Brushes.LightCoral, rect);
                 }
 
-                if (Options.ArtItemClip)
+                if (_settings.ArtItemClip)
                 {
                     e.Graphics.DrawImage(bitmap, itemPoint);
                 }
@@ -1573,7 +1587,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemDetailForm f = new ItemDetailForm(Client, _itemList[ItemsTileView.SelectedIndices[0]])
+            ItemDetailForm f = new ItemDetailForm(Client, _itemList[ItemsTileView.SelectedIndices[0]], _paths, _appSettings, _settings, _changes)
             {
                 TopMost = true
             };
@@ -1767,7 +1781,7 @@ namespace UoFiddler.Controls.UserControls
 
                 ControlEvents.FireItemChangeEvent(this, index);
 
-                Options.ChangedUltimaClass["Art"] = true;
+                _changes.SetChanged(FileChangeTracker.Art, true);
 
                 if (_showFreeSlots)
                 {

@@ -22,7 +22,7 @@ namespace UoFiddler.Controls.Forms
         {
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
             TopMost = true;
 
             Tile currentTile = currentMap.Tiles.GetLandTile(point.X, point.Y);

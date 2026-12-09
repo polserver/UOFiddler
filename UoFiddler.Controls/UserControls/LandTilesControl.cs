@@ -22,6 +22,7 @@ using System.Windows.Forms;
 using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -30,17 +31,26 @@ namespace UoFiddler.Controls.UserControls
     public partial class LandTilesControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public LandTilesControl(UltimaClient client)
+        public LandTilesControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -196,8 +206,8 @@ namespace UoFiddler.Controls.UserControls
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["TileData"] = true;
-                Options.LoadedUltimaClass["Art"] = true;
+                _changes.SetLoaded(FileChangeTracker.TileData, true);
+                _changes.SetLoaded(FileChangeTracker.Art, true);
 
                 _tileList.Clear();
                 _showFreeSlots = false;
@@ -233,7 +243,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnPreviewBackgroundColorChanged()
         {
-            LandTilesTileView.BackColor = Options.PreviewBackgroundColor;
+            LandTilesTileView.BackColor = _settings.PreviewBackgroundColor;
             LandTilesTileView.Invalidate();
         }
 
@@ -403,7 +413,7 @@ namespace UoFiddler.Controls.UserControls
             }
             LandTilesTileView.Invalidate();
 
-            Options.ChangedUltimaClass["Art"] = true;
+            _changes.SetChanged(FileChangeTracker.Art, true);
         }
 
         private void OnClickCopyImage(object sender, EventArgs e)
@@ -487,7 +497,7 @@ namespace UoFiddler.Controls.UserControls
                 UpdateToolStripLabels(_selectedGraphicId);
             }
 
-            Options.ChangedUltimaClass["Art"] = true;
+            _changes.SetChanged(FileChangeTracker.Art, true);
         }
 
         private void OnClickReplace(object sender, EventArgs e)
@@ -535,7 +545,7 @@ namespace UoFiddler.Controls.UserControls
 
                     LandTilesTileView.Invalidate();
 
-                    Options.ChangedUltimaClass["Art"] = true;
+                    _changes.SetChanged(FileChangeTracker.Art, true);
                 }
             }
         }
@@ -620,13 +630,13 @@ namespace UoFiddler.Controls.UserControls
                 LandTilesTileView.Invalidate();
                 UpdateToolStripLabels(_selectedGraphicId);
 
-                Options.ChangedUltimaClass["Art"] = true;
+                _changes.SetChanged(FileChangeTracker.Art, true);
             }
         }
 
         private void OnTextChangedInsert(object sender, EventArgs e)
         {
-            Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+            Color invalidColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
             if (Utils.ConvertStringToInt(InsertText.Text, out int index, 0, 0x3FFF))
             {
                 InsertText.ForeColor = Client.Art.IsValidLand(index) ? invalidColor : SystemColors.ControlText;
@@ -690,7 +700,7 @@ namespace UoFiddler.Controls.UserControls
 
                     ControlEvents.FireLandTileChangeEvent(this, index);
 
-                    Options.ChangedUltimaClass["Art"] = true;
+                    _changes.SetChanged(FileChangeTracker.Art, true);
 
                     if (_showFreeSlots)
                     {
@@ -735,7 +745,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ClientFileSaveCommand.Run(this, Client, FileType.ArtLegacyMul, path => Client.Art.Save(path), "Art");
+            ClientFileSaveCommand.Run(this, Client, _settings, _changes, FileType.ArtLegacyMul, path => Client.Art.Save(path), FileChangeTracker.Art);
         }
 
         private void OnClickExportBmp(object sender, EventArgs e)
@@ -787,14 +797,14 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                string fileName = Path.Combine(Options.OutputPath, $"Landtile {Utils.FormatExportId(index)}.{fileExtension}");
+                string fileName = Path.Combine(_settings.OutputPath, $"Landtile {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
                 using (Bitmap bit = new Bitmap(landTile))
                 {
                     bit.Save(fileName, imageFormat);
                 }
             }
 
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, $"{ids.Count} land tiles saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, $"{ids.Count} land tiles saved successfully.");
         }
 
         private void ExportLandTileImage(int index, ImageFormat imageFormat)
@@ -805,7 +815,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
-            string fileName = Path.Combine(Options.OutputPath, $"Landtile {Utils.FormatExportId(index)}.{fileExtension}");
+            string fileName = Path.Combine(_settings.OutputPath, $"Landtile {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
             using (Bitmap bit = new Bitmap(Client.Art.GetLand(index)))
             {
@@ -914,7 +924,7 @@ namespace UoFiddler.Controls.UserControls
                             continue;
                         }
 
-                        string fileName = Path.Combine(dialog.SelectedPath, $"Landtile {Utils.FormatExportId(index)}.{fileExtension}");
+                        string fileName = Path.Combine(dialog.SelectedPath, $"Landtile {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
                         var landTile = Client.Art.GetLand(index);
                         if (landTile is null)
                         {
@@ -939,7 +949,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Options.PreviewBackgroundColor = colorDialog.Color;
+            _settings.PreviewBackgroundColor = colorDialog.Color;
             ControlEvents.FirePreviewBackgroundColorChangeEvent();
         }
 
@@ -962,7 +972,7 @@ namespace UoFiddler.Controls.UserControls
             var selected = LandTilesTileView.SelectedIndices.Contains(e.Index);
             if (!selected)
             {
-                e.Graphics.Clear(Options.PreviewBackgroundColor);
+                e.Graphics.Clear(_settings.PreviewBackgroundColor);
             }
 
             Bitmap bitmap = Client.Art.GetLand(_tileList[e.Index], out bool patched);
@@ -1074,7 +1084,7 @@ namespace UoFiddler.Controls.UserControls
                 LandTilesTileView.Invalidate();
                 SelectedGraphicId = index;
 
-                Options.ChangedUltimaClass["Art"] = true;
+                _changes.SetChanged(FileChangeTracker.Art, true);
             }
         }
 
@@ -1154,7 +1164,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (replacedLines.Count > 0)
             {
-                Options.ChangedUltimaClass["Art"] = true;
+                _changes.SetChanged(FileChangeTracker.Art, true);
             }
 
             var sb = new StringBuilder();
@@ -1258,21 +1268,21 @@ namespace UoFiddler.Controls.UserControls
 
         public void UpdateTileView()
         {
-            LandTilesTileView.TileBorderColor = Options.RemoveTileBorder
+            LandTilesTileView.TileBorderColor = _settings.RemoveTileBorder
                 ? Color.Transparent
                 : Color.Gray;
 
-            LandTilesTileView.BackColor = Options.PreviewBackgroundColor;
+            LandTilesTileView.BackColor = _settings.PreviewBackgroundColor;
 
-            var sameFocusColor = LandTilesTileView.TileFocusColor == Options.TileFocusColor;
-            var sameSelectionColor = LandTilesTileView.TileHighlightColor == Options.TileSelectionColor;
+            var sameFocusColor = LandTilesTileView.TileFocusColor == _settings.TileFocusColor;
+            var sameSelectionColor = LandTilesTileView.TileHighlightColor == _settings.TileSelectionColor;
             if (sameFocusColor && sameSelectionColor)
             {
                 return;
             }
 
-            LandTilesTileView.TileFocusColor = Options.TileFocusColor;
-            LandTilesTileView.TileHighlightColor = Options.TileSelectionColor;
+            LandTilesTileView.TileFocusColor = _settings.TileFocusColor;
+            LandTilesTileView.TileHighlightColor = _settings.TileSelectionColor;
             LandTilesTileView.Invalidate();
         }
 

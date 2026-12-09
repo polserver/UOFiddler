@@ -90,12 +90,20 @@ namespace UoFiddler.Controls.Classes
 
         /// <summary>
         /// Folder of the last sheet saved or opened in this session, shared by all sheet dialogs so an
-        /// import starts where the export went. Starts in the profile's output path.
+        /// import starts where the export went; <paramref name="outputPath"/>, the profile's output path,
+        /// until a sheet has been saved or opened.
         /// </summary>
-        public static string LastFolder
+        public static string GetLastFolder(string outputPath)
         {
-            get => string.IsNullOrEmpty(_lastFolder) ? Options.OutputPath : _lastFolder;
-            set => _lastFolder = value;
+            return string.IsNullOrEmpty(_lastFolder) ? outputPath : _lastFolder;
+        }
+
+        /// <summary>
+        /// Remembers the folder a sheet was saved to or opened from, for <see cref="GetLastFolder"/>.
+        /// </summary>
+        public static void SetLastFolder(string folder)
+        {
+            _lastFolder = folder;
         }
 
         private static readonly JsonSerializerOptions _writeOptions = new JsonSerializerOptions { WriteIndented = true };

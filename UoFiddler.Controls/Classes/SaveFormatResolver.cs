@@ -25,9 +25,13 @@ namespace UoFiddler.Controls.Classes
         /// The container to write without asking anything. Use this where a prompt would be wrong -
         /// a batch, or a form that already has its own format control.
         /// </summary>
-        public static ContainerFormat Resolve(UltimaClient client, FileType type, int mapIndex = 0)
+        /// <param name="client">The client whose files are saved.</param>
+        /// <param name="saveFormat">The profile's save format option.</param>
+        /// <param name="type">What is being saved.</param>
+        /// <param name="mapIndex">The facet, for map files.</param>
+        public static ContainerFormat Resolve(UltimaClient client, ClientFileSaveFormat saveFormat, FileType type, int mapIndex = 0)
         {
-            switch (Options.SaveFormat)
+            switch (saveFormat)
             {
                 case ClientFileSaveFormat.Mul:
                     return ContainerFormat.Mul;
@@ -47,12 +51,12 @@ namespace UoFiddler.Controls.Classes
         /// The container to write, prompting when the option says to ask. Returns false when the user
         /// cancelled, in which case nothing should be written.
         /// </summary>
-        public static bool TryResolve(IWin32Window owner, UltimaClient client, FileType type, string outputDirectory,
-            out ContainerFormat format, int mapIndex = 0)
+        public static bool TryResolve(IWin32Window owner, UltimaClient client, ClientFileSaveFormat saveFormat, FileType type,
+            string outputDirectory, out ContainerFormat format, int mapIndex = 0)
         {
-            format = Resolve(client, type, mapIndex);
+            format = Resolve(client, saveFormat, type, mapIndex);
 
-            if (Options.SaveFormat != ClientFileSaveFormat.Ask)
+            if (saveFormat != ClientFileSaveFormat.Ask)
             {
                 return true;
             }

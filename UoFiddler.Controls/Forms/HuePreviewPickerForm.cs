@@ -21,6 +21,7 @@ using System.Windows.Forms;
 using System.Xml.Linq;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls.TileView;
 
 namespace UoFiddler.Controls.Forms
@@ -42,6 +43,8 @@ namespace UoFiddler.Controls.Forms
         private const int _captionHeight = 16;
 
         private readonly UltimaClient _client;
+        private readonly AppPaths _paths;
+        private readonly ProfileSettings _settings;
 
         private readonly HuePreviewPickKind _kind;
         private readonly int _facing;
@@ -51,10 +54,17 @@ namespace UoFiddler.Controls.Forms
         private readonly Dictionary<int, Bitmap> _thumbnails = [];
         private List<int> _shownIds = [];
 
-        public HuePreviewPickerForm(UltimaClient client, HuePreviewPickKind kind, int currentId, int facing)
+        public HuePreviewPickerForm(UltimaClient client, HuePreviewPickKind kind, int currentId, int facing,
+            AppPaths paths, ProfileSettings settings)
         {
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(settings);
+
+            _paths = paths;
+            _settings = settings;
+
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _client = client;
             _kind = kind;
@@ -70,11 +80,11 @@ namespace UoFiddler.Controls.Forms
 
             int side = kind == HuePreviewPickKind.Item ? 80 : 110;
             tileView.TileSize = new Size(side, side + _captionHeight);
-            tileView.BackColor = Options.PreviewBackgroundColor;
-            tileView.TileBackgroundColor = Options.PreviewBackgroundColor;
-            tileView.TileBorderColor = Options.RemoveTileBorder ? Color.Transparent : Color.Gray;
-            tileView.TileFocusColor = Options.TileFocusColor;
-            tileView.TileHighlightColor = Options.TileSelectionColor;
+            tileView.BackColor = _settings.PreviewBackgroundColor;
+            tileView.TileBackgroundColor = _settings.PreviewBackgroundColor;
+            tileView.TileBorderColor = _settings.RemoveTileBorder ? Color.Transparent : Color.Gray;
+            tileView.TileFocusColor = _settings.TileFocusColor;
+            tileView.TileHighlightColor = _settings.TileSelectionColor;
 
             (_allIds, _names) = kind switch
             {
@@ -167,7 +177,7 @@ namespace UoFiddler.Controls.Forms
         private Dictionary<int, string> LoadBodyNames()
         {
             var names = new Dictionary<int, string>();
-            string fileName = Path.Combine(Options.AppDataPath, "Animationlist.xml");
+            string fileName = Path.Combine(_paths.AppDataPath, "Animationlist.xml");
             if (!File.Exists(fileName))
             {
                 return names;
@@ -397,7 +407,7 @@ namespace UoFiddler.Controls.Forms
 
             if (!selected)
             {
-                using var background = new SolidBrush(Options.PreviewBackgroundColor);
+                using var background = new SolidBrush(_settings.PreviewBackgroundColor);
                 e.Graphics.FillRectangle(background, tile);
             }
 
@@ -420,7 +430,7 @@ namespace UoFiddler.Controls.Forms
 
             Color textColor = selected
                 ? SystemColors.HighlightText
-                : Options.PreviewBackgroundColor.GetBrightness() < 0.5f ? Color.White : Color.Black;
+                : _settings.PreviewBackgroundColor.GetBrightness() < 0.5f ? Color.White : Color.Black;
             var captionArea = new RectangleF(tile.X, tile.Bottom - _captionHeight, tile.Width, _captionHeight);
             using var textBrush = new SolidBrush(textColor);
             using var format = new StringFormat

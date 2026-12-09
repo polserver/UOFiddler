@@ -15,6 +15,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Plugin.MultiEditor.Editing;
 using UoFiddler.Plugin.MultiEditor.Rendering;
 using UoFiddler.Plugin.MultiEditor.Model;
@@ -68,12 +69,15 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private readonly List<ToolStripButton> _floorButtons = new List<ToolStripButton>();
 
         /// <param name="client">The client the editor reads from.</param>
-        public MultiEditorControl(UltimaClient client)
+        /// <param name="appSettings">The app's settings: dark mode.</param>
+        public MultiEditorControl(UltimaClient client, AppSettings appSettings)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(appSettings);
 
             _client = client;
             InitializeComponent();
+            _docTabs.DarkMode = appSettings.DarkMode;
 
             // The canvas and the side panels are created here rather than in the designer: they need the client.
             SuspendLayout();
@@ -135,7 +139,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _housePage = new TabPage("House draft") { AutoScroll = true };
             _designPage.Controls.Add(_inspector);
             _housePage.Controls.Add(_housePanel);
-            _sideTabs = new UoFiddler.Controls.UserControls.ThemedTabControl { Dock = DockStyle.Fill };
+            _sideTabs = new UoFiddler.Controls.UserControls.ThemedTabControl { Dock = DockStyle.Fill, DarkMode = appSettings.DarkMode };
             _sideTabs.TabPages.Add(_designPage);
             _sideTabs.TabPages.Add(_housePage);
             _sideSplit.Panel2.Controls.Add(_sideTabs);

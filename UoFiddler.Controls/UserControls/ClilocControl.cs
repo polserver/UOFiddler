@@ -18,6 +18,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -26,17 +27,23 @@ namespace UoFiddler.Controls.UserControls
     public partial class ClilocControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public ClilocControl(UltimaClient client)
+        public ClilocControl(UltimaClient client, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -338,7 +345,7 @@ namespace UoFiddler.Controls.UserControls
         {
             dataGridView1.CancelEdit();
 
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             string fileName;
 
             if (_cliloc.Language == "custom1")
@@ -358,9 +365,9 @@ namespace UoFiddler.Controls.UserControls
             _sortColumn = 0;
             _sortOrder = SortOrder.Ascending;
             dataGridView1.Invalidate();
-            Options.ChangedUltimaClass["CliLoc"] = false;
+            _changes.SetChanged(FileChangeTracker.Cliloc, false);
 
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, "CliLoc saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "CliLoc saved successfully.");
         }
 
         private void OnCell_dbClick(object sender, DataGridViewCellEventArgs e)
@@ -403,7 +410,7 @@ namespace UoFiddler.Controls.UserControls
             _cliloc.Entries.RemoveAt(dataGridView1.SelectedCells[0].OwningRow.Index);
             _source.ResetBindings(false);
             dataGridView1.Invalidate();
-            Options.ChangedUltimaClass["CliLoc"] = true;
+            _changes.SetChanged(FileChangeTracker.Cliloc, true);
         }
 
         private void OnHeaderClicked(object sender, DataGridViewCellMouseEventArgs e)
@@ -471,7 +478,7 @@ namespace UoFiddler.Controls.UserControls
                 dataGridView1.Rows[i].Selected = true;
                 dataGridView1.FirstDisplayedScrollingRowIndex = i;
 
-                Options.ChangedUltimaClass["CliLoc"] = true;
+                _changes.SetChanged(FileChangeTracker.Cliloc, true);
 
                 return;
             }
@@ -527,7 +534,7 @@ namespace UoFiddler.Controls.UserControls
                     dataGridView1.Rows[index].Selected = true;
                     dataGridView1.FirstDisplayedScrollingRowIndex = index;
 
-                    Options.ChangedUltimaClass["CliLoc"] = true;
+                    _changes.SetChanged(FileChangeTracker.Cliloc, true);
 
                     return;
                 }
@@ -547,7 +554,7 @@ namespace UoFiddler.Controls.UserControls
                 dataGridView1.FirstDisplayedScrollingRowIndex = newIndex;
             }
 
-            Options.ChangedUltimaClass["CliLoc"] = true;
+            _changes.SetChanged(FileChangeTracker.Cliloc, true);
         }
 
         private static void FindEntry_PreviewKeyDown(object sender, PreviewKeyDownEventArgs e)
@@ -558,7 +565,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickExportCSV(object sender, EventArgs e)
         {
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             string fileName = Path.Combine(path, "CliLoc.csv");
 
             using (StreamWriter tex = new StreamWriter(new FileStream(fileName, FileMode.Create, FileAccess.ReadWrite)))
@@ -658,7 +665,7 @@ namespace UoFiddler.Controls.UserControls
 
                     if (count > 0)
                     {
-                        Options.ChangedUltimaClass["CliLoc"] = true;
+                        _changes.SetChanged(FileChangeTracker.Cliloc, true);
                         _source.ResetBindings(false);
                         dataGridView1.Invalidate();
                         MessageBox.Show(this, $"{count} entries changed.", "Import Done", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -719,7 +726,7 @@ namespace UoFiddler.Controls.UserControls
 
                 if (added + updated + removed > 0)
                 {
-                    Options.ChangedUltimaClass["CliLoc"] = true;
+                    _changes.SetChanged(FileChangeTracker.Cliloc, true);
                 }
 
                 _source.ResetBindings(false);

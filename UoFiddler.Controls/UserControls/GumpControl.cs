@@ -21,6 +21,7 @@ using System.Xml;
 using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -29,17 +30,30 @@ namespace UoFiddler.Controls.UserControls
     public partial class GumpControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppPaths _paths;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public GumpControl(UltimaClient client)
+        public GumpControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
+            FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _paths = paths;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint,
                 true);
@@ -49,7 +63,7 @@ namespace UoFiddler.Controls.UserControls
 
             _refMarker = this;
 
-            pictureBox.BackColor = Options.PreviewBackgroundColor;
+            pictureBox.BackColor = _settings.PreviewBackgroundColor;
         }
 
         private sealed record GumpEntry(string Name, string[] Tags);
@@ -222,7 +236,7 @@ namespace UoFiddler.Controls.UserControls
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["Gumps"] = true;
+                _changes.SetLoaded(FileChangeTracker.Gumps, true);
                 _showFreeSlots = false;
                 showFreeSlotsToolStripMenuItem.Checked = false;
 
@@ -299,7 +313,7 @@ namespace UoFiddler.Controls.UserControls
         private void LoadGumpXml()
         {
             _gumpEntries.Clear();
-            string path = Path.Combine(Options.AppDataPath, "Gumplist.xml");
+            string path = Path.Combine(_paths.AppDataPath, "Gumplist.xml");
             if (!File.Exists(path))
             {
                 return;
@@ -426,7 +440,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnPreviewBackgroundColorChanged()
         {
-            pictureBox.BackColor = Options.PreviewBackgroundColor;
+            pictureBox.BackColor = _settings.PreviewBackgroundColor;
         }
 
         private void OnGumpChangeEvent(object sender, int index)
@@ -468,7 +482,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Options.PreviewBackgroundColor = colorDialog.Color;
+            _settings.PreviewBackgroundColor = colorDialog.Color;
             ControlEvents.FirePreviewBackgroundColorChangeEvent();
         }
 
@@ -570,7 +584,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            pictureBox.BackColor = Options.PreviewBackgroundColor;
+            pictureBox.BackColor = _settings.PreviewBackgroundColor;
             if (Client.Gumps.IsValidIndex(i))
             {
                 Bitmap bmp = Client.Gumps.GetGump(i);
@@ -675,7 +689,7 @@ namespace UoFiddler.Controls.UserControls
             ControlEvents.FireGumpChangeEvent(this, id);
             listView.Invalidate();
             ListView_SelectedIndexChanged(this, EventArgs.Empty);
-            Options.ChangedUltimaClass["Gumps"] = true;
+            _changes.SetChanged(FileChangeTracker.Gumps, true);
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -734,7 +748,7 @@ namespace UoFiddler.Controls.UserControls
                     listView.Invalidate();
                     ListView_SelectedIndexChanged(this, EventArgs.Empty);
 
-                    Options.ChangedUltimaClass["Gumps"] = true;
+                    _changes.SetChanged(FileChangeTracker.Gumps, true);
                 }
             }
         }
@@ -748,7 +762,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ClientFileSaveCommand.Run(this, Client, FileType.GumpartLegacyMul, (path, progress) => Client.Gumps.Save(path, progress), "Gumps",
+            ClientFileSaveCommand.Run(this, Client, _settings, _changes, FileType.GumpartLegacyMul, (path, progress) => Client.Gumps.Save(path, progress), FileChangeTracker.Gumps,
                 createProgress: () => new ProgressBarDialog(Client.Gumps.GetCount(), "Save"));
         }
 
@@ -783,7 +797,7 @@ namespace UoFiddler.Controls.UserControls
 
             pictureBox.BackgroundImage = null;
             listView.Invalidate();
-            Options.ChangedUltimaClass["Gumps"] = true;
+            _changes.SetChanged(FileChangeTracker.Gumps, true);
         }
 
         private void OnClickFindFree(object sender, EventArgs e)
@@ -819,7 +833,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnTextChanged_InsertAt(object sender, EventArgs e)
         {
-            Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+            Color invalidColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
             if (Utils.ConvertStringToInt(InsertText.Text, out int index, 0, Client.Gumps.GetCount() - 1))
             {
                 InsertText.ForeColor = Client.Gumps.IsValidIndex(index) ? invalidColor : SystemColors.ControlText;
@@ -874,7 +888,7 @@ namespace UoFiddler.Controls.UserControls
 
                     InsertId(index);
 
-                    Options.ChangedUltimaClass["Gumps"] = true;
+                    _changes.SetChanged(FileChangeTracker.Gumps, true);
                 }
             }
         }
@@ -912,7 +926,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
-            string fileName = Path.Combine(Options.OutputPath, $"Gump {Utils.FormatExportId(index)}.{fileExtension}");
+            string fileName = Path.Combine(_settings.OutputPath, $"Gump {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
             using (Bitmap bit = new Bitmap(Client.Gumps.GetGump(index)))
             {
@@ -969,7 +983,7 @@ namespace UoFiddler.Controls.UserControls
                             continue;
                         }
 
-                        string fileName = Path.Combine(dialog.SelectedPath, $"Gump {Utils.FormatExportId(index)}.{fileExtension}");
+                        string fileName = Path.Combine(dialog.SelectedPath, $"Gump {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
                         var gump = Client.Gumps.GetGump(index);
                         if (gump is null)
                         {
@@ -1143,7 +1157,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            Options.ChangedUltimaClass["Gumps"] = true;
+            _changes.SetChanged(FileChangeTracker.Gumps, true);
         }
 
         /// <summary>
@@ -1201,7 +1215,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void SaveGumpXml()
         {
-            string path = Path.Combine(Options.AppDataPath, "Gumplist.xml");
+            string path = Path.Combine(_paths.AppDataPath, "Gumplist.xml");
             try
             {
                 var doc = new XmlDocument();

@@ -3,15 +3,21 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Forms
 {
     public partial class AnimDataExportForm : Form
     {
         private readonly UltimaClient _client;
+        private readonly ProfileSettings _settings;
 
-        public AnimDataExportForm(UltimaClient client)
+        public AnimDataExportForm(UltimaClient client, ProfileSettings settings)
         {
+            ArgumentNullException.ThrowIfNull(settings);
+
+            _settings = settings;
+
             InitializeComponent();
             _client = client;
             cboExportSelection.DataSource = new List<string> {
@@ -30,7 +36,7 @@ namespace UoFiddler.Controls.Forms
                 CheckPathExists = true,
                 Title = "Choose the file to export to",
                 FileName = $"animdata-{DateTime.Now:yyyyMMddHHmm}.json",
-                InitialDirectory = Options.OutputPath,
+                InitialDirectory = _settings.OutputPath,
                 Filter = string.Format("{0} file (*.{0})|*.{0}", type)
             };
 

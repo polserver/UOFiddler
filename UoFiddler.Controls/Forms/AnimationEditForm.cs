@@ -19,6 +19,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls;
 
 namespace UoFiddler.Controls.Forms
@@ -77,12 +78,24 @@ namespace UoFiddler.Controls.Forms
         private static SolidBrush _whiteUnDraw = _whiteUnDrawOpaque;
 
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
-        public AnimationEditForm(UltimaClient client)
+        public AnimationEditForm(UltimaClient client, AppSettings appSettings, ProfileSettings settings,
+            FileChangeTracker changes)
         {
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
+
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
+            _invalidColor = appSettings.DarkMode ? Color.OrangeRed : Color.Red;
             _client = client;
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             SelectFileToolStripComboBox.SelectedIndex = 0;
 
@@ -96,7 +109,7 @@ namespace UoFiddler.Controls.Forms
             AnimationListTreeView.ShowNodeToolTips = true;
             FramesListView.MultiSelect = true;
 
-            if (Options.DarkMode)
+            if (_appSettings.DarkMode)
             {
                 // .NET 10 SystemColorMode.Dark overlays a dark theme on
                 // visual-style buttons that can swallow clicks on Buttons with
@@ -229,7 +242,7 @@ namespace UoFiddler.Controls.Forms
         // Color used for "invalid" (no frames) tree nodes and helpers. Bright
         // red is hard to read on a dark background; switch to OrangeRed in
         // dark mode (matches the convention used elsewhere in the app).
-        private static readonly Color _invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+        private readonly Color _invalidColor;
 
         // In-file body ids shown in the gallery tab, populated alongside the tree.
         private readonly System.Collections.Generic.List<int> _galleryBodies = new();
@@ -335,7 +348,7 @@ namespace UoFiddler.Controls.Forms
 
         private void OnLoad(object sender, EventArgs e)
         {
-            Options.LoadedUltimaClass["AnimationEdit"] = true;
+            _changes.SetLoaded(FileChangeTracker.AnimationEdit, true);
 
             _galleryBodies.Clear();
             AnimationListTreeView.BeginUpdate();
@@ -1292,7 +1305,7 @@ namespace UoFiddler.Controls.Forms
 
             if (changes.Count > 0)
             {
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
             }
 
             AnimationPictureBox.Invalidate();
@@ -1383,7 +1396,7 @@ namespace UoFiddler.Controls.Forms
                     break;
             }
 
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
 
             int body;
             int action;
@@ -1515,7 +1528,7 @@ namespace UoFiddler.Controls.Forms
                     AnimationListTreeView.SelectedNode.Remove();
                 }
 
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 AfterSelectTreeView(this, null);
             }
             else
@@ -1558,7 +1571,7 @@ namespace UoFiddler.Controls.Forms
                     }
                 }
 
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 AfterSelectTreeView(this, null);
             }
         }
@@ -1570,14 +1583,14 @@ namespace UoFiddler.Controls.Forms
                 return;
             }
 
-            if (!TryRunAnimationWrite(() => _client.AnimationEdit.Save(_fileType, Options.OutputPath), "Save"))
+            if (!TryRunAnimationWrite(() => _client.AnimationEdit.Save(_fileType, _settings.OutputPath), "Save"))
             {
                 return;
             }
 
-            Options.ChangedUltimaClass["Animations"] = false;
+            _changes.SetChanged(FileChangeTracker.Animations, false);
 
-            MessageBox.Show($"AnimationFile saved to {Options.OutputPath}", "Saved", MessageBoxButtons.OK,
+            MessageBox.Show($"AnimationFile saved to {_settings.OutputPath}", "Saved", MessageBoxButtons.OK,
                 MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
         }
 
@@ -1609,7 +1622,7 @@ namespace UoFiddler.Controls.Forms
                 FramesListView.Items.RemoveAt(FramesListView.Items.Count - 1);
                 FramesTrackBar.Maximum = edit.Frames.Count != 0 ? edit.Frames.Count - 1 : 0;
                 FramesListView.Invalidate();
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
             }
         }
         //End of Soulblighter Modification
@@ -1650,7 +1663,7 @@ namespace UoFiddler.Controls.Forms
 
                     FramesListView.Invalidate();
 
-                    Options.ChangedUltimaClass["Animations"] = true;
+                    _changes.SetChanged(FileChangeTracker.Animations, true);
                 }
             }
         }
@@ -1719,7 +1732,7 @@ namespace UoFiddler.Controls.Forms
 
                                         ShowFrameCenter(edit.Frames[FramesTrackBar.Value]);
 
-                                        Options.ChangedUltimaClass["Animations"] = true;
+                                        _changes.SetChanged(FileChangeTracker.Animations, true);
                                     }
                                     //End of Soulblighter Modifications
                                     else
@@ -1758,7 +1771,7 @@ namespace UoFiddler.Controls.Forms
 
                                         ShowFrameCenter(edit.Frames[FramesTrackBar.Value]);
 
-                                        Options.ChangedUltimaClass["Animations"] = true;
+                                        _changes.SetChanged(FileChangeTracker.Animations, true);
                                     }
                                 }
                             }
@@ -1820,7 +1833,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.TileSize = new Size(width + 5, height + 5);
                 FramesTrackBar.Maximum = i;
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 if (ProgressBar.Value < ProgressBar.Maximum)
                 {
                     ProgressBar.Value++;
@@ -1846,16 +1859,16 @@ namespace UoFiddler.Controls.Forms
             string name = $"palette_anim{_fileType}_{_currentBody}_{_currentAction}_{_currentDir}";
             if ((string)menu.Tag == "txt")
             {
-                string path = Path.Combine(Options.OutputPath, name + ".txt");
+                string path = Path.Combine(_settings.OutputPath, name + ".txt");
                 edit.ExportPalette(path, 0);
             }
             else
             {
-                string path = Path.Combine(Options.OutputPath, name + "." + (string)menu.Tag);
+                string path = Path.Combine(_settings.OutputPath, name + "." + (string)menu.Tag);
                 edit.ExportPalette(path, (string)menu.Tag == "bmp" ? 1 : 2);
             }
 
-            MessageBox.Show($"Palette saved to {Options.OutputPath}", "Saved", MessageBoxButtons.OK,
+            MessageBox.Show($"Palette saved to {_settings.OutputPath}", "Saved", MessageBoxButtons.OK,
                 MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
         }
 
@@ -1925,7 +1938,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.Invalidate();
 
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
             }
         }
 
@@ -2012,7 +2025,7 @@ namespace UoFiddler.Controls.Forms
                     node.ForeColor = valid ? Color.Empty : _invalidColor;
                 }
 
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 AfterSelectTreeView(this, null);
 
                 MessageBox.Show("Finished", "Import", MessageBoxButtons.OK, MessageBoxIcon.Information,
@@ -2040,13 +2053,13 @@ namespace UoFiddler.Controls.Forms
                 return;
             }
 
-            string fileName = Path.Combine(Options.OutputPath, $"anim{_fileType}_{Utils.FormatExportId(_currentBody)}{ScaleSuffix(percent)}.vd");
+            string fileName = Path.Combine(_settings.OutputPath, $"anim{_fileType}_{Utils.FormatExportId(_currentBody, _appSettings)}{ScaleSuffix(percent)}.vd");
             if (!TryRunAnimationWrite(() => _client.AnimationEdit.ExportToVD(_fileType, _currentBody, fileName, percent / 100.0), "Export"))
             {
                 return;
             }
 
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, "Animation saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Animation saved successfully.");
         }
 
         private void OnClickExportRemappedToVD(object sender, EventArgs e)
@@ -2073,14 +2086,14 @@ namespace UoFiddler.Controls.Forms
             MobType layout = form.TargetLayout;
             int[] sourceActions = form.SourceActions;
             int percent = form.ScalePercent;
-            string fileName = Path.Combine(Options.OutputPath,
-                $"anim{_fileType}_{Utils.FormatExportId(body)}_as_{layout.ToString().ToLowerInvariant()}{ScaleSuffix(percent)}.vd");
+            string fileName = Path.Combine(_settings.OutputPath,
+                $"anim{_fileType}_{Utils.FormatExportId(body, _appSettings)}_as_{layout.ToString().ToLowerInvariant()}{ScaleSuffix(percent)}.vd");
             if (!TryRunAnimationWrite(() => _client.AnimationEdit.ExportRemappedToVD(_fileType, body, layout, sourceActions, fileName, percent / 100.0), "Export"))
             {
                 return;
             }
 
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, "Animation saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Animation saved successfully.");
         }
 
         private static string ScaleSuffix(int percent)
@@ -2174,13 +2187,13 @@ namespace UoFiddler.Controls.Forms
                 return;
             }
 
-            string fileName = Path.Combine(Options.OutputPath, $"anim{_fileType}_{Utils.FormatExportId(body)}_action{action}{ScaleSuffix(percent)}.vd");
+            string fileName = Path.Combine(_settings.OutputPath, $"anim{_fileType}_{Utils.FormatExportId(body, _appSettings)}_action{action}{ScaleSuffix(percent)}.vd");
             if (!TryRunAnimationWrite(() => _client.AnimationEdit.ExportActionToVD(_fileType, body, action, fileName, percent / 100.0), "Export"))
             {
                 return;
             }
 
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, "Action saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Action saved successfully.");
         }
 
         private void OnClickImportActionFromVD(object sender, EventArgs e)
@@ -2240,7 +2253,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             UpdateBodyNode(body);
-            Options.ChangedUltimaClass["Animations"] = true;
+            _changes.SetChanged(FileChangeTracker.Animations, true);
             AfterSelectTreeView(this, null);
         }
 
@@ -2262,7 +2275,7 @@ namespace UoFiddler.Controls.Forms
                 UpdateBodyNode(form.TargetBody);
             }
 
-            Options.ChangedUltimaClass["Animations"] = true;
+            _changes.SetChanged(FileChangeTracker.Animations, true);
             AfterSelectTreeView(this, null);
         }
 
@@ -2348,7 +2361,7 @@ namespace UoFiddler.Controls.Forms
                 {
                     frame[index] = edit.Frames[index];
                     frame[index].ChangeCenter((int)CenterXNumericUpDown.Value, (int)CenterYNumericUpDown.Value);
-                    Options.ChangedUltimaClass["Animations"] = true;
+                    _changes.SetChanged(FileChangeTracker.Animations, true);
                     AnimationPictureBox.Invalidate();
                 }
             }
@@ -2393,7 +2406,7 @@ namespace UoFiddler.Controls.Forms
                 UpdateGifPalette(bit, edit);
                 SetPaletteBox();
                 FramesListView.Invalidate();
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
             }
         }
 
@@ -2651,7 +2664,7 @@ namespace UoFiddler.Controls.Forms
                 RefreshActionNode(node, _currentAction);
             }
 
-            Options.ChangedUltimaClass["Animations"] = true;
+            _changes.SetChanged(FileChangeTracker.Animations, true);
             return true;
         }
 
@@ -2696,7 +2709,7 @@ namespace UoFiddler.Controls.Forms
 
                             ShowFrameCenter(edit.Frames[FramesTrackBar.Value]);
 
-                            Options.ChangedUltimaClass["Animations"] = true;
+                            _changes.SetChanged(FileChangeTracker.Animations, true);
                         }
                     }
                 }
@@ -3271,7 +3284,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.TileSize = new Size(width + 5, height + 5);
                 FramesTrackBar.Maximum = i;
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 if (ProgressBar.Value < ProgressBar.Maximum)
                 {
                     ProgressBar.Value++;
@@ -3284,7 +3297,7 @@ namespace UoFiddler.Controls.Forms
             SetPaletteBox();
             FramesListView.Invalidate();
             ShowFrameCenter(edit.Frames[FramesTrackBar.Value]);
-            Options.ChangedUltimaClass["Animations"] = true;
+            _changes.SetChanged(FileChangeTracker.Animations, true);
         }
 
         //Add with Canvas
@@ -3377,7 +3390,7 @@ namespace UoFiddler.Controls.Forms
 
                 SetPaletteBox();
                 FramesListView.Invalidate();
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
             }
         }
         //End of Soulblighter Modification
@@ -3476,7 +3489,7 @@ namespace UoFiddler.Controls.Forms
                         continue;
                     }
 
-                    string fileName = Path.Combine(dialog.SelectedPath, $"anim{_fileType}_{Utils.FormatExportId(index)}.vd");
+                    string fileName = Path.Combine(dialog.SelectedPath, $"anim{_fileType}_{Utils.FormatExportId(index, _appSettings)}.vd");
                     if (!TryRunAnimationWrite(() => _client.AnimationEdit.ExportToVD(_fileType, index, fileName), "Export"))
                     {
                         return;
@@ -3557,7 +3570,7 @@ namespace UoFiddler.Controls.Forms
                             {
                                 editFrame.ChangeCenter(_animCx[i], _animCy[i]);
                                 // TODO: check if we can invalidate pictture box only after the loop
-                                Options.ChangedUltimaClass["Animations"] = true;
+                                _changes.SetChanged(FileChangeTracker.Animations, true);
                                 AnimationPictureBox.Invalidate();
                             }
                         }
@@ -3676,7 +3689,7 @@ namespace UoFiddler.Controls.Forms
 
                                         ShowFrameCenter(edit.Frames[FramesTrackBar.Value]);
 
-                                        Options.ChangedUltimaClass["Animations"] = true;
+                                        _changes.SetChanged(FileChangeTracker.Animations, true);
                                     }
                                 }
                             }
@@ -3732,7 +3745,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.TileSize = new Size(width + 5, height + 5);
                 FramesTrackBar.Maximum = i;
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 if (ProgressBar.Value < ProgressBar.Maximum)
                 {
                     ProgressBar.Value++;
@@ -3779,7 +3792,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.TileSize = new Size(width + 5, height + 5);
                 FramesTrackBar.Maximum = i;
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 if (ProgressBar.Value < ProgressBar.Maximum)
                 {
                     ProgressBar.Value++;
@@ -3826,7 +3839,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.TileSize = new Size(width + 5, height + 5);
                 FramesTrackBar.Maximum = i;
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 if (ProgressBar.Value < ProgressBar.Maximum)
                 {
                     ProgressBar.Value++;
@@ -3873,7 +3886,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.TileSize = new Size(width + 5, height + 5);
                 FramesTrackBar.Maximum = i;
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 if (ProgressBar.Value < ProgressBar.Maximum)
                 {
                     ProgressBar.Value++;
@@ -3920,7 +3933,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.TileSize = new Size(width + 5, height + 5);
                 FramesTrackBar.Maximum = i;
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 if (ProgressBar.Value < ProgressBar.Maximum)
                 {
                     ProgressBar.Value++;
@@ -4361,7 +4374,7 @@ namespace UoFiddler.Controls.Forms
 
                                         ShowFrameCenter(edit.Frames[FramesTrackBar.Value]);
 
-                                        Options.ChangedUltimaClass["Animations"] = true;
+                                        _changes.SetChanged(FileChangeTracker.Animations, true);
                                     }
                                 }
                             }
@@ -4417,7 +4430,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.TileSize = new Size(width + 5, height + 5);
                 FramesTrackBar.Maximum = i;
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 if (ProgressBar.Value < ProgressBar.Maximum)
                 {
                     ProgressBar.Value++;
@@ -4464,7 +4477,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.TileSize = new Size(width + 5, height + 5);
                 FramesTrackBar.Maximum = i;
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 if (ProgressBar.Value < ProgressBar.Maximum)
                 {
                     ProgressBar.Value++;
@@ -4511,7 +4524,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.TileSize = new Size(width + 5, height + 5);
                 FramesTrackBar.Maximum = i;
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 if (ProgressBar.Value < ProgressBar.Maximum)
                 {
                     ProgressBar.Value++;
@@ -4558,7 +4571,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.TileSize = new Size(width + 5, height + 5);
                 FramesTrackBar.Maximum = i;
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 if (ProgressBar.Value < ProgressBar.Maximum)
                 {
                     ProgressBar.Value++;
@@ -4605,7 +4618,7 @@ namespace UoFiddler.Controls.Forms
 
                 FramesListView.TileSize = new Size(width + 5, height + 5);
                 FramesTrackBar.Maximum = i;
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 if (ProgressBar.Value < ProgressBar.Maximum)
                 {
                     ProgressBar.Value++;
@@ -4995,7 +5008,7 @@ namespace UoFiddler.Controls.Forms
 
                 SetPaletteBox();
                 FramesListView.Invalidate();
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 SetPaletteBox();
                 if (DirectionTrackBar.Value != DirectionTrackBar.Maximum)
                 {
@@ -5049,7 +5062,7 @@ namespace UoFiddler.Controls.Forms
                 PaletteReducer((int) numericUpDown6.Value, (int) numericUpDown7.Value, (int) numericUpDown8.Value, edit);
                 SetPaletteBox();
                 FramesListView.Invalidate();
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 SetPaletteBox();
                 if (DirectionTrackBar.Value != DirectionTrackBar.Maximum)
                 {
@@ -5070,7 +5083,7 @@ namespace UoFiddler.Controls.Forms
                 PaletteConverter(selector, edit);
                 SetPaletteBox();
                 FramesListView.Invalidate();
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
                 SetPaletteBox();
                 if (DirectionTrackBar.Value != DirectionTrackBar.Maximum)
                 {

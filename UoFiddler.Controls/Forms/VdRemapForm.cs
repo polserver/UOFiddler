@@ -39,7 +39,7 @@ namespace UoFiddler.Controls.Forms
         public VdRemapForm(int body, MobType sourceType, bool[] sourceHasFrames, Func<MobType, string[]> actionNames)
         {
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _sourceType = sourceType;
             _sourceHasFrames = sourceHasFrames;
