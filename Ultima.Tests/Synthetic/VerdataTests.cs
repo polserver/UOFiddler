@@ -18,7 +18,6 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class VerdataTests
     {
         private static byte[] StaticEntry(int seed)
@@ -44,17 +43,17 @@ namespace Ultima.Tests.Synthetic
             dir.Write("verdata.mul", VerdataFixture.Build(
                 (VerdataFixture.ArtFile, 0x4007, 0, new byte[] { 1, 2, 3 }),
                 (VerdataFixture.GumpFile, 40, 0x00020003, new byte[] { 4 })));
-            dir.Activate();
+            using UltimaClient client = dir.OpenClient();
 
-            await Assert.That(Verdata.Patches.Length).IsEqualTo(2);
-            await Assert.That(Verdata.Patches[0].File).IsEqualTo(VerdataFixture.ArtFile);
-            await Assert.That(Verdata.Patches[0].Index).IsEqualTo(0x4007);
-            await Assert.That(Verdata.Patches[0].Length).IsEqualTo(3);
-            await Assert.That(Verdata.Patches[0].Lookup).IsEqualTo(4 + (2 * 20));
-            await Assert.That(Verdata.Patches[1].Lookup).IsEqualTo(4 + (2 * 20) + 3);
-            await Assert.That(Verdata.Patches[1].Extra).IsEqualTo(0x00020003);
+            await Assert.That(client.Verdata.Patches.Length).IsEqualTo(2);
+            await Assert.That(client.Verdata.Patches[0].File).IsEqualTo(VerdataFixture.ArtFile);
+            await Assert.That(client.Verdata.Patches[0].Index).IsEqualTo(0x4007);
+            await Assert.That(client.Verdata.Patches[0].Length).IsEqualTo(3);
+            await Assert.That(client.Verdata.Patches[0].Lookup).IsEqualTo(4 + (2 * 20));
+            await Assert.That(client.Verdata.Patches[1].Lookup).IsEqualTo(4 + (2 * 20) + 3);
+            await Assert.That(client.Verdata.Patches[1].Extra).IsEqualTo(0x00020003);
 
-            using (Stream payload = Verdata.ReadPatch(Verdata.Patches[1].Lookup, 1))
+            using (Stream payload = client.Verdata.ReadPatch(client.Verdata.Patches[1].Lookup, 1))
             {
                 await Assert.That(payload.ReadByte()).IsEqualTo(4);
             }
@@ -64,9 +63,9 @@ namespace Ultima.Tests.Synthetic
         public async Task A_missing_file_gives_no_patches()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            dir.Activate();
+            using UltimaClient client = dir.OpenClient();
 
-            await Assert.That(Verdata.Patches.Length).IsEqualTo(0);
+            await Assert.That(client.Verdata.Patches.Length).IsEqualTo(0);
         }
 
         [Test]
@@ -76,13 +75,12 @@ namespace Ultima.Tests.Synthetic
             WriteArt(dir);
             dir.Write("verdata.mul", VerdataFixture.Build(
                 (VerdataFixture.ArtFile, ArtFixture.StaticBase + 7, 0, StaticEntry(9))));
-            dir.Activate();
-            Art.Reload();
+            using UltimaClient client = dir.OpenClient();
 
-            Bitmap bmp = Art.GetStatic(7, out bool patched);
+            Bitmap bmp = client.Art.GetStatic(7, out bool patched);
             await Assert.That(patched).IsTrue();
             await Assert.That(Pixels.Format(Pixels.Read(bmp))).IsEqualTo(Pixels.Format(ArtFixture.StaticPixels(9)));
-            await Assert.That(Art.IsValidStatic(7)).IsTrue();
+            await Assert.That(client.Art.IsValidStatic(7)).IsTrue();
         }
 
         [Test]
@@ -92,15 +90,14 @@ namespace Ultima.Tests.Synthetic
             WriteArt(dir);
             dir.Write("verdata.mul", VerdataFixture.Build(
                 (VerdataFixture.ArtFile, 2, 0, ArtFixture.EncodeLand(ArtFixture.LandRaw(8)))));
-            dir.Activate();
-            Art.Reload();
+            using UltimaClient client = dir.OpenClient();
 
-            Bitmap land = Art.GetLand(2, out bool landPatched);
+            Bitmap land = client.Art.GetLand(2, out bool landPatched);
             await Assert.That(landPatched).IsTrue();
             await Assert.That(Pixels.Format(Pixels.Read(land)))
                 .IsEqualTo(Pixels.Format(ArtFixture.LandPixels(ArtFixture.LandRaw(8))));
 
-            Bitmap item = Art.GetStatic(7, out bool staticPatched);
+            Bitmap item = client.Art.GetStatic(7, out bool staticPatched);
             await Assert.That(staticPatched).IsFalse();
             await Assert.That(Pixels.Format(Pixels.Read(item))).IsEqualTo(Pixels.Format(ArtFixture.StaticPixels(1)));
         }
@@ -112,11 +109,10 @@ namespace Ultima.Tests.Synthetic
             WriteArt(dir);
             dir.Write("verdata.mul", VerdataFixture.Build(
                 (VerdataFixture.ArtFile, ArtFixture.StaticBase + 20, 0, StaticEntry(4))));
-            dir.Activate();
-            Art.Reload();
+            using UltimaClient client = dir.OpenClient();
 
-            await Assert.That(Art.IsValidStatic(20)).IsTrue();
-            Bitmap bmp = Art.GetStatic(20, out bool patched);
+            await Assert.That(client.Art.IsValidStatic(20)).IsTrue();
+            Bitmap bmp = client.Art.GetStatic(20, out bool patched);
             await Assert.That(patched).IsTrue();
             await Assert.That(Pixels.Format(Pixels.Read(bmp))).IsEqualTo(Pixels.Format(ArtFixture.StaticPixels(4)));
         }
@@ -132,10 +128,9 @@ namespace Ultima.Tests.Synthetic
                 // past the end of the art index, and negative
                 (VerdataFixture.ArtFile, 0x20000, 0, StaticEntry(9)),
                 (VerdataFixture.ArtFile, -1, 0, StaticEntry(9))));
-            dir.Activate();
-            Art.Reload();
+            using UltimaClient client = dir.OpenClient();
 
-            Bitmap bmp = Art.GetStatic(7, out bool patched);
+            Bitmap bmp = client.Art.GetStatic(7, out bool patched);
             await Assert.That(patched).IsFalse();
             await Assert.That(Pixels.Format(Pixels.Read(bmp))).IsEqualTo(Pixels.Format(ArtFixture.StaticPixels(1)));
         }
@@ -150,9 +145,9 @@ namespace Ultima.Tests.Synthetic
                 new MulEntry(new byte[] { 2, 2 }, 6)
             });
             dir.Write("verdata.mul", VerdataFixture.Build((77, 1, 0x00010003, new byte[] { 7, 8, 9 })));
-            dir.Activate();
+            using UltimaClient client = dir.OpenClient();
 
-            using FileIndex index = new FileIndex("lightidx.mul", "light.mul", 2, 77);
+            using FileIndex index = new FileIndex(client, "lightidx.mul", "light.mul", 2, 77);
 
             await Assert.That(index.Valid(0, out int _, out int _, out bool firstPatched)).IsTrue();
             await Assert.That(firstPatched).IsFalse();
@@ -187,16 +182,14 @@ namespace Ultima.Tests.Synthetic
                 (VerdataFixture.TexmapsFile, 0, 0, TextureFixture.Payload(patchRaw)),
                 (VerdataFixture.GumpFile, 1, GumpFixture.Extra(6, 3),
                     GumpFixture.Encode(6, 3, GumpFixture.Pixels6x3(3)))));
-            dir.Activate();
-            Textures.Reload();
-            Gumps.Reload();
+            using UltimaClient client = dir.OpenClient();
 
-            Bitmap texture = Textures.GetTexture(0, out bool texturePatched);
+            Bitmap texture = client.Textures.GetTexture(0, out bool texturePatched);
             await Assert.That(texturePatched).IsTrue();
             await Assert.That(Pixels.Format(Pixels.Read(texture)))
                 .IsEqualTo(Pixels.Format(TextureFixture.Decoded(patchRaw)));
 
-            Bitmap gump = Gumps.GetGump(1, null, false, out bool gumpPatched);
+            Bitmap gump = client.Gumps.GetGump(1, null, false, out bool gumpPatched);
             await Assert.That(gumpPatched).IsTrue();
             await Assert.That(Pixels.Format(Pixels.Read(gump))).IsEqualTo(Pixels.Format(GumpFixture.Pixels6x3(3)));
         }

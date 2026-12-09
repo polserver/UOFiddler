@@ -10,16 +10,14 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
 using System.Threading.Tasks;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class TextureStoreTests
     {
-        private static void WriteTextures(SyntheticDirectory dir, int seed)
+        internal static void WriteTextures(SyntheticDirectory dir, int seed)
         {
             MulEntry[] slots =
             {
@@ -30,7 +28,7 @@ namespace Ultima.Tests.Synthetic
             MulFixture.Write(dir, "texidx.mul", "texmaps.mul", slots, 0, 0, 0);
         }
 
-        private static string Decoded(int size, int seed)
+        internal static string Decoded(int size, int seed)
         {
             return Pixels.Format(TextureFixture.Decoded(TextureFixture.Raw(size, seed)));
         }
@@ -99,33 +97,6 @@ namespace Ultima.Tests.Synthetic
 
             await Assert.That(first.Textures.TestTexture(0)).IsTrue();
             await Assert.That(second.Textures.TestTexture(0)).IsFalse();
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteTextures(dir, 20);
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            UltimaClient.SetDefault(client);
-            try
-            {
-                Bitmap bmp = Textures.GetTexture(0, out bool patched);
-                await Assert.That(Pixels.Format(Pixels.Read(bmp))).IsEqualTo(Decoded(64, 20));
-                await Assert.That(patched).IsFalse();
-                await Assert.That(Textures.GetIdxLength()).IsEqualTo(3);
-                Textures.Remove(2);
-                await Assert.That(Textures.ModifiedCount).IsEqualTo(1);
-                await Assert.That(client.Textures.IsModified(2)).IsTrue();
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(Textures.ModifiedCount).IsEqualTo(previous.Textures.ModifiedCount);
-            await Assert.That(client.Textures.ModifiedCount).IsEqualTo(1);
         }
 
         [Test]

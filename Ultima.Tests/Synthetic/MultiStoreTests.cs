@@ -18,16 +18,14 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // Instance only, but SyntheticDirectory.Dispose re-points the statics.
-    [NotInParallel(TestClient.StaticsKey)]
     public class MultiStoreTests
     {
-        private const ushort _drawnItem = 0x64;
+        internal const ushort DrawnItem = 0x64;
 
-        private static readonly (ushort ItemId, short X, short Y, short Z, int Flags, int Unk1)[] _house =
+        internal static readonly (ushort ItemId, short X, short Y, short Z, int Flags, int Unk1)[] House =
         {
             (0x0001, 0, 0, 0, 1, 0),
-            (_drawnItem, -1, 0, 5, 1, 0),
+            (DrawnItem, -1, 0, 5, 1, 0),
             (0x0065, 1, 2, 10, 0, 0)
         };
 
@@ -35,12 +33,12 @@ namespace Ultima.Tests.Synthetic
         /// Art (layout and one static, drawn from <paramref name="artSeed"/>), tiledata and a multi.idx
         /// with <paramref name="tiles"/> in slot 0.
         /// </summary>
-        private static void Write(
+        internal static void Write(
             SyntheticDirectory dir, bool newFormat, int artSeed, params (ushort ItemId, short X, short Y, short Z, int Flags, int Unk1)[] tiles)
         {
             Dictionary<int, byte[]> statics = new Dictionary<int, byte[]>
             {
-                [ArtFixture.StaticBase + _drawnItem] = ArtFixture.EncodeStatic(
+                [ArtFixture.StaticBase + DrawnItem] = ArtFixture.EncodeStatic(
                     ArtFixture.StaticWidth, ArtFixture.StaticHeight, ArtFixture.StaticPixels(artSeed))
             };
             (byte[] artIndex, byte[] art) = ArtFixture.Build(newFormat ? ArtFixture.HighSeasSlots : ArtFixture.ClassicSlots, statics);
@@ -53,12 +51,12 @@ namespace Ultima.Tests.Synthetic
             dir.Write("multi.mul", data);
         }
 
-        private static UltimaClient Open(SyntheticDirectory dir)
+        internal static UltimaClient Open(SyntheticDirectory dir)
         {
             return new UltimaClient(ClientFiles.FromDirectory(dir.Path));
         }
 
-        private static string Image(MultiComponentList list)
+        internal static string Image(MultiComponentList list)
         {
             using Bitmap bmp = list.GetImage();
             return Pixels.Format(Pixels.Read(bmp));
@@ -69,7 +67,7 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory oldDir = new SyntheticDirectory();
             using SyntheticDirectory newDir = new SyntheticDirectory();
-            Write(oldDir, false, 1, _house);
+            Write(oldDir, false, 1, House);
             Write(newDir, true, 2, (0x0200, 0, 0, 0, 1, 1), (0x0201, 3, 4, 2, 1, 1));
 
             using UltimaClient oldClient = Open(oldDir);
@@ -81,7 +79,7 @@ namespace Ultima.Tests.Synthetic
             MultiComponentList oldMulti = oldClient.Multis.GetComponents(0);
             MultiComponentList newMulti = newClient.Multis.GetComponents(0);
             await Assert.That(oldMulti.SortedTiles.Length).IsEqualTo(3);
-            await Assert.That(oldMulti.SortedTiles[1].ItemId).IsEqualTo(_drawnItem);
+            await Assert.That(oldMulti.SortedTiles[1].ItemId).IsEqualTo(DrawnItem);
             await Assert.That(oldMulti.Max.Y).IsEqualTo(2);
             await Assert.That(newMulti.SortedTiles.Length).IsEqualTo(2);
             await Assert.That(newMulti.SortedTiles[1].Unk1).IsEqualTo(1);
@@ -101,23 +99,13 @@ namespace Ultima.Tests.Synthetic
 
             using UltimaClient oldClient = Open(oldDir);
             using UltimaClient newClient = Open(newDir);
-            UltimaClient previous = UltimaClient.Default;
-            try
-            {
-                UltimaClient.SetDefault(oldClient);
-                MultiComponentList highSeas = newClient.Multis.GetComponents(0);
-                UltimaClient.SetDefault(newClient);
-                MultiComponentList classic = oldClient.Multis.GetComponents(0);
+            MultiComponentList highSeas = newClient.Multis.GetComponents(0);
+            MultiComponentList classic = oldClient.Multis.GetComponents(0);
 
-                await Assert.That(highSeas.SortedTiles[0].ItemId).IsEqualTo((ushort)0x5000);
-                await Assert.That(highSeas.Tiles[0][0][0].Id).IsEqualTo((ushort)0x5000);
-                await Assert.That(classic.SortedTiles[0].ItemId).IsEqualTo((ushort)0);
-                await Assert.That(classic.Tiles[0][0][0].Id).IsEqualTo((ushort)0);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
+            await Assert.That(highSeas.SortedTiles[0].ItemId).IsEqualTo((ushort)0x5000);
+            await Assert.That(highSeas.Tiles[0][0][0].Id).IsEqualTo((ushort)0x5000);
+            await Assert.That(classic.SortedTiles[0].ItemId).IsEqualTo((ushort)0);
+            await Assert.That(classic.Tiles[0][0][0].Id).IsEqualTo((ushort)0);
         }
 
         [Test]
@@ -143,23 +131,13 @@ namespace Ultima.Tests.Synthetic
             second.TileData.ItemTable[0x11].Flags = TileFlag.None;
             second.TileData.ItemTable[0x11].Height = 5;
 
-            UltimaClient previous = UltimaClient.Default;
-            try
-            {
-                UltimaClient.SetDefault(second);
-                MultiComponentList viaFirst = first.Multis.GetComponents(0);
-                UltimaClient.SetDefault(first);
-                MultiComponentList viaSecond = second.Multis.GetComponents(0);
+            MultiComponentList viaFirst = first.Multis.GetComponents(0);
+            MultiComponentList viaSecond = second.Multis.GetComponents(0);
 
-                await Assert.That(viaFirst.Tiles[0][0][0].Id).IsEqualTo((ushort)0x11);
-                await Assert.That(viaFirst.Tiles[0][0][1].Id).IsEqualTo((ushort)0x10);
-                await Assert.That(viaSecond.Tiles[0][0][0].Id).IsEqualTo((ushort)0x10);
-                await Assert.That(viaSecond.Tiles[0][0][1].Id).IsEqualTo((ushort)0x11);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
+            await Assert.That(viaFirst.Tiles[0][0][0].Id).IsEqualTo((ushort)0x11);
+            await Assert.That(viaFirst.Tiles[0][0][1].Id).IsEqualTo((ushort)0x10);
+            await Assert.That(viaSecond.Tiles[0][0][0].Id).IsEqualTo((ushort)0x10);
+            await Assert.That(viaSecond.Tiles[0][0][1].Id).IsEqualTo((ushort)0x11);
         }
 
         [Test]
@@ -167,104 +145,56 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory firstDir = new SyntheticDirectory();
             using SyntheticDirectory secondDir = new SyntheticDirectory();
-            Write(firstDir, false, 1, _house);
-            Write(secondDir, false, 2, _house);
+            Write(firstDir, false, 1, House);
+            Write(secondDir, false, 2, House);
 
             using UltimaClient first = Open(firstDir);
             using UltimaClient second = Open(secondDir);
-            UltimaClient previous = UltimaClient.Default;
-            try
-            {
-                UltimaClient.SetDefault(first);
-                string drawnBySecond = Image(second.Multis.GetComponents(0));
-                string drawnByFirst = Image(first.Multis.GetComponents(0));
-                UltimaClient.SetDefault(second);
+            string drawnBySecond = Image(second.Multis.GetComponents(0));
+            string drawnByFirst = Image(first.Multis.GetComponents(0));
 
-                await Assert.That(Image(second.Multis.GetComponents(0))).IsEqualTo(drawnBySecond);
-                await Assert.That(Image(first.Multis.GetComponents(0))).IsEqualTo(drawnByFirst);
-                await Assert.That(drawnBySecond).IsNotEqualTo(drawnByFirst);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
+            await Assert.That(Image(second.Multis.GetComponents(0))).IsEqualTo(drawnBySecond);
+            await Assert.That(Image(first.Multis.GetComponents(0))).IsEqualTo(drawnByFirst);
+            await Assert.That(drawnBySecond).IsNotEqualTo(drawnByFirst);
         }
 
         [Test]
-        public async Task Lists_built_with_a_client_draw_with_that_clients_art_whatever_the_default_is()
+        public async Task Lists_built_with_a_client_draw_with_that_clients_art()
         {
             using SyntheticDirectory firstDir = new SyntheticDirectory();
             using SyntheticDirectory secondDir = new SyntheticDirectory();
-            Write(firstDir, false, 1, _house);
-            Write(secondDir, false, 2, _house);
+            Write(firstDir, false, 1, House);
+            Write(secondDir, false, 2, House);
 
             using UltimaClient first = Open(firstDir);
             using UltimaClient second = Open(secondDir);
-            UltimaClient previous = UltimaClient.Default;
-            try
+
+            MTileList[][] cells = { new[] { new MTileList(), new MTileList() } };
+            cells[0][0].Add(second.Art, DrawnItem, 0, 1, 0);
+            cells[0][1].Add(second.Art, 0x5000, 3, 1, 0);
+            MultiComponentList fromCells = new MultiComponentList(second, cells, 2, 1, 2);
+
+            MultiComponentList fromEntries = new MultiComponentList(second, new List<MultiComponentList.MultiTileEntry>
             {
-                UltimaClient.SetDefault(first);
+                new MultiComponentList.MultiTileEntry { ItemId = 0x5000, Flags = 1 },
+                new MultiComponentList.MultiTileEntry { ItemId = DrawnItem, OffsetY = 1, Flags = 1 }
+            });
 
-                MTileList[][] cells = { new[] { new MTileList(), new MTileList() } };
-                cells[0][0].Add(second.Art, _drawnItem, 0, 1, 0);
-                cells[0][1].Add(second.Art, 0x5000, 3, 1, 0);
-                MultiComponentList fromCells = new MultiComponentList(second, cells, 2, 1, 2);
+            await Assert.That(fromCells.Tiles[0][0][0].Id).IsEqualTo(DrawnItem);
+            // 0x5000 is beyond the classic art of the second client, so its art makes it 0.
+            await Assert.That(fromCells.Tiles[0][1][0].Id).IsEqualTo((ushort)0);
+            await Assert.That(fromEntries.SortedTiles.Length).IsEqualTo(2);
 
-                MultiComponentList fromEntries = new MultiComponentList(second, new List<MultiComponentList.MultiTileEntry>
-                {
-                    new MultiComponentList.MultiTileEntry { ItemId = 0x5000, Flags = 1 },
-                    new MultiComponentList.MultiTileEntry { ItemId = _drawnItem, OffsetY = 1, Flags = 1 }
-                });
-
-                await Assert.That(fromCells.Tiles[0][0][0].Id).IsEqualTo(_drawnItem);
-                // 0x5000 is beyond the classic art of the second client, so its art makes it 0.
-                await Assert.That(fromCells.Tiles[0][1][0].Id).IsEqualTo((ushort)0);
-                await Assert.That(fromEntries.SortedTiles.Length).IsEqualTo(2);
-
-                string expected = Image(new MultiComponentList(second, new List<MultiComponentList.MultiTileEntry>
-                {
-                    new MultiComponentList.MultiTileEntry { ItemId = _drawnItem, Flags = 1 }
-                }));
-                string drawnByFirst = Image(new MultiComponentList(first, new List<MultiComponentList.MultiTileEntry>
-                {
-                    new MultiComponentList.MultiTileEntry { ItemId = _drawnItem, Flags = 1 }
-                }));
-
-                await Assert.That(expected).IsNotEqualTo(drawnByFirst);
-            }
-            finally
+            string expected = Image(new MultiComponentList(second, new List<MultiComponentList.MultiTileEntry>
             {
-                UltimaClient.SetDefault(previous);
-            }
-        }
-
-        [Test]
-        public async Task A_list_built_without_a_client_follows_the_default_client()
-        {
-            using SyntheticDirectory oldDir = new SyntheticDirectory();
-            using SyntheticDirectory newDir = new SyntheticDirectory();
-            Write(oldDir, false, 1, _house);
-            Write(newDir, true, 2, _house);
-
-            using UltimaClient oldClient = Open(oldDir);
-            using UltimaClient newClient = Open(newDir);
-            UltimaClient previous = UltimaClient.Default;
-            try
+                new MultiComponentList.MultiTileEntry { ItemId = DrawnItem, Flags = 1 }
+            }));
+            string drawnByFirst = Image(new MultiComponentList(first, new List<MultiComponentList.MultiTileEntry>
             {
-                byte[] raw = MultiFixture.Multi(true, (0x5000, 0, 0, 0, 1, 0)).Payload;
+                new MultiComponentList.MultiTileEntry { ItemId = DrawnItem, Flags = 1 }
+            }));
 
-                UltimaClient.SetDefault(newClient);
-                MultiComponentList underNew = new MultiComponentList(new BinaryReader(new MemoryStream(raw)), 1, true);
-                UltimaClient.SetDefault(oldClient);
-                MultiComponentList underOld = new MultiComponentList(new BinaryReader(new MemoryStream(raw)), 1, true);
-
-                await Assert.That(underNew.SortedTiles[0].ItemId).IsEqualTo((ushort)0x5000);
-                await Assert.That(underOld.SortedTiles[0].ItemId).IsEqualTo((ushort)0);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
+            await Assert.That(expected).IsNotEqualTo(drawnByFirst);
         }
 
         [Test]
@@ -272,8 +202,8 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory firstDir = new SyntheticDirectory();
             using SyntheticDirectory secondDir = new SyntheticDirectory();
-            Write(firstDir, false, 1, _house);
-            Write(secondDir, false, 2, _house);
+            Write(firstDir, false, 1, House);
+            Write(secondDir, false, 2, House);
             byte[] secondBefore = secondDir.Read("multi.mul");
 
             using UltimaClient first = Open(firstDir);
@@ -302,8 +232,8 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory firstDir = new SyntheticDirectory();
             using SyntheticDirectory secondDir = new SyntheticDirectory();
-            Write(firstDir, false, 1, _house);
-            Write(secondDir, false, 2, _house);
+            Write(firstDir, false, 1, House);
+            Write(secondDir, false, 2, House);
 
             using UltimaClient first = Open(firstDir);
             using UltimaClient second = Open(secondDir);
@@ -321,8 +251,8 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory firstDir = new SyntheticDirectory();
             using SyntheticDirectory secondDir = new SyntheticDirectory();
-            Write(firstDir, false, 1, _house);
-            Write(secondDir, false, 2, _house);
+            Write(firstDir, false, 1, House);
+            Write(secondDir, false, 2, House);
 
             using UltimaClient first = Open(firstDir);
             using UltimaClient second = Open(secondDir);
@@ -340,8 +270,8 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory firstDir = new SyntheticDirectory();
             using SyntheticDirectory secondDir = new SyntheticDirectory();
-            Write(firstDir, true, 1, _house);
-            Write(secondDir, true, 2, _house);
+            Write(firstDir, true, 1, House);
+            Write(secondDir, true, 2, House);
 
             MemoryStream raw = new MemoryStream();
             using (BinaryWriter w = new BinaryWriter(raw, System.Text.Encoding.UTF8, leaveOpen: true))
@@ -385,35 +315,12 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            Write(dir, false, 1, _house);
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = Open(dir);
-            UltimaClient.SetDefault(client);
-            try
-            {
-                await Assert.That(Multis.GetComponents(0).SortedTiles.Length).IsEqualTo(3);
-                Multis.Remove(0);
-                await Assert.That(client.Multis.GetComponents(0)).IsEqualTo(MultiComponentList.Empty);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(Multis.GetComponents(0)).IsEqualTo(previous.Multis.GetComponents(0));
-            await Assert.That(client.Multis.GetComponents(0)).IsEqualTo(MultiComponentList.Empty);
-        }
-
-        [Test]
         public async Task Dynamic_item_ids_mark_a_wsc_import_of_their_own_client_only()
         {
             using SyntheticDirectory firstDir = new SyntheticDirectory();
             using SyntheticDirectory secondDir = new SyntheticDirectory();
-            Write(firstDir, false, 1, _house);
-            Write(secondDir, false, 2, _house);
+            Write(firstDir, false, 1, House);
+            Write(secondDir, false, 2, House);
             string wsc = firstDir.FilePath("house.wsc");
             File.WriteAllLines(wsc, new[]
             {
@@ -432,23 +339,9 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(second.Multis.DynamicItemIds).IsNull();
             await Assert.That(Flags(first.Multis.LoadFromFile(wsc, MultiImportType.WSC))).IsEquivalentTo(new[] { 1, 0, 1 });
             await Assert.That(Flags(second.Multis.LoadFromFile(wsc, MultiImportType.WSC))).IsEquivalentTo(new[] { 1, 1, 1 });
-
-            UltimaClient previous = UltimaClient.Default;
-            UltimaClient.SetDefault(second);
-            try
-            {
-                MultiComponentList.DynamicItemIds = new HashSet<ushort> { 1 };
-                await Assert.That(second.Multis.DynamicItemIds.Contains(1)).IsTrue();
-                await Assert.That(first.Multis.DynamicItemIds).IsSameReferenceAs(ids);
-                await Assert.That(Flags(second.Multis.LoadFromFile(wsc, MultiImportType.WSC))).IsEquivalentTo(new[] { 0, 1, 1 });
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
         }
 
-        private static int[] Flags(MultiComponentList list)
+        internal static int[] Flags(MultiComponentList list)
         {
             int[] flags = new int[list.SortedTiles.Length];
             for (int i = 0; i < flags.Length; ++i)
@@ -463,7 +356,7 @@ namespace Ultima.Tests.Synthetic
         public async Task Disposing_a_client_releases_the_multi_files()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Write(dir, false, 1, _house);
+            Write(dir, false, 1, House);
 
             UltimaClient client = Open(dir);
             await Assert.That(client.Multis.GetComponents(0).SortedTiles.Length).IsEqualTo(3);

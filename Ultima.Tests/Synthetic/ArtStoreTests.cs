@@ -18,8 +18,6 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // Instance only, but SyntheticDirectory.Dispose re-points the statics.
-    [NotInParallel(TestClient.StaticsKey)]
     public class ArtStoreTests
     {
         /// <summary>
@@ -35,7 +33,7 @@ namespace Ultima.Tests.Synthetic
             };
         }
 
-        private static (byte[] Index, byte[] Data) Write(SyntheticDirectory dir, int slotCount, int seed)
+        internal static (byte[] Index, byte[] Data) Write(SyntheticDirectory dir, int slotCount, int seed)
         {
             (byte[] index, byte[] data) = ArtFixture.Build(slotCount, Entries(seed));
             dir.Write("artidx.mul", index);
@@ -43,12 +41,12 @@ namespace Ultima.Tests.Synthetic
             return (index, data);
         }
 
-        private static string LandPixels(int seed)
+        internal static string LandPixels(int seed)
         {
             return Pixels.Format(ArtFixture.LandPixels(ArtFixture.LandRaw(seed)));
         }
 
-        private static string StaticPixels(int seed)
+        internal static string StaticPixels(int seed)
         {
             return Pixels.Format(ArtFixture.StaticPixels(seed));
         }
@@ -135,66 +133,6 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(File.Exists(Path.Combine(secondDir.Output, "art.mul"))).IsFalse();
             await Assert.That(Convert.ToHexString(secondDir.Read("artidx.mul"))).IsEqualTo(Convert.ToHexString(secondIndex));
             await Assert.That(Convert.ToHexString(secondDir.Read("art.mul"))).IsEqualTo(Convert.ToHexString(secondData));
-        }
-
-        [Test]
-        public async Task The_static_save_reports_progress_through_the_file_save_event()
-        {
-            using SyntheticDirectory firstDir = new SyntheticDirectory();
-            Write(firstDir, ArtFixture.ClassicSlots, 1);
-
-            using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
-            int events = 0;
-            FileSaveHandler handler = () => ++events;
-
-            UltimaClient previous = UltimaClient.Default;
-            Files.FileSaveEvent += handler;
-            try
-            {
-                // The store alone raises nothing.
-                first.Art.Save(firstDir.Output);
-                await Assert.That(events).IsEqualTo(0);
-
-                UltimaClient.SetDefault(first);
-                Art.Save(firstDir.Output);
-                await Assert.That(events).IsEqualTo(ArtFixture.ClassicSlots);
-            }
-            finally
-            {
-                Files.FileSaveEvent -= handler;
-                UltimaClient.SetDefault(previous);
-            }
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_art_returns_without_a_reload()
-        {
-            using SyntheticDirectory firstDir = new SyntheticDirectory();
-            using SyntheticDirectory secondDir = new SyntheticDirectory();
-            Write(firstDir, ArtFixture.ClassicSlots, 1);
-            Write(secondDir, ArtFixture.HighSeasSlots, 2);
-
-            using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
-            using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
-
-            UltimaClient previous = UltimaClient.Default;
-            try
-            {
-                UltimaClient.SetDefault(first);
-                await Assert.That(Art.IsUOAHS()).IsFalse();
-                await Assert.That(Pixels.Format(Pixels.Read(Art.GetLand(3)))).IsEqualTo(LandPixels(1));
-                Art.Modified = true;
-
-                UltimaClient.SetDefault(second);
-                await Assert.That(Art.IsUOAHS()).IsTrue();
-                await Assert.That(Pixels.Format(Pixels.Read(Art.GetStatic(7)))).IsEqualTo(StaticPixels(2));
-                await Assert.That(Art.Modified).IsFalse();
-                await Assert.That(first.Art.Modified).IsTrue();
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
         }
 
         [Test]

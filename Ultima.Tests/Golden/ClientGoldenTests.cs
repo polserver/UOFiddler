@@ -25,8 +25,8 @@ namespace Ultima.Tests.Golden
     /// <summary>
     /// Golden hashes of everything the SDK decodes and writes for one real client install, so a
     /// refactoring can be checked for byte-identical behaviour. The client is picked with the
-    /// <c>UOFIDDLER_CLIENT_DIR</c> environment variable (one client per process, as the SDK's static
-    /// state can't switch clients reliably); without it the tests are skipped. With
+    /// <c>UOFIDDLER_CLIENT_DIR</c> environment variable (one client per process, opened once for the
+    /// whole class); without it the tests are skipped. With
     /// <c>UOFIDDLER_GOLDEN_UPDATE=1</c> each test rewrites its section of
     /// <c>Golden/Data/&lt;client&gt;.txt</c> instead of comparing against it. Values whose key starts
     /// with <c>slow.</c> (a full animation decode) are only captured and compared with
@@ -47,6 +47,7 @@ namespace Ultima.Tests.Golden
         private static readonly List<string> _findings = new List<string>();
         private static readonly List<string> _timings = new List<string>();
 
+        private static UltimaClient _client;
         private static string _clientDir;
         private static string _clientName;
         private static string _tempRoot;
@@ -87,36 +88,37 @@ namespace Ultima.Tests.Golden
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
             // Same order as MainForm.ReloadFiles.
-            TestClient.PointAt(_clientDir);
-            Art.Reload();
-            TileData.Initialize();
-            Hues.Initialize();
-            AsciiText.Initialize();
-            UnicodeFonts.Initialize();
-            Animdata.Initialize();
-            Light.Reload();
-            Skills.Reload();
-            SkillGroups.Initialize();
-            Sounds.Initialize();
-            Textures.Reload();
-            Gumps.Reload();
-            Animations.Reload();
-            RadarCol.Initialize();
+            _client = new UltimaClient(ClientFiles.FromDirectory(_clientDir));
+            _client.Verdata.Reload();
+            _client.Art.Reload();
+            _client.TileData.Initialize();
+            _client.Hues.Initialize();
+            _client.AsciiFonts.Initialize();
+            _client.UnicodeFonts.Initialize();
+            _client.Animdata.Initialize();
+            _client.Light.Reload();
+            _client.Skills.Reload();
+            _client.SkillGroups.Initialize();
+            _client.Sounds.Initialize();
+            _client.Textures.Reload();
+            _client.Gumps.Reload();
+            _client.Animations.Reload();
+            _client.RadarColors.Initialize();
             SetMapSize();
-            Map.Reload();
-            Multis.Reload();
-            SpeechList.Initialize();
-            AnimationEdit.Reload();
+            _client.Maps.Reload();
+            _client.Multis.Reload();
+            _client.Speech.Initialize();
+            _client.AnimationEdit.Reload();
 
             bool hasArt = false;
             for (int id = 0; id < 0x4000 && !hasArt; ++id)
             {
-                hasArt = Art.IsValidLand(id);
+                hasArt = _client.Art.IsValidLand(id);
             }
 
-            for (int id = 0; id <= Art.GetMaxItemId() && !hasArt; ++id)
+            for (int id = 0; id <= _client.Art.GetMaxItemId() && !hasArt; ++id)
             {
-                hasArt = Art.IsValidStatic(id);
+                hasArt = _client.Art.IsValidStatic(id);
             }
 
             if (!hasArt)
@@ -129,6 +131,8 @@ namespace Ultima.Tests.Golden
         [After(Class)]
         public static void Cleanup()
         {
+            _client?.Dispose();
+
             if (_tempRoot != null && Directory.Exists(_tempRoot))
             {
                 Directory.Delete(_tempRoot, true);
@@ -165,15 +169,16 @@ namespace Ultima.Tests.Golden
 
         /// <summary>
         /// Mirrors the profile's NewMapSize switch, which applies one width to Felucca and Trammel, then
-        /// <see cref="MapHelper.CheckForNewMapSize"/> as the app does. The width is read off facet 0.
+        /// <see cref="MapHelper.CheckForNewMapSize(UltimaClient)"/> as the app does. The width is read off
+        /// facet 0.
         /// </summary>
         private static void SetMapSize()
         {
-            MapSizes.TryDetect(0, out MapSize size, out string _);
+            MapSizes.TryDetect(_client, 0, out MapSize size, out string _);
             _mapWidth = size.Width == 7168 ? 7168 : 6144;
-            Map.Felucca.Width = _mapWidth;
-            Map.Trammel.Width = _mapWidth;
-            MapHelper.CheckForNewMapSize();
+            _client.Maps.Felucca.Width = _mapWidth;
+            _client.Maps.Trammel.Width = _mapWidth;
+            MapHelper.CheckForNewMapSize(_client);
         }
 
         private static Task Run(string sectionName, Action<GoldenSection> capture)

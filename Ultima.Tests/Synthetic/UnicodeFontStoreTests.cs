@@ -16,8 +16,6 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // Instance only, but SyntheticDirectory.Dispose re-points the statics.
-    [NotInParallel(TestClient.StaticsKey)]
     public class UnicodeFontStoreTests
     {
         [Test]
@@ -109,30 +107,6 @@ namespace Ultima.Tests.Synthetic
             client.UnicodeFonts.Initialize();
 
             await Assert.That(fonts[0]).IsNull();
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            dir.Write("unifont.mul", UnicodeFontFixture.Build(5));
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            UltimaClient.SetDefault(client);
-            try
-            {
-                await Assert.That(UnicodeFonts.Fonts).IsSameReferenceAs(client.UnicodeFonts.Fonts);
-                await Assert.That(UnicodeFonts.Fonts[0].Chars[0x41].XOffset).IsEqualTo(UnicodeFontFixture.XOffset(5, 0x41));
-                UnicodeFonts.Fonts[0].Chars[0x41].XOffset = 9;
-                await Assert.That(client.UnicodeFonts.Fonts[0].Chars[0x41].XOffset).IsEqualTo((sbyte)9);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(UnicodeFonts.Fonts).IsSameReferenceAs(previous.UnicodeFonts.Fonts);
-            await Assert.That(UnicodeFonts.Fonts).IsNotSameReferenceAs(client.UnicodeFonts.Fonts);
         }
 
         [Test]

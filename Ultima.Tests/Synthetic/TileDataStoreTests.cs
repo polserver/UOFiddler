@@ -16,14 +16,12 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // Instance only, but SyntheticDirectory.Dispose re-points the statics.
-    [NotInParallel(TestClient.StaticsKey)]
     public class TileDataStoreTests
     {
         /// <summary>
         /// An art index that selects the layout, and tiledata in that layout.
         /// </summary>
-        private static byte[] Write(SyntheticDirectory dir, bool newFormat, int itemBlocks)
+        internal static byte[] Write(SyntheticDirectory dir, bool newFormat, int itemBlocks)
         {
             byte[] tileData = TileDataFixture.Build(newFormat, itemBlocks);
             ArtFixture.WriteIndexOnly(dir, newFormat ? ArtFixture.HighSeasSlots : ArtFixture.ClassicSlots);
@@ -31,7 +29,7 @@ namespace Ultima.Tests.Synthetic
             return tileData;
         }
 
-        private static UltimaClient Open(SyntheticDirectory dir)
+        internal static UltimaClient Open(SyntheticDirectory dir)
         {
             return new UltimaClient(ClientFiles.FromDirectory(dir.Path));
         }
@@ -162,40 +160,6 @@ namespace Ultima.Tests.Synthetic
 
             await Assert.That((ulong)client.TileData.ItemTable[3].Flags).IsEqualTo(TileDataFixture.DefaultItem(3, true).Flags);
             await Assert.That(client.TileData.ItemTable.Length).IsEqualTo(64);
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_tile_data_returns_without_a_reload()
-        {
-            using SyntheticDirectory oldDir = new SyntheticDirectory();
-            using SyntheticDirectory newDir = new SyntheticDirectory();
-            Write(oldDir, false, 2);
-            Write(newDir, true, 3);
-
-            using UltimaClient oldClient = Open(oldDir);
-            using UltimaClient newClient = Open(newDir);
-
-            UltimaClient previous = UltimaClient.Default;
-            try
-            {
-                UltimaClient.SetDefault(oldClient);
-                await Assert.That(TileData.ItemTable).IsSameReferenceAs(oldClient.TileData.ItemTable);
-                await Assert.That(TileData.ItemTable.Length).IsEqualTo(64);
-
-                UltimaClient.SetDefault(newClient);
-                await Assert.That(TileData.ItemTable).IsSameReferenceAs(newClient.TileData.ItemTable);
-                await Assert.That(TileData.LandTable).IsSameReferenceAs(newClient.TileData.LandTable);
-                await Assert.That(TileData.HeightTable).IsSameReferenceAs(newClient.TileData.HeightTable);
-
-                // An edit through the static table lands in the default client's data.
-                TileData.ItemTable[4].Name = "through the facade";
-                await Assert.That(newClient.TileData.ItemTable[4].Name).IsEqualTo("through the facade");
-                await Assert.That(oldClient.TileData.ItemTable[4].Name).IsEqualTo("item_4");
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
         }
 
         [Test]

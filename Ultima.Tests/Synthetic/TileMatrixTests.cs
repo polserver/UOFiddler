@@ -17,7 +17,6 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class TileMatrixTests
     {
         private const int _size = 64;
@@ -69,8 +68,8 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory secondDir = new SyntheticDirectory();
             List<WorldStatic> first = Write(firstDir, 1);
             List<WorldStatic> second = Write(secondDir, 2);
-            firstDir.Activate();
-            Art.Reload();
+            // Both matrices read with the first directory's client; only their paths differ.
+            using UltimaClient client = firstDir.OpenClient();
 
             using Barrier barrier = new Barrier(2);
             int Rounds(string path, List<WorldStatic> expected)
@@ -79,7 +78,7 @@ namespace Ultima.Tests.Synthetic
                 for (int round = 0; round < 40; ++round)
                 {
                     barrier.SignalAndWait();
-                    using TileMatrix tiles = new TileMatrix(0, 0, _size, _size, path);
+                    using TileMatrix tiles = new TileMatrix(client, 0, 0, _size, _size, path);
                     if (!ReadsBack(tiles, expected))
                     {
                         ++failures;
@@ -101,13 +100,12 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
             Write(dir, 3);
-            dir.Activate();
-            Art.Reload();
+            using UltimaClient client = dir.OpenClient();
 
-            using TileMatrix first = new TileMatrix(0, 0, _size, _size, dir.Path);
+            using TileMatrix first = new TileMatrix(client, 0, 0, _size, _size, dir.Path);
             Tile[] invalid = first.GetLandBlock(-1, 0);
             HuedTile[][][] empty = first.GetStaticBlock(_blocks, 0);
-            using TileMatrix second = new TileMatrix(0, 0, _size, _size, dir.Path);
+            using TileMatrix second = new TileMatrix(client, 0, 0, _size, _size, dir.Path);
 
             await Assert.That(first.GetLandBlock(-1, 0)).IsSameReferenceAs(invalid);
             await Assert.That(second.GetLandBlock(-1, 0)).IsNotSameReferenceAs(invalid);
@@ -124,10 +122,9 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
             Write(dir, 4);
-            dir.Activate();
-            Art.Reload();
+            using UltimaClient client = dir.OpenClient();
 
-            TileMatrix tiles = new TileMatrix(0, 0, _size, _size, dir.Path);
+            TileMatrix tiles = new TileMatrix(client, 0, 0, _size, _size, dir.Path);
             tiles.GetLandBlock(0, 0);
             tiles.GetStaticBlock(0, 0);
             tiles.CloseStreams();

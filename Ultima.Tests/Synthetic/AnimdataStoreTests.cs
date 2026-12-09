@@ -15,10 +15,9 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class AnimdataStoreTests
     {
-        private static void WriteAnimdata(SyntheticDirectory dir, int seed)
+        internal static void WriteAnimdata(SyntheticDirectory dir, int seed)
         {
             List<byte[]> records = new List<byte[]>();
             for (int i = 0; i < 8; ++i)
@@ -100,32 +99,6 @@ namespace Ultima.Tests.Synthetic
             client.Animdata.Initialize();
 
             await Assert.That(client.Animdata.AnimData.Count).IsEqualTo(7);
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteAnimdata(dir, 70);
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            UltimaClient.SetDefault(client);
-            try
-            {
-                await Assert.That(Animdata.AnimData).IsSameReferenceAs(client.Animdata.AnimData);
-                await Assert.That(Animdata.SlotCount).IsEqualTo(8);
-                await Assert.That(Animdata.GetAnimData(0).Unknown).IsEqualTo((byte)71);
-
-                Dictionary<int, AnimdataEntry> replacement = new Dictionary<int, AnimdataEntry>();
-                Animdata.AnimData = replacement;
-                await Assert.That(client.Animdata.AnimData).IsSameReferenceAs(replacement);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(Animdata.AnimData).IsSameReferenceAs(previous.Animdata.AnimData);
         }
 
         [Test]

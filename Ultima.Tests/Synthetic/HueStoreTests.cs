@@ -16,8 +16,6 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // Instance only, but SyntheticDirectory.Dispose re-points the statics.
-    [NotInParallel(TestClient.StaticsKey)]
     public class HueStoreTests
     {
         private static HueSpec Named(int index, string prefix)
@@ -27,7 +25,7 @@ namespace Ultima.Tests.Synthetic
             return spec;
         }
 
-        private static byte[] Build(string prefix, int blocks)
+        internal static byte[] Build(string prefix, int blocks)
         {
             return HueFixture.Build(blocks, i => Named(i, prefix));
         }
@@ -81,34 +79,6 @@ namespace Ultima.Tests.Synthetic
             second.Hues.Initialize();
             await Assert.That(second.Hues.List[5].Name).IsEqualTo("B5");
             await Assert.That(Convert.ToHexString(secondDir.Read("hues.mul"))).IsEqualTo(Convert.ToHexString(secondBytes));
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_hues_returns_without_a_reload()
-        {
-            using SyntheticDirectory firstDir = new SyntheticDirectory();
-            using SyntheticDirectory secondDir = new SyntheticDirectory();
-            firstDir.Write("hues.mul", Build("A", 1));
-            secondDir.Write("hues.mul", Build("B", 1));
-
-            using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
-            using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
-
-            UltimaClient previous = UltimaClient.Default;
-            try
-            {
-                UltimaClient.SetDefault(first);
-                await Assert.That(Hues.List).IsSameReferenceAs(first.Hues.List);
-                await Assert.That(Hues.GetHue(2).Name).IsEqualTo("A2");
-
-                UltimaClient.SetDefault(second);
-                await Assert.That(Hues.List).IsSameReferenceAs(second.Hues.List);
-                await Assert.That(Hues.GetHue(2).Name).IsEqualTo("B2");
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
         }
 
         [Test]

@@ -17,11 +17,9 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // Instance only, but SyntheticDirectory.Dispose re-points the statics.
-    [NotInParallel(TestClient.StaticsKey)]
     public class GumpStoreTests
     {
-        private static void WriteGumps(SyntheticDirectory dir, int seed)
+        internal static void WriteGumps(SyntheticDirectory dir, int seed)
         {
             (byte[] index, byte[] data) = GumpFixture.Build(
                 0x10000, (1, GumpFixture.Pixels6x3(seed)), (5, GumpFixture.Pixels6x3(seed + 1)));
@@ -29,12 +27,12 @@ namespace Ultima.Tests.Synthetic
             dir.Write("gumpart.mul", data);
         }
 
-        private static string Format(Bitmap bmp)
+        internal static string Format(Bitmap bmp)
         {
             return Pixels.Format(Pixels.Read(bmp));
         }
 
-        private static string Expected(int seed)
+        internal static string Expected(int seed)
         {
             return Pixels.Format(GumpFixture.Pixels6x3(seed));
         }
@@ -121,30 +119,6 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(first.Gumps.ModifiedCount).IsEqualTo(0);
             await Assert.That(second.Gumps.IsValidIndex(1)).IsFalse();
             await Assert.That(second.Gumps.ModifiedCount).IsEqualTo(1);
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteGumps(dir, 20);
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            UltimaClient.SetDefault(client);
-            try
-            {
-                await Assert.That(Format(Gumps.GetGump(1))).IsEqualTo(Expected(20));
-                Gumps.RemoveGump(1);
-                await Assert.That(client.Gumps.IsValidIndex(1)).IsFalse();
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(Gumps.IsValidIndex(1)).IsEqualTo(previous.Gumps.IsValidIndex(1));
-            await Assert.That(Gumps.ModifiedCount).IsEqualTo(previous.Gumps.ModifiedCount);
-            await Assert.That(client.Gumps.IsValidIndex(1)).IsFalse();
         }
 
         [Test]

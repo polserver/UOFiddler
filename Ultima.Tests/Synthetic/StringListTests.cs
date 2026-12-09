@@ -16,14 +16,12 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // Instance only, but SyntheticDirectory.Dispose re-points the statics.
-    [NotInParallel(TestClient.StaticsKey)]
     public class StringListTests
     {
         /// <summary>
         /// An uncompressed cliloc: a six byte header, then (number, flag, length, utf8 text) per entry.
         /// </summary>
-        private static byte[] Cliloc(params (int Number, byte Flag, string Text)[] entries)
+        internal static byte[] Cliloc(params (int Number, byte Flag, string Text)[] entries)
         {
             MemoryStream ms = new MemoryStream();
             using (BinaryWriter w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
@@ -84,27 +82,6 @@ namespace Ultima.Tests.Synthetic
             list.SaveStringList(saved);
 
             await Assert.That(Pixels.Diff(File.ReadAllBytes(saved), source)).IsEqualTo("identical");
-        }
-
-        [Test]
-        public async Task The_constructor_without_a_client_follows_the_default_client()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            dir.Write("cliloc.enu", Cliloc((42, 0, "from the default")));
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            UltimaClient.SetDefault(client);
-            try
-            {
-                StringList list = new StringList("enu", false);
-                await Assert.That(list.GetString(42)).IsEqualTo("from the default");
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(new StringList("enu", false).GetString(42)).IsNull();
         }
 
         [Test]

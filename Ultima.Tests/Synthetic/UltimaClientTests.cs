@@ -16,19 +16,18 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class UltimaClientTests
     {
         // The light files stand in for any plain idx/mul pair.
-        private const string IdxName = "lightidx.mul";
-        private const string MulName = "light.mul";
-        private const int PatchFile = 77;
+        internal const string IdxName = "lightidx.mul";
+        internal const string MulName = "light.mul";
+        internal const int PatchFile = 77;
 
         /// <summary>
         /// Two light entries made of <paramref name="seed"/>, and a verdata patch of entry 1 made of
         /// <paramref name="seed"/> + 100.
         /// </summary>
-        private static void WriteClient(SyntheticDirectory dir, byte seed)
+        internal static void WriteClient(SyntheticDirectory dir, byte seed)
         {
             MulFixture.Write(dir, IdxName, MulName, new[]
             {
@@ -39,7 +38,7 @@ namespace Ultima.Tests.Synthetic
             dir.Write("verdata.mul", VerdataFixture.Build((PatchFile, 1, seed, new byte[] { patched, patched })));
         }
 
-        private static byte[] ReadEntry(FileIndex index, int id)
+        internal static byte[] ReadEntry(FileIndex index, int id)
         {
             Stream stream = index.Seek(id, out int length, out int _, out bool _);
             byte[] buffer = new byte[length];
@@ -143,40 +142,6 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
-        public async Task Set_default_switches_what_the_static_classes_see()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteClient(dir, 3);
-
-            ClientOptions options = new ClientOptions { CacheCapacityArt = 7 };
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path), options);
-            UltimaClient.SetDefault(client);
-            try
-            {
-                await Assert.That(UltimaClient.Default).IsSameReferenceAs(client);
-                await Assert.That(Files.RootDir).IsEqualTo(dir.Path);
-                await Assert.That(Files.MulPath).IsSameReferenceAs(client.Files.Paths);
-                await Assert.That(Files.GetFilePath(MulName)).IsEqualTo(dir.FilePath(MulName));
-                await Assert.That(Files.CacheCapacityArt).IsEqualTo(7);
-                await Assert.That(Verdata.Patches.Length).IsEqualTo(1);
-                await Assert.That(Verdata.Patches).IsSameReferenceAs(client.Verdata.Patches);
-
-                // The old constructors read from the default client.
-                using FileIndex index = new FileIndex(IdxName, MulName, 2, PatchFile);
-                await Assert.That(Convert.ToHexString(ReadEntry(index, 0))).IsEqualTo("0303");
-                await Assert.That(Convert.ToHexString(ReadEntry(index, 1))).IsEqualTo("6767");
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(UltimaClient.Default).IsSameReferenceAs(previous);
-            await Assert.That(Files.MulPath).IsSameReferenceAs(previous.Files.Paths);
-        }
-
-        [Test]
         public async Task Disposing_a_client_releases_verdata()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
@@ -203,16 +168,17 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory dir = new SyntheticDirectory();
             using SyntheticDirectory empty = new SyntheticDirectory();
             WriteClient(dir, 1);
-            dir.Activate();
+            using UltimaClient client = dir.OpenClient();
 
-            using (Stream payload = Verdata.ReadPatch(Verdata.Patches[0].Lookup, 2))
+            using (Stream payload = client.Verdata.ReadPatch(client.Verdata.Patches[0].Lookup, 2))
             {
                 await Assert.That(payload.ReadByte()).IsEqualTo(101);
             }
 
-            empty.Activate();
+            client.Files.Repoint(empty.Path);
+            client.Verdata.Reload();
 
-            await Assert.That(Verdata.Patches.Length).IsEqualTo(0);
+            await Assert.That(client.Verdata.Patches.Length).IsEqualTo(0);
             await Assert.That(CanDelete(dir.FilePath("verdata.mul"))).IsTrue();
         }
 

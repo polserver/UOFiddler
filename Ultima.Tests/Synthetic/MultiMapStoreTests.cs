@@ -16,15 +16,13 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // Instance only, but SyntheticDirectory.Dispose re-points the statics.
-    [NotInParallel(TestClient.StaticsKey)]
     public class MultiMapStoreTests
     {
         /// <summary>
         /// A 4x2 Multimap.rle: <paramref name="black"/> black pixels, then white ones (run bytes are the
         /// count, with bit 7 set for black).
         /// </summary>
-        private static byte[] MultiMapFile(int black)
+        internal static byte[] MultiMapFile(int black)
         {
             MemoryStream ms = new MemoryStream();
             using (BinaryWriter w = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
@@ -38,7 +36,7 @@ namespace Ultima.Tests.Synthetic
             return ms.ToArray();
         }
 
-        private static ushort[] Expected(int black)
+        internal static ushort[] Expected(int black)
         {
             ushort[] pixels = new ushort[8];
             for (int i = 0; i < pixels.Length; ++i)
@@ -49,7 +47,7 @@ namespace Ultima.Tests.Synthetic
             return pixels;
         }
 
-        private static string Format(Bitmap bmp)
+        internal static string Format(Bitmap bmp)
         {
             return Pixels.Format(Pixels.Read(bmp));
         }
@@ -101,29 +99,6 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(Format(b)).IsEqualTo(Pixels.Format(secondPixels));
             await Assert.That(first.MultiMaps.GetFacetImage(1)).IsNull();
             await Assert.That(second.MultiMaps.GetMultiMap()).IsNull();
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            dir.Write("multimap.rle", MultiMapFile(5));
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            UltimaClient.SetDefault(client);
-            try
-            {
-                using Bitmap bmp = MultiMap.GetMultiMap();
-                await Assert.That(Format(bmp)).IsEqualTo(Pixels.Format(Expected(5)));
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            using Bitmap viaPrevious = MultiMap.GetMultiMap();
-            using Bitmap direct = previous.MultiMaps.GetMultiMap();
-            await Assert.That(viaPrevious == null).IsEqualTo(direct == null);
         }
 
         [Test]

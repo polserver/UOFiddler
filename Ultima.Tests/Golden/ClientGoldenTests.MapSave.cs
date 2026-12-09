@@ -36,17 +36,17 @@ namespace Ultima.Tests.Golden
         [Test]
         public Task MapSaveGolden() => Run("mapsave", s =>
         {
-            Map.Reload();
+            _client.Maps.Reload();
 
             try
             {
                 (string Name, Map Map, bool Small)[] facets =
                 {
-                    ("felucca", Map.Felucca, false),
-                    ("ilshenar", Map.Ilshenar, true),
-                    ("malas", Map.Malas, true),
-                    ("tokuno", Map.Tokuno, true),
-                    ("termur", Map.TerMur, true),
+                    ("felucca", _client.Maps.Felucca, false),
+                    ("ilshenar", _client.Maps.Ilshenar, true),
+                    ("malas", _client.Maps.Malas, true),
+                    ("tokuno", _client.Maps.Tokuno, true),
+                    ("termur", _client.Maps.TerMur, true),
                 };
 
                 foreach ((string name, Map map, bool small) in facets)
@@ -59,17 +59,17 @@ namespace Ultima.Tests.Golden
             finally
             {
                 // Drops the in-memory edits made above.
-                Map.Reload();
+                _client.Maps.Reload();
             }
         });
 
         private static void CaptureMapSaves(GoldenSection s, string name, Map map, bool small)
         {
             int fileIndex = map.FileIndex;
-            bool present = Files.GetFilePath($"map{fileIndex}.mul") != null
-                || Files.GetFilePath($"map{fileIndex}LegacyMUL.uop") != null;
-            bool hasStatics = Files.GetFilePath($"staidx{fileIndex}.mul") != null
-                && Files.GetFilePath($"statics{fileIndex}.mul") != null;
+            bool present = _client.Files.GetFilePath($"map{fileIndex}.mul") != null
+                || _client.Files.GetFilePath($"map{fileIndex}LegacyMUL.uop") != null;
+            bool hasStatics = _client.Files.GetFilePath($"staidx{fileIndex}.mul") != null
+                && _client.Files.GetFilePath($"statics{fileIndex}.mul") != null;
 
             s.Add($"{name}.present", $"map {present} statics {hasStatics}");
             if (!present)
@@ -77,7 +77,7 @@ namespace Ultima.Tests.Golden
                 return;
             }
 
-            Save(s, $"rewrite {name}", dir => Map.RewriteMap(dir, fileIndex, map.Width, map.Height));
+            Save(s, $"rewrite {name}", dir => _client.Maps.RewriteMap(dir, fileIndex, map.Width, map.Height));
 
             if (hasStatics)
             {
@@ -122,8 +122,8 @@ namespace Ultima.Tests.Golden
                 CaptureRegionCopies(s, name, map);
             }
 
-            Save(s, $"uop {name}", dir => ClientFileSaver.Save(FileType.MapLegacyMul, dir, ContainerFormat.Uop,
-                mulDir => Map.RewriteMap(mulDir, fileIndex, map.Width, map.Height), fileIndex));
+            Save(s, $"uop {name}", dir => ClientFileSaver.Save(_client, FileType.MapLegacyMul, dir, ContainerFormat.Uop,
+                mulDir => _client.Maps.RewriteMap(mulDir, fileIndex, map.Width, map.Height), fileIndex));
 
             // The reports visit every tile one at a time, so only the smallest facet gets them.
             if (fileIndex == 4)
@@ -242,11 +242,11 @@ namespace Ultima.Tests.Golden
         /// </summary>
         private static void CaptureEditedDefrag(GoldenSection s)
         {
-            Map map = new[] { Map.Tokuno, Map.Ilshenar, Map.Malas, Map.TerMur }
-                .FirstOrDefault(m => Files.GetFilePath($"staidx{m.FileIndex}.mul") != null
-                    && Files.GetFilePath($"statics{m.FileIndex}.mul") != null
-                    && (Files.GetFilePath($"map{m.FileIndex}.mul") != null
-                        || Files.GetFilePath($"map{m.FileIndex}LegacyMUL.uop") != null));
+            Map map = new[] { _client.Maps.Tokuno, _client.Maps.Ilshenar, _client.Maps.Malas, _client.Maps.TerMur }
+                .FirstOrDefault(m => _client.Files.GetFilePath($"staidx{m.FileIndex}.mul") != null
+                    && _client.Files.GetFilePath($"statics{m.FileIndex}.mul") != null
+                    && (_client.Files.GetFilePath($"map{m.FileIndex}.mul") != null
+                        || _client.Files.GetFilePath($"map{m.FileIndex}LegacyMUL.uop") != null));
 
             s.Add("edited.facet", map?.FileIndex ?? -1);
             if (map == null)
@@ -293,7 +293,7 @@ namespace Ultima.Tests.Golden
             return new StaticsTileFilter
             {
                 DropInvalidItemIds = true,
-                MaxItemId = Art.GetMaxItemId(),
+                MaxItemId = _client.Art.GetMaxItemId(),
                 OutOfBlockTiles = OutOfBlockAction.Keep,
                 DropInvalidZ = false,
                 NormalizeNegativeHue = true,

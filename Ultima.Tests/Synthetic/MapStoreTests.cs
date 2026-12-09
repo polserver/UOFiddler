@@ -23,14 +23,13 @@ using Ultima.Uop;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class MapStoreTests
     {
         // 64 x 64 tiles: 8 x 8 blocks.
-        private const int _size = 64;
-        private const int _blocks = _size >> 3;
-        private const int _fileIndex = 0;
-        private const int _itemBlocks = 4; // 128 items
+        internal const int FacetSize = 64;
+        private const int _blocks = FacetSize >> 3;
+        internal const int FacetFileIndex = 0;
+        internal const int ItemBlocks = 4; // 128 items
 
         private static readonly (int BlockX, int BlockY)[] _landDiffBlocks = { (1, 2), (6, 6) };
         private static readonly (int BlockX, int BlockY)[] _staticDiffBlocks = { (0, 0), (3, 3) };
@@ -42,7 +41,7 @@ namespace Ultima.Tests.Synthetic
         private static List<WorldStatic> Statics(int seed)
         {
             List<WorldStatic> statics = new List<WorldStatic>();
-            for (int i = 0; i < _size; ++i)
+            for (int i = 0; i < FacetSize; ++i)
             {
                 sbyte landZ = MapFixture.Land(seed, i, i).Z;
                 ushort id = (ushort)(1 + ((i + seed) % 100));
@@ -53,7 +52,7 @@ namespace Ultima.Tests.Synthetic
             return statics;
         }
 
-        private static (ushort Id, sbyte Z) DiffLand(int x, int y) => ((ushort)(0x300 + ((x + y) % 50)), 40);
+        internal static (ushort Id, sbyte Z) DiffLand(int x, int y) => ((ushort)(0x300 + ((x + y) % 50)), 40);
 
         private static List<WorldStatic> DiffStatics()
         {
@@ -65,33 +64,33 @@ namespace Ultima.Tests.Synthetic
         /// Art index, tiledata (heights = id % 30), hues, radarcol and a 64 x 64 facet 0 with statics and
         /// diff files, all derived from <paramref name="seed"/>.
         /// </summary>
-        private static void Write(SyntheticDirectory dir, int seed)
+        internal static void Write(SyntheticDirectory dir, int seed)
         {
             ArtFixture.WriteIndexOnly(dir, ArtFixture.ClassicSlots);
-            dir.Write("tiledata.mul", TileDataFixture.Build(false, _itemBlocks));
+            dir.Write("tiledata.mul", TileDataFixture.Build(false, ItemBlocks));
             dir.Write("hues.mul", HueFixture.Build(2));
-            dir.Write("radarcol.mul", RadarColFixture.Build(0x4000 + (_itemBlocks * 32)));
+            dir.Write("radarcol.mul", RadarColFixture.Build(0x4000 + (ItemBlocks * 32)));
 
-            dir.Write($"map{_fileIndex}.mul", MapFixture.BuildMap(_blocks, _blocks, (x, y) => MapFixture.Land(seed, x, y)));
+            dir.Write($"map{FacetFileIndex}.mul", MapFixture.BuildMap(_blocks, _blocks, (x, y) => MapFixture.Land(seed, x, y)));
             (byte[] index, byte[] data) = MapFixture.BuildStatics(_blocks, _blocks, Statics(seed));
-            dir.Write($"staidx{_fileIndex}.mul", index);
-            dir.Write($"statics{_fileIndex}.mul", data);
+            dir.Write($"staidx{FacetFileIndex}.mul", index);
+            dir.Write($"statics{FacetFileIndex}.mul", data);
 
             (byte[] mapDiff, byte[] mapDiffIndex) = MapFixture.BuildMapDiff(_blocks, DiffLand, _landDiffBlocks);
-            dir.Write($"mapdif{_fileIndex}.mul", mapDiff);
-            dir.Write($"mapdifl{_fileIndex}.mul", mapDiffIndex);
+            dir.Write($"mapdif{FacetFileIndex}.mul", mapDiff);
+            dir.Write($"mapdifl{FacetFileIndex}.mul", mapDiffIndex);
             (byte[] staDiff, byte[] staDiffIndex, byte[] staDiffLookup) =
                 MapFixture.BuildStaticsDiff(_blocks, _staticDiffBlocks, DiffStatics());
-            dir.Write($"stadif{_fileIndex}.mul", staDiff);
-            dir.Write($"stadifl{_fileIndex}.mul", staDiffIndex);
-            dir.Write($"stadifi{_fileIndex}.mul", staDiffLookup);
+            dir.Write($"stadif{FacetFileIndex}.mul", staDiff);
+            dir.Write($"stadifl{FacetFileIndex}.mul", staDiffIndex);
+            dir.Write($"stadifi{FacetFileIndex}.mul", staDiffLookup);
         }
 
-        private static UltimaClient Open(SyntheticDirectory dir)
+        internal static UltimaClient Open(SyntheticDirectory dir)
         {
             UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
             // The tiny facet stands in for Felucca, so Reload and dispose cover it.
-            client.Maps.Felucca = client.Maps.CreateMap(_fileIndex, 0, _size, _size);
+            client.Maps.Felucca = client.Maps.CreateMap(FacetFileIndex, 0, FacetSize, FacetSize);
             return client;
         }
 
@@ -136,21 +135,21 @@ namespace Ultima.Tests.Synthetic
             return high.Value.Hue == 0 ? radar : HueFixture.Default(high.Value.Hue - 1).Colors[(radar >> 10) & 0x1F];
         }
 
-        private static ushort[] Expected(int seed, bool statics, bool diff)
+        internal static ushort[] Expected(int seed, bool statics, bool diff)
         {
-            ushort[] pixels = new ushort[_size * _size];
-            for (int y = 0; y < _size; ++y)
+            ushort[] pixels = new ushort[FacetSize * FacetSize];
+            for (int y = 0; y < FacetSize; ++y)
             {
-                for (int x = 0; x < _size; ++x)
+                for (int x = 0; x < FacetSize; ++x)
                 {
-                    pixels[(y * _size) + x] = (ushort)(ExpectedPixel(seed, x, y, statics, diff) & 0x7FFF);
+                    pixels[(y * FacetSize) + x] = (ushort)(ExpectedPixel(seed, x, y, statics, diff) & 0x7FFF);
                 }
             }
 
             return pixels;
         }
 
-        private static ushort[] Render(Map map, bool statics)
+        internal static ushort[] Render(Map map, bool statics)
         {
             using Bitmap bmp = map.GetImage(0, 0, _blocks, _blocks, statics);
             return Pixels.Read(bmp).Select(p => (ushort)(p & 0x7FFF)).ToArray();
@@ -165,9 +164,9 @@ namespace Ultima.Tests.Synthetic
             TileMatrix tiles = client.Maps.Felucca.Tiles;
 
             await Assert.That(tiles.BlockWidth).IsEqualTo(_blocks);
-            for (int x = 0; x < _size; ++x)
+            for (int x = 0; x < FacetSize; ++x)
             {
-                for (int y = 0; y < _size; ++y)
+                for (int y = 0; y < FacetSize; ++y)
                 {
                     Tile land = tiles.GetLandTile(x, y);
                     (ushort id, sbyte z) = MapFixture.Land(1, x, y);
@@ -253,7 +252,7 @@ namespace Ultima.Tests.Synthetic
 
             StaticsDefragResult result = StaticsDefragmenter.Defrag(new StaticsDefragOptions
             {
-                FileIndex = _fileIndex,
+                FileIndex = FacetFileIndex,
                 Map = map,
                 OutputDirectory = dir.Output
             });
@@ -262,16 +261,16 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(result.TilesWritten).IsEqualTo(Statics(5).Count);
 
             StaticsCompareResult compare = StaticsComparer.Compare(
-                dir.FilePath($"staidx{_fileIndex}.mul"), dir.FilePath($"statics{_fileIndex}.mul"),
-                Path.Combine(dir.Output, $"staidx{_fileIndex}.mul"), Path.Combine(dir.Output, $"statics{_fileIndex}.mul"),
+                dir.FilePath($"staidx{FacetFileIndex}.mul"), dir.FilePath($"statics{FacetFileIndex}.mul"),
+                Path.Combine(dir.Output, $"staidx{FacetFileIndex}.mul"), Path.Combine(dir.Output, $"statics{FacetFileIndex}.mul"),
                 _blocks, _blocks, StaticsCompareMode.Identical);
             await Assert.That(compare.Passed).IsTrue();
 
             // Read back through a client of the output folder.
-            File.Copy(dir.FilePath($"map{_fileIndex}.mul"), Path.Combine(dir.Output, $"map{_fileIndex}.mul"));
+            File.Copy(dir.FilePath($"map{FacetFileIndex}.mul"), Path.Combine(dir.Output, $"map{FacetFileIndex}.mul"));
             using UltimaClient written = new UltimaClient(ClientFiles.FromDirectory(dir.Output));
-            Map copy = written.Maps.CreateMap(_fileIndex, 0, _size, _size);
-            for (int x = 0; x < _size; ++x)
+            Map copy = written.Maps.CreateMap(FacetFileIndex, 0, FacetSize, FacetSize);
+            for (int x = 0; x < FacetSize; ++x)
             {
                 await Assert.That(copy.Tiles.GetStaticTiles(x, x).Length).IsEqualTo(map.Tiles.GetStaticTiles(x, x).Length);
                 await Assert.That(copy.Tiles.GetStaticTiles(x, x)[0].Id).IsEqualTo(map.Tiles.GetStaticTiles(x, x)[0].Id);
@@ -300,13 +299,13 @@ namespace Ultima.Tests.Synthetic
 
             StaticsDefragResult firstResult = StaticsDefragmenter.Defrag(new StaticsDefragOptions
             {
-                FileIndex = _fileIndex,
+                FileIndex = FacetFileIndex,
                 Map = first.Maps.Felucca,
                 OutputDirectory = firstDir.Output
             });
             StaticsDefragResult secondResult = StaticsDefragmenter.Defrag(new StaticsDefragOptions
             {
-                FileIndex = _fileIndex,
+                FileIndex = FacetFileIndex,
                 Map = second.Maps.Felucca,
                 OutputDirectory = secondDir.Output
             });
@@ -316,8 +315,8 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(firstResult.TilesWritten).IsEqualTo(Statics(8).Count - 8 + 1);
             await Assert.That(secondResult.BlocksClearedByRemove).IsEqualTo(0);
             await Assert.That(secondResult.TilesWritten).IsEqualTo(Statics(8).Count);
-            await Assert.That(secondDir.ReadOutput($"statics{_fileIndex}.mul"))
-                .IsEquivalentTo(secondDir.Read($"statics{_fileIndex}.mul"));
+            await Assert.That(secondDir.ReadOutput($"statics{FacetFileIndex}.mul"))
+                .IsEquivalentTo(secondDir.Read($"statics{FacetFileIndex}.mul"));
         }
 
         [Test]
@@ -337,21 +336,21 @@ namespace Ultima.Tests.Synthetic
                     Map = client.Maps.Felucca,
                     X1 = 0,
                     Y1 = 0,
-                    X2 = _size - 1,
-                    Y2 = _size - 1,
+                    X2 = FacetSize - 1,
+                    Y2 = FacetSize - 1,
                     OutputDirectory = dir.Output
                 });
 
                 await Assert.That(result.LandBlocksApplied).IsEqualTo(2L);
                 await Assert.That(result.StaticBlocksApplied).IsEqualTo(2L);
 
-                byte[] map = dir.ReadOutput($"map{_fileIndex}.mul");
+                byte[] map = dir.ReadOutput($"map{FacetFileIndex}.mul");
                 int block = (1 * _blocks) + 2;
                 await Assert.That((int)BitConverter.ToUInt16(map, (block * MapFixture.BlockSize) + 4)).IsEqualTo((int)DiffLand(8, 16).Id);
                 await Assert.That((int)BitConverter.ToUInt16(map, 4)).IsEqualTo((int)MapFixture.Land(seed, 0, 0).Id);
 
                 using UltimaClient written = new UltimaClient(ClientFiles.FromDirectory(dir.Output));
-                Map copy = written.Maps.CreateMap(_fileIndex, 0, _size, _size);
+                Map copy = written.Maps.CreateMap(FacetFileIndex, 0, FacetSize, FacetSize);
                 await Assert.That(copy.Tiles.GetStaticTiles(26, 27)[0].Id).IsEqualTo((ushort)50);
                 await Assert.That(copy.Tiles.GetStaticTiles(2, 2).Length).IsEqualTo(0);
                 await Assert.That(copy.Tiles.GetStaticTiles(40, 40)[0].Id).IsEqualTo(Statics(seed).First(s => s.X == 40).Id);
@@ -371,8 +370,8 @@ namespace Ultima.Tests.Synthetic
             MapRegionCopyResult result = MapRegionCopier.Run(new MapRegionCopyOptions
             {
                 SourceDirectory = sourceDir.Path,
-                SourceFileIndex = _fileIndex,
-                SourceSize = new MapSize(_size, _size),
+                SourceFileIndex = FacetFileIndex,
+                SourceSize = new MapSize(FacetSize, FacetSize),
                 Destination = destination.Maps.Felucca,
                 SourceX1 = 0,
                 SourceY1 = 0,
@@ -386,7 +385,7 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(result.LandBlocksCopied).IsEqualTo(4L);
 
             using UltimaClient written = new UltimaClient(ClientFiles.FromDirectory(destinationDir.Output));
-            Map copy = written.Maps.CreateMap(_fileIndex, 0, _size, _size);
+            Map copy = written.Maps.CreateMap(FacetFileIndex, 0, FacetSize, FacetSize);
             await Assert.That(copy.Tiles.GetLandTile(33, 34).Id).IsEqualTo(MapFixture.Land(19, 1, 2).Id);
             await Assert.That(copy.Tiles.GetLandTile(3, 4).Id).IsEqualTo(MapFixture.Land(20, 3, 4).Id);
             await Assert.That(copy.Tiles.GetStaticTiles(40, 40)[0].Id).IsEqualTo(Statics(19).First(s => s.X == 8).Id);
@@ -401,10 +400,10 @@ namespace Ultima.Tests.Synthetic
             Write(dir, 21);
             using UltimaClient client = Open(dir);
 
-            await Assert.That(UopFileNames.ClientMulPath(client, FileType.MapLegacyMul, _fileIndex))
-                .IsEqualTo(dir.FilePath($"map{_fileIndex}.mul"));
-            await Assert.That(ClientFileSaver.ClientUsesUop(client, FileType.MapLegacyMul, _fileIndex)).IsFalse();
-            await Assert.That(MapSizes.TryDetect(client, _fileIndex, out MapSize _, out string evidence)).IsFalse();
+            await Assert.That(UopFileNames.ClientMulPath(client, FileType.MapLegacyMul, FacetFileIndex))
+                .IsEqualTo(dir.FilePath($"map{FacetFileIndex}.mul"));
+            await Assert.That(ClientFileSaver.ClientUsesUop(client, FileType.MapLegacyMul, FacetFileIndex)).IsFalse();
+            await Assert.That(MapSizes.TryDetect(client, FacetFileIndex, out MapSize _, out string evidence)).IsFalse();
             await Assert.That(evidence).Contains("64");
 
             client.Maps.Trammel.Width = 7168;
@@ -463,87 +462,11 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient first = Open(firstDir);
             using UltimaClient second = Open(secondDir);
 
-            first.Maps.RewriteMap(firstDir.Output, _fileIndex, _size, _size);
-            second.Maps.RewriteMap(secondDir.Output, _fileIndex, _size, _size);
+            first.Maps.RewriteMap(firstDir.Output, FacetFileIndex, FacetSize, FacetSize);
+            second.Maps.RewriteMap(secondDir.Output, FacetFileIndex, FacetSize, FacetSize);
 
-            await Assert.That(firstDir.ReadOutput($"map{_fileIndex}.mul")).IsEquivalentTo(firstDir.Read($"map{_fileIndex}.mul"));
-            await Assert.That(secondDir.ReadOutput($"map{_fileIndex}.mul")).IsEquivalentTo(secondDir.Read($"map{_fileIndex}.mul"));
-        }
-
-        [Test]
-        public async Task Set_default_switches_the_static_facets()
-        {
-            using SyntheticDirectory firstDir = new SyntheticDirectory();
-            using SyntheticDirectory secondDir = new SyntheticDirectory();
-            Write(firstDir, 11);
-            Write(secondDir, 12);
-            using UltimaClient first = Open(firstDir);
-            using UltimaClient second = Open(secondDir);
-            UltimaClient previous = UltimaClient.Default;
-            try
-            {
-                UltimaClient.SetDefault(first);
-                await Assert.That(Map.Felucca).IsSameReferenceAs(first.Maps.Felucca);
-                await Assert.That(Map.Felucca).IsSameReferenceAs(Map.Felucca);
-                await Assert.That(Map.Ilshenar).IsSameReferenceAs(first.Maps.Ilshenar);
-                await Assert.That(Map.Felucca.Tiles.GetLandTile(3, 4).Id).IsEqualTo(MapFixture.Land(11, 3, 4).Id);
-
-                Map replacement = first.Maps.CreateMap(_fileIndex, 0, _size, _size);
-                Map.Trammel = replacement;
-                await Assert.That(first.Maps.Trammel).IsSameReferenceAs(replacement);
-
-                Map.UseDiff = true;
-                await Assert.That(first.Maps.UseDiff).IsTrue();
-                await Assert.That(Map.Felucca.Tiles.GetLandTile(8, 16).Id).IsEqualTo(DiffLand(8, 16).Id);
-
-                UltimaClient.SetDefault(second);
-                await Assert.That(Map.Felucca).IsSameReferenceAs(second.Maps.Felucca);
-                await Assert.That(Map.UseDiff).IsFalse();
-                await Assert.That(Map.Felucca.Tiles.GetLandTile(3, 4).Id).IsEqualTo(MapFixture.Land(12, 3, 4).Id);
-                await Assert.That(Map.Trammel).IsNotSameReferenceAs(replacement);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-        }
-
-        [Test]
-        public async Task A_facet_made_with_a_public_constructor_follows_the_default_client()
-        {
-            using SyntheticDirectory firstDir = new SyntheticDirectory();
-            using SyntheticDirectory secondDir = new SyntheticDirectory();
-            Write(firstDir, 13);
-            Write(secondDir, 13);
-            // The second client's radar colours are shifted, so the image tells which client drew it.
-            byte[] radar = RadarColFixture.Build(0x4000 + (_itemBlocks * 32));
-            for (int i = 0; i < radar.Length; i += 2)
-            {
-                radar[i] ^= 0x1F;
-            }
-
-            secondDir.Write("radarcol.mul", radar);
-            using UltimaClient first = Open(firstDir);
-            using UltimaClient second = Open(secondDir);
-            UltimaClient previous = UltimaClient.Default;
-            try
-            {
-                Map custom = new Map(firstDir.Path, _fileIndex, 0, _size, _size);
-
-                UltimaClient.SetDefault(first);
-                ushort[] drawnByFirst = Render(custom, false);
-                custom.ResetCache();
-                UltimaClient.SetDefault(second);
-                ushort[] drawnBySecond = Render(custom, false);
-                custom.Dispose();
-
-                await Assert.That(drawnByFirst).IsEquivalentTo(Expected(13, false, false));
-                await Assert.That(drawnBySecond).IsEquivalentTo(Expected(13, false, false).Select(p => (ushort)(p ^ 0x1F)).ToArray());
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
+            await Assert.That(firstDir.ReadOutput($"map{FacetFileIndex}.mul")).IsEquivalentTo(firstDir.Read($"map{FacetFileIndex}.mul"));
+            await Assert.That(secondDir.ReadOutput($"map{FacetFileIndex}.mul")).IsEquivalentTo(secondDir.Read($"map{FacetFileIndex}.mul"));
         }
 
         [Test]
@@ -559,9 +482,9 @@ namespace Ultima.Tests.Synthetic
 
             client.Dispose();
 
-            File.Delete(dir.FilePath($"map{_fileIndex}.mul"));
-            File.Delete(dir.FilePath($"statics{_fileIndex}.mul"));
-            await Assert.That(File.Exists(dir.FilePath($"map{_fileIndex}.mul"))).IsFalse();
+            File.Delete(dir.FilePath($"map{FacetFileIndex}.mul"));
+            File.Delete(dir.FilePath($"statics{FacetFileIndex}.mul"));
+            await Assert.That(File.Exists(dir.FilePath($"map{FacetFileIndex}.mul"))).IsFalse();
 
             await Assert.That(() => map.Tiles).Throws<ObjectDisposedException>();
             await Assert.That(() => tiles.GetLandBlock(1, 1)).Throws<ObjectDisposedException>();
@@ -578,8 +501,8 @@ namespace Ultima.Tests.Synthetic
             Write(secondDir, 16);
             using UltimaClient first = Open(firstDir);
             using UltimaClient second = Open(secondDir);
-            using Map created = first.Maps.CreateMap(_fileIndex, 0, _size, _size);
-            first.Maps.Custom = first.Maps.CreateMap(firstDir.Path, _fileIndex, 0, _size, _size);
+            using Map created = first.Maps.CreateMap(FacetFileIndex, 0, FacetSize, FacetSize);
+            first.Maps.Custom = first.Maps.CreateMap(firstDir.Path, FacetFileIndex, 0, FacetSize, FacetSize);
 
             first.Maps.Shading.ShadingPreset = AltitudeShadingPreset.Soft;
             ushort[] feluccaSoft = Lit(first.Maps.Felucca);
@@ -611,43 +534,7 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(Lit(second.Maps.Felucca)).IsEquivalentTo(secondBefore);
         }
 
-        [Test]
-        public async Task Static_shading_settings_are_the_default_clients()
-        {
-            using SyntheticDirectory firstDir = new SyntheticDirectory();
-            using SyntheticDirectory secondDir = new SyntheticDirectory();
-            Write(firstDir, 17);
-            Write(secondDir, 18);
-            using UltimaClient first = Open(firstDir);
-            using UltimaClient second = Open(secondDir);
-            using Map publicMap = new Map(firstDir.Path, _fileIndex, 0, _size, _size);
-            UltimaClient previous = UltimaClient.Default;
-            try
-            {
-                ushort[] normal = Lit(first.Maps.Felucca);
-                first.Maps.Shading.ShadingPreset = AltitudeShadingPreset.Sharp;
-                ushort[] sharp = Lit(first.Maps.Felucca);
-                first.Maps.Shading.ShadingPreset = AltitudeShadingPreset.Normal;
-
-                UltimaClient.SetDefault(first);
-                Map.ShadingPreset = AltitudeShadingPreset.Sharp;
-                await Assert.That(first.Maps.Shading.ShadingPreset).IsEqualTo(AltitudeShadingPreset.Sharp);
-                await Assert.That(second.Maps.Shading.ShadingPreset).IsEqualTo(AltitudeShadingPreset.Normal);
-                await Assert.That(Lit(first.Maps.Felucca)).IsEquivalentTo(sharp);
-
-                // A facet built with a public constructor shades with whichever client is the default.
-                await Assert.That(Lit(publicMap)).IsEquivalentTo(sharp);
-                UltimaClient.SetDefault(second);
-                await Assert.That(Map.ShadingPreset).IsEqualTo(AltitudeShadingPreset.Normal);
-                await Assert.That(Lit(publicMap)).IsEquivalentTo(normal);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-        }
-
-        private static ushort[] Lit(Map map)
+        internal static ushort[] Lit(Map map)
         {
             using Bitmap bmp = map.GetImageWithAltitude(0, 0, _blocks, _blocks, false, MapAltitudeMode.NormalWithAltitude);
             return Pixels.Read(bmp);

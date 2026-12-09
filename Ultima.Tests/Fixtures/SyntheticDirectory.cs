@@ -16,9 +16,9 @@ using System.Text;
 namespace Ultima.Tests.Fixtures
 {
     /// <summary>
-    /// A fresh temp directory holding synthetic client files. Disposing moves the SDK onto an empty
-    /// directory first, so every file handle it holds is released, then deletes the directory.
-    /// A failed delete is ignored: a leftover temp directory must not fail a test.
+    /// A fresh temp directory holding synthetic client files. Disposing deletes the directory; dispose
+    /// the clients opened on it first so their file handles are released. A failed delete is ignored:
+    /// a leftover temp directory must not fail a test.
     /// </summary>
     public sealed class SyntheticDirectory : IDisposable
     {
@@ -70,32 +70,23 @@ namespace Ultima.Tests.Fixtures
         }
 
         /// <summary>
-        /// Points the SDK statics at this directory. The caller still reloads the classes it reads.
+        /// A client reading the files of this directory.
         /// </summary>
-        public void Activate()
+        public UltimaClient OpenClient()
         {
-            TestClient.PointAt(Path);
+            return new UltimaClient(ClientFiles.FromDirectory(Path));
+        }
+
+        /// <summary>
+        /// A client reading what a <c>Save</c> wrote to <see cref="Output"/>.
+        /// </summary>
+        public UltimaClient OpenOutputClient()
+        {
+            return new UltimaClient(ClientFiles.FromDirectory(Output));
         }
 
         public void Dispose()
         {
-            string empty = System.IO.Path.Combine(Path, "_empty");
-            Directory.CreateDirectory(empty);
-            TestClient.PointAt(empty);
-
-            Art.Reload();
-            Gumps.Reload();
-            Textures.Reload();
-            Light.Reload();
-            Hues.Initialize();
-            TileData.Initialize();
-            RadarCol.Initialize();
-            Skills.Reload();
-            Sounds.Initialize();
-            Animdata.Initialize();
-            Multis.Reload();
-            Map.Reload();
-
             try
             {
                 Directory.Delete(Path, true);

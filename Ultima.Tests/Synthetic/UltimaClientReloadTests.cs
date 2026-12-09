@@ -17,10 +17,9 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class UltimaClientReloadTests
     {
-        private static UltimaClient Open(SyntheticDirectory dir)
+        internal static UltimaClient Open(SyntheticDirectory dir)
         {
             return new UltimaClient(ClientFiles.FromDirectory(dir.Path));
         }
@@ -108,34 +107,24 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
-        public async Task Reloading_a_second_client_leaves_the_default_client_alone()
+        public async Task Reloading_a_second_client_leaves_the_first_alone()
         {
-            using SyntheticDirectory defaultDir = new SyntheticDirectory();
+            using SyntheticDirectory firstDir = new SyntheticDirectory();
             using SyntheticDirectory otherDir = new SyntheticDirectory();
-            defaultDir.Write("radarcol.mul", RadarColFixture.Build(0x4004));
+            firstDir.Write("radarcol.mul", RadarColFixture.Build(0x4004));
             otherDir.Write("radarcol.mul", RadarColFixture.Build(0x4004));
 
-            using UltimaClient defaultClient = Open(defaultDir);
+            using UltimaClient first = Open(firstDir);
             using UltimaClient other = Open(otherDir);
-            UltimaClient previous = UltimaClient.Default;
-            try
-            {
-                UltimaClient.SetDefault(defaultClient);
-                await Assert.That(defaultClient.RadarColors.Colors.Length).IsEqualTo(0x4004);
-                await Assert.That(other.RadarColors.Colors.Length).IsEqualTo(0x4004);
+            await Assert.That(first.RadarColors.Colors.Length).IsEqualTo(0x4004);
+            await Assert.That(other.RadarColors.Colors.Length).IsEqualTo(0x4004);
 
-                defaultDir.Write("radarcol.mul", RadarColFixture.Build(0x4010));
-                otherDir.Write("radarcol.mul", RadarColFixture.Build(0x4010));
-                other.Reload(new[] { ClientData.RadarColors });
+            firstDir.Write("radarcol.mul", RadarColFixture.Build(0x4010));
+            otherDir.Write("radarcol.mul", RadarColFixture.Build(0x4010));
+            other.Reload(new[] { ClientData.RadarColors });
 
-                await Assert.That(other.RadarColors.Colors.Length).IsEqualTo(0x4010);
-                await Assert.That(defaultClient.RadarColors.Colors.Length).IsEqualTo(0x4004);
-                await Assert.That(RadarCol.Colors.Length).IsEqualTo(0x4004);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
+            await Assert.That(other.RadarColors.Colors.Length).IsEqualTo(0x4010);
+            await Assert.That(first.RadarColors.Colors.Length).IsEqualTo(0x4004);
         }
     }
 }

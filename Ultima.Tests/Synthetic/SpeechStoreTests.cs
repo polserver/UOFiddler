@@ -15,10 +15,9 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class SpeechStoreTests
     {
-        private static void WriteSpeech(SyntheticDirectory dir, string first)
+        internal static void WriteSpeech(SyntheticDirectory dir, string first)
         {
             dir.Write("speech.mul", SpeechFixture.Build(new (short, string)[] { (1, first), (2, "bye"), (0x102, "café") }));
         }
@@ -106,27 +105,6 @@ namespace Ultima.Tests.Synthetic
             client.Speech.Initialize();
 
             await Assert.That(client.Speech.Entries[0].KeyWord).IsEqualTo("hello");
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteSpeech(dir, "default");
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            UltimaClient.SetDefault(client);
-            try
-            {
-                await Assert.That(SpeechList.Entries).IsSameReferenceAs(client.Speech.Entries);
-                await Assert.That(SpeechList.Entries[0].KeyWord).IsEqualTo("default");
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(SpeechList.Entries).IsSameReferenceAs(previous.Speech.Entries);
         }
 
         [Test]

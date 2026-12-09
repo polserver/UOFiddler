@@ -29,102 +29,102 @@ namespace Ultima.Tests.Golden
         [Test]
         public Task ArtGolden() => Run("art", s =>
         {
-            Art.Reload();
+            _client.Art.Reload();
 
-            s.Add("idxLength", Art.GetIdxLength());
-            s.Add("maxItemId", Art.GetMaxItemId());
-            s.Add("isUOAHS", Art.IsUOAHS());
+            s.Add("idxLength", _client.Art.GetIdxLength());
+            s.Add("maxItemId", _client.Art.GetMaxItemId());
+            s.Add("isUOAHS", _client.Art.IsUOAHS());
 
             // Validity first: it short-cuts on a cached bitmap, the hash must not depend on that.
             s.Chunked("land", 0, 0x4000, 0x400, (h, id) =>
             {
-                bool valid = Art.IsValidLand(id);
+                bool valid = _client.Art.IsValidLand(id);
                 h.Add(valid);
-                Bitmap bmp = Art.GetLand(id, out bool patched);
+                Bitmap bmp = _client.Art.GetLand(id, out bool patched);
                 h.Add(patched);
                 h.Add(bmp);
                 return valid;
             });
 
-            s.Chunked("static", 0, Art.GetMaxItemId() + 1, 0x400, (h, id) =>
+            s.Chunked("static", 0, _client.Art.GetMaxItemId() + 1, 0x400, (h, id) =>
             {
-                bool valid = Art.IsValidStatic(id);
+                bool valid = _client.Art.IsValidStatic(id);
                 h.Add(valid);
-                Bitmap bmp = Art.GetStatic(id, out bool patched);
+                Bitmap bmp = _client.Art.GetStatic(id, out bool patched);
                 h.Add(patched);
                 h.Add(bmp);
                 return valid;
             });
 
-            Save(s, "art", Art.Save);
+            Save(s, "art", dir => _client.Art.Save(dir));
         });
 
         [Test]
         public Task GumpsGolden() => Run("gumps", s =>
         {
-            Gumps.Reload();
+            _client.Gumps.Reload();
 
-            s.Add("count", Gumps.GetCount());
-            s.Chunked("gump", 0, Gumps.GetCount(), 0x400, (h, id) =>
+            s.Add("count", _client.Gumps.GetCount());
+            s.Chunked("gump", 0, _client.Gumps.GetCount(), 0x400, (h, id) =>
             {
-                bool valid = Gumps.IsValidIndex(id);
+                bool valid = _client.Gumps.IsValidIndex(id);
                 h.Add(valid);
-                Bitmap bmp = Gumps.GetGump(id, out bool patched);
+                Bitmap bmp = _client.Gumps.GetGump(id, out bool patched);
                 h.Add(patched);
                 h.Add(bmp);
                 return valid;
             });
 
-            Save(s, "gumps", Gumps.Save);
+            Save(s, "gumps", dir => _client.Gumps.Save(dir));
         });
 
         [Test]
         public Task TexturesGolden() => Run("textures", s =>
         {
-            Textures.Reload();
+            _client.Textures.Reload();
 
-            s.Add("idxLength", Textures.GetIdxLength());
-            s.Chunked("texture", 0, Textures.GetIdxLength(), 0x400, (h, id) =>
+            s.Add("idxLength", _client.Textures.GetIdxLength());
+            s.Chunked("texture", 0, _client.Textures.GetIdxLength(), 0x400, (h, id) =>
             {
-                bool valid = Textures.TestTexture(id);
+                bool valid = _client.Textures.TestTexture(id);
                 h.Add(valid);
-                Bitmap bmp = Textures.GetTexture(id, out bool patched);
+                Bitmap bmp = _client.Textures.GetTexture(id, out bool patched);
                 h.Add(patched);
                 h.Add(bmp);
                 return valid;
             });
 
-            Save(s, "textures", Textures.Save);
+            Save(s, "textures", _client.Textures.Save);
         });
 
         [Test]
         public Task LightGolden() => Run("light", s =>
         {
-            Light.Reload();
+            _client.Light.Reload();
 
-            s.Add("count", Light.GetCount());
-            s.Chunked("light", 0, Light.GetCount(), 0x40, (h, id) =>
+            s.Add("count", _client.Light.GetCount());
+            s.Chunked("light", 0, _client.Light.GetCount(), 0x40, (h, id) =>
             {
-                bool valid = Light.TestLight(id);
+                bool valid = _client.Light.TestLight(id);
                 h.Add(valid);
-                h.Add(Light.GetLight(id));
+                h.Add(_client.Light.GetLight(id));
                 return valid;
             });
 
-            Save(s, "light", Light.Save);
+            Save(s, "light", _client.Light.Save);
         });
 
         [Test]
         public Task HuesGolden() => Run("hues", s =>
         {
-            Art.Reload();
-            Gumps.Reload();
-            Hues.Initialize();
+            _client.Art.Reload();
+            _client.Gumps.Reload();
+            _client.Hues.Initialize();
 
-            s.Add("count", Hues.List.Length);
-            s.Chunked("hue", 0, Hues.List.Length, 0x100, (h, id) =>
+            s.Add("count", _client.Hues.List.Length);
+            s.Chunked("hue", 0, _client.Hues.List.Length, 0x100, (h, id) =>
             {
-                Hue hue = Hues.List[id];
+                Hue hue = _client.Hues.List[id];
                 h.Add(hue.Index);
                 h.Add(hue.Name);
                 h.Add(hue.TableStart);
@@ -135,20 +135,20 @@ namespace Ultima.Tests.Golden
 
             foreach (int id in _hueSampleLands)
             {
-                HueSample(s, $"apply land 0x{id:X4}", () => Art.IsValidLand(id) ? Art.GetLand(id) : null);
+                HueSample(s, $"apply land 0x{id:X4}", () => _client.Art.IsValidLand(id) ? _client.Art.GetLand(id) : null);
             }
 
             foreach (int id in _hueSampleStatics)
             {
-                HueSample(s, $"apply static 0x{id:X4}", () => Art.IsValidStatic(id) ? Art.GetStatic(id) : null);
+                HueSample(s, $"apply static 0x{id:X4}", () => _client.Art.IsValidStatic(id) ? _client.Art.GetStatic(id) : null);
             }
 
             foreach (int id in _hueSampleGumps)
             {
-                HueSample(s, $"apply gump 0x{id:X4}", () => Gumps.IsValidIndex(id) ? Gumps.GetGump(id) : null);
+                HueSample(s, $"apply gump 0x{id:X4}", () => _client.Gumps.IsValidIndex(id) ? _client.Gumps.GetGump(id) : null);
             }
 
-            Save(s, "hues", Hues.Save);
+            Save(s, "hues", _client.Hues.Save);
         });
 
         private static void HueSample(GoldenSection s, string key, Func<Bitmap> source)
@@ -173,7 +173,7 @@ namespace Ultima.Tests.Golden
                         {
                             s.Try(h, key, () =>
                             {
-                                Hues.List[hueIndex].ApplyTo(copy, onlyGray);
+                                _client.Hues.List[hueIndex].ApplyTo(copy, onlyGray);
                                 h.Add(copy);
                             });
                         }
@@ -185,23 +185,23 @@ namespace Ultima.Tests.Golden
         [Test]
         public Task TileDataGolden() => Run("tiledata", s =>
         {
-            TileData.Initialize();
+            _client.TileData.Initialize();
 
-            s.Add("landCount", TileData.LandTable.Length);
-            s.Add("itemCount", TileData.ItemTable.Length);
+            s.Add("landCount", _client.TileData.LandTable.Length);
+            s.Add("itemCount", _client.TileData.ItemTable.Length);
 
-            s.Chunked("land", 0, TileData.LandTable.Length, 0x400, (h, id) =>
+            s.Chunked("land", 0, _client.TileData.LandTable.Length, 0x400, (h, id) =>
             {
-                LandData land = TileData.LandTable[id];
+                LandData land = _client.TileData.LandTable[id];
                 h.Add(land.Name);
                 h.Add(land.TextureId);
                 h.Add((ulong)land.Flags);
                 return !string.IsNullOrEmpty(land.Name) || land.Flags != 0 || land.TextureId != 0;
             });
 
-            s.Chunked("item", 0, TileData.ItemTable.Length, 0x400, (h, id) =>
+            s.Chunked("item", 0, _client.TileData.ItemTable.Length, 0x400, (h, id) =>
             {
-                ItemData item = TileData.ItemTable[id];
+                ItemData item = _client.TileData.ItemTable[id];
                 h.Add(item.Name);
                 h.Add(item.Animation);
                 h.Add((ulong)item.Flags);
@@ -224,40 +224,40 @@ namespace Ultima.Tests.Golden
                 return !string.IsNullOrEmpty(item.Name) || item.Flags != 0;
             });
 
-            s.Hash("heightTable", h => h.Add(TileData.HeightTable));
+            s.Hash("heightTable", h => h.Add(_client.TileData.HeightTable));
 
-            Save(s, "tiledata", dir => TileData.SaveTileData(Path.Combine(dir, "tiledata.mul")));
+            Save(s, "tiledata", dir => _client.TileData.SaveTileData(Path.Combine(dir, "tiledata.mul")));
         });
 
         [Test]
         public Task RadarColGolden() => Run("radarcol", s =>
         {
-            RadarCol.Initialize();
+            _client.RadarColors.Initialize();
 
-            s.Add("length", RadarCol.Colors.Length);
-            s.Chunked("color", 0, RadarCol.Colors.Length, 0x2000, (h, id) =>
+            s.Add("length", _client.RadarColors.Colors.Length);
+            s.Chunked("color", 0, _client.RadarColors.Colors.Length, 0x2000, (h, id) =>
             {
-                h.Add(RadarCol.Colors[id]);
-                return RadarCol.Colors[id] != 0;
+                h.Add(_client.RadarColors.Colors[id]);
+                return _client.RadarColors.Colors[id] != 0;
             });
 
-            Save(s, "radarcol", dir => RadarCol.Save(Path.Combine(dir, "radarcol.mul")));
+            Save(s, "radarcol", dir => _client.RadarColors.Save(Path.Combine(dir, "radarcol.mul")));
         });
 
         [Test]
         public Task SoundsGolden() => Run("sounds", s =>
         {
-            Sounds.Initialize();
+            _client.Sounds.Initialize();
 
             // Sounds holds 0xFFF slots.
             s.Chunked("sound", 0, 0xFFF, 0x100, (h, id) =>
             {
-                bool valid = Sounds.IsValidSound(id, out string name, out bool translated);
+                bool valid = _client.Sounds.IsValidSound(id, out string name, out bool translated);
                 h.Add(valid);
                 h.Add(name);
                 h.Add(translated);
 
-                UoSound sound = Sounds.GetSound(id, out bool soundTranslated);
+                UoSound sound = _client.Sounds.GetSound(id, out bool soundTranslated);
                 h.Add(soundTranslated);
                 if (sound == null)
                 {
@@ -273,19 +273,19 @@ namespace Ultima.Tests.Golden
                 return valid;
             });
 
-            Save(s, "sounds", Sounds.Save);
+            Save(s, "sounds", _client.Sounds.Save);
         });
 
         [Test]
         public Task SkillsGolden() => Run("skills", s =>
         {
-            Skills.Reload();
-            SkillGroups.Initialize();
+            _client.Skills.Reload();
+            _client.SkillGroups.Initialize();
 
-            s.Add("count", Skills.SkillEntries.Count);
-            s.Chunked("skill", 0, Skills.SkillEntries.Count, 0x40, (h, id) =>
+            s.Add("count", _client.Skills.SkillEntries.Count);
+            s.Chunked("skill", 0, _client.Skills.SkillEntries.Count, 0x40, (h, id) =>
             {
-                SkillInfo skill = Skills.SkillEntries[id];
+                SkillInfo skill = _client.Skills.SkillEntries[id];
                 h.Add(skill.Index);
                 h.Add(skill.IsAction);
                 h.Add(skill.Name);
@@ -294,31 +294,31 @@ namespace Ultima.Tests.Golden
                 return !skill.IsEmpty;
             });
 
-            s.Add("groups.unicode", SkillGroups.Unicode);
-            s.Add("groups.count", SkillGroups.List.Count);
+            s.Add("groups.unicode", _client.SkillGroups.Unicode);
+            s.Add("groups.count", _client.SkillGroups.List.Count);
             s.Hash("groups.names", h =>
             {
-                foreach (SkillGroup group in SkillGroups.List)
+                foreach (SkillGroup group in _client.SkillGroups.List)
                 {
                     h.Add(group.Name);
                 }
             });
-            s.Add("groups.skillCount", SkillGroups.SkillList.Count);
-            s.Hash("groups.skills", h => h.Add(SkillGroups.SkillList.ToArray()));
+            s.Add("groups.skillCount", _client.SkillGroups.SkillList.Count);
+            s.Hash("groups.skills", h => h.Add(_client.SkillGroups.SkillList.ToArray()));
 
-            Save(s, "skills", Skills.Save);
-            Save(s, "skillgroups", SkillGroups.Save);
+            Save(s, "skills", _client.Skills.Save);
+            Save(s, "skillgroups", _client.SkillGroups.Save);
         });
 
         [Test]
         public Task SpeechGolden() => Run("speech", s =>
         {
-            SpeechList.Initialize();
+            _client.Speech.Initialize();
 
-            s.Add("count", SpeechList.Entries.Count);
-            s.Chunked("entry", 0, SpeechList.Entries.Count, 0x400, (h, id) =>
+            s.Add("count", _client.Speech.Entries.Count);
+            s.Chunked("entry", 0, _client.Speech.Entries.Count, 0x400, (h, id) =>
             {
-                SpeechEntry entry = SpeechList.Entries[id];
+                SpeechEntry entry = _client.Speech.Entries[id];
                 h.Add(entry.Id);
                 h.Add(entry.KeyWord);
                 h.Add(entry.Order);
@@ -326,19 +326,19 @@ namespace Ultima.Tests.Golden
             });
 
             // Sorts the list in place, so it runs after the decode.
-            Save(s, "speech", dir => SpeechList.SaveSpeechList(Path.Combine(dir, "speech.mul")));
+            Save(s, "speech", dir => _client.Speech.SaveSpeechList(Path.Combine(dir, "speech.mul")));
         });
 
         [Test]
         public Task AnimdataGolden() => Run("animdata", s =>
         {
-            Animdata.Initialize();
+            _client.Animdata.Initialize();
 
-            s.Add("slotCount", Animdata.SlotCount);
-            s.Add("entryCount", Animdata.AnimData.Count);
-            s.Chunked("entry", 0, Math.Max(Animdata.SlotCount, Animdata.AnimData.Count == 0 ? 0 : Animdata.AnimData.Keys.Max() + 1), 0x400, (h, id) =>
+            s.Add("slotCount", _client.Animdata.SlotCount);
+            s.Add("entryCount", _client.Animdata.AnimData.Count);
+            s.Chunked("entry", 0, Math.Max(_client.Animdata.SlotCount, _client.Animdata.AnimData.Count == 0 ? 0 : _client.Animdata.AnimData.Keys.Max() + 1), 0x400, (h, id) =>
             {
-                AnimdataEntry entry = Animdata.GetAnimData(id);
+                AnimdataEntry entry = _client.Animdata.GetAnimData(id);
                 if (entry == null)
                 {
                     h.AddMarker("null-entry");
@@ -353,17 +353,17 @@ namespace Ultima.Tests.Golden
                 return true;
             });
 
-            Save(s, "animdata", Animdata.Save);
+            Save(s, "animdata", _client.Animdata.Save);
         });
 
         [Test]
         public Task AsciiFontsGolden() => Run("asciifonts", s =>
         {
-            AsciiText.Initialize();
+            _client.AsciiFonts.Initialize();
 
-            for (int i = 0; i < AsciiText.Fonts.Length; ++i)
+            for (int i = 0; i < _client.AsciiFonts.Fonts.Length; ++i)
             {
-                AsciiFont font = AsciiText.Fonts[i];
+                AsciiFont font = _client.AsciiFonts.Fonts[i];
                 s.Hash($"font {i}", h =>
                 {
                     if (font == null)
@@ -383,17 +383,17 @@ namespace Ultima.Tests.Golden
                 });
             }
 
-            Save(s, "asciifonts", dir => AsciiText.Save(Path.Combine(dir, "fonts.mul")));
+            Save(s, "asciifonts", dir => _client.AsciiFonts.Save(Path.Combine(dir, "fonts.mul")));
         });
 
         [Test]
         public Task UnicodeFontsGolden() => Run("unifonts", s =>
         {
-            UnicodeFonts.Initialize();
+            _client.UnicodeFonts.Initialize();
 
-            for (int i = 0; i < UnicodeFonts.Fonts.Length; ++i)
+            for (int i = 0; i < _client.UnicodeFonts.Fonts.Length; ++i)
             {
-                UnicodeFont font = UnicodeFonts.Fonts[i];
+                UnicodeFont font = _client.UnicodeFonts.Fonts[i];
                 if (font == null)
                 {
                     s.Add($"font {i}", "absent");
@@ -436,11 +436,11 @@ namespace Ultima.Tests.Golden
 
             Save(s, "unifonts", dir =>
             {
-                for (int i = 0; i < UnicodeFonts.Fonts.Length; ++i)
+                for (int i = 0; i < _client.UnicodeFonts.Fonts.Length; ++i)
                 {
-                    if (UnicodeFonts.Fonts[i] != null)
+                    if (_client.UnicodeFonts.Fonts[i] != null)
                     {
-                        UnicodeFonts.Save(dir, i);
+                        _client.UnicodeFonts.Save(dir, i);
                     }
                 }
             });
@@ -449,20 +449,20 @@ namespace Ultima.Tests.Golden
         [Test]
         public Task MultisGolden() => Run("multis", s =>
         {
-            Art.Reload();
-            Multis.Reload();
+            _client.Art.Reload();
+            _client.Multis.Reload();
 
-            s.Add("hasUop", Multis.HasUopFile);
+            s.Add("hasUop", _client.Multis.HasUopFile);
             s.Chunked("multi", 0, MultiStore.MaximumMultiIndex, 0x400, (h, id) =>
             {
-                MultiComponentList multi = Multis.GetComponents(id);
+                MultiComponentList multi = _client.Multis.GetComponents(id);
                 FeedMulti(h, multi);
                 return !ReferenceEquals(multi, MultiComponentList.Empty);
             });
 
             s.Chunked("image", 0, MultiStore.MaximumMultiIndex, 0x400, (h, id) =>
             {
-                MultiComponentList multi = Multis.GetComponents(id);
+                MultiComponentList multi = _client.Multis.GetComponents(id);
                 if (ReferenceEquals(multi, MultiComponentList.Empty))
                 {
                     return false;
@@ -475,17 +475,17 @@ namespace Ultima.Tests.Golden
                 }
             });
 
-            if (Multis.HasUopFile)
+            if (_client.Multis.HasUopFile)
             {
                 s.Chunked("uop", 0, MultiStore.MaximumMultiIndex, 0x400, (h, id) =>
                 {
-                    MultiComponentList multi = Multis.GetUopComponents(id);
+                    MultiComponentList multi = _client.Multis.GetUopComponents(id);
                     FeedMulti(h, multi);
                     return !ReferenceEquals(multi, MultiComponentList.Empty);
                 });
             }
 
-            Save(s, "multis", Multis.Save);
+            Save(s, "multis", _client.Multis.Save);
         });
 
         private static void FeedMulti(GoldenHasher h, MultiComponentList multi)
@@ -547,7 +547,7 @@ namespace Ultima.Tests.Golden
         {
             s.Hash("multimap", h =>
             {
-                using (Bitmap image = MultiMap.GetMultiMap())
+                using (Bitmap image = _client.MultiMaps.GetMultiMap())
                 {
                     h.Add(image);
                 }
@@ -558,7 +558,7 @@ namespace Ultima.Tests.Golden
                 int facet = id;
                 s.Hash($"facet {facet}", h =>
                 {
-                    using (Bitmap image = MultiMap.GetFacetImage(facet))
+                    using (Bitmap image = _client.MultiMaps.GetFacetImage(facet))
                     {
                         h.Add(image);
                     }
@@ -569,7 +569,7 @@ namespace Ultima.Tests.Golden
         [Test]
         public Task ClilocGolden() => Run("cliloc", s =>
         {
-            if (Files.GetFilePath("cliloc.enu") == null)
+            if (_client.Files.GetFilePath("cliloc.enu") == null)
             {
                 s.Add("enu", "absent");
                 return;
@@ -579,7 +579,7 @@ namespace Ultima.Tests.Golden
             try
             {
                 // The way ClilocControl and TileGroupCliloc load it.
-                list = new StringList("enu", false);
+                list = new StringList(_client, "enu", false);
             }
             catch (Exception ex) when (!GoldenHasher.IsFatal(ex))
             {

@@ -17,13 +17,11 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // Instance only, but SyntheticDirectory.Dispose re-points the statics.
-    [NotInParallel(TestClient.StaticsKey)]
     public class AnimationEditStoreTests
     {
         private const int _slots = 3 * AnimationFixture.LowBodyStride;
 
-        private sealed class Set
+        internal sealed class Set
         {
             public Set(int seed)
             {
@@ -193,33 +191,6 @@ namespace Ultima.Tests.Synthetic
             first.AnimationEdit.Reload();
             await Assert.That(first.AnimationEdit.IsActionDefined(1, 1, 0)).IsTrue();
             await Assert.That(second.AnimationEdit.IsActionDefined(1, 1, 2)).IsFalse();
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            Set set = new Set(6);
-            set.Write(dir);
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            AnimIdx loaded = client.AnimationEdit.GetAnimation(1, 1, 0, 0);
-            loaded.RemoveFrame(1);
-
-            UltimaClient.SetDefault(client);
-            try
-            {
-                // no reload: the static class sees the store with its edits
-                await Assert.That(AnimationEdit.GetAnimation(1, 1, 0, 0)).IsSameReferenceAs(loaded);
-                await Assert.That(AnimationEdit.IsActionDefined(1, 1, 2)).IsTrue();
-                AnimationEdit.GetAnimation(1, 1, 2, 0).ClearFrames();
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(client.AnimationEdit.IsActionDefined(1, 1, 2)).IsFalse();
         }
 
         [Test]

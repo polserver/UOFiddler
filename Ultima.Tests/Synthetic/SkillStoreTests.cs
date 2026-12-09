@@ -16,10 +16,9 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class SkillStoreTests
     {
-        private static void WriteSkills(SyntheticDirectory dir, string first)
+        internal static void WriteSkills(SyntheticDirectory dir, string first)
         {
             (byte[] index, byte[] data) = SkillsFixture.Build(new List<MulEntry>
             {
@@ -68,30 +67,6 @@ namespace Ultima.Tests.Synthetic
 
             using UltimaClient saved = new UltimaClient(ClientFiles.FromDirectory(firstDir.Output));
             await Assert.That(saved.Skills.SkillEntries[0].Name).IsEqualTo("Edited");
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteSkills(dir, "Fencing");
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            UltimaClient.SetDefault(client);
-            try
-            {
-                await Assert.That(Skills.SkillEntries).IsSameReferenceAs(client.Skills.SkillEntries);
-                await Assert.That(Skills.SkillEntries[0].Name).IsEqualTo("Fencing");
-                List<SkillInfo> replacement = new List<SkillInfo>();
-                Skills.SkillEntries = replacement;
-                await Assert.That(client.Skills.SkillEntries).IsSameReferenceAs(replacement);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(Skills.SkillEntries).IsSameReferenceAs(previous.Skills.SkillEntries);
         }
 
         [Test]

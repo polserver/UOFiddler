@@ -44,14 +44,14 @@ namespace Ultima.Tests.Golden
 
         private static bool HasAnimFile(int fileType)
         {
-            return Files.GetFilePath(AnimIdxName(fileType)) != null
-                && Files.GetFilePath(fileType == 1 ? "anim.mul" : $"anim{fileType}.mul") != null;
+            return _client.Files.GetFilePath(AnimIdxName(fileType)) != null
+                && _client.Files.GetFilePath(fileType == 1 ? "anim.mul" : $"anim{fileType}.mul") != null;
         }
 
         [Test]
         public Task AnimationsMulGolden() => Run("anims.mul", s =>
         {
-            Animations.Reload();
+            _client.Animations.Reload();
 
             for (int fileType = 1; fileType <= 6; ++fileType)
             {
@@ -63,13 +63,13 @@ namespace Ultima.Tests.Golden
                     continue;
                 }
 
-                int count = Animations.GetAnimCount(ft);
+                int count = _client.Animations.GetAnimCount(ft);
                 s.Add($"anim{ft}.animCount", count);
                 s.Chunked($"anim{ft}", 0, count, 0x40, (h, body) =>
                 {
-                    int length = Animations.GetAnimLength(body, ft);
+                    int length = _client.Animations.GetAnimLength(body, ft);
                     h.Add(length);
-                    h.Add((int)Animations.GetBodyMobType(body, ft));
+                    h.Add((int)_client.Animations.GetBodyMobType(body, ft));
                     h.Add(AnimationStore.GetActionCapacity(body, ft));
 
                     bool any = false;
@@ -91,7 +91,7 @@ namespace Ultima.Tests.Golden
                     s.Chunked($"{_slowPrefix}anim{ft}", 0, count, 0x40, (h, body) =>
                     {
                         bool any = false;
-                        int length = Animations.GetAnimLength(body, ft);
+                        int length = _client.Animations.GetAnimLength(body, ft);
                         for (int action = 0; action < length; ++action)
                         {
                             for (int direction = 0; direction < 5; ++direction)
@@ -113,8 +113,8 @@ namespace Ultima.Tests.Golden
             bool any = false;
             s.Try(h, $"anim{fileType} body {body} action {action} dir {direction}", () =>
             {
-                h.Add(Animations.IsAnimDefined(body, action, direction, fileType));
-                AnimationFrame[] frames = Animations.GetAnimation(body, action, direction, fileType);
+                h.Add(_client.Animations.IsAnimDefined(body, action, direction, fileType));
+                AnimationFrame[] frames = _client.Animations.GetAnimation(body, action, direction, fileType);
                 any = FeedFrames(h, frames, true);
             });
 
@@ -124,23 +124,23 @@ namespace Ultima.Tests.Golden
         [Test]
         public Task AnimationsBodyGolden() => Run("anims.body", s =>
         {
-            Animations.Reload();
+            _client.Animations.Reload();
 
             s.Chunked("body", 0, AnimationStore.MaxAnimationValue, 0x80, (h, body) =>
             {
-                h.Add(Animations.IsUopBody(body));
-                s.Try(h, $"body {body} file", () => h.Add(Animations.GetFileName(body)));
+                h.Add(_client.Animations.IsUopBody(body));
+                s.Try(h, $"body {body} file", () => h.Add(_client.Animations.GetFileName(body)));
                 for (int action = 0; action < _serverActionProbe; ++action)
                 {
                     int a = action;
-                    s.Try(h, $"body {body} defined {a}", () => h.Add(Animations.IsActionDefined(body, a, 0)));
+                    s.Try(h, $"body {body} defined {a}", () => h.Add(_client.Animations.IsActionDefined(body, a, 0)));
                 }
 
                 bool any = false;
                 s.Try(h, $"body {body} frames", () =>
                 {
                     int hue = 0;
-                    AnimationFrame[] frames = Animations.GetAnimation(body, 0, 3, ref hue, false, false);
+                    AnimationFrame[] frames = _client.Animations.GetAnimation(body, 0, 3, ref hue, false, false);
                     h.Add(hue);
                     any = FeedFrames(h, frames, false);
                 });
@@ -150,7 +150,7 @@ namespace Ultima.Tests.Golden
                     s.Try(h, $"body {body} hued", () =>
                     {
                         int hue = _huedSampleHue;
-                        AnimationFrame[] frames = Animations.GetAnimation(body, 0, 1, ref hue, false, true);
+                        AnimationFrame[] frames = _client.Animations.GetAnimation(body, 0, 1, ref hue, false, true);
                         h.Add(hue);
                         FeedFrames(h, frames, false);
                     });
@@ -159,17 +159,17 @@ namespace Ultima.Tests.Golden
                 return any;
             });
 
-            List<int> uopBodies = Animations.GetAllUopBodies().OrderBy(b => b).ToList();
+            List<int> uopBodies = _client.Animations.GetAllUopBodies().OrderBy(b => b).ToList();
             s.Add("uop.bodies", uopBodies.Count);
             s.Hash("uop.ids", h => h.Add(uopBodies.ToArray()));
             s.Chunked("uop", 0, uopBodies.Count, 0x40, (h, i) =>
             {
                 int body = uopBodies[i];
                 h.Add(body);
-                h.Add(Animations.GetUopAnimationType(body));
-                List<int> actions = Animations.GetUopDefinedActions(body);
+                h.Add(_client.Animations.GetUopAnimationType(body));
+                List<int> actions = _client.Animations.GetUopDefinedActions(body);
                 h.Add(actions?.ToArray());
-                s.Try(h, $"uop {body} file", () => h.Add(Animations.GetFileName(body)));
+                s.Try(h, $"uop {body} file", () => h.Add(_client.Animations.GetFileName(body)));
 
                 bool any = false;
                 foreach (int action in (actions ?? new List<int>()).Take(_uopActionSample))
@@ -181,7 +181,7 @@ namespace Ultima.Tests.Golden
                         s.Try(h, $"uop {body} action {action} dir {direction}", () =>
                         {
                             int hue = 0;
-                            AnimationFrame[] frames = Animations.GetAnimation(body, action, direction, ref hue, false, false);
+                            AnimationFrame[] frames = _client.Animations.GetAnimation(body, action, direction, ref hue, false, false);
                             h.Add(hue);
                             any |= FeedFrames(h, frames, false);
                         });
@@ -193,7 +193,7 @@ namespace Ultima.Tests.Golden
                     s.Try(h, $"uop {body} hued", () =>
                     {
                         int hue = _huedSampleHue;
-                        AnimationFrame[] frames = Animations.GetAnimation(body, actions[0], 1, ref hue, false, false);
+                        AnimationFrame[] frames = _client.Animations.GetAnimation(body, actions[0], 1, ref hue, false, false);
                         h.Add(hue);
                         FeedFrames(h, frames, false);
                     });
@@ -241,34 +241,34 @@ namespace Ultima.Tests.Golden
         [Test]
         public Task BodiesGolden() => Run("bodies", s =>
         {
-            Animations.Reload();
+            _client.Animations.Reload();
 
-            s.Hash("bodyconv.table1", h => h.Add(BodyConverter.Table1));
-            s.Hash("bodyconv.table2", h => h.Add(BodyConverter.Table2));
-            s.Hash("bodyconv.table3", h => h.Add(BodyConverter.Table3));
-            s.Hash("bodyconv.table4", h => h.Add(BodyConverter.Table4));
-            s.Hash("bodyconv.table5", h => h.Add(BodyConverter.Table5));
+            s.Hash("bodyconv.table1", h => h.Add(_client.BodyConverter.Table1));
+            s.Hash("bodyconv.table2", h => h.Add(_client.BodyConverter.Table2));
+            s.Hash("bodyconv.table3", h => h.Add(_client.BodyConverter.Table3));
+            s.Hash("bodyconv.table4", h => h.Add(_client.BodyConverter.Table4));
+            s.Hash("bodyconv.table5", h => h.Add(_client.BodyConverter.Table5));
 
             s.Chunked("bodyconv", 0, AnimationStore.MaxAnimationValue, 0x400, (h, body) =>
             {
-                bool contains = BodyConverter.Contains(body);
+                bool contains = _client.BodyConverter.Contains(body);
                 h.Add(contains);
                 int converted = body;
-                int fileType = BodyConverter.Convert(ref converted);
+                int fileType = _client.BodyConverter.Convert(ref converted);
                 h.Add(fileType);
                 h.Add(converted);
                 for (int ft = 1; ft <= 6; ++ft)
                 {
-                    h.Add(BodyConverter.GetTrueBody(ft, body));
+                    h.Add(_client.BodyConverter.GetTrueBody(ft, body));
                 }
 
                 return contains;
             });
 
-            s.Add("bodytable.count", BodyTable.Entries?.Count ?? -1);
+            s.Add("bodytable.count", _client.BodyTable.Entries?.Count ?? -1);
             s.Hash("bodytable", h =>
             {
-                foreach (KeyValuePair<int, BodyTableEntry> entry in (BodyTable.Entries ?? new Dictionary<int, BodyTableEntry>()).OrderBy(e => e.Key))
+                foreach (KeyValuePair<int, BodyTableEntry> entry in (_client.BodyTable.Entries ?? new Dictionary<int, BodyTableEntry>()).OrderBy(e => e.Key))
                 {
                     h.Add(entry.Key);
                     h.Add(entry.Value.OldId);
@@ -277,15 +277,15 @@ namespace Ultima.Tests.Golden
                 }
             });
 
-            s.Add("mobtypes.loaded", MobTypes.IsLoaded);
+            s.Add("mobtypes.loaded", _client.MobTypes.IsLoaded);
             s.Chunked("mobtypes", 0, MobTypeStore.MaxBody + 1, 0x400, (h, body) =>
             {
-                bool found = MobTypes.TryGet(body, out MobType type, out uint flags);
+                bool found = _client.MobTypes.TryGet(body, out MobType type, out uint flags);
                 h.Add(found);
                 h.Add((int)type);
                 h.Add((long)flags);
-                h.Add((int)MobTypes.GetTypeOrDefault(body));
-                h.Add((long)MobTypes.GetFlags(body));
+                h.Add((int)_client.MobTypes.GetTypeOrDefault(body));
+                h.Add((long)_client.MobTypes.GetFlags(body));
                 return found;
             });
         });
@@ -293,8 +293,8 @@ namespace Ultima.Tests.Golden
         [Test]
         public Task AnimationEditGolden() => Run("animedit", s =>
         {
-            Animations.Reload();
-            AnimationEdit.Reload();
+            _client.Animations.Reload();
+            _client.AnimationEdit.Reload();
 
             for (int fileType = 1; fileType <= 6; ++fileType)
             {
@@ -305,7 +305,7 @@ namespace Ultima.Tests.Golden
                     continue;
                 }
 
-                s.Chunked($"anim{ft}", 0, Animations.GetAnimCount(ft), 0x40, (h, body) =>
+                s.Chunked($"anim{ft}", 0, _client.Animations.GetAnimCount(ft), 0x40, (h, body) =>
                 {
                     bool any = false;
                     for (int action = 0; action < _editActionSample; ++action)
@@ -317,7 +317,7 @@ namespace Ultima.Tests.Golden
                             int a = action;
                             s.Try(h, $"anim{ft} body {body} action {a} dir {direction}", () =>
                             {
-                                AnimIdx anim = AnimationEdit.GetAnimation(ft, body, a, direction);
+                                AnimIdx anim = _client.AnimationEdit.GetAnimation(ft, body, a, direction);
                                 any |= FeedAnimIdx(h, anim);
                             });
                         }
@@ -332,7 +332,7 @@ namespace Ultima.Tests.Golden
                 int ft = fileType;
                 if (HasAnimFile(ft))
                 {
-                    Save(s, $"anim{ft}", dir => AnimationEdit.Save(ft, dir));
+                    Save(s, $"anim{ft}", dir => _client.AnimationEdit.Save(ft, dir));
                 }
             }
         });

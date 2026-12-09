@@ -16,14 +16,12 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // Sets the default client, which the statics follow.
-    [NotInParallel(TestClient.StaticsKey)]
     public class UoaDesignFileTests
     {
         /// <summary>Past the classic art, so a classic client makes it 0 and a High Seas one keeps it.</summary>
-        private const ushort _beyondClassic = 0x5000;
+        internal const ushort BeyondClassic = 0x5000;
 
-        private static void WriteClient(SyntheticDirectory dir, bool newFormat)
+        internal static void WriteClient(SyntheticDirectory dir, bool newFormat)
         {
             (byte[] artIndex, byte[] art) = ArtFixture.Build(
                 newFormat ? ArtFixture.HighSeasSlots : ArtFixture.ClassicSlots, new Dictionary<int, byte[]>());
@@ -33,7 +31,7 @@ namespace Ultima.Tests.Synthetic
         }
 
         /// <summary>A version 1 .uoa holding one design of one item.</summary>
-        private static byte[] OneItemDesign(ushort itemId)
+        internal static byte[] OneItemDesign(ushort itemId)
         {
             using MemoryStream stream = new MemoryStream();
             using (BinaryWriter writer = new BinaryWriter(stream))
@@ -60,37 +58,24 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
-        public async Task A_design_loaded_with_a_client_uses_that_clients_art_whatever_the_default_is()
+        public async Task A_design_loaded_with_a_client_uses_that_clients_art()
         {
             using SyntheticDirectory classicDir = new SyntheticDirectory();
             using SyntheticDirectory highSeasDir = new SyntheticDirectory();
             WriteClient(classicDir, false);
             WriteClient(highSeasDir, true);
-            classicDir.Write("design.uoa", OneItemDesign(_beyondClassic));
+            classicDir.Write("design.uoa", OneItemDesign(BeyondClassic));
 
-            using UltimaClient classic = new UltimaClient(ClientFiles.FromDirectory(classicDir.Path));
-            using UltimaClient highSeas = new UltimaClient(ClientFiles.FromDirectory(highSeasDir.Path));
+            using UltimaClient classic = classicDir.OpenClient();
+            using UltimaClient highSeas = highSeasDir.OpenClient();
             List<UoaDesign> designs = UoaDesignFile.ReadHeaders(classicDir.FilePath("design.uoa"));
             await Assert.That(designs.Count).IsEqualTo(1);
 
-            UltimaClient previous = UltimaClient.Default;
-            try
-            {
-                UltimaClient.SetDefault(classic);
-                MultiComponentList viaHighSeas = UoaDesignFile.Load(highSeas, designs[0]);
-                MultiComponentList viaDefault = UoaDesignFile.Load(designs[0]);
-                UltimaClient.SetDefault(highSeas);
-                MultiComponentList viaClassic = UoaDesignFile.Load(classic, designs[0]);
+            MultiComponentList viaHighSeas = UoaDesignFile.Load(highSeas, designs[0]);
+            MultiComponentList viaClassic = UoaDesignFile.Load(classic, designs[0]);
 
-                await Assert.That(viaHighSeas.Tiles[0][0][0].Id).IsEqualTo(_beyondClassic);
-                await Assert.That(viaClassic.Tiles[0][0][0].Id).IsEqualTo((ushort)0);
-                // Without a client the list follows the default of the time it was built under.
-                await Assert.That(viaDefault.Tiles[0][0][0].Id).IsEqualTo((ushort)0);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
+            await Assert.That(viaHighSeas.Tiles[0][0][0].Id).IsEqualTo(BeyondClassic);
+            await Assert.That(viaClassic.Tiles[0][0][0].Id).IsEqualTo((ushort)0);
         }
     }
 }

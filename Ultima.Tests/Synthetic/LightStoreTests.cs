@@ -16,10 +16,9 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class LightStoreTests
     {
-        private static void WriteLights(SyntheticDirectory dir, sbyte value)
+        internal static void WriteLights(SyntheticDirectory dir, sbyte value)
         {
             MulEntry[] slots = new MulEntry[100];
             slots[0] = new MulEntry(LightFixture.Payload(new[] { value, value }), LightFixture.Extra(2, 1));
@@ -27,7 +26,7 @@ namespace Ultima.Tests.Synthetic
             MulFixture.Write(dir, "lightidx.mul", "light.mul", slots, -1, 0, 0);
         }
 
-        private static ushort FirstPixel(Bitmap bmp)
+        internal static ushort FirstPixel(Bitmap bmp)
         {
             return Pixels.Read(bmp)[0];
         }
@@ -91,29 +90,6 @@ namespace Ultima.Tests.Synthetic
             client.Light.Reload();
 
             await Assert.That(client.Light.TestLight(0)).IsTrue();
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteLights(dir, -12);
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            UltimaClient.SetDefault(client);
-            try
-            {
-                await Assert.That(FirstPixel(Light.GetLight(0))).IsEqualTo(LightFixture.Pixel(-12));
-                Light.Remove(0);
-                await Assert.That(client.Light.TestLight(0)).IsFalse();
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(Light.TestLight(0)).IsEqualTo(previous.Light.TestLight(0));
-            await Assert.That(client.Light.TestLight(0)).IsFalse();
         }
 
         [Test]
