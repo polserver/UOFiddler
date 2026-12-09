@@ -24,10 +24,15 @@ using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class MapControl : UserControl, IClientBound
+    public partial class MapControl : UserControl
     {
-        public MapControl()
+        public MapControl(UltimaClient client, IGameClientProcess gameClient)
         {
+            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(gameClient);
+
+            _client = client;
+            _gameClient = gameClient;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -107,32 +112,19 @@ namespace UoFiddler.Controls.UserControls
         private int VScrollBar => vScrollBar.Value;
         public Map CurrentMap { get; private set; }
 
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
 
         /// <summary>
-        /// The client this control reads from. Set by its owner before use.
+        /// The client this control reads from.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set => _client = value;
-        }
+        public UltimaClient Client => _client;
 
-        private IGameClientProcess _gameClient;
+        private readonly IGameClientProcess _gameClient;
 
         /// <summary>
-        /// The running game client the map follows and sends the player to. Set by its owner before use.
+        /// The running game client the map follows and sends the player to.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public IGameClientProcess GameClient
-        {
-            get => _gameClient ?? throw new InvalidOperationException(
-                $"{GetType().Name} was used before its owner set {nameof(GameClient)}.");
-            set => _gameClient = value;
-        }
+        public IGameClientProcess GameClient => _gameClient;
 
         private static bool _loaded;
 

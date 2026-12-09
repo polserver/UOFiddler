@@ -193,35 +193,33 @@ namespace UoFiddler.Plugin.MassImport.Forms
                 switch (xNode.Name.ToLower())
                 {
                     case "item":
-                        entry = new ImportEntryItem();
+                        entry = new ImportEntryItem(_client);
                         break;
                     case "landtile":
-                        entry = new ImportEntryLandTile();
+                        entry = new ImportEntryLandTile(_client);
                         break;
                     case "texture":
-                        entry = new ImportEntryTexture();
+                        entry = new ImportEntryTexture(_client);
                         break;
                     case "gump":
-                        entry = new ImportEntryGump();
+                        entry = new ImportEntryGump(_client);
                         break;
                     case "tiledataland":
-                        entry = new ImportEntryTileDataLand();
+                        entry = new ImportEntryTileDataLand(_client);
                         break;
                     case "tiledataitem":
-                        entry = new ImportEntryTileDataItem();
+                        entry = new ImportEntryTileDataItem(_client);
                         break;
                     case "hue":
-                        entry = new ImportEntryHue();
+                        entry = new ImportEntryHue(_client);
                         break;
                     case "multi":
-                        entry = new ImportEntryMulti();
+                        entry = new ImportEntryMulti(_client);
                         break;
                     default:
-                        entry = new ImportEntryInvalid();
+                        entry = new ImportEntryInvalid(_client);
                         break;
                 }
-
-                entry.Client = _client;
 
                 // A missing attribute reads as empty: no file, an invalid index, or not a removal.
                 entry.File = xNode.Attributes?["file"]?.InnerText ?? string.Empty;

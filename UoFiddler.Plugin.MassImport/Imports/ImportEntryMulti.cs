@@ -19,6 +19,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     internal class ImportEntryMulti : ImportEntry
     {
+        public ImportEntryMulti(Ultima.UltimaClient client)
+            : base(client)
+        {
+        }
+
         public override int MaxIndex => MultiStore.MaximumMultiIndex - 1;
 
         public override string Name => "Multi";

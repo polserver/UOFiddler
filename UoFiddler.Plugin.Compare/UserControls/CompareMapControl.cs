@@ -23,30 +23,22 @@ using UoFiddler.Plugin.Compare.Classes;
 
 namespace UoFiddler.Plugin.Compare.UserControls
 {
-    public partial class CompareMapControl : UserControl, IClientBound
+    public partial class CompareMapControl : UserControl
     {
-        private UltimaClient _primary;
+        private readonly UltimaClient _primary;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
-        /// the tab's <c>_session</c> and is never written. Set by the plugin before use.
+        /// the tab's <c>_session</c> and is never written.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Primary
-        {
-            get => _primary ?? throw ClientBound.Missing(this);
-            set => _primary = value;
-        }
+        public UltimaClient Primary => _primary;
 
-        UltimaClient IClientBound.Client
+        /// <param name="primary">The app's loaded client.</param>
+        public CompareMapControl(UltimaClient primary)
         {
-            get => Primary;
-            set => Primary = value;
-        }
+            ArgumentNullException.ThrowIfNull(primary);
 
-        public CompareMapControl()
-        {
+            _primary = primary;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             pictureBox.MouseWheel += OnMouseWheel;

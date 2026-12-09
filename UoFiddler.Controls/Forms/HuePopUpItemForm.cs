@@ -10,14 +10,17 @@
  ***************************************************************************/
 
 using System;
+using System.Drawing;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.UserControls;
 
 namespace UoFiddler.Controls.Forms
 {
     public partial class HuePopUpItemForm : Form
     {
+        private readonly HuesControl _control;
         private readonly Action<int> _updateSelectedHueAction;
 
         /// <param name="client">The client whose hues are listed.</param>
@@ -25,15 +28,30 @@ namespace UoFiddler.Controls.Forms
         {
             InitializeComponent();
 
-            control.Client = client;
+            // Created here rather than in the designer: it needs the client.
+            _control = new HuesControl(client)
+            {
+                Dock = DockStyle.Fill,
+                ForeColor = SystemColors.ControlText,
+                Location = new Point(0, 0),
+                Margin = new Padding(5, 3, 5, 3),
+                Name = "control",
+                Padding = new Padding(1),
+                Size = new Size(608, 314),
+                TabIndex = 1
+            };
+            SuspendLayout();
+            Controls.Add(_control);
+            _control.BringToFront();
+            ResumeLayout(true);
 
             Icon = Options.GetFiddlerIcon();
 
-            control.HuesEditable = false;
+            _control.HuesEditable = false;
 
             if (hue >= 0)
             {
-                control.Selected = hue;
+                _control.Selected = hue;
             }
 
             _updateSelectedHueAction = updateSelectedHueAction;
@@ -41,7 +59,7 @@ namespace UoFiddler.Controls.Forms
 
         private void Click_OK(object sender, EventArgs e)
         {
-            _updateSelectedHueAction(control.Selected);
+            _updateSelectedHueAction(_control.Selected);
 
             Hide();
         }
@@ -55,7 +73,7 @@ namespace UoFiddler.Controls.Forms
 
         public void SetHue(int hue)
         {
-            control.Selected = hue;
+            _control.Selected = hue;
         }
     }
 }

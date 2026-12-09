@@ -12,50 +12,109 @@
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 using Ultima;
+using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
-using UoFiddler.Controls.Plugin.Interfaces;
+using UoFiddler.Controls.UserControls;
 using UoFiddler.Forms;
 
 namespace UoFiddler
 {
     /// <summary>
     /// Composition root: everything the application resolves from the container is registered here.
+    /// Singletons live for the process; scoped services live for one profile session, the scope
+    /// <see cref="FiddlerAppContext"/> opens after a profile was chosen.
     /// </summary>
     internal static class Startup
     {
+        /// <summary>
+        /// Builds the provider: every registration is checked up front, and scoped services cannot be resolved
+        /// from the root.
+        /// </summary>
+        internal static ServiceProvider BuildServiceProvider(IServiceCollection services)
+        {
+            return services.BuildServiceProvider(new ServiceProviderOptions
+            {
+                ValidateOnBuild = true,
+                ValidateScopes = true
+            });
+        }
+
         internal static void ConfigureServices(IServiceCollection services, ILogger serilogLogger, AppPaths paths)
         {
             services.AddLogging(b => b.AddSerilog(serilogLogger, dispose: true));
 
             services.AddSingleton(paths);
 
-            // The plugin loader is a process-wide singleton (GlobalPlugins.Plugins), registered as the existing instance.
-            services.AddSingleton(GlobalPlugins.Plugins);
-            services.AddSingleton<IPluginHost>(GlobalPlugins.Plugins);
+            // The plugin types of the plugins folder, found and loaded once per process.
+            services.AddSingleton<PluginCatalog>();
 
-            // Finds the client install folder (Path Settings' reload button probes it afresh each time).
+            // Finds the client install folder for a profile without a root (and Path Settings' reload button).
             services.AddSingleton<IClientLocator, RegistryClientLocator>();
 
             services.AddSingleton<IUltimaClientFactory, UltimaClientFactory>();
             services.AddSingleton<IGameClientProcess, GameClientProcess>();
 
-            // The primary client, on the registered install (relative paths when none is found).
-            // Disposed with the container.
-            services.AddSingleton(sp =>
+            // Transient: FiddlerAppContext disposes the profile dialog after use.
+            services.AddTransient<LoadProfileForm>();
+
+            ConfigureSessionServices(services);
+        }
+
+        /// <summary>
+        /// The services of one profile session, disposed with its scope.
+        /// </summary>
+        private static void ConfigureSessionServices(IServiceCollection services)
+        {
+            // Opened by FiddlerAppContext with the chosen profile right after the scope is created.
+            services.AddScoped<ProfileSession>();
+
+            // The primary client, built from the profile's client settings.
+            services.AddScoped(sp =>
             {
-                ClientFiles files = new ClientFiles();
-                files.LoadMulPath(sp.GetRequiredService<IClientLocator>().FindDirectory());
-                return sp.GetRequiredService<IUltimaClientFactory>().Create(files);
+                UltimaClient client = sp.GetRequiredService<ProfileSession>().ClientSettings.CreateClient(
+                    sp.GetRequiredService<IUltimaClientFactory>(),
+                    sp.GetRequiredService<IClientLocator>());
+                DynamicItemsConfig.ApplyTo(client);
+                return client;
             });
 
-            // Extra client installs opened by plugins (Compare); disposed with the container.
-            services.AddSingleton<ClientSessions>();
+            // Extra client installs opened by plugins (Compare).
+            services.AddScoped<ClientSessions>();
 
-            // Transient: FiddlerAppContext owns the forms' lifetime (the profile dialog is disposed after use,
-            // MainForm is disposed by the WinForms close path). The container's later Dispose is a no-op for them.
-            services.AddTransient<LoadProfileForm>();
-            services.AddTransient<MainForm>();
+            // The tab controls, in tab order. MainForm docks them into its tab pages; they are disposed with it.
+            services.AddScoped<MultisControl>();
+            services.AddScoped<AnimationListControl>();
+            services.AddScoped<ItemsControl>();
+            services.AddScoped<LandTilesControl>();
+            services.AddScoped<TexturesControl>();
+            services.AddScoped<GumpControl>();
+            services.AddScoped<SoundsControl>();
+            services.AddScoped<HuesControl>();
+            services.AddScoped<FontsControl>();
+            services.AddScoped<ClilocControl>();
+            services.AddScoped<MapControl>();
+            services.AddScoped<LightControl>();
+            services.AddScoped<SpeechControl>();
+            services.AddScoped<SkillsControl>();
+            services.AddScoped<AnimDataControl>();
+            services.AddScoped<MultiMapControl>();
+            services.AddScoped<DressControl>();
+            services.AddScoped<TileDataControl>();
+            services.AddScoped<RadarColorControl>();
+            services.AddScoped<SkillGroupControl>();
+            services.AddScoped<VerdataControl>();
+            services.AddScoped<TileGroupsControl>();
+            services.AddScoped<MainFormTabs>();
+
+            // The Items tab's selection, for plugins.
+            services.AddScoped<IItemsSelection, ItemsSelection>();
+
+            // The session's plugin instances, constructed from the session's services; unloaded with the scope.
+            services.AddScoped<PluginManager>();
+
+            // MainForm is disposed by the WinForms close path; the scope's later Dispose is a no-op for it.
+            services.AddScoped<MainForm>();
         }
     }
 }

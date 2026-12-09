@@ -11,11 +11,8 @@
 
 using System;
 using System.Windows.Forms;
-using Microsoft.Extensions.DependencyInjection;
 using Ultima;
-using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
-using UoFiddler.Controls.Plugin.Interfaces;
 
 namespace UoFiddler.Plugin.MassImport
 {
@@ -42,19 +39,19 @@ namespace UoFiddler.Plugin.MassImport
         public override string Version { get; } = "1.1.0";
 
         /// <summary>
-        /// Host of the plugin.
+        /// The client the application has loaded, which the imports write to.
         /// </summary>
-        public override IPluginHost Host { get; set; } = null;
+        private readonly UltimaClient _client;
 
-        /// <summary>
-        /// The client the application has loaded, set in <see cref="Initialize"/>.
-        /// </summary>
-        private UltimaClient _client;
+        public MassImportPluginBase(UltimaClient client)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
+        }
 
         public override void Initialize()
         {
-            _client = Host.Services.GetRequiredService<ClientSessions>().Primary;
-            _ = _client.Files.RootDirectory;
         }
 
         public override void Unload() { }

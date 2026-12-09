@@ -17,6 +17,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryItem : ImportEntry
     {
+        public ImportEntryItem(Ultima.UltimaClient client)
+            : base(client)
+        {
+        }
+
         public override int MaxIndex => Client.Art.GetMaxItemId();
 
         public override string Name => "Item";

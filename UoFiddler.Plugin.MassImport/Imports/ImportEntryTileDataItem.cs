@@ -16,6 +16,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryTileDataItem : ImportEntry
     {
+        public ImportEntryTileDataItem(Ultima.UltimaClient client)
+            : base(client)
+        {
+        }
+
         private string[] _tiledata;
 
         public override int MaxIndex => Client.Art.GetMaxItemId();

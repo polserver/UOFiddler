@@ -9,8 +9,6 @@
  *
  ***************************************************************************/
 
-using UoFiddler.Controls.UserControls;
-
 namespace UoFiddler.Forms
 {
     partial class MainForm
@@ -48,47 +46,26 @@ namespace UoFiddler.Forms
             StartTab = new System.Windows.Forms.TabPage();
             Versionlabel = new System.Windows.Forms.Label();
             MultisTab = new System.Windows.Forms.TabPage();
-            multisControl = new MultisControl();
             AnimationTab = new System.Windows.Forms.TabPage();
-            animationsControl = new AnimationListControl();
             ItemsTab = new System.Windows.Forms.TabPage();
-            itemShowControl = new ItemsControl();
             LandTilesTab = new System.Windows.Forms.TabPage();
-            landTilesControl = new LandTilesControl();
             TextureTab = new System.Windows.Forms.TabPage();
-            textureControl = new TexturesControl();
             GumpsTab = new System.Windows.Forms.TabPage();
-            gumpsControl = new GumpControl();
             SoundsTab = new System.Windows.Forms.TabPage();
-            soundControl = new SoundsControl();
             HuesTab = new System.Windows.Forms.TabPage();
-            hueControl = new HuesControl();
             FontsTab = new System.Windows.Forms.TabPage();
-            fontsControl = new FontsControl();
             ClilocTab = new System.Windows.Forms.TabPage();
-            clilocControl = new ClilocControl();
             MapTab = new System.Windows.Forms.TabPage();
-            mapControl = new MapControl();
             LightTab = new System.Windows.Forms.TabPage();
-            lightControl = new LightControl();
             SpeechTab = new System.Windows.Forms.TabPage();
-            speechControl = new SpeechControl();
             SkillsTab = new System.Windows.Forms.TabPage();
-            skillsControl = new SkillsControl();
             AnimDataTab = new System.Windows.Forms.TabPage();
-            animdataControl = new AnimDataControl();
             MultiMapTab = new System.Windows.Forms.TabPage();
-            multimapControl = new MultiMapControl();
             DressTab = new System.Windows.Forms.TabPage();
-            dressControl = new DressControl();
             TileDataTab = new System.Windows.Forms.TabPage();
-            tileDataControl = new TileDataControl();
             RadarColTab = new System.Windows.Forms.TabPage();
-            radarColControl = new RadarColorControl();
             SkillGrpTab = new System.Windows.Forms.TabPage();
-            skillGroupControl = new SkillGroupControl();
             VerdataTab = new System.Windows.Forms.TabPage();
-            verdataControl = new VerdataControl();
             toolTip = new System.Windows.Forms.ToolTip(components);
             tsMainMenu = new System.Windows.Forms.ToolStrip();
             SettingsMenu = new System.Windows.Forms.ToolStripDropDownButton();
@@ -122,7 +99,6 @@ namespace UoFiddler.Forms
             ToggleViewSkillGrp = new System.Windows.Forms.ToolStripMenuItem();
             ToggleViewVerdata = new System.Windows.Forms.ToolStripMenuItem();
             TileGroupsTab = new System.Windows.Forms.TabPage();
-            tileGroupsControl = new TileGroupsControl();
             ToggleViewTileGroups = new System.Windows.Forms.ToolStripMenuItem();
             ExternToolsDropDown = new System.Windows.Forms.ToolStripDropDownButton();
             manageToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -241,7 +217,6 @@ namespace UoFiddler.Forms
             // 
             // MultisTab
             // 
-            MultisTab.Controls.Add(multisControl);
             MultisTab.Location = new System.Drawing.Point(4, 24);
             MultisTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             MultisTab.Name = "MultisTab";
@@ -252,18 +227,8 @@ namespace UoFiddler.Forms
             MultisTab.Text = "Multis";
             MultisTab.UseVisualStyleBackColor = true;
             // 
-            // multisControl
-            // 
-            multisControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            multisControl.Location = new System.Drawing.Point(4, 3);
-            multisControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            multisControl.Name = "multisControl";
-            multisControl.Size = new System.Drawing.Size(898, 592);
-            multisControl.TabIndex = 0;
-            // 
             // AnimationTab
             // 
-            AnimationTab.Controls.Add(animationsControl);
             AnimationTab.Location = new System.Drawing.Point(4, 24);
             AnimationTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             AnimationTab.Name = "AnimationTab";
@@ -274,18 +239,8 @@ namespace UoFiddler.Forms
             AnimationTab.Text = "Animations";
             AnimationTab.UseVisualStyleBackColor = true;
             // 
-            // animationsControl
-            // 
-            animationsControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            animationsControl.Location = new System.Drawing.Point(4, 3);
-            animationsControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            animationsControl.Name = "animationsControl";
-            animationsControl.Size = new System.Drawing.Size(898, 592);
-            animationsControl.TabIndex = 0;
-            // 
             // ItemsTab
             // 
-            ItemsTab.Controls.Add(itemShowControl);
             ItemsTab.Location = new System.Drawing.Point(4, 24);
             ItemsTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             ItemsTab.Name = "ItemsTab";
@@ -296,18 +251,8 @@ namespace UoFiddler.Forms
             ItemsTab.Text = "Items";
             ItemsTab.UseVisualStyleBackColor = true;
             // 
-            // itemShowControl
-            // 
-            itemShowControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            itemShowControl.Location = new System.Drawing.Point(4, 3);
-            itemShowControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            itemShowControl.Name = "itemShowControl";
-            itemShowControl.Size = new System.Drawing.Size(898, 592);
-            itemShowControl.TabIndex = 0;
-            // 
             // LandTilesTab
             // 
-            LandTilesTab.Controls.Add(landTilesControl);
             LandTilesTab.Location = new System.Drawing.Point(4, 24);
             LandTilesTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             LandTilesTab.Name = "LandTilesTab";
@@ -318,18 +263,8 @@ namespace UoFiddler.Forms
             LandTilesTab.Text = "Land Tiles";
             LandTilesTab.UseVisualStyleBackColor = true;
             // 
-            // landTilesControl
-            // 
-            landTilesControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            landTilesControl.Location = new System.Drawing.Point(4, 3);
-            landTilesControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            landTilesControl.Name = "landTilesControl";
-            landTilesControl.Size = new System.Drawing.Size(898, 592);
-            landTilesControl.TabIndex = 0;
-            // 
             // TextureTab
             // 
-            TextureTab.Controls.Add(textureControl);
             TextureTab.Location = new System.Drawing.Point(4, 24);
             TextureTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TextureTab.Name = "TextureTab";
@@ -340,18 +275,8 @@ namespace UoFiddler.Forms
             TextureTab.Text = "Textures";
             TextureTab.UseVisualStyleBackColor = true;
             // 
-            // textureControl
-            // 
-            textureControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            textureControl.Location = new System.Drawing.Point(4, 3);
-            textureControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            textureControl.Name = "textureControl";
-            textureControl.Size = new System.Drawing.Size(898, 592);
-            textureControl.TabIndex = 0;
-            // 
             // GumpsTab
             // 
-            GumpsTab.Controls.Add(gumpsControl);
             GumpsTab.Location = new System.Drawing.Point(4, 24);
             GumpsTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             GumpsTab.Name = "GumpsTab";
@@ -362,18 +287,8 @@ namespace UoFiddler.Forms
             GumpsTab.Text = "Gumps";
             GumpsTab.UseVisualStyleBackColor = true;
             // 
-            // gumpsControl
-            // 
-            gumpsControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            gumpsControl.Location = new System.Drawing.Point(4, 3);
-            gumpsControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            gumpsControl.Name = "gumpsControl";
-            gumpsControl.Size = new System.Drawing.Size(898, 592);
-            gumpsControl.TabIndex = 0;
-            // 
             // SoundsTab
             // 
-            SoundsTab.Controls.Add(soundControl);
             SoundsTab.Location = new System.Drawing.Point(4, 24);
             SoundsTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             SoundsTab.Name = "SoundsTab";
@@ -384,18 +299,8 @@ namespace UoFiddler.Forms
             SoundsTab.Text = "Sounds";
             SoundsTab.UseVisualStyleBackColor = true;
             // 
-            // soundControl
-            // 
-            soundControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            soundControl.Location = new System.Drawing.Point(4, 3);
-            soundControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            soundControl.Name = "soundControl";
-            soundControl.Size = new System.Drawing.Size(898, 592);
-            soundControl.TabIndex = 0;
-            // 
             // HuesTab
             // 
-            HuesTab.Controls.Add(hueControl);
             HuesTab.Location = new System.Drawing.Point(4, 24);
             HuesTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             HuesTab.Name = "HuesTab";
@@ -406,20 +311,8 @@ namespace UoFiddler.Forms
             HuesTab.Text = "Hues";
             HuesTab.UseVisualStyleBackColor = true;
             // 
-            // hueControl
-            // 
-            hueControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            hueControl.ForeColor = System.Drawing.SystemColors.ControlText;
-            hueControl.Location = new System.Drawing.Point(4, 3);
-            hueControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            hueControl.Name = "hueControl";
-            hueControl.Padding = new System.Windows.Forms.Padding(1);
-            hueControl.Size = new System.Drawing.Size(898, 592);
-            hueControl.TabIndex = 0;
-            // 
             // FontsTab
             // 
-            FontsTab.Controls.Add(fontsControl);
             FontsTab.Location = new System.Drawing.Point(4, 24);
             FontsTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             FontsTab.Name = "FontsTab";
@@ -430,18 +323,8 @@ namespace UoFiddler.Forms
             FontsTab.Text = "Fonts";
             FontsTab.UseVisualStyleBackColor = true;
             // 
-            // fontsControl
-            // 
-            fontsControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            fontsControl.Location = new System.Drawing.Point(4, 3);
-            fontsControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            fontsControl.Name = "fontsControl";
-            fontsControl.Size = new System.Drawing.Size(898, 592);
-            fontsControl.TabIndex = 0;
-            // 
             // ClilocTab
             // 
-            ClilocTab.Controls.Add(clilocControl);
             ClilocTab.Location = new System.Drawing.Point(4, 24);
             ClilocTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             ClilocTab.Name = "ClilocTab";
@@ -452,18 +335,8 @@ namespace UoFiddler.Forms
             ClilocTab.Text = "CliLoc";
             ClilocTab.UseVisualStyleBackColor = true;
             // 
-            // clilocControl
-            // 
-            clilocControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            clilocControl.Location = new System.Drawing.Point(4, 3);
-            clilocControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            clilocControl.Name = "clilocControl";
-            clilocControl.Size = new System.Drawing.Size(898, 592);
-            clilocControl.TabIndex = 0;
-            // 
             // MapTab
             // 
-            MapTab.Controls.Add(mapControl);
             MapTab.Location = new System.Drawing.Point(4, 24);
             MapTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             MapTab.Name = "MapTab";
@@ -474,18 +347,8 @@ namespace UoFiddler.Forms
             MapTab.Text = "Map";
             MapTab.UseVisualStyleBackColor = true;
             // 
-            // mapControl
-            // 
-            mapControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            mapControl.Location = new System.Drawing.Point(4, 3);
-            mapControl.Margin = new System.Windows.Forms.Padding(0);
-            mapControl.Name = "mapControl";
-            mapControl.Size = new System.Drawing.Size(898, 592);
-            mapControl.TabIndex = 0;
-            // 
             // LightTab
             // 
-            LightTab.Controls.Add(lightControl);
             LightTab.Location = new System.Drawing.Point(4, 24);
             LightTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             LightTab.Name = "LightTab";
@@ -495,18 +358,8 @@ namespace UoFiddler.Forms
             LightTab.Text = "Light";
             LightTab.UseVisualStyleBackColor = true;
             // 
-            // lightControl
-            // 
-            lightControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            lightControl.Location = new System.Drawing.Point(0, 0);
-            lightControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            lightControl.Name = "lightControl";
-            lightControl.Size = new System.Drawing.Size(906, 598);
-            lightControl.TabIndex = 0;
-            // 
             // SpeechTab
             // 
-            SpeechTab.Controls.Add(speechControl);
             SpeechTab.Location = new System.Drawing.Point(4, 24);
             SpeechTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             SpeechTab.Name = "SpeechTab";
@@ -516,18 +369,8 @@ namespace UoFiddler.Forms
             SpeechTab.Text = "Speech";
             SpeechTab.UseVisualStyleBackColor = true;
             // 
-            // speechControl
-            // 
-            speechControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            speechControl.Location = new System.Drawing.Point(0, 0);
-            speechControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            speechControl.Name = "speechControl";
-            speechControl.Size = new System.Drawing.Size(906, 598);
-            speechControl.TabIndex = 0;
-            // 
             // SkillsTab
             // 
-            SkillsTab.Controls.Add(skillsControl);
             SkillsTab.Location = new System.Drawing.Point(4, 24);
             SkillsTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             SkillsTab.Name = "SkillsTab";
@@ -538,18 +381,8 @@ namespace UoFiddler.Forms
             SkillsTab.Text = "Skills";
             SkillsTab.UseVisualStyleBackColor = true;
             // 
-            // skillsControl
-            // 
-            skillsControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            skillsControl.Location = new System.Drawing.Point(4, 3);
-            skillsControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            skillsControl.Name = "skillsControl";
-            skillsControl.Size = new System.Drawing.Size(898, 592);
-            skillsControl.TabIndex = 0;
-            // 
             // AnimDataTab
             // 
-            AnimDataTab.Controls.Add(animdataControl);
             AnimDataTab.Location = new System.Drawing.Point(4, 24);
             AnimDataTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             AnimDataTab.Name = "AnimDataTab";
@@ -559,18 +392,8 @@ namespace UoFiddler.Forms
             AnimDataTab.Text = "AnimData";
             AnimDataTab.UseVisualStyleBackColor = true;
             // 
-            // animdataControl
-            // 
-            animdataControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            animdataControl.Location = new System.Drawing.Point(0, 0);
-            animdataControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            animdataControl.Name = "animdataControl";
-            animdataControl.Size = new System.Drawing.Size(906, 598);
-            animdataControl.TabIndex = 0;
-            // 
             // MultiMapTab
             // 
-            MultiMapTab.Controls.Add(multimapControl);
             MultiMapTab.Location = new System.Drawing.Point(4, 24);
             MultiMapTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             MultiMapTab.Name = "MultiMapTab";
@@ -581,18 +404,8 @@ namespace UoFiddler.Forms
             MultiMapTab.Text = "MultiMap/Facets";
             MultiMapTab.UseVisualStyleBackColor = true;
             // 
-            // multimapControl
-            // 
-            multimapControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            multimapControl.Location = new System.Drawing.Point(4, 3);
-            multimapControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            multimapControl.Name = "multimapControl";
-            multimapControl.Size = new System.Drawing.Size(898, 592);
-            multimapControl.TabIndex = 0;
-            // 
             // DressTab
             // 
-            DressTab.Controls.Add(dressControl);
             DressTab.Location = new System.Drawing.Point(4, 24);
             DressTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             DressTab.Name = "DressTab";
@@ -603,18 +416,8 @@ namespace UoFiddler.Forms
             DressTab.Text = "Dress";
             DressTab.UseVisualStyleBackColor = true;
             // 
-            // dressControl
-            // 
-            dressControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            dressControl.Location = new System.Drawing.Point(4, 3);
-            dressControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            dressControl.Name = "dressControl";
-            dressControl.Size = new System.Drawing.Size(898, 592);
-            dressControl.TabIndex = 0;
-            // 
             // TileDataTab
             // 
-            TileDataTab.Controls.Add(tileDataControl);
             TileDataTab.Location = new System.Drawing.Point(4, 24);
             TileDataTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TileDataTab.Name = "TileDataTab";
@@ -624,18 +427,8 @@ namespace UoFiddler.Forms
             TileDataTab.Text = "TileData";
             TileDataTab.UseVisualStyleBackColor = true;
             // 
-            // tileDataControl
-            // 
-            tileDataControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            tileDataControl.Location = new System.Drawing.Point(0, 0);
-            tileDataControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            tileDataControl.Name = "tileDataControl";
-            tileDataControl.Size = new System.Drawing.Size(906, 598);
-            tileDataControl.TabIndex = 0;
-            // 
             // RadarColTab
             // 
-            RadarColTab.Controls.Add(radarColControl);
             RadarColTab.Location = new System.Drawing.Point(4, 24);
             RadarColTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             RadarColTab.Name = "RadarColTab";
@@ -645,18 +438,8 @@ namespace UoFiddler.Forms
             RadarColTab.Text = "RadarColor";
             RadarColTab.UseVisualStyleBackColor = true;
             // 
-            // radarColControl
-            // 
-            radarColControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            radarColControl.Location = new System.Drawing.Point(0, 0);
-            radarColControl.Margin = new System.Windows.Forms.Padding(5);
-            radarColControl.Name = "radarColControl";
-            radarColControl.Size = new System.Drawing.Size(906, 598);
-            radarColControl.TabIndex = 0;
-            // 
             // SkillGrpTab
             // 
-            SkillGrpTab.Controls.Add(skillGroupControl);
             SkillGrpTab.Location = new System.Drawing.Point(4, 24);
             SkillGrpTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             SkillGrpTab.Name = "SkillGrpTab";
@@ -667,18 +450,8 @@ namespace UoFiddler.Forms
             SkillGrpTab.Text = "SkillGrp";
             SkillGrpTab.UseVisualStyleBackColor = true;
             // 
-            // skillGroupControl
-            // 
-            skillGroupControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            skillGroupControl.Location = new System.Drawing.Point(4, 3);
-            skillGroupControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            skillGroupControl.Name = "skillGroupControl";
-            skillGroupControl.Size = new System.Drawing.Size(898, 592);
-            skillGroupControl.TabIndex = 0;
-            // 
             // VerdataTab
             // 
-            VerdataTab.Controls.Add(verdataControl);
             VerdataTab.Location = new System.Drawing.Point(4, 24);
             VerdataTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             VerdataTab.Name = "VerdataTab";
@@ -688,19 +461,9 @@ namespace UoFiddler.Forms
             VerdataTab.Tag = 21;
             VerdataTab.Text = "Verdata";
             VerdataTab.UseVisualStyleBackColor = true;
-            // 
-            // verdataControl
-            // 
-            verdataControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            verdataControl.Location = new System.Drawing.Point(4, 3);
-            verdataControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            verdataControl.Name = "verdataControl";
-            verdataControl.Size = new System.Drawing.Size(898, 592);
-            verdataControl.TabIndex = 0;
             //
             // TileGroupsTab
             //
-            TileGroupsTab.Controls.Add(tileGroupsControl);
             TileGroupsTab.Location = new System.Drawing.Point(4, 24);
             TileGroupsTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TileGroupsTab.Name = "TileGroupsTab";
@@ -710,15 +473,6 @@ namespace UoFiddler.Forms
             TileGroupsTab.Tag = 22;
             TileGroupsTab.Text = "Tile Groups";
             TileGroupsTab.UseVisualStyleBackColor = true;
-            //
-            // tileGroupsControl
-            //
-            tileGroupsControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            tileGroupsControl.Location = new System.Drawing.Point(4, 3);
-            tileGroupsControl.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            tileGroupsControl.Name = "tileGroupsControl";
-            tileGroupsControl.Size = new System.Drawing.Size(898, 592);
-            tileGroupsControl.TabIndex = 0;
             //
             // tsMainMenu
             //
@@ -1156,33 +910,20 @@ namespace UoFiddler.Forms
         private System.Windows.Forms.TabPage AnimationTab;
         private System.Windows.Forms.ToolTip toolTip;
         private System.Windows.Forms.TabPage ItemsTab;
-        private ItemsControl itemShowControl;
-        private AnimationListControl animationsControl;
         private System.Windows.Forms.TabPage LandTilesTab;
-        private LandTilesControl landTilesControl;
         private System.Windows.Forms.TabPage GumpsTab;
-        private GumpControl gumpsControl;
         private System.Windows.Forms.TabPage SoundsTab;
-        private SoundsControl soundControl;
         private System.Windows.Forms.ToolStrip tsMainMenu;
         private System.Windows.Forms.TabPage MultisTab;
-        private MultisControl multisControl;
         private System.Windows.Forms.TabPage HuesTab;
-        private HuesControl hueControl;
         private System.Windows.Forms.TabPage FontsTab;
-        private FontsControl fontsControl;
         private System.Windows.Forms.TabPage ClilocTab;
-        private ClilocControl clilocControl;
         private System.Windows.Forms.TabPage MapTab;
-        private MapControl mapControl;
         private System.Windows.Forms.TabPage StartTab;
         private System.Windows.Forms.TabPage TextureTab;
-        private TexturesControl textureControl;
         private System.Windows.Forms.TabPage LightTab;
-        private LightControl lightControl;
         private System.Windows.Forms.Label Versionlabel;
         private System.Windows.Forms.TabPage DressTab;
-        private DressControl dressControl;
         private System.Windows.Forms.ToolStripDropDownButton SettingsMenu;
         private System.Windows.Forms.ToolStripMenuItem AlwaysOnTopMenuitem;
         private System.Windows.Forms.ToolStripMenuItem darkModeMenuItem;
@@ -1190,13 +931,9 @@ namespace UoFiddler.Forms
         private System.Windows.Forms.ToolStripSeparator tsSettingsSeparator;
         private System.Windows.Forms.ToolStripMenuItem reloadFilesMenuItem;
         private System.Windows.Forms.TabPage MultiMapTab;
-        private MultiMapControl multimapControl;
         private System.Windows.Forms.TabPage SkillsTab;
-        private SkillsControl skillsControl;
         private System.Windows.Forms.TabPage TileDataTab;
-        private TileDataControl tileDataControl;
         private System.Windows.Forms.TabPage SpeechTab;
-        private SpeechControl speechControl;
         private System.Windows.Forms.ToolStripDropDownButton ExternToolsDropDown;
         private System.Windows.Forms.ToolStripMenuItem manageToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem optionsToolStripMenuItem;
@@ -1206,9 +943,7 @@ namespace UoFiddler.Forms
         private System.Windows.Forms.ToolStripMenuItem manageToolStripMenuItem1;
         private System.Windows.Forms.ToolStripSeparator tsPluginsSeparator;
         private System.Windows.Forms.TabPage AnimDataTab;
-        private AnimDataControl animdataControl;
         private System.Windows.Forms.TabPage RadarColTab;
-        private RadarColorControl radarColControl;
         private System.Windows.Forms.ToolStripDropDownButton toolStripDropDownButtonView;
         private System.Windows.Forms.ToolStripMenuItem ToggleViewStart;
         private System.Windows.Forms.ToolStripMenuItem ToggleViewMulti;
@@ -1231,13 +966,10 @@ namespace UoFiddler.Forms
         private System.Windows.Forms.ToolStripMenuItem ToggleViewTileData;
         private System.Windows.Forms.ToolStripMenuItem ToggleViewRadarColor;
         private System.Windows.Forms.TabPage SkillGrpTab;
-        private SkillGroupControl skillGroupControl;
         private System.Windows.Forms.ToolStripMenuItem ToggleViewSkillGrp;
         private System.Windows.Forms.TabPage VerdataTab;
-        private UoFiddler.Controls.UserControls.VerdataControl verdataControl;
         private System.Windows.Forms.ToolStripMenuItem ToggleViewVerdata;
         private System.Windows.Forms.TabPage TileGroupsTab;
-        private TileGroupsControl tileGroupsControl;
         private System.Windows.Forms.ToolStripMenuItem ToggleViewTileGroups;
         private System.Windows.Forms.ToolStripDropDownButton toolStripDropDownButtonHelp;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItemHelp;

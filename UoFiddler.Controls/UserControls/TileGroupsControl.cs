@@ -24,27 +24,24 @@ using UoFiddler.Controls.Forms;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class TileGroupsControl : UserControl, IClientBound
+    public partial class TileGroupsControl : UserControl
     {
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
 
         /// <summary>
-        /// The client this control reads from. Set by its owner before use.
+        /// The client this control reads from.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set => _client = value;
-        }
+        public UltimaClient Client => _client;
 
         private readonly List<TileGroupFile> _files = new();
         private readonly HashSet<string> _hiddenFileNames = new(StringComparer.OrdinalIgnoreCase);
         private TileSlot _currentSlot;
 
-        public TileGroupsControl()
+        public TileGroupsControl(UltimaClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
             InitializeComponent();
         }
 

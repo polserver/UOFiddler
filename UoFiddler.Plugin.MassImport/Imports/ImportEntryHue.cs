@@ -16,6 +16,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryHue : ImportEntry
     {
+        public ImportEntryHue(Ultima.UltimaClient client)
+            : base(client)
+        {
+        }
+
         public override int MaxIndex => Client.Hues.List.Length - 1;
 
         public override string Name => "Hue";

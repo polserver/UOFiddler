@@ -15,6 +15,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryInvalid : ImportEntry
     {
+        public ImportEntryInvalid(Ultima.UltimaClient client)
+            : base(client)
+        {
+        }
+
         public override string Name => "Invalid";
 
         protected override void TestFile(ref string message)

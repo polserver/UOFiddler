@@ -24,20 +24,14 @@ using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class SoundsControl : UserControl, IClientBound
+    public partial class SoundsControl : UserControl
     {
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
 
         /// <summary>
-        /// The client this control reads from. Set by its owner before use.
+        /// The client this control reads from.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set => _client = value;
-        }
+        public UltimaClient Client => _client;
 
         private const int _soundsLength = 0xFFF;
 
@@ -56,8 +50,11 @@ namespace UoFiddler.Controls.UserControls
         // across all list items, recreated each reload (the control Font may change).
         private Font _underlineFont;
 
-        public SoundsControl()
+        public SoundsControl(UltimaClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 

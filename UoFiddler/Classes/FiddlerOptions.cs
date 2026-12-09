@@ -327,15 +327,22 @@ namespace UoFiddler.Classes
             return int.TryParse(elem.GetAttribute(attribute), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int value) ? value : fallback;
         }
 
-        public static void LoadProfile(UltimaClient client, string filename)
+        /// <summary>
+        /// Reads the profile <paramref name="filename"/> of the AppData folder into the static settings and
+        /// returns its client settings, from which the session's client is built. A missing or empty profile
+        /// gives default client settings.
+        /// </summary>
+        public static ProfileClientSettings LoadProfile(string filename)
         {
             _log.LogInformation("LoadProfile - start: {Filename}", filename);
+
+            ProfileClientSettings client = new ProfileClientSettings();
 
             string fileName = Path.Combine(Options.AppDataPath, filename);
             if (!File.Exists(fileName))
             {
                 _log.LogWarning("LoadProfile: profile file doesn't exist: {Filename}", filename);
-                return;
+                return client;
             }
 
             XmlDocument dom = new XmlDocument();
@@ -344,7 +351,7 @@ namespace UoFiddler.Classes
             if (xOptions == null)
             {
                 _log.LogWarning("LoadProfile: no Options element in {Filename}", filename);
-                return;
+                return client;
             }
 
             XmlElement elem = (XmlElement)xOptions.SelectSingleNode("OutputPath");
@@ -383,7 +390,7 @@ namespace UoFiddler.Classes
             elem = (XmlElement)xOptions.SelectSingleNode("CacheData");
             if (elem != null)
             {
-                client.Options.CacheData = ReadBool(elem, "active", client.Options.CacheData);
+                client.CacheData = ReadBool(elem, "active", client.CacheData);
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("TileFocusColor");
@@ -438,14 +445,13 @@ namespace UoFiddler.Classes
             elem = (XmlElement)xOptions.SelectSingleNode("NewMapSize");
             if (elem != null && ReadBool(elem, "active", false))
             {
-                client.Maps.Felucca.Width = 7168;
-                client.Maps.Trammel.Width = 7168;
+                client.NewMapSize = true;
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("UseMapDiff");
             if (elem != null)
             {
-                client.Maps.StartUpSetDiff(ReadBool(elem, "active", false));
+                client.UseMapDiff = ReadBool(elem, "active", false);
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("PolSoundIdOffset");
@@ -510,13 +516,13 @@ namespace UoFiddler.Classes
             elem = (XmlElement)xOptions.SelectSingleNode("RootPath");
             if (elem != null)
             {
-                client.Files.RootDirectory = elem.GetAttribute("path");
+                client.RootDirectory = elem.GetAttribute("path");
             }
 
             foreach (XmlElement xPath in xOptions.SelectNodes("Paths"))
             {
                 string key = xPath.GetAttribute("key");
-                client.Files.Paths[key] = xPath.GetAttribute("value");
+                client.Paths.Add(new KeyValuePair<string, string>(key, xPath.GetAttribute("value")));
             }
 
             foreach (XmlElement xTab in xOptions.SelectNodes("TabView"))
@@ -539,9 +545,8 @@ namespace UoFiddler.Classes
             elem = (XmlElement)xOptions.SelectSingleNode("TileDataDirectlySaveOnChange");
             Options.TileDataDirectlySaveOnChange = elem != null && (elem.GetAttribute("value") ?? "").Equals("true", StringComparison.OrdinalIgnoreCase);
 
-            MapHelper.CheckForNewMapSize(client);
-
             _log.LogInformation("LoadProfile - done: {Filename}", filename);
+            return client;
         }
     }
 }

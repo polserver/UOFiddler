@@ -29,7 +29,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// status line at the bottom. The fixed layout is made in the designer; the commands, the
     /// menus and buttons made from them and the settings wait for the first show.
     /// </summary>
-    public partial class MultiEditorControl : UserControl, IClientBound
+    public partial class MultiEditorControl : UserControl
     {
         private sealed class EditorDocument
         {
@@ -52,41 +52,71 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private bool _syncing;
         private HouseStyles _houseStyles;
         private EditorDocument _active;
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
+        private readonly GlCanvas _canvas;
+        private readonly TileBrowserPanel _browser;
+        private readonly InspectorPanel _inspector;
 
         /// <summary>
-        /// The client the editor reads from. Set by its owner before use.
-        /// Setting one gives it to the panels and the canvas too.
+        /// The client the editor reads from; the panels and the canvas read from it too.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set
-            {
-                _client = value;
-                _canvas.Client = value;
-                _browser.Client = value;
-                _inspector.Client = value;
-                _housePanel.Client = value;
-            }
-        }
+        public UltimaClient Client => _client;
 
         private Label _message;
         private readonly List<EditorCommand> _brushCommands = new List<EditorCommand>();
         private readonly List<(EditorCommand Command, string Text, string Tip)> _placementCommands = new List<(EditorCommand, string, string)>();
         private readonly List<ToolStripButton> _floorButtons = new List<ToolStripButton>();
 
-        public MultiEditorControl()
+        /// <param name="client">The client the editor reads from.</param>
+        public MultiEditorControl(UltimaClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
             InitializeComponent();
+
+            // The canvas and the side panels are created here rather than in the designer: they need the client.
+            SuspendLayout();
+            _canvas = new GlCanvas(client)
+            {
+                Dock = DockStyle.Fill,
+                Location = new Point(0, 24),
+                Name = "_canvas",
+                Size = new Size(532, 622),
+                TabIndex = 0
+            };
+            _canvas.ContextFailed += ShowMessage;
+            _canvas.CameraChanged += UpdateZoomLabel;
+            _canvas.ContextRequested += ShowCanvasMenu;
+            _centre.Controls.Add(_canvas);
+            _centre.Controls.SetChildIndex(_canvas, 1);
+
+            _browser = new TileBrowserPanel(client)
+            {
+                Dock = DockStyle.Fill,
+                Location = new Point(0, 0),
+                Name = "_browser",
+                Size = new Size(545, 646),
+                TabIndex = 0
+            };
+            _sideSplit.Panel1.Controls.Add(_browser);
+
+            _inspector = new InspectorPanel(client)
+            {
+                Dock = DockStyle.Fill,
+                Location = new Point(0, 0),
+                Name = "_inspector",
+                Size = new Size(95, 646),
+                TabIndex = 0
+            };
+            ResumeLayout(true);
+
             SplitterGrip.Attach(_sideSplit);
 
             // The right sidebar has two pages: the design (floors, layers, selection) and the
             // house draft, which is too tall to share a page. The House page scrolls when the
             // window is short, and comes to the front with the House tool or an open draft.
-            _housePanel = new HousePanel { Dock = DockStyle.Top };
+            _housePanel = new HousePanel(client) { Dock = DockStyle.Top };
             _housePanel.PickStyle += PickHouseMaterial;
             _housePanel.SaveTheme += SaveHouseTheme;
             _housePanel.DeleteTheme += DeleteHouseTheme;
@@ -103,7 +133,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             };
             _designPage = new TabPage("Design");
             _housePage = new TabPage("House draft") { AutoScroll = true };
-            _sideSplit.Panel2.Controls.Remove(_inspector);
             _designPage.Controls.Add(_inspector);
             _housePage.Controls.Add(_housePanel);
             _sideTabs = new UoFiddler.Controls.UserControls.ThemedTabControl { Dock = DockStyle.Fill };

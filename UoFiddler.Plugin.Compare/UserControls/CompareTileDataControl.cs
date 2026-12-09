@@ -12,30 +12,25 @@ using UoFiddler.Plugin.Compare.Classes;
 
 namespace UoFiddler.Plugin.Compare.UserControls
 {
-    public partial class CompareTileDataControl : UserControl, IClientBound
+    public partial class CompareTileDataControl : UserControl
     {
-        private UltimaClient _primary;
+        private readonly UltimaClient _primary;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
-        /// the tab's <c>_session</c> and is never written. Set by the plugin before use.
+        /// the tab's <c>_session</c> and is never written.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Primary
-        {
-            get => _primary ?? throw ClientBound.Missing(this);
-            set => _primary = value;
-        }
+        public UltimaClient Primary => _primary;
 
-        UltimaClient IClientBound.Client
+        /// <param name="primary">The app's loaded client.</param>
+        /// <param name="sessions">Opens the tab's second client.</param>
+        public CompareTileDataControl(UltimaClient primary, ClientSessions sessions)
         {
-            get => Primary;
-            set => Primary = value;
-        }
+            ArgumentNullException.ThrowIfNull(primary);
+            ArgumentNullException.ThrowIfNull(sessions);
 
-        public CompareTileDataControl()
-        {
+            _primary = primary;
+            _session = new CompareSession(sessions, "compare:tiledata");
             InitializeComponent();
 
             Disposed += (s, e) => _session.Dispose();
@@ -43,7 +38,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         // ── State ────────────────────────────────────────────────────────────────
 
-        private readonly CompareSession _session = new CompareSession("compare:tiledata");
+        private readonly CompareSession _session;
         private TileDataStore _secondTileData;
         private readonly Dictionary<int, bool> _compareLand = new Dictionary<int, bool>();
         private readonly Dictionary<int, bool> _compareItem = new Dictionary<int, bool>();

@@ -24,7 +24,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// <summary>
     /// Lower right panel: the selected tile(s) with their cell stack, and the floors/view options.
     /// </summary>
-    internal sealed partial class InspectorPanel : UserControl, IClientBound
+    internal sealed partial class InspectorPanel : UserControl
     {
         private const int _iconSize = 32;
 
@@ -40,19 +40,16 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private EditorSession _session;
         private bool _updating;
 
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
 
-        /// <summary>The client whose art and tile data the panel shows. Set by its owner before use.</summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set => _client = value;
-        }
+        /// <summary>The client whose art and tile data the panel shows.</summary>
+        public UltimaClient Client => _client;
 
-        public InspectorPanel()
+        public InspectorPanel(UltimaClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
             InitializeComponent();
 
             _idLabel.Font = new Font(Font, FontStyle.Bold);

@@ -28,23 +28,20 @@ using UoFiddler.Controls.UserControls.TileView;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class ItemsControl : UserControl, IClientBound
+    public partial class ItemsControl : UserControl
     {
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
 
         /// <summary>
-        /// The client this control reads from. Set by its owner before use.
+        /// The client this control reads from.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set => _client = value;
-        }
+        public UltimaClient Client => _client;
 
-        public ItemsControl()
+        public ItemsControl(UltimaClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -77,6 +74,11 @@ namespace UoFiddler.Controls.UserControls
         public IReadOnlyList<int> ItemList { get => _itemList.AsReadOnly(); }
         public static ItemsControl RefMarker { get; private set; }
         public static TileViewControl TileView => RefMarker.ItemsTileView;
+
+        /// <summary>
+        /// This control's tile view.
+        /// </summary>
+        internal TileViewControl ItemsTileViewControl => ItemsTileView;
         public bool IsLoaded { get; private set; }
 
         /// <summary>

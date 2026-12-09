@@ -13,11 +13,9 @@ using System;
 using System.IO;
 using System.Windows.Forms;
 using System.Xml;
-using Microsoft.Extensions.DependencyInjection;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
-using UoFiddler.Controls.Plugin.Interfaces;
 using UoFiddler.Controls.UserControls;
 using UoFiddler.Controls.UserControls.TileView;
 using UoFiddler.Plugin.SendItem.Forms;
@@ -66,26 +64,26 @@ namespace UoFiddler.Plugin.SendItem
         public override string Version { get; } = "1.0.1";
 
         /// <summary>
-        /// Host of the plugin.
+        /// The running game client the items are sent to.
         /// </summary>
-        public override IPluginHost Host { get; set; } = null;
+        private readonly IGameClientProcess _gameClient;
 
         /// <summary>
-        /// The client the application has loaded, set in <see cref="Initialize"/>.
+        /// The Items tab whose selection is sent.
         /// </summary>
-        private UltimaClient _client;
+        private readonly IItemsSelection _items;
 
-        /// <summary>
-        /// The running game client the items are sent to, set in <see cref="Initialize"/>.
-        /// </summary>
-        private IGameClientProcess _gameClient;
+        public SendItemPluginBase(IGameClientProcess gameClient, IItemsSelection items)
+        {
+            ArgumentNullException.ThrowIfNull(gameClient);
+            ArgumentNullException.ThrowIfNull(items);
+
+            _gameClient = gameClient;
+            _items = items;
+        }
 
         public override void Initialize()
         {
-            _client = Host.Services.GetRequiredService<ClientSessions>().Primary;
-            _ = _client.Files.RootDirectory;
-            _gameClient = Host.Services.GetRequiredService<IGameClientProcess>();
-
             // Done here, not in the constructor: the Manage Plugins form constructs disabled plugins too.
             _refMarker = this;
             Events.ModifyItemsControlContextMenuEvent += EventsModifyItemsControlContextMenuEvent;
@@ -121,8 +119,8 @@ namespace UoFiddler.Plugin.SendItem
 
         private void ChangeOverrideClick(bool value, bool init)
         {
-            ItemsControl itemsControl = Host.GetItemsControl();
-            TileViewControl itemsControlTileView = Host.GetItemsControlTileView();
+            ItemsControl itemsControl = _items.ItemsControl;
+            TileViewControl itemsControlTileView = _items.TileView;
             if (value)
             {
                 itemsControlTileView.MouseDoubleClick -= itemsControl.ItemsTileView_MouseDoubleClick;
@@ -155,7 +153,7 @@ namespace UoFiddler.Plugin.SendItem
 
         private void ItemShowContextClicked(object sender, EventArgs e)
         {
-            int currSelected = Host.GetSelectedIdFromItemsControl();
+            int currSelected = _items.SelectedGraphicId;
             if (currSelected <= -1)
             {
                 return;

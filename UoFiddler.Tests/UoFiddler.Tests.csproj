@@ -13,6 +13,16 @@
 		<ProjectReference Include="..\UoFiddler\UoFiddler.csproj" />
 	</ItemGroup>
 	<ItemGroup>
+		<!-- Built first, not referenced: the composition test loads them from the app's plugins folder. -->
+		<ProjectReference Include="..\UoFiddler.Plugin.Compare\UoFiddler.Plugin.Compare.csproj" ReferenceOutputAssembly="false" />
+		<ProjectReference Include="..\UoFiddler.Plugin.ExamplePlugin\UoFiddler.Plugin.ExamplePlugin.csproj" ReferenceOutputAssembly="false" />
+		<ProjectReference Include="..\UoFiddler.Plugin.MapPreview\UoFiddler.Plugin.MapPreview.csproj" ReferenceOutputAssembly="false" />
+		<ProjectReference Include="..\UoFiddler.Plugin.MassImport\UoFiddler.Plugin.MassImport.csproj" ReferenceOutputAssembly="false" />
+		<ProjectReference Include="..\UoFiddler.Plugin.MultiEditor\UoFiddler.Plugin.MultiEditor.csproj" ReferenceOutputAssembly="false" />
+		<ProjectReference Include="..\UoFiddler.Plugin.SendItem\UoFiddler.Plugin.SendItem.csproj" ReferenceOutputAssembly="false" />
+		<ProjectReference Include="..\UoFiddler.Plugin.UopPacker\UoFiddler.Plugin.UopPacker.csproj" ReferenceOutputAssembly="false" />
+	</ItemGroup>
+	<ItemGroup>
 		<PackageReference Include="TUnit" Version="1.84.0" />
 	</ItemGroup>
 	<ItemGroup>

@@ -17,6 +17,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryLandTile : ImportEntry
     {
+        public ImportEntryLandTile(Ultima.UltimaClient client)
+            : base(client)
+        {
+        }
+
         public override string Name => "LandTile";
 
         public override void Import(bool direct, ref Dictionary<string, bool> changedClasses)

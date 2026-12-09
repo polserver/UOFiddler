@@ -45,7 +45,6 @@ namespace UoFiddler.Controls.Forms
             this.toolStripButton1 = new System.Windows.Forms.ToolStripButton();
             this.toolStripButton2 = new System.Windows.Forms.ToolStripButton();
             this.HueOnlyGray = new System.Windows.Forms.ToolStripButton();
-            this.control = new UoFiddler.Controls.UserControls.HuesControl();
             this.toolStrip1.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -92,23 +91,11 @@ namespace UoFiddler.Controls.Forms
             this.HueOnlyGray.Size = new System.Drawing.Size(86, 22);
             this.HueOnlyGray.Text = "Hue only Gray";
             // 
-            // control
-            // 
-            this.control.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.control.ForeColor = System.Drawing.SystemColors.ControlText;
-            this.control.Location = new System.Drawing.Point(0, 0);
-            this.control.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            this.control.Name = "control";
-            this.control.Padding = new System.Windows.Forms.Padding(1);
-            this.control.Size = new System.Drawing.Size(608, 312);
-            this.control.TabIndex = 1;
-            // 
             // HuePopUpDress
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(608, 337);
-            this.Controls.Add(this.control);
             this.Controls.Add(this.toolStrip1);
             this.DoubleBuffered = true;
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.SizableToolWindow;
@@ -124,7 +111,6 @@ namespace UoFiddler.Controls.Forms
 
         #endregion
 
-        private UoFiddler.Controls.UserControls.HuesControl control;
         private System.Windows.Forms.ToolStripButton HueOnlyGray;
         private System.Windows.Forms.ToolStrip toolStrip1;
         private System.Windows.Forms.ToolStripButton toolStripButton1;

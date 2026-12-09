@@ -14,22 +14,21 @@ using System.IO;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using UoFiddler.Controls.Classes;
-using UoFiddler.Classes;
 
 namespace UoFiddler.Forms
 {
+    /// <summary>
+    /// Chooses the profile to open, or names a new one based on an existing profile. It only chooses: the
+    /// caller loads <see cref="SourceProfileName"/> and opens the session under <see cref="ProfileName"/>.
+    /// </summary>
     public partial class LoadProfileForm : Form
     {
         private readonly string[] _profiles;
         private readonly ILogger<LoadProfileForm> _log;
-        private readonly Ultima.UltimaClient _client;
 
-        public LoadProfileForm(ILogger<LoadProfileForm> logger, ClientSessions sessions)
+        public LoadProfileForm(ILogger<LoadProfileForm> logger)
         {
-            ArgumentNullException.ThrowIfNull(sessions);
-
             _log = logger;
-            _client = sessions.Primary;
             InitializeComponent();
 
             Icon = Options.GetFiddlerIcon();
@@ -46,6 +45,18 @@ namespace UoFiddler.Forms
             comboBoxLoad.SelectedIndex = 0;
             comboBoxBasedOn.SelectedIndex = 0;
         }
+
+        /// <summary>
+        /// The file name of the chosen profile, e.g. <c>Options_default.xml</c>; null until one was chosen.
+        /// For a new profile it is the new file, which is written when the session is saved.
+        /// </summary>
+        public string ProfileName { get; private set; }
+
+        /// <summary>
+        /// The profile file the settings are read from: <see cref="ProfileName"/>, or the profile a new one is
+        /// based on.
+        /// </summary>
+        public string SourceProfileName { get; private set; }
 
         private static string[] GetProfiles()
         {
@@ -73,9 +84,9 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            Options.ProfileName = $"{_profiles[comboBoxLoad.SelectedIndex]}.xml";
-            _log.LogInformation("Loading profile: {ProfileName}", Options.ProfileName);
-            FiddlerOptions.LoadProfile(_client, $"{_profiles[comboBoxLoad.SelectedIndex]}.xml");
+            ProfileName = $"{_profiles[comboBoxLoad.SelectedIndex]}.xml";
+            SourceProfileName = ProfileName;
+            _log.LogInformation("Loading profile: {ProfileName}", ProfileName);
 
             // The Enter key path closes the form without a button, so set the result here.
             DialogResult = DialogResult.OK;
@@ -87,12 +98,15 @@ namespace UoFiddler.Forms
             if (string.IsNullOrEmpty(textBoxCreate.Text))
             {
                 MessageBox.Show("Profile name is missing", "New Profile", MessageBoxButtons.OK, MessageBoxIcon.Error);
+
+                // Keep the dialog open: there is no profile to open yet.
+                DialogResult = DialogResult.None;
                 return;
             }
 
-            Options.ProfileName = $"Options_{textBoxCreate.Text}.xml";
-            _log.LogInformation("Creating profile: {ProfileName}", Options.ProfileName);
-            FiddlerOptions.LoadProfile(_client, $"{_profiles[comboBoxBasedOn.SelectedIndex]}.xml");
+            ProfileName = $"Options_{textBoxCreate.Text}.xml";
+            SourceProfileName = $"{_profiles[comboBoxBasedOn.SelectedIndex]}.xml";
+            _log.LogInformation("Creating profile: {ProfileName}", ProfileName);
 
             Close();
         }

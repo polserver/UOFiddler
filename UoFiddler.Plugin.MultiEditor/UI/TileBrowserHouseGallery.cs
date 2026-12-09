@@ -30,7 +30,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// House styles as pictures: sections with a heading, each style a cell showing one of its
     /// pieces over its name. Only the visible cells are painted.
     /// </summary>
-    internal sealed class TileBrowserHouseGallery : Control, IClientBound
+    internal sealed class TileBrowserHouseGallery : Control
     {
         private const int _cellWidth = 84;
         private const int _imageHeight = 50;
@@ -50,19 +50,16 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private int _hover = -1;
         private int _contentHeight;
 
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
 
-        /// <summary>The client whose art the pieces are drawn from. Set by its owner before use.</summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set => _client = value;
-        }
+        /// <summary>The client whose art the pieces are drawn from.</summary>
+        public UltimaClient Client => _client;
 
-        public TileBrowserHouseGallery()
+        public TileBrowserHouseGallery(UltimaClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
                      ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             BackColor = SystemColors.Window;

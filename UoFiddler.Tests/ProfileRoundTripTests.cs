@@ -39,13 +39,23 @@ namespace UoFiddler.Tests
         private static List<string> LoadAndSave(string source, string target)
         {
             ProfileState.Reset();
-            using UltimaClient client = new UltimaClient(new ClientFiles());
-            FiddlerOptions.LoadProfile(client, source);
+            using UltimaClient client = OpenProfile(source);
             List<string> state = ProfileState.Capture(client);
 
             Options.ProfileName = target;
             FiddlerOptions.SaveProfile(client);
             return state;
+        }
+
+        /// <summary>
+        /// Loads the profile <paramref name="fileName"/> into the statics and opens the client it describes, as
+        /// a session does. A profile without a root gets an empty "install" folder next to the AppData folder.
+        /// </summary>
+        private static UltimaClient OpenProfile(string fileName)
+        {
+            string install = Path.Combine(Path.GetDirectoryName(Options.AppDataPath), "install");
+            Directory.CreateDirectory(install);
+            return FixedClientLocator.CreateClient(FiddlerOptions.LoadProfile(fileName), install);
         }
 
         private static void CopyDefaultProfile(TestAppData appData)
@@ -107,8 +117,7 @@ namespace UoFiddler.Tests
             CopyDefaultProfile(appData);
 
             ProfileState.Reset();
-            using UltimaClient client = new UltimaClient(new ClientFiles());
-            FiddlerOptions.LoadProfile(client, DefaultProfile);
+            using UltimaClient client = OpenProfile(DefaultProfile);
 
             // No OutputPath element: the AppData folder is used.
             await Assert.That(Options.OutputPath).IsEqualTo(appData.Paths.AppDataPath);
@@ -157,8 +166,7 @@ namespace UoFiddler.Tests
             FullFixtureFolders folders = WriteFullProfile(appData);
 
             ProfileState.Reset();
-            using UltimaClient client = new UltimaClient(new ClientFiles());
-            FiddlerOptions.LoadProfile(client, FullProfile);
+            using UltimaClient client = OpenProfile(FullProfile);
 
             await Assert.That(Options.OutputPath).IsEqualTo(folders.Output);
             await Assert.That(Options.ArtItemSizeWidth).IsEqualTo(64);
@@ -251,9 +259,8 @@ namespace UoFiddler.Tests
             WriteFullProfile(appData);
 
             ProfileState.Reset();
-            using UltimaClient client = new UltimaClient(new ClientFiles());
-            FiddlerOptions.LoadProfile(client, FullProfile);
-            FiddlerOptions.LoadProfile(client, FullProfile);
+            FiddlerOptions.LoadProfile(FullProfile);
+            FiddlerOptions.LoadProfile(FullProfile);
 
             await Assert.That(Options.PluginsToLoad.Count).IsEqualTo(4);
         }
@@ -267,8 +274,7 @@ namespace UoFiddler.Tests
             Directory.Delete(folders.Output);
 
             ProfileState.Reset();
-            using UltimaClient client = new UltimaClient(new ClientFiles());
-            FiddlerOptions.LoadProfile(client, FullProfile);
+            FiddlerOptions.LoadProfile(FullProfile);
 
             await Assert.That(Options.OutputPath).IsEqualTo(appData.Paths.AppDataPath);
         }
@@ -290,19 +296,15 @@ namespace UoFiddler.Tests
                 CultureInfo.CurrentCulture = unicodeMinus;
 
                 ProfileState.Reset();
-                using (UltimaClient client = new UltimaClient(new ClientFiles()))
+                using (UltimaClient client = OpenProfile(FullProfile))
                 {
-                    FiddlerOptions.LoadProfile(client, FullProfile);
                     FiddlerOptions.FormPosition = new Point(-1500, 40);
                     Options.ProfileName = "Options_saved.xml";
                     FiddlerOptions.SaveProfile(client);
                 }
 
                 ProfileState.Reset();
-                using (UltimaClient client = new UltimaClient(new ClientFiles()))
-                {
-                    FiddlerOptions.LoadProfile(client, "Options_saved.xml");
-                }
+                FiddlerOptions.LoadProfile("Options_saved.xml");
             }
             finally
             {

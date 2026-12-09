@@ -26,30 +26,25 @@ using UoFiddler.Plugin.Compare.Classes;
 
 namespace UoFiddler.Plugin.Compare.UserControls
 {
-    public partial class CompareGumpControl : UserControl, IClientBound
+    public partial class CompareGumpControl : UserControl
     {
-        private UltimaClient _primary;
+        private readonly UltimaClient _primary;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
-        /// the tab's <c>_session</c> and is never written. Set by the plugin before use.
+        /// the tab's <c>_session</c> and is never written.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Primary
-        {
-            get => _primary ?? throw ClientBound.Missing(this);
-            set => _primary = value;
-        }
+        public UltimaClient Primary => _primary;
 
-        UltimaClient IClientBound.Client
+        /// <param name="primary">The app's loaded client.</param>
+        /// <param name="sessions">Opens the tab's second client.</param>
+        public CompareGumpControl(UltimaClient primary, ClientSessions sessions)
         {
-            get => Primary;
-            set => Primary = value;
-        }
+            ArgumentNullException.ThrowIfNull(primary);
+            ArgumentNullException.ThrowIfNull(sessions);
 
-        public CompareGumpControl()
-        {
+            _primary = primary;
+            _session = new CompareSession(sessions, "compare:gumps");
             InitializeComponent();
 
             // The second client's stores own the bitmaps shown in pictureBox2: let go before they close.
@@ -57,7 +52,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             Disposed += (s, e) => _session.Dispose();
         }
 
-        private readonly CompareSession _session = new CompareSession("compare:gumps");
+        private readonly CompareSession _session;
 
         private bool SecValid(int i) => _session.Client?.Gumps.IsValidIndex(i) ?? false;
 

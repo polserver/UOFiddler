@@ -16,6 +16,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryTileDataLand : ImportEntry
     {
+        public ImportEntryTileDataLand(Ultima.UltimaClient client)
+            : base(client)
+        {
+        }
+
         private string[] _tiledata;
 
         public override string Name => "TileDataLand";
