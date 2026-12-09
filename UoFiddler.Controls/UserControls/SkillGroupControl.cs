@@ -26,18 +26,18 @@ namespace UoFiddler.Controls.UserControls
     /// Edits skillgrp.mul as a tree: groups at the root (Misc first and fixed), every skill under exactly one group.
     /// Skills come from the file and skills.idx; they can be moved between groups but not removed.
     /// </summary>
-    public partial class SkillGroupControl : UserControl
+    public partial class SkillGroupControl : UserControl, IClientBound
     {
         private UltimaClient _client;
 
         /// <summary>
-        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// The client this control reads from. Set by its owner before use.
         /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set => _client = value;
         }
 

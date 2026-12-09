@@ -36,11 +36,14 @@ namespace Ultima.Maps
         /// <summary>
         /// Reads the z of every land tile and static in a region of a facet on disk. Proportional to
         /// the region, not the facet, so it is worth doing before a copy rather than during one.
+        /// <paramref name="client"/> supplies the art and diff setting the land read goes through.
         /// </summary>
-        public static MapRegionZSurvey Survey(string directory, int fileIndex, MapSize size,
+        public static MapRegionZSurvey Survey(UltimaClient client, string directory, int fileIndex, MapSize size,
             BlockRectangle region, bool land, bool statics,
             IProgress<MapCopyProgress> progress = null, CancellationToken cancellationToken = default)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
             if (size.IsEmpty)
             {
                 throw new ArgumentException("The map size is not known.", nameof(size));
@@ -53,8 +56,8 @@ namespace Ultima.Maps
 
             if (land)
             {
-                // Reads the folder's files; a null client follows the default client.
-                var matrix = new TileMatrix(null, fileIndex, fileIndex, size.Width, size.Height, directory);
+                // Reads the folder's files.
+                var matrix = new TileMatrix(client, fileIndex, fileIndex, size.Width, size.Height, directory);
 
                 try
                 {

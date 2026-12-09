@@ -26,10 +26,18 @@ namespace UoFiddler.Controls.Classes
         private readonly Dictionary<string, UltimaClient> _sessions = new(StringComparer.OrdinalIgnoreCase);
         private bool _disposed;
 
+        /// <param name="primary">The client the application has loaded; its owner disposes it.</param>
+        public ClientSessions(UltimaClient primary)
+        {
+            ArgumentNullException.ThrowIfNull(primary);
+
+            Primary = primary;
+        }
+
         /// <summary>
         /// The client the application has loaded.
         /// </summary>
-        public UltimaClient Primary => UltimaClient.Default;
+        public UltimaClient Primary { get; }
 
         /// <summary>
         /// Opens a client on <paramref name="files"/> under <paramref name="name"/>. A session already

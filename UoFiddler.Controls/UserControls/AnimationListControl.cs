@@ -29,18 +29,18 @@ using UoFiddler.Controls.UserControls.TileView;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class AnimationListControl : UserControl
+    public partial class AnimationListControl : UserControl, IClientBound
     {
         private UltimaClient _client;
 
         /// <summary>
-        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// The client this control reads from. Set by its owner before use.
         /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set => _client = value;
         }
 
@@ -873,8 +873,8 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _showForm = _customHue == 0
-                ? new HuePopUpForm(ChangeHue, _defHue + 1)
-                : new HuePopUpForm(ChangeHue, _customHue - 1);
+                ? new HuePopUpForm(Client, ChangeHue, _defHue + 1)
+                : new HuePopUpForm(Client, ChangeHue, _customHue - 1);
 
             _showForm.TopMost = true;
             _showForm.Show();

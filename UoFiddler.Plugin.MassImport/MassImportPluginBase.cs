@@ -11,6 +11,7 @@
 
 using System;
 using System.Windows.Forms;
+using Microsoft.Extensions.DependencyInjection;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
@@ -45,9 +46,15 @@ namespace UoFiddler.Plugin.MassImport
         /// </summary>
         public override IPluginHost Host { get; set; } = null;
 
+        /// <summary>
+        /// The client the application has loaded, set in <see cref="Initialize"/>.
+        /// </summary>
+        private UltimaClient _client;
+
         public override void Initialize()
         {
-            _ = PrimaryClient.Current.Files.RootDirectory;
+            _client = Host.Services.GetRequiredService<ClientSessions>().Primary;
+            _ = _client.Files.RootDirectory;
         }
 
         public override void Unload() { }
@@ -73,7 +80,7 @@ namespace UoFiddler.Plugin.MassImport
                 return;
             }
 
-            _importForm = new Forms.MassImportForm(PrimaryClient.Current)
+            _importForm = new Forms.MassImportForm(_client)
             {
                 TopMost = true
             };

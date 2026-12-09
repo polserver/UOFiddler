@@ -26,18 +26,18 @@ using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class GumpControl : UserControl
+    public partial class GumpControl : UserControl, IClientBound
     {
         private UltimaClient _client;
 
         /// <summary>
-        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// The client this control reads from. Set by its owner before use.
         /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set => _client = value;
         }
 
@@ -47,10 +47,6 @@ namespace UoFiddler.Controls.UserControls
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint,
                 true);
             ConfigureListView();
-            if (!Client.Options.CacheData)
-            {
-                Preload.Visible = false;
-            }
 
             ProgressBar.Visible = false;
 
@@ -239,6 +235,12 @@ namespace UoFiddler.Controls.UserControls
                 // Reload clears _loaded, so a separate flag keeps the handlers from being added twice.
                 if (!_eventsSubscribed)
                 {
+                    // Once, on the first load: the client is only set after construction.
+                    if (!Client.Options.CacheData)
+                    {
+                        Preload.Visible = false;
+                    }
+
                     ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
                     ControlEvents.GumpChangeEvent += OnGumpChangeEvent;
                     ControlEvents.PreviewBackgroundColorChangeEvent += OnPreviewBackgroundColorChanged;

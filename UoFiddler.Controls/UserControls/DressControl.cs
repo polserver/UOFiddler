@@ -26,18 +26,18 @@ using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class DressControl : UserControl
+    public partial class DressControl : UserControl, IClientBound
     {
         private UltimaClient _client;
 
         /// <summary>
-        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// The client this control reads from. Set by its owner before use.
         /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set => _client = value;
         }
 
@@ -259,6 +259,10 @@ namespace UoFiddler.Controls.UserControls
                 Options.LoadedUltimaClass["Hues"] = true;
                 Options.LoadedUltimaClass["Animations"] = true;
                 Options.LoadedUltimaClass["Gumps"] = true;
+
+                // The conversion tables are read once, from this control's client.
+                EquipTable.EnsureInitialized(Client);
+                GumpTable.EnsureInitialized(Client);
 
                 checkBoxGargoyle.Visible = Client.Art.IsUOAHS();
 
@@ -1296,7 +1300,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showForm = new HuePopUpDress(ChangeHue, _hues[checkedListBoxWear.SelectedIndex])
+            _showForm = new HuePopUpDress(Client, ChangeHue, _hues[checkedListBoxWear.SelectedIndex])
             {
                 TopMost = true
             };
@@ -1898,17 +1902,31 @@ namespace UoFiddler.Controls.UserControls
 
     public static class GumpTable
     {
+        private static bool _initialized;
+
         public static Dictionary<int, GumpTableEntry> Entries { get; }
 
         // Seems only used if Gump is invalid
         static GumpTable()
         {
             Entries = new Dictionary<int, GumpTableEntry>();
-            Initialize(PrimaryClient.Current);
+        }
+
+        /// <summary>
+        /// Loads the table from <paramref name="client"/> unless it is loaded already.
+        /// </summary>
+        public static void EnsureInitialized(UltimaClient client)
+        {
+            if (!_initialized)
+            {
+                Initialize(client);
+            }
         }
 
         public static void Initialize(UltimaClient client)
         {
+            _initialized = true;
+
             string path = client.Files.GetFilePath("gump.def");
             if (path == null)
             {
@@ -1966,6 +1984,8 @@ namespace UoFiddler.Controls.UserControls
 
     public static class EquipTable
     {
+        private static bool _initialized;
+
         public static Dictionary<int, EquipTableEntry> HumanMale { get; }
         public static Dictionary<int, EquipTableEntry> HumanFemale { get; }
         public static Dictionary<int, EquipTableEntry> ElvenMale { get; }
@@ -1983,11 +2003,23 @@ namespace UoFiddler.Controls.UserControls
             GargoyleMale = new Dictionary<int, EquipTableEntry>();
             GargoyleFemale = new Dictionary<int, EquipTableEntry>();
             Misc = new Dictionary<int, Dictionary<int, EquipTableEntry>>();
-            Initialize(PrimaryClient.Current);
+        }
+
+        /// <summary>
+        /// Loads the table from <paramref name="client"/> unless it is loaded already.
+        /// </summary>
+        public static void EnsureInitialized(UltimaClient client)
+        {
+            if (!_initialized)
+            {
+                Initialize(client);
+            }
         }
 
         public static void Initialize(UltimaClient client)
         {
+            _initialized = true;
+
             string path = client.Files.GetFilePath("equipconv.def");
             if (path == null)
             {

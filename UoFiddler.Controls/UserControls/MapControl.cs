@@ -24,17 +24,12 @@ using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class MapControl : UserControl
+    public partial class MapControl : UserControl, IClientBound
     {
         public MapControl()
         {
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-
-            if (!Client.Options.CacheData)
-            {
-                PreloadMap.Visible = false;
-            }
 
             ProgressBar.Visible = false;
             _refMarker = this;
@@ -115,13 +110,13 @@ namespace UoFiddler.Controls.UserControls
         private UltimaClient _client;
 
         /// <summary>
-        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// The client this control reads from. Set by its owner before use.
         /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set => _client = value;
         }
 

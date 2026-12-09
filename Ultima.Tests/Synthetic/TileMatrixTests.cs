@@ -137,5 +137,15 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(() => tiles.GetLandBlock(2, 0)).Throws<System.ObjectDisposedException>();
             await Assert.That(() => tiles.GetStaticBlock(2, 0)).Throws<System.ObjectDisposedException>();
         }
+
+        [Test]
+        public async Task A_matrix_needs_a_client()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 5);
+
+            await Assert.That(() => new TileMatrix(null, 0, 0, _size, _size, dir.Path))
+                .Throws<System.ArgumentNullException>();
+        }
     }
 }

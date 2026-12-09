@@ -27,7 +27,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// them, with a filter and a preview. A design can be opened as a new multi or placed into
     /// the one being edited.
     /// </summary>
-    internal sealed partial class DesignLibraryPanel : UserControl
+    internal sealed partial class DesignLibraryPanel : UserControl, IClientBound
     {
         /// <summary>Designs with more items than this are not drawn as a preview on selection: it would stall the list.</summary>
         private const int _previewLimit = 8000;
@@ -44,12 +44,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private UltimaClient _client;
 
-        /// <summary>The client whose art the previews are drawn with. Defaults to the primary client, looked up when used.</summary>
+        /// <summary>The client whose art the previews are drawn with. Set by its owner before use.</summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set => _client = value;
         }
 

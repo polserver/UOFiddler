@@ -21,19 +21,35 @@ namespace Ultima
     /// </summary>
     public sealed class UltimaClient : IDisposable
     {
-        private static readonly Lock _defaultLock = new();
-        private static UltimaClient _default;
-
-        private readonly Lock _partsLock = new();
+        // Guards part creation and Dispose; reentrant, since a part's constructor may read a sibling.
+        private readonly Lock _lock = new();
+        // The disposable parts in creation order, disposed in reverse.
         private readonly List<IDisposable> _ownedParts = new();
         private bool _disposed;
 
-        private VerdataPatches _verdata;
-
-        private HueStore _hues;
-        private RadarColorStore _radarColors;
-        private ArtStore _art;
-        private TileDataStore _tileData;
+        private readonly LazyPart<VerdataPatches> _verdata = new(client => new VerdataPatches(client.Files));
+        private readonly LazyPart<LightStore> _light = new(client => new LightStore(client));
+        private readonly LazyPart<TextureStore> _textures = new(client => new TextureStore(client));
+        private readonly LazyPart<SkillStore> _skills = new(client => new SkillStore(client));
+        private readonly LazyPart<SkillGroupStore> _skillGroups = new(client => new SkillGroupStore(client));
+        private readonly LazyPart<SpeechStore> _speech = new(client => new SpeechStore(client));
+        private readonly LazyPart<AnimdataStore> _animdata = new(client => new AnimdataStore(client));
+        private readonly LazyPart<SoundStore> _sounds = new(client => new SoundStore(client));
+        private readonly LazyPart<GumpStore> _gumps = new(client => new GumpStore(client));
+        private readonly LazyPart<AsciiFontStore> _asciiFonts = new(client => new AsciiFontStore(client));
+        private readonly LazyPart<UnicodeFontStore> _unicodeFonts = new(client => new UnicodeFontStore(client));
+        private readonly LazyPart<MultiMapStore> _multiMaps = new(client => new MultiMapStore(client));
+        private readonly LazyPart<MultiStore> _multis = new(client => new MultiStore(client));
+        private readonly LazyPart<MapStore> _maps = new(client => new MapStore(client));
+        private readonly LazyPart<HueStore> _hues = new(client => new HueStore(client));
+        private readonly LazyPart<RadarColorStore> _radarColors = new(client => new RadarColorStore(client));
+        private readonly LazyPart<ArtStore> _art = new(client => new ArtStore(client));
+        private readonly LazyPart<TileDataStore> _tileData = new(client => new TileDataStore(client));
+        private readonly LazyPart<BodyConverterStore> _bodyConverter = new(client => new BodyConverterStore(client));
+        private readonly LazyPart<BodyTableStore> _bodyTable = new(client => new BodyTableStore(client));
+        private readonly LazyPart<MobTypeStore> _mobTypes = new(client => new MobTypeStore(client));
+        private readonly LazyPart<AnimationStore> _animations = new(client => new AnimationStore(client));
+        private readonly LazyPart<AnimationEditStore> _animationEdit = new(client => new AnimationEditStore(client));
 
         public UltimaClient(ClientFiles files, ClientOptions options = null)
         {
@@ -43,49 +59,6 @@ namespace Ultima
             Options = options ?? new ClientOptions();
         }
 
-        /// <summary>
-        /// The process-wide default client. Created on first use from the registered client install
-        /// (none off Windows), with relative paths, unless <see cref="SetDefault"/> ran first.
-        /// </summary>
-        public static UltimaClient Default
-        {
-            get
-            {
-                UltimaClient client = Volatile.Read(ref _default);
-                if (client != null)
-                {
-                    return client;
-                }
-
-                lock (_defaultLock)
-                {
-                    _default ??= CreateDefault();
-                    return _default;
-                }
-            }
-        }
-
-        /// <summary>
-        /// Makes <paramref name="client"/> the <see cref="Default"/> client. The previous default is
-        /// not disposed.
-        /// </summary>
-        public static void SetDefault(UltimaClient client)
-        {
-            ArgumentNullException.ThrowIfNull(client);
-
-            lock (_defaultLock)
-            {
-                Volatile.Write(ref _default, client);
-            }
-        }
-
-        private static UltimaClient CreateDefault()
-        {
-            ClientFiles files = new ClientFiles();
-            files.LoadMulPath(DefaultInstallDirectory.Get());
-            return new UltimaClient(files);
-        }
-
         public ClientFiles Files { get; }
 
         public ClientOptions Options { get; }
@@ -93,123 +66,81 @@ namespace Ultima
         /// <summary>
         /// The verdata patches, read on first use.
         /// </summary>
-        public VerdataPatches Verdata => GetOrCreate(ref _verdata, client => new VerdataPatches(client.Files));
+        public VerdataPatches Verdata => _verdata.Get(this);
 
-        // Stores (Light, Textures, Skills, SkillGroups, Speech, Animdata, Sounds) begin
-        private LightStore _light;
+        public LightStore Light => _light.Get(this);
 
-        public LightStore Light => GetOrCreate(ref _light, client => new LightStore(client));
+        public TextureStore Textures => _textures.Get(this);
 
-        private TextureStore _textures;
+        public SkillStore Skills => _skills.Get(this);
 
-        public TextureStore Textures => GetOrCreate(ref _textures, client => new TextureStore(client));
+        public SkillGroupStore SkillGroups => _skillGroups.Get(this);
 
-        private SkillStore _skills;
+        public SpeechStore Speech => _speech.Get(this);
 
-        public SkillStore Skills => GetOrCreate(ref _skills, client => new SkillStore(client));
+        public AnimdataStore Animdata => _animdata.Get(this);
 
-        private SkillGroupStore _skillGroups;
+        public SoundStore Sounds => _sounds.Get(this);
 
-        public SkillGroupStore SkillGroups => GetOrCreate(ref _skillGroups, client => new SkillGroupStore(client));
+        public GumpStore Gumps => _gumps.Get(this);
 
-        private SpeechStore _speech;
+        public AsciiFontStore AsciiFonts => _asciiFonts.Get(this);
 
-        public SpeechStore Speech => GetOrCreate(ref _speech, client => new SpeechStore(client));
+        public UnicodeFontStore UnicodeFonts => _unicodeFonts.Get(this);
 
-        private AnimdataStore _animdata;
+        public MultiMapStore MultiMaps => _multiMaps.Get(this);
 
-        public AnimdataStore Animdata => GetOrCreate(ref _animdata, client => new AnimdataStore(client));
-
-        private SoundStore _sounds;
-
-        public SoundStore Sounds => GetOrCreate(ref _sounds, client => new SoundStore(client));
-        // Stores end
-
-        // Gump, font, multi and string stores begin
-        private GumpStore _gumps;
-
-        public GumpStore Gumps => GetOrCreate(ref _gumps, client => new GumpStore(client));
-
-        private AsciiFontStore _asciiFonts;
-
-        public AsciiFontStore AsciiFonts => GetOrCreate(ref _asciiFonts, client => new AsciiFontStore(client));
-
-        private UnicodeFontStore _unicodeFonts;
-
-        public UnicodeFontStore UnicodeFonts => GetOrCreate(ref _unicodeFonts, client => new UnicodeFontStore(client));
-
-        private MultiMapStore _multiMaps;
-
-        public MultiMapStore MultiMaps => GetOrCreate(ref _multiMaps, client => new MultiMapStore(client));
-
-        private MultiStore _multis;
-
-        public MultiStore Multis => GetOrCreate(ref _multis, client => new MultiStore(client));
-        // Gump, font, multi and string stores end
-
-        private MapStore _maps;
+        public MultiStore Multis => _multis.Get(this);
 
         /// <summary>
         /// The facets and the Use Map Diff setting. Facet files are opened on first read.
         /// </summary>
-        public MapStore Maps => GetOrCreate(ref _maps, client => new MapStore(client));
+        public MapStore Maps => _maps.Get(this);
 
         /// <summary>
         /// The hues, read on first use.
         /// </summary>
-        public HueStore Hues => GetOrCreate(ref _hues, client => new HueStore(client));
+        public HueStore Hues => _hues.Get(this);
 
         /// <summary>
         /// The radar colors, read on first use.
         /// </summary>
-        public RadarColorStore RadarColors => GetOrCreate(ref _radarColors, client => new RadarColorStore(client));
+        public RadarColorStore RadarColors => _radarColors.Get(this);
 
         /// <summary>
         /// The art index, read on first use, with its read cache and unsaved edits.
         /// </summary>
-        public ArtStore Art => GetOrCreate(ref _art, client => new ArtStore(client));
+        public ArtStore Art => _art.Get(this);
 
         /// <summary>
         /// The tile data, read on first use in the layout this client's <see cref="Art"/> selects.
         /// </summary>
-        public TileDataStore TileData => GetOrCreate(ref _tileData, client => new TileDataStore(client));
-
-        // Animation stores (BodyConverter, BodyTable, MobTypes, Animations, AnimationEdit) begin
-        private BodyConverterStore _bodyConverter;
+        public TileDataStore TileData => _tileData.Get(this);
 
         /// <summary>
         /// The bodyconv.def tables, read on first use.
         /// </summary>
-        public BodyConverterStore BodyConverter => GetOrCreate(ref _bodyConverter, client => new BodyConverterStore(client));
-
-        private BodyTableStore _bodyTable;
+        public BodyConverterStore BodyConverter => _bodyConverter.Get(this);
 
         /// <summary>
         /// The body.def entries, read on first use.
         /// </summary>
-        public BodyTableStore BodyTable => GetOrCreate(ref _bodyTable, client => new BodyTableStore(client));
-
-        private MobTypeStore _mobTypes;
+        public BodyTableStore BodyTable => _bodyTable.Get(this);
 
         /// <summary>
         /// The mobtypes.txt entries, read on first use.
         /// </summary>
-        public MobTypeStore MobTypes => GetOrCreate(ref _mobTypes, client => new MobTypeStore(client));
-
-        private AnimationStore _animations;
+        public MobTypeStore MobTypes => _mobTypes.Get(this);
 
         /// <summary>
         /// The mobile animations, indexes read on first use, with their decode cache.
         /// </summary>
-        public AnimationStore Animations => GetOrCreate(ref _animations, client => new AnimationStore(client));
-
-        private AnimationEditStore _animationEdit;
+        public AnimationStore Animations => _animations.Get(this);
 
         /// <summary>
         /// The editable anim files, indexes read on first use, with their unsaved edits.
         /// </summary>
-        public AnimationEditStore AnimationEdit => GetOrCreate(ref _animationEdit, client => new AnimationEditStore(client));
-        // Animation stores end
+        public AnimationEditStore AnimationEdit => _animationEdit.Get(this);
 
         /// <summary>
         /// Reloads the requested parts from disk, each once, in the one order that works (art before
@@ -319,33 +250,51 @@ namespace Ultima
         };
 
         /// <summary>
-        /// Creates a part of this client on first use. A part that is <see cref="IDisposable"/> is
-        /// disposed with the client.
+        /// A part of a client, created on first use under the client's lock, so two threads always get
+        /// the same instance. A creation that throws leaves nothing behind and is tried again on the
+        /// next use (a file may appear after <see cref="ClientFiles.Repoint"/>). A part that is
+        /// <see cref="IDisposable"/> is disposed with the client. After the client is disposed, a part
+        /// created before is still returned; one not created yet throws
+        /// <see cref="ObjectDisposedException"/>.
         /// </summary>
-        private T GetOrCreate<T>(ref T field, Func<UltimaClient, T> create) where T : class
+        private sealed class LazyPart<T> where T : class
         {
-            T part = Volatile.Read(ref field);
-            if (part != null)
+            private readonly Func<UltimaClient, T> _create;
+            private T _value;
+
+            public LazyPart(Func<UltimaClient, T> create)
             {
-                return part;
+                _create = create;
             }
 
-            lock (_partsLock)
+            public T Get(UltimaClient owner)
             {
-                ObjectDisposedException.ThrowIf(_disposed, this);
-
-                if (field == null)
+                // Only ever written under the lock with a fully built part; a reference store is a
+                // release in the .NET memory model, so an unlocked read sees null or the whole part.
+                T value = _value;
+                if (value != null)
                 {
-                    part = create(this);
-                    if (part is IDisposable disposable)
-                    {
-                        _ownedParts.Add(disposable);
-                    }
-
-                    Volatile.Write(ref field, part);
+                    return value;
                 }
 
-                return field;
+                lock (owner._lock)
+                {
+                    if (_value != null)
+                    {
+                        return _value;
+                    }
+
+                    ObjectDisposedException.ThrowIf(owner._disposed, owner);
+
+                    T created = _create(owner);
+                    if (created is IDisposable disposable)
+                    {
+                        owner._ownedParts.Add(disposable);
+                    }
+
+                    _value = created;
+                    return created;
+                }
             }
         }
 
@@ -354,7 +303,7 @@ namespace Ultima
         /// </summary>
         public void Dispose()
         {
-            lock (_partsLock)
+            lock (_lock)
             {
                 if (_disposed)
                 {

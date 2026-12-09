@@ -941,8 +941,6 @@ namespace Ultima
 
             int done = 0;
             int reportEvery = Math.Max(1, total / 200);
-            int nextReport = reportEvery;
-            Lock reportLock = new();
 
             var options = new ParallelOptions { MaxDegreeOfParallelism = parallelism };
 
@@ -953,23 +951,11 @@ namespace Ultima
                 {
                     DecodeAndCacheOne(index, stream);
 
+                    // Each count is handed out once, so every reportEvery-th one reports exactly once.
                     int doneNow = Interlocked.Increment(ref done);
-                    if (progressCallback != null && doneNow >= Volatile.Read(ref nextReport))
+                    if (progressCallback != null && doneNow % reportEvery == 0)
                     {
-                        bool shouldReport = false;
-                        lock (reportLock)
-                        {
-                            if (doneNow >= nextReport)
-                            {
-                                nextReport = doneNow + reportEvery;
-                                shouldReport = true;
-                            }
-                        }
-
-                        if (shouldReport)
-                        {
-                            progressCallback(doneNow);
-                        }
+                        progressCallback(doneNow);
                     }
 
                     return stream;

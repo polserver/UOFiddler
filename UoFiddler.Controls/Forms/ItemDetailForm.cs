@@ -160,7 +160,7 @@ namespace UoFiddler.Controls.Forms
         {
             if (_showForm?.IsDisposed != false)
             {
-                _showForm = new HuePopUpItemForm(UpdateSelectedHue, Hue);
+                _showForm = new HuePopUpItemForm(_client, UpdateSelectedHue, Hue);
             }
             else
             {

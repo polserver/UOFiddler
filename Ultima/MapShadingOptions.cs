@@ -22,6 +22,8 @@ namespace Ultima
     public sealed class MapShadingOptions
     {
         // Bumped by every change; a facet whose lit cache was built under an older value drops it.
+        // Set on the UI thread and read by whichever thread renders, so both go through the lock.
+        private readonly Lock _generationLock = new();
         private int _generation;
 
         private int _altitudeIntensity = 15;
@@ -83,7 +85,10 @@ namespace Ultima
         /// </summary>
         public void InvalidateAltitudeShadingCache()
         {
-            Interlocked.Increment(ref _generation);
+            lock (_generationLock)
+            {
+                ++_generation;
+            }
         }
 
         /// <summary>
@@ -93,6 +98,15 @@ namespace Ultima
             ? CustomShadingSettings
             : AltitudeShadingSettings.GetPreset(ShadingPreset);
 
-        internal int Generation => Volatile.Read(ref _generation);
+        internal int Generation
+        {
+            get
+            {
+                lock (_generationLock)
+                {
+                    return _generation;
+                }
+            }
+        }
     }
 }

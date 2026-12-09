@@ -15,7 +15,6 @@ using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Classes;
-using Ultima.Helpers;
 
 namespace UoFiddler.Forms
 {
@@ -25,12 +24,12 @@ namespace UoFiddler.Forms
         private readonly ILogger<LoadProfileForm> _log;
         private readonly Ultima.UltimaClient _client;
 
-        public LoadProfileForm() : this(AppLog.For<LoadProfileForm>(), null) { }
-
         public LoadProfileForm(ILogger<LoadProfileForm> logger, ClientSessions sessions)
         {
+            ArgumentNullException.ThrowIfNull(sessions);
+
             _log = logger;
-            _client = sessions?.Primary ?? PrimaryClient.Current;
+            _client = sessions.Primary;
             InitializeComponent();
 
             Icon = Options.GetFiddlerIcon();

@@ -30,16 +30,8 @@ namespace UoFiddler.Controls.Classes.TilesInfo
         };
 
         /// <summary>
-        /// Loads every known file the client has. Files that are missing are skipped; files that
-        /// exist but can't be read are listed in <paramref name="errors"/>.
-        /// </summary>
-        public static List<TileGroupFile> LoadAll(out List<string> errors)
-        {
-            return LoadAll(PrimaryClient.Current, out errors);
-        }
-
-        /// <summary>
-        /// Same as above, reading the files of <paramref name="client"/>.
+        /// Loads every known file <paramref name="client"/> has. Files that are missing are skipped; files
+        /// that exist but can't be read are listed in <paramref name="errors"/>.
         /// </summary>
         public static List<TileGroupFile> LoadAll(UltimaClient client, out List<string> errors)
         {

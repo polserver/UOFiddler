@@ -11,6 +11,7 @@
 
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Ultima.Tests.Fixtures;
 
@@ -180,6 +181,70 @@ namespace Ultima.Tests.Synthetic
 
             await Assert.That(client.Verdata.Patches.Length).IsEqualTo(0);
             await Assert.That(CanDelete(dir.FilePath("verdata.mul"))).IsTrue();
+        }
+
+        [Test]
+        public async Task A_part_whose_creation_failed_is_created_on_the_next_use()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            dir.Write("artlegacymul.uop", new byte[64]);
+            using UltimaClient client = dir.OpenClient();
+
+            await Assert.That(() => client.Art).Throws<ArgumentException>();
+
+            File.Delete(dir.FilePath("artlegacymul.uop"));
+            client.Files.Repoint(dir.Path);
+
+            ArtStore art = client.Art;
+            await Assert.That(art).IsNotNull();
+            await Assert.That(client.Art).IsSameReferenceAs(art);
+        }
+
+        [Test]
+        public async Task Threads_touching_a_part_first_at_once_get_one_instance()
+        {
+            const int threads = 8;
+
+            for (int round = 0; round < 25; ++round)
+            {
+                using UltimaClient client = new UltimaClient(new ClientFiles());
+                using Barrier barrier = new Barrier(threads);
+                ArtStore[] seen = new ArtStore[threads];
+                Thread[] workers = new Thread[threads];
+
+                for (int i = 0; i < threads; ++i)
+                {
+                    int slot = i;
+                    workers[i] = new Thread(() =>
+                    {
+                        barrier.SignalAndWait();
+                        seen[slot] = client.Art;
+                    });
+                    workers[i].Start();
+                }
+
+                foreach (Thread worker in workers)
+                {
+                    worker.Join();
+                }
+
+                foreach (ArtStore art in seen)
+                {
+                    await Assert.That(art).IsSameReferenceAs(seen[0]);
+                }
+            }
+        }
+
+        [Test]
+        public async Task A_disposed_client_keeps_its_parts_and_refuses_new_ones()
+        {
+            UltimaClient client = new UltimaClient(new ClientFiles());
+            HueStore hues = client.Hues;
+
+            client.Dispose();
+
+            await Assert.That(client.Hues).IsSameReferenceAs(hues);
+            await Assert.That(() => client.Art).Throws<ObjectDisposedException>();
         }
 
         [Test]

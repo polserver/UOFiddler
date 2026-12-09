@@ -559,14 +559,14 @@ namespace UoFiddler.Controls.Forms
             _zWorker.RunWorkerAsync(_zPending);
         }
 
-        private static void OnZWorkerDoWork(object sender, DoWorkEventArgs e)
+        private void OnZWorkerDoWork(object sender, DoWorkEventArgs e)
         {
             var request = (ZSurveyRequest)e.Argument;
 
             e.Result = new ZSurveyAnswer
             {
                 Key = request.Key,
-                Survey = MapRegionZSurvey.Survey(request.Directory, request.FileIndex, request.Size,
+                Survey = MapRegionZSurvey.Survey(_client, request.Directory, request.FileIndex, request.Size,
                     request.Region, request.Land, request.Statics, null, request.CancellationToken)
             };
         }

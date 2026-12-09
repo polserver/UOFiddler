@@ -25,8 +25,6 @@ namespace UoFiddler.Forms
         private readonly UltimaClient _client;
         private readonly IClientLocator _clientLocator;
 
-        public PathSettingsForm() : this(PrimaryClient.Current) { }
-
         public PathSettingsForm(UltimaClient client) : this(client, null) { }
 
         /// <param name="client">The client whose paths are edited.</param>

@@ -10,7 +10,9 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using Microsoft.Extensions.DependencyInjection;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Controls.Plugin.Interfaces;
 using UoFiddler.Plugin.MapPreview.UI;
@@ -26,12 +28,19 @@ namespace UoFiddler.Plugin.MapPreview
 
         public override IPluginHost Host { get; set; }
 
+        /// <summary>
+        /// The client the application has loaded, set in <see cref="Initialize"/>.
+        /// </summary>
+        private UltimaClient _client;
+
         public override string Name { get; } = "MapPreviewPlugin";
 
         public override string Version { get; } = "1.0.0";
 
         public override void Initialize()
         {
+            _client = Host.Services.GetRequiredService<ClientSessions>().Primary;
+
             // The Manage Plugins form also constructs disabled plugins, so events are
             // subscribed here and not in the constructor.
             PluginEvents.ModifyMapControlContextMenuEvent += OnMapContextMenu;
@@ -70,7 +79,7 @@ namespace UoFiddler.Plugin.MapPreview
 
                 if (_window == null || _window.IsDisposed)
                 {
-                    _window = new MapPreviewForm();
+                    _window = new MapPreviewForm { Client = _client };
                     _window.FormClosed += (_, _) => _window = null;
                     _window.Show(strip.SourceControl?.FindForm());
                 }
