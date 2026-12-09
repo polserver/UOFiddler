@@ -24,7 +24,27 @@ namespace UoFiddler.Controls.Classes
     {
         private static readonly ILogger _log = AppLog.For(typeof(DynamicItemsConfig));
         private static bool _loaded;
+        private static HashSet<ushort> _ids;
 
+        /// <summary>
+        /// Makes <paramref name="client"/>'s WSC multi imports mark the ids of DynamicItems.xml as dynamic.
+        /// Leaves the client alone when the file was missing.
+        /// </summary>
+        public static void ApplyTo(UltimaClient client)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
+            EnsureLoaded();
+
+            if (_ids != null)
+            {
+                client.Multis.DynamicItemIds = _ids;
+            }
+        }
+
+        /// <summary>
+        /// Reads DynamicItems.xml once per process.
+        /// </summary>
         public static void EnsureLoaded()
         {
             if (_loaded)
@@ -72,7 +92,7 @@ namespace UoFiddler.Controls.Classes
                 }
             }
 
-            MultiComponentList.DynamicItemIds = ids;
+            _ids = ids;
         }
 
         private static bool TryParseId(string value, out ushort result)

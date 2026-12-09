@@ -22,37 +22,7 @@ namespace Ultima
     /// </summary>
     public static class Multis
     {
-        /// <summary>
-        /// Upper bound for multi ids, in memory only - neither multi.idx nor MultiCollection.uop caps
-        /// the id space (multi.idx is a flat array sized by the file, and the client addresses a multi
-        /// as an ushort item graphic minus 0x4000).
-        /// </summary>
-        /// <remarks>
-        /// Raised from 0x2200 (8704) because the shipped MultiCollection.uop contains ids up to 9000,
-        /// which the old bound silently dropped both when loading the UOP and when reading a multi.idx
-        /// extracted from it. Matches the bound the UOP packer uses. Surplus slots cost 8 bytes each and
-        /// entries missing from a shorter multi.idx are marked invalid by <see cref="MulFileAccessor"/>,
-        /// so over-sizing this is safe.
-        /// </remarks>
-        public const int MaximumMultiIndex = 0x2710;
-
-        public enum ImportType
-        {
-            TXT,
-            UOA,
-            UOAB,
-            WSC,
-            CSV, // Punt's multi tool csv format
-            UOX3,
-            MULTICACHE,
-            UOADESIGN,
-            XML,
-            UOH, // UO House Editor (UOHE) design
-            WORLDFORGE, // WorldForge tile export
-            MULTIFORGE, // POL multiforge package text: id x y z hue [multi flag]
-            CENTREDCSV, // CentrED# blueprint: "id,x,y,z,hue,flags" header, then one tile per line
-            TILESENTRY // CentrED# TilesEntry xml: named Entry elements holding Item ID X Y Z Hue
-        }
+        public const int MaximumMultiIndex = MultiStore.MaximumMultiIndex;
 
         /// <summary>
         /// ReReads multi.mul
@@ -87,12 +57,12 @@ namespace Ultima
             UltimaClient.Default.Multis.Add(index, comp);
         }
 
-        public static MultiComponentList ImportFromFile(int index, string fileName, ImportType type)
+        public static MultiComponentList ImportFromFile(int index, string fileName, MultiImportType type)
         {
             return UltimaClient.Default.Multis.ImportFromFile(index, fileName, type);
         }
 
-        public static MultiComponentList LoadFromFile(string fileName, ImportType type)
+        public static MultiComponentList LoadFromFile(string fileName, MultiImportType type)
         {
             return UltimaClient.Default.Multis.LoadFromFile(fileName, type);
         }

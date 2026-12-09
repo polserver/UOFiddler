@@ -1608,7 +1608,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             // Update the intensity setting
-            Map.AltitudeIntensity = intensity;
+            Client.Maps.Shading.AltitudeIntensity = intensity;
 
             // Update checkmarks on all intensity items (skip preset items and separators)
             foreach (ToolStripItem item in altitudeModeNormalWithAltitudeToolStripMenuItem.DropDownItems)
@@ -1642,7 +1642,7 @@ namespace UoFiddler.Controls.UserControls
                 _ => AltitudeShadingPreset.Soft
             };
 
-            Map.ShadingPreset = newPreset;
+            Client.Maps.Shading.ShadingPreset = newPreset;
 
             // Update checkmarks on preset items
             foreach (ToolStripItem item in altitudeModeNormalWithAltitudeToolStripMenuItem.DropDownItems)

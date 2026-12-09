@@ -6,7 +6,6 @@ namespace Ultima
 {
     public sealed class Files
     {
-        public delegate void FileSaveHandler();
         public static event FileSaveHandler FileSaveEvent;
 
         public static void FireFileSaveEvent()

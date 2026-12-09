@@ -38,7 +38,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         {
             _client = client;
             _names = names;
-            int count = Multis.MaximumMultiIndex;
+            int count = MultiStore.MaximumMultiIndex;
             _used = new bool[count];
             _uop = new bool[count];
 

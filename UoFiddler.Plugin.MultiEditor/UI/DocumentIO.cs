@@ -32,23 +32,23 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     {
         private const string _caption = "Multi Editor";
 
-        private static readonly (Multis.ImportType Type, string Extension, string Description)[] _exportTypes =
+        private static readonly (MultiImportType Type, string Extension, string Description)[] _exportTypes =
         {
             // Every format that can be imported, in the import dialog's order.
-            (Multis.ImportType.TXT, "txt", "Multi text"),
-            (Multis.ImportType.UOA, "uoa.txt", "UO Architect text"),
-            (Multis.ImportType.UOAB, "uoa", "UOA binary file"),
-            (Multis.ImportType.WSC, "wsc", "WSC"),
-            (Multis.ImportType.MULTICACHE, "dat", "MultiCache file"),
-            (Multis.ImportType.UOADESIGN, "idx", "UOA design files, idx + bin"),
-            (Multis.ImportType.CSV, "csv", "CSV"),
-            (Multis.ImportType.UOX3, "uox3", "UOX3"),
-            (Multis.ImportType.XML, "xml", "XML"),
-            (Multis.ImportType.UOH, "uoh", "UO House Editor design"),
-            (Multis.ImportType.WORLDFORGE, "xml", "WorldForge export"),
-            (Multis.ImportType.MULTIFORGE, "txt", "Multiforge text (POL)"),
-            (Multis.ImportType.CENTREDCSV, "csv", "CentrED# blueprint"),
-            (Multis.ImportType.TILESENTRY, "xml", "CentrED# TilesEntry")
+            (MultiImportType.TXT, "txt", "Multi text"),
+            (MultiImportType.UOA, "uoa.txt", "UO Architect text"),
+            (MultiImportType.UOAB, "uoa", "UOA binary file"),
+            (MultiImportType.WSC, "wsc", "WSC"),
+            (MultiImportType.MULTICACHE, "dat", "MultiCache file"),
+            (MultiImportType.UOADESIGN, "idx", "UOA design files, idx + bin"),
+            (MultiImportType.CSV, "csv", "CSV"),
+            (MultiImportType.UOX3, "uox3", "UOX3"),
+            (MultiImportType.XML, "xml", "XML"),
+            (MultiImportType.UOH, "uoh", "UO House Editor design"),
+            (MultiImportType.WORLDFORGE, "xml", "WorldForge export"),
+            (MultiImportType.MULTIFORGE, "txt", "Multiforge text (POL)"),
+            (MultiImportType.CENTREDCSV, "csv", "CentrED# blueprint"),
+            (MultiImportType.TILESENTRY, "xml", "CentrED# TilesEntry")
         };
 
         /// <summary>
@@ -65,7 +65,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             Cursor.Current = Cursors.WaitCursor;
             try
             {
-                for (int i = 0; i < Multis.MaximumMultiIndex; ++i)
+                for (int i = 0; i < MultiStore.MaximumMultiIndex; ++i)
                 {
                     MultiComponentList comp = client.Multis.GetComponents(i);
                     if (comp != MultiComponentList.Empty)
@@ -76,7 +76,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
                 if (client.Multis.HasUopFile)
                 {
-                    for (int i = 0; i < Multis.MaximumMultiIndex; ++i)
+                    for (int i = 0; i < MultiStore.MaximumMultiIndex; ++i)
                     {
                         MultiComponentList comp = client.Multis.GetUopComponents(i);
                         if (comp != MultiComponentList.Empty)
@@ -105,7 +105,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// Asks for one or more files of a supported import type. Null when cancelled. Formats share
         /// extensions, so the type is the selected filter entry's, for every file.
         /// </summary>
-        private static (string[] Files, Multis.ImportType Type)? AskImportFiles(IWin32Window owner, string title)
+        private static (string[] Files, MultiImportType Type)? AskImportFiles(IWin32Window owner, string title)
         {
             var filters = new List<string>();
             foreach ((_, string description, string pattern) in MultiFileImport.Formats)
@@ -181,7 +181,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return null;
             }
 
-            Multis.ImportType type = picked.Type;
+            MultiImportType type = picked.Type;
             string[] files = picked.Files;
             var opened = new List<OpenedMulti>();
             var failures = new List<ImportFailure>();
@@ -303,7 +303,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             // The "All files" entry has no format of its own; fall back to the first one (text).
             int index = dialog.FilterIndex <= _exportTypes.Length ? dialog.FilterIndex - 1 : 0;
-            (Multis.ImportType type, string ext, _) = _exportTypes[index];
+            (MultiImportType type, string ext, _) = _exportTypes[index];
 
             string fileName = dialog.FileName;
             if (string.IsNullOrEmpty(Path.GetExtension(fileName)))
@@ -322,46 +322,46 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 MultiComponentList sdkList = list.ConvertToSdk(includeHidden);
                 switch (type)
                 {
-                    case Multis.ImportType.TXT:
+                    case MultiImportType.TXT:
                         sdkList.ExportToTextFile(fileName);
                         break;
-                    case Multis.ImportType.WSC:
+                    case MultiImportType.WSC:
                         sdkList.ExportToWscFile(fileName);
                         break;
-                    case Multis.ImportType.UOA:
+                    case MultiImportType.UOA:
                         sdkList.ExportToUOAFile(fileName);
                         break;
-                    case Multis.ImportType.CSV:
+                    case MultiImportType.CSV:
                         sdkList.ExportToCsvFile(fileName);
                         break;
-                    case Multis.ImportType.UOX3:
+                    case MultiImportType.UOX3:
                         sdkList.ExportToUox3File(fileName);
                         break;
-                    case Multis.ImportType.XML:
+                    case MultiImportType.XML:
                         sdkList.ExportToXmlFile(fileName, designName);
                         break;
-                    case Multis.ImportType.UOAB:
+                    case MultiImportType.UOAB:
                         sdkList.ExportToUOABinaryFile(fileName, designName);
                         break;
-                    case Multis.ImportType.MULTICACHE:
+                    case MultiImportType.MULTICACHE:
                         sdkList.ExportToCacheFile(fileName);
                         break;
-                    case Multis.ImportType.UOADESIGN:
+                    case MultiImportType.UOADESIGN:
                         sdkList.ExportToDesignerFiles(fileName, designName);
                         break;
-                    case Multis.ImportType.UOH:
+                    case MultiImportType.UOH:
                         sdkList.ExportToUohFile(fileName, firstFloorZ);
                         break;
-                    case Multis.ImportType.WORLDFORGE:
+                    case MultiImportType.WORLDFORGE:
                         sdkList.ExportToWorldForgeFile(fileName);
                         break;
-                    case Multis.ImportType.MULTIFORGE:
+                    case MultiImportType.MULTIFORGE:
                         sdkList.ExportToMultiforgeFile(fileName);
                         break;
-                    case Multis.ImportType.CENTREDCSV:
+                    case MultiImportType.CENTREDCSV:
                         sdkList.ExportToCentredCsvFile(fileName);
                         break;
-                    case Multis.ImportType.TILESENTRY:
+                    case MultiImportType.TILESENTRY:
                         sdkList.ExportToTilesEntryFile(fileName, designName);
                         break;
                 }

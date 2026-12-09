@@ -116,7 +116,7 @@ namespace Ultima.Tests.Synthetic
                 await Assert.That(Animdata.SlotCount).IsEqualTo(8);
                 await Assert.That(Animdata.GetAnimData(0).Unknown).IsEqualTo((byte)71);
 
-                Dictionary<int, Animdata.AnimdataEntry> replacement = new Dictionary<int, Animdata.AnimdataEntry>();
+                Dictionary<int, AnimdataEntry> replacement = new Dictionary<int, AnimdataEntry>();
                 Animdata.AnimData = replacement;
                 await Assert.That(client.Animdata.AnimData).IsSameReferenceAs(replacement);
             }

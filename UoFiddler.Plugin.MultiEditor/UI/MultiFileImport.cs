@@ -27,41 +27,41 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     {
         // Several formats share an extension (UOA text and plain text are both .txt, XML and
         // WorldForge both .xml); Detect tells them apart by their content.
-        public static readonly (Multis.ImportType Type, string Description, string Pattern)[] Formats =
+        public static readonly (MultiImportType Type, string Description, string Pattern)[] Formats =
         {
-            (Multis.ImportType.TXT, "Txt file", "*.txt"),
-            (Multis.ImportType.UOA, "UOA text file", "*.txt"),
-            (Multis.ImportType.UOAB, "UOA binary file", "*.uoa"),
-            (Multis.ImportType.WSC, "WSC file", "*.wsc"),
-            (Multis.ImportType.MULTICACHE, "MultiCache file", "Multicache.dat"),
-            (Multis.ImportType.UOADESIGN, "UOA design file", "Designs.*"),
-            (Multis.ImportType.CSV, "CSV file", "*.csv"),
-            (Multis.ImportType.UOX3, "UOX3 file", "*.uox3"),
-            (Multis.ImportType.XML, "XML file (UOFiddler export)", "*.xml"),
-            (Multis.ImportType.UOH, "UO House Editor design", "*.uoh"),
-            (Multis.ImportType.WORLDFORGE, "WorldForge export", "*.xml"),
-            (Multis.ImportType.MULTIFORGE, "Multiforge text file (POL)", "*.txt"),
-            (Multis.ImportType.CENTREDCSV, "CentrED# blueprint", "*.csv"),
-            (Multis.ImportType.TILESENTRY, "CentrED# TilesEntry", "*.xml")
+            (MultiImportType.TXT, "Txt file", "*.txt"),
+            (MultiImportType.UOA, "UOA text file", "*.txt"),
+            (MultiImportType.UOAB, "UOA binary file", "*.uoa"),
+            (MultiImportType.WSC, "WSC file", "*.wsc"),
+            (MultiImportType.MULTICACHE, "MultiCache file", "Multicache.dat"),
+            (MultiImportType.UOADESIGN, "UOA design file", "Designs.*"),
+            (MultiImportType.CSV, "CSV file", "*.csv"),
+            (MultiImportType.UOX3, "UOX3 file", "*.uox3"),
+            (MultiImportType.XML, "XML file (UOFiddler export)", "*.xml"),
+            (MultiImportType.UOH, "UO House Editor design", "*.uoh"),
+            (MultiImportType.WORLDFORGE, "WorldForge export", "*.xml"),
+            (MultiImportType.MULTIFORGE, "Multiforge text file (POL)", "*.txt"),
+            (MultiImportType.CENTREDCSV, "CentrED# blueprint", "*.csv"),
+            (MultiImportType.TILESENTRY, "CentrED# TilesEntry", "*.xml")
         };
 
         /// <summary>Short format names for lists.</summary>
-        public static string FormatName(Multis.ImportType type) => type switch
+        public static string FormatName(MultiImportType type) => type switch
         {
-            Multis.ImportType.TXT => "Multi text",
-            Multis.ImportType.UOA => "UOA text",
-            Multis.ImportType.UOAB => "UOA binary",
-            Multis.ImportType.WSC => "WSC",
-            Multis.ImportType.MULTICACHE => "MultiCache",
-            Multis.ImportType.UOADESIGN => "UOA design set",
-            Multis.ImportType.CSV => "CSV",
-            Multis.ImportType.UOX3 => "UOX3",
-            Multis.ImportType.XML => "UOFiddler XML",
-            Multis.ImportType.UOH => "UO House Editor",
-            Multis.ImportType.WORLDFORGE => "WorldForge",
-            Multis.ImportType.MULTIFORGE => "Multiforge",
-            Multis.ImportType.CENTREDCSV => "CentrED# CSV",
-            Multis.ImportType.TILESENTRY => "CentrED# TilesEntry",
+            MultiImportType.TXT => "Multi text",
+            MultiImportType.UOA => "UOA text",
+            MultiImportType.UOAB => "UOA binary",
+            MultiImportType.WSC => "WSC",
+            MultiImportType.MULTICACHE => "MultiCache",
+            MultiImportType.UOADESIGN => "UOA design set",
+            MultiImportType.CSV => "CSV",
+            MultiImportType.UOX3 => "UOX3",
+            MultiImportType.XML => "UOFiddler XML",
+            MultiImportType.UOH => "UO House Editor",
+            MultiImportType.WORLDFORGE => "WorldForge",
+            MultiImportType.MULTIFORGE => "Multiforge",
+            MultiImportType.CENTREDCSV => "CentrED# CSV",
+            MultiImportType.TILESENTRY => "CentrED# TilesEntry",
             _ => type.ToString()
         };
 
@@ -87,11 +87,11 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// The format of a file, from its extension and, where formats share one, its content.
         /// Null when the file is not one the editor reads (a readme.txt, an unrelated .xml or .idx).
         /// </summary>
-        public static Multis.ImportType? Detect(string path)
+        public static MultiImportType? Detect(string path)
         {
             if (IsMultiCache(path))
             {
-                return Multis.ImportType.MULTICACHE;
+                return MultiImportType.MULTICACHE;
             }
 
             try
@@ -100,12 +100,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 {
                     ".txt" => DetectText(path),
                     ".xml" => DetectXml(path),
-                    ".uoa" => Multis.ImportType.UOAB,
-                    ".wsc" => Multis.ImportType.WSC,
+                    ".uoa" => MultiImportType.UOAB,
+                    ".wsc" => MultiImportType.WSC,
                     ".csv" => DetectCsv(path),
-                    ".uox3" => Multis.ImportType.UOX3,
-                    ".uoh" => Multis.ImportType.UOH,
-                    ".idx" => IsDesignSet(path) ? Multis.ImportType.UOADESIGN : null,
+                    ".uox3" => MultiImportType.UOX3,
+                    ".uoh" => MultiImportType.UOH,
+                    ".idx" => IsDesignSet(path) ? MultiImportType.UOADESIGN : null,
                     _ => null
                 };
             }
@@ -120,13 +120,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// The multis a file holds. Throws with a readable message when the file cannot be read or
         /// holds nothing.
         /// </summary>
-        public static List<ImportedMulti> Load(UltimaClient client, string path, Multis.ImportType type)
+        public static List<ImportedMulti> Load(UltimaClient client, string path, MultiImportType type)
         {
             string title = Path.GetFileNameWithoutExtension(path);
             var result = new List<ImportedMulti>();
             switch (type)
             {
-                case Multis.ImportType.MULTICACHE:
+                case MultiImportType.MULTICACHE:
                     {
                         List<MultiComponentList> list = client.Multis.LoadFromCache(path);
                         for (int i = 0; i < list.Count; ++i)
@@ -139,12 +139,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
                         break;
                     }
-                case Multis.ImportType.UOAB:
-                case Multis.ImportType.UOADESIGN:
+                case MultiImportType.UOAB:
+                case MultiImportType.UOADESIGN:
                     {
                         // A design set may be picked by its .bin; the headers are in the .idx.
-                        string file = type == Multis.ImportType.UOADESIGN ? Path.ChangeExtension(path, ".idx") : path;
-                        if (type == Multis.ImportType.UOADESIGN && !File.Exists(Path.ChangeExtension(path, ".bin")))
+                        string file = type == MultiImportType.UOADESIGN ? Path.ChangeExtension(path, ".idx") : path;
+                        if (type == MultiImportType.UOADESIGN && !File.Exists(Path.ChangeExtension(path, ".bin")))
                         {
                             throw new InvalidDataException("The design set has no .bin next to its .idx.");
                         }
@@ -158,7 +158,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
                         break;
                     }
-                case Multis.ImportType.TILESENTRY:
+                case MultiImportType.TILESENTRY:
                     {
                         // Each entry is a blueprint of its own, like the designs of a UOA batch.
                         List<(string Name, List<MultiComponentList.MultiTileEntry> Tiles)> entries = MultiComponentList.ReadTilesEntries(path);
@@ -252,7 +252,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// </list>
         /// Only the first lines are read.
         /// </summary>
-        private static Multis.ImportType? DetectText(string path)
+        private static MultiImportType? DetectText(string path)
         {
             const int sampled = 500;
             var lines = new List<string[]>();
@@ -276,13 +276,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             string[] first = lines[0];
             if (first.Length == 2 && int.TryParse(first[0], out _) && first[1].Equals("version", StringComparison.OrdinalIgnoreCase))
             {
-                return Multis.ImportType.UOA;
+                return MultiImportType.UOA;
             }
 
             // A multiforge export that starts with its item count.
             if (first.Length == 1 && int.TryParse(first[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
             {
-                return lines.Count > 1 && IsItemLine(lines[1], 5, 6) ? Multis.ImportType.MULTIFORGE : null;
+                return lines.Count > 1 && IsItemLine(lines[1], 5, 6) ? MultiImportType.MULTIFORGE : null;
             }
 
             if (!IsItemLine(first, 5, 6))
@@ -296,7 +296,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             // Plain multi text never has six values or decimal ids.
             if (lines.Exists(parts => parts.Length == 6 || !parts[0].StartsWith("0x", StringComparison.OrdinalIgnoreCase)))
             {
-                return Multis.ImportType.MULTIFORGE;
+                return MultiImportType.MULTIFORGE;
             }
 
             // Five hex-id values either way: the fifth is a 0/1 flag or a hue. A value above 1 is a
@@ -309,13 +309,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 int fifth = ParseNumber(parts[4]);
                 if (fifth is not (0 or 1))
                 {
-                    return Multis.ImportType.MULTIFORGE;
+                    return MultiImportType.MULTIFORGE;
                 }
 
                 anyOne |= fifth == 1;
             }
 
-            return anyOne ? Multis.ImportType.TXT : Multis.ImportType.MULTIFORGE;
+            return anyOne ? MultiImportType.TXT : MultiImportType.MULTIFORGE;
         }
 
         /// <summary>A line of numbers (decimal or 0x hex) with a count in the given range.</summary>
@@ -333,7 +333,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// A CentrED# blueprint starts with an "id,x,y,z" header; anything else is read as Punt's
         /// multi tool CSV ("TileID,OffsetX..." header, hex ids).
         /// </summary>
-        private static Multis.ImportType DetectCsv(string path)
+        private static MultiImportType DetectCsv(string path)
         {
             using var reader = new StreamReader(path);
             while (reader.ReadLine() is { } line)
@@ -341,18 +341,18 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 line = line.Trim();
                 if (line.Length > 0)
                 {
-                    return line.StartsWith("id,x,y,z", StringComparison.OrdinalIgnoreCase) ? Multis.ImportType.CENTREDCSV : Multis.ImportType.CSV;
+                    return line.StartsWith("id,x,y,z", StringComparison.OrdinalIgnoreCase) ? MultiImportType.CENTREDCSV : MultiImportType.CSV;
                 }
             }
 
-            return Multis.ImportType.CSV;
+            return MultiImportType.CSV;
         }
 
         /// <summary>
         /// A UOFiddler export has Item elements with an ID; a WorldForge export has tile elements with an id;
         /// a CentrED# TilesEntry file has a TilesEntry root.
         /// </summary>
-        private static Multis.ImportType? DetectXml(string path)
+        private static MultiImportType? DetectXml(string path)
         {
             var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
             try
@@ -368,17 +368,17 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                     // CentrED# names the root; its Item elements look like a UOFiddler export's.
                     if (reader.LocalName == "TilesEntry")
                     {
-                        return Multis.ImportType.TILESENTRY;
+                        return MultiImportType.TILESENTRY;
                     }
 
                     if (reader.LocalName == "Item" && reader.GetAttribute("ID") != null)
                     {
-                        return Multis.ImportType.XML;
+                        return MultiImportType.XML;
                     }
 
                     if (reader.LocalName.Equals("tile", StringComparison.OrdinalIgnoreCase) && reader.GetAttribute("id") != null)
                     {
-                        return Multis.ImportType.WORLDFORGE;
+                        return MultiImportType.WORLDFORGE;
                     }
                 }
             }

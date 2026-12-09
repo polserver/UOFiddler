@@ -334,7 +334,7 @@ namespace UoFiddler.Plugin.MassImport.Forms
                     if (changedUltimaClass["Art"])
                     {
                         OutputBox.AppendText($"Saving Items/LandTiles..{Environment.NewLine}");
-                        SaveInChosenFormat(FileType.ArtLegacyMul, path => _client.Art.Save(path, FileSaveEventProgress.Instance));
+                        SaveInChosenFormat(FileType.ArtLegacyMul, path => _client.Art.Save(path));
                     }
 
                     if (changedUltimaClass["Texture"])
@@ -346,7 +346,7 @@ namespace UoFiddler.Plugin.MassImport.Forms
                     if (changedUltimaClass["Gumps"])
                     {
                         OutputBox.AppendText($"Saving Gumps..{Environment.NewLine}");
-                        SaveInChosenFormat(FileType.GumpartLegacyMul, path => _client.Gumps.Save(path, FileSaveEventProgress.Instance));
+                        SaveInChosenFormat(FileType.GumpartLegacyMul, path => _client.Gumps.Save(path));
                     }
 
                     if (changedUltimaClass["TileData"])

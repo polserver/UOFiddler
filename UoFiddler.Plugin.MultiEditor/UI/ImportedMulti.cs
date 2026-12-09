@@ -21,7 +21,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private readonly Func<MultiComponentList> _load;
         private MultiComponentList _components;
 
-        public ImportedMulti(string name, Multis.ImportType format, string file, int tileCount, MultiComponentList components)
+        public ImportedMulti(string name, MultiImportType format, string file, int tileCount, MultiComponentList components)
         {
             Name = name;
             Format = format;
@@ -30,7 +30,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _components = components;
         }
 
-        public ImportedMulti(string name, Multis.ImportType format, string file, int tileCount, Func<MultiComponentList> load)
+        public ImportedMulti(string name, MultiImportType format, string file, int tileCount, Func<MultiComponentList> load)
         {
             Name = name;
             Format = format;
@@ -42,7 +42,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// <summary>The tab title: the file name, or file and entry for one multi out of several.</summary>
         public string Name { get; }
 
-        public Multis.ImportType Format { get; }
+        public MultiImportType Format { get; }
 
         /// <summary>Full path of the file it came from.</summary>
         public string File { get; }

@@ -841,7 +841,7 @@ namespace UoFiddler.Controls.Forms
         private Bitmap Hued(Bitmap source, bool onlyGrey)
         {
             Bitmap copy = CloneBitmap(source);
-            Hues.ApplyTo(copy, _colors, onlyGrey);
+            HueHelpers.ApplyTo(copy, _colors, onlyGrey);
             return copy;
         }
 

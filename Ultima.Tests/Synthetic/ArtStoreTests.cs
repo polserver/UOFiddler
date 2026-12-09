@@ -145,7 +145,7 @@ namespace Ultima.Tests.Synthetic
 
             using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
             int events = 0;
-            Files.FileSaveHandler handler = () => ++events;
+            FileSaveHandler handler = () => ++events;
 
             UltimaClient previous = UltimaClient.Default;
             Files.FileSaveEvent += handler;

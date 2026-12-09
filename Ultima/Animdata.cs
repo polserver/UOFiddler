@@ -36,26 +36,5 @@ namespace Ultima
         {
             UltimaClient.Default.Animdata.Save(path);
         }
-
-        public class AnimdataEntry
-        {
-            public sbyte[] FrameData { get; set; }
-            public byte Unknown { get; set; }
-            public byte FrameCount { get; set; }
-            public byte FrameInterval { get; set; }
-            public byte FrameStart { get; set; }
-
-            // Empty constructor needed for deserialization.
-            public AnimdataEntry() { }
-
-            public AnimdataEntry(sbyte[] frame, byte unk, byte frameCount, byte frameInterval, byte frameStart)
-            {
-                FrameData = frame;
-                Unknown = unk;
-                FrameCount = frameCount;
-                FrameInterval = frameInterval;
-                FrameStart = frameStart;
-            }
-        }
     }
 }

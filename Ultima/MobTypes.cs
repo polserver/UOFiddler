@@ -35,11 +35,7 @@ namespace Ultima
     /// </summary>
     public static class MobTypes
     {
-        public const int MaxBody = 2047;
-
-        // Action counts per category. Equipment composites onto a humanoid so
-        // shares the human action set size.
-        private static readonly int[] _actionCounts = { 22, 9, 13, 35, 35 };
+        public const int MaxBody = MobTypeStore.MaxBody;
 
         public static bool IsLoaded => UltimaClient.Default.MobTypes.IsLoaded;
 
@@ -67,19 +63,9 @@ namespace Ultima
             return UltimaClient.Default.MobTypes.GetFlags(body);
         }
 
-        public static int GetActionCount(MobType type)
-        {
-            int idx = (int)type;
-            return (uint)idx < _actionCounts.Length ? _actionCounts[idx] : 22;
-        }
+        public static int GetActionCount(MobType type) => MobTypeStore.GetActionCount(type);
 
-        /// <summary>
-        /// idx records per body for a given category (5 directions × action count).
-        /// </summary>
-        public static int GetIdxStride(MobType type)
-        {
-            return GetActionCount(type) * 5;
-        }
+        public static int GetIdxStride(MobType type) => MobTypeStore.GetIdxStride(type);
 
         public static IEnumerable<int> GetDefinedBodies()
         {

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -12,14 +11,11 @@ namespace Ultima
     /// </summary>
     public static class Animations
     {
-        public const int MaxAnimationValue = 2048; // bodyconv.def says it's maximum animation value so max bodyId?
+        public const int MaxAnimationValue = AnimationStore.MaxAnimationValue;
 
-        // Upper bound on the action index for UOP bodies. Mirrors the UOP loader's internal
-        // scan range and is exposed so callers (e.g. the animation tree) can probe actions with
-        // an early-exit loop instead of enumerating the full set.
-        public const int MaxAnimActions = AnimationsUopLoader._maxAnimActions;
+        public const int MaxAnimActions = AnimationStore.MaxAnimActions;
 
-        public static readonly int PaletteCapacity = 0x100;
+        public const int PaletteCapacity = AnimationStore.PaletteCapacity;
 
         /// <summary>
         /// Override the LRU cap for the animation decode cache. Lower values
@@ -29,23 +25,6 @@ namespace Ultima
         public static void SetCacheCapacity(int capacity)
         {
             UltimaClient.Default.Animations.SetCacheCapacity(capacity);
-        }
-
-        /// <summary>
-        /// Packs the parameters that uniquely identify a decoded frame set into
-        /// a single cache key. For the MUL path pass the post-Translate body,
-        /// fileType and resolved hue; for the UOP path pass the raw body with
-        /// <paramref name="isUop"/> set (fileType is irrelevant there).
-        /// </summary>
-        internal static long BuildAnimationKey(int body, int action, int direction, int fileType, bool firstFrame, int hue, bool isUop)
-        {
-            return ((long)(body & 0xFFFFF))
-                 | ((long)(action & 0x7F) << 20)
-                 | ((long)(direction & 0x7) << 27)
-                 | ((long)(fileType & 0x7) << 30)
-                 | ((firstFrame ? 1L : 0L) << 33)
-                 | ((long)(hue & 0xFFFF) << 34)
-                 | ((isUop ? 1L : 0L) << 50);
         }
 
         /// <summary>
@@ -159,46 +138,7 @@ namespace Ultima
             return UltimaClient.Default.Animations.GetAnimLength(body, fileType);
         }
 
-        /// <summary>
-        /// Maximum number of action slots physically reserved for <paramref name="body"/>
-        /// in the given anim file. This is the idx stride (records per body) divided
-        /// by the 5 stored directions and mirrors the id-range branches of the
-        /// stores' index lookup exactly. It is the hard upper bound for any
-        /// action index, independent of the body's mobtype category, and exists so
-        /// action enumeration can never cross a body boundary.
-        /// </summary>
-        public static int GetActionCapacity(int body, int fileType)
-        {
-            switch (fileType)
-            {
-                case 2:
-                    return body < 200 ? 22 : 13;
-                case 3:
-                    if (body < 300)
-                    {
-                        return 13;
-                    }
-
-                    return body < 400 ? 22 : 35;
-                case 5:
-                    if ((body < 200) && (body != 34))
-                    {
-                        return 22;
-                    }
-
-                    return body < 400 ? 13 : 35;
-                case 1:
-                case 4:
-                case 6:
-                default:
-                    if (body < 200)
-                    {
-                        return 22;
-                    }
-
-                    return body < 400 ? 13 : 35;
-            }
-        }
+        public static int GetActionCapacity(int body, int fileType) => AnimationStore.GetActionCapacity(body, fileType);
 
         /// <summary>
         /// Returns the mobtype category for a body in the given file. When

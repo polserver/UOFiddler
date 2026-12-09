@@ -26,6 +26,11 @@ namespace Ultima
     /// </summary>
     public sealed class TileDataStore : ITileDataStore
     {
+        /// <summary>
+        /// Header name of the item CSV column that holds <see cref="ItemData.Value"/>.
+        /// </summary>
+        public const string ItemValueColumnName = "Value";
+
         private readonly UltimaClient _client;
 
         private int[] _landHeader;
@@ -252,7 +257,7 @@ namespace Ultima
 
                 // Value goes after the flags, so CSVs and readers that count columns by position still work.
                 string columnNames = GetTileFlagColumnNames();
-                tex.Write($"{columnNames};{TileData.ItemValueColumnName}\r\n");
+                tex.Write($"{columnNames};{ItemValueColumnName}\r\n");
 
                 for (int i = 0; i < ItemTable.Length; ++i)
                 {
@@ -339,7 +344,7 @@ namespace Ultima
             }
 
             bool extendedFlags = _client.Art.IsUOAHS();
-            using (StreamReader sr = TileData.OpenCsv(fileName))
+            using (StreamReader sr = TileDataCsv.OpenCsv(fileName))
             {
                 int valueColumn = -1;
                 Dictionary<int, TileFlag> flagColumns = null;
@@ -354,8 +359,8 @@ namespace Ultima
 
                     if (line.StartsWith("ID;"))
                     {
-                        valueColumn = TileData.FindItemValueColumn(line);
-                        flagColumns = TileData.FindFlagColumns(line);
+                        valueColumn = TileDataCsv.FindItemValueColumn(line);
+                        flagColumns = TileDataCsv.FindFlagColumns(line);
                         continue;
                     }
 
@@ -391,7 +396,7 @@ namespace Ultima
             }
 
             bool extendedFlags = _client.Art.IsUOAHS();
-            using (StreamReader sr = TileData.OpenCsv(fileName))
+            using (StreamReader sr = TileDataCsv.OpenCsv(fileName))
             {
                 Dictionary<int, TileFlag> flagColumns = null;
                 while (sr.ReadLine() is { } line)
@@ -405,7 +410,7 @@ namespace Ultima
 
                     if (line.StartsWith("ID;"))
                     {
-                        flagColumns = TileData.FindFlagColumns(line);
+                        flagColumns = TileDataCsv.FindFlagColumns(line);
                         continue;
                     }
 

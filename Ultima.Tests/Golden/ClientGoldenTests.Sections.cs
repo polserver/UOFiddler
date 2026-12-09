@@ -338,7 +338,7 @@ namespace Ultima.Tests.Golden
             s.Add("entryCount", Animdata.AnimData.Count);
             s.Chunked("entry", 0, Math.Max(Animdata.SlotCount, Animdata.AnimData.Count == 0 ? 0 : Animdata.AnimData.Keys.Max() + 1), 0x400, (h, id) =>
             {
-                Animdata.AnimdataEntry entry = Animdata.GetAnimData(id);
+                AnimdataEntry entry = Animdata.GetAnimData(id);
                 if (entry == null)
                 {
                     h.AddMarker("null-entry");
@@ -453,14 +453,14 @@ namespace Ultima.Tests.Golden
             Multis.Reload();
 
             s.Add("hasUop", Multis.HasUopFile);
-            s.Chunked("multi", 0, Multis.MaximumMultiIndex, 0x400, (h, id) =>
+            s.Chunked("multi", 0, MultiStore.MaximumMultiIndex, 0x400, (h, id) =>
             {
                 MultiComponentList multi = Multis.GetComponents(id);
                 FeedMulti(h, multi);
                 return !ReferenceEquals(multi, MultiComponentList.Empty);
             });
 
-            s.Chunked("image", 0, Multis.MaximumMultiIndex, 0x400, (h, id) =>
+            s.Chunked("image", 0, MultiStore.MaximumMultiIndex, 0x400, (h, id) =>
             {
                 MultiComponentList multi = Multis.GetComponents(id);
                 if (ReferenceEquals(multi, MultiComponentList.Empty))
@@ -477,7 +477,7 @@ namespace Ultima.Tests.Golden
 
             if (Multis.HasUopFile)
             {
-                s.Chunked("uop", 0, Multis.MaximumMultiIndex, 0x400, (h, id) =>
+                s.Chunked("uop", 0, MultiStore.MaximumMultiIndex, 0x400, (h, id) =>
                 {
                     MultiComponentList multi = Multis.GetUopComponents(id);
                     FeedMulti(h, multi);

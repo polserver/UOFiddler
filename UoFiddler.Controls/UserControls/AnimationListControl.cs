@@ -652,7 +652,7 @@ namespace UoFiddler.Controls.UserControls
         private int GetFirstDefinedAction(int body, int type)
         {
             int limit = Client.Animations.IsUopBody(body)
-                ? Animations.MaxAnimActions
+                ? AnimationStore.MaxAnimActions
                 : GetActionNames[GetActionNameType(type)].GetLength(0);
 
             for (int i = 0; i < limit; ++i)
@@ -729,7 +729,7 @@ namespace UoFiddler.Controls.UserControls
 
         /// <summary>
         /// Computes the body's source file name for the tooltip lazily on first hover. Building it for
-        /// every node up front is expensive (the UOP path probes up to <see cref="Animations.MaxAnimActions"/>
+        /// every node up front is expensive (the UOP path probes up to <see cref="AnimationStore.MaxAnimActions"/>
         /// hashes per body), yet the tooltip is only ever shown on hover. Only body nodes carry an int[]
         /// Tag; root and action nodes are skipped. The result is cached on the node so the lookup runs once.
         /// </summary>
@@ -751,7 +751,7 @@ namespace UoFiddler.Controls.UserControls
 
             // A numeric value (decimal or 0x hex) searches by body id; anything else is a
             // case-insensitive substring match against the displayed body name.
-            bool byId = Utils.ConvertStringToInt(text, out int id, 0, Animations.MaxAnimationValue);
+            bool byId = Utils.ConvertStringToInt(text, out int id, 0, AnimationStore.MaxAnimationValue);
 
             foreach (TreeNode root in TreeViewMobs.Nodes)
             {
@@ -1988,7 +1988,7 @@ namespace UoFiddler.Controls.UserControls
             int fileBody = body;
             Client.Animations.Translate(ref fileBody);
             int fileType = Client.BodyConverter.Convert(ref fileBody);
-            if (action < 0 || action >= Animations.GetActionCapacity(fileBody, fileType))
+            if (action < 0 || action >= AnimationStore.GetActionCapacity(fileBody, fileType))
             {
                 throw new InvalidDataException($"Body {body} has no action {action}.");
             }

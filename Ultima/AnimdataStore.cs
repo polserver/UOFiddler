@@ -29,7 +29,7 @@ namespace Ultima
         // them back unchanged.
         private Dictionary<int, byte[]> _emptyRecords = new Dictionary<int, byte[]>();
 
-        public Dictionary<int, Animdata.AnimdataEntry> AnimData { get; set; }
+        public Dictionary<int, AnimdataEntry> AnimData { get; set; }
 
         /// <summary>
         /// Entry slots in the loaded file, 8 per chunk. The last chunk can be short.
@@ -49,7 +49,7 @@ namespace Ultima
         /// </summary>
         public void Initialize()
         {
-            AnimData = new Dictionary<int, Animdata.AnimdataEntry>();
+            AnimData = new Dictionary<int, AnimdataEntry>();
             _emptyRecords = new Dictionary<int, byte[]>();
             _header = [];
             _unknown = null;
@@ -108,16 +108,16 @@ namespace Ultima
                 frame[j] = (sbyte)file[pos + j];
             }
 
-            AnimData[id] = new Animdata.AnimdataEntry(frame, file[pos + 64], frameCount, file[pos + 66], file[pos + 67]);
+            AnimData[id] = new AnimdataEntry(frame, file[pos + 64], frameCount, file[pos + 66], file[pos + 67]);
         }
 
         /// <summary>
-        /// Gets Animation <see cref="Animdata.AnimdataEntry"/>
+        /// Gets Animation <see cref="AnimdataEntry"/>
         /// </summary>
         /// <param name="id"></param>
-        public Animdata.AnimdataEntry GetAnimData(int id)
+        public AnimdataEntry GetAnimData(int id)
         {
-            return AnimData.TryGetValue(id, out Animdata.AnimdataEntry value) ? value : null;
+            return AnimData.TryGetValue(id, out AnimdataEntry value) ? value : null;
         }
 
         public void Save(string path)
@@ -148,7 +148,7 @@ namespace Ultima
                         bin.Write(headerChunk);
                     }
 
-                    Animdata.AnimdataEntry animdataEntry = GetAnimData(id);
+                    AnimdataEntry animdataEntry = GetAnimData(id);
                     if (animdataEntry != null)
                     {
                         for (int j = 0; j < 64; ++j)

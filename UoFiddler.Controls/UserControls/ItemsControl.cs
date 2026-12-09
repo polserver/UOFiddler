@@ -432,7 +432,7 @@ namespace UoFiddler.Controls.UserControls
                 DetailPictureBox.Image?.Dispose();
                 DetailPictureBox.Image = newBit;
 
-                Art.Measure(bit, out xMin, out yMin, out xMax, out yMax);
+                ArtCodec.Measure(bit, out xMin, out yMin, out xMax, out yMax);
             }
 
             var sb = new StringBuilder();
@@ -451,7 +451,7 @@ namespace UoFiddler.Controls.UserControls
 
             if ((item.Flags & TileFlag.Animation) != 0)
             {
-                Animdata.AnimdataEntry info = Client.Animdata.GetAnimData(graphic);
+                AnimdataEntry info = Client.Animdata.GetAnimData(graphic);
                 if (info != null)
                 {
                     sb.AppendLine($"Animation FrameCount: {info.FrameCount} Interval: {info.FrameInterval}");
@@ -571,7 +571,7 @@ namespace UoFiddler.Controls.UserControls
 
             Bitmap converted = Utils.ToUoBitmap(pasted);
 
-            if (!Art.ValidateStaticSize(converted, out int estimatedSize))
+            if (!ArtCodec.ValidateStaticSize(converted, out int estimatedSize))
             {
                 converted.Dispose();
 
@@ -642,7 +642,7 @@ namespace UoFiddler.Controls.UserControls
                     }
 
                     // Validate image size before replacing
-                    if (!Art.ValidateStaticSize(bitmap, out int estimatedSize))
+                    if (!ArtCodec.ValidateStaticSize(bitmap, out int estimatedSize))
                     {
                         MessageBox.Show(
                             $"Image is too large for MUL format!\n\n" +
@@ -718,7 +718,7 @@ namespace UoFiddler.Controls.UserControls
                                 bitmap = Utils.ConvertBmpAndDispose(bitmap);
                             }
 
-                            if (!Art.ValidateStaticSize(bitmap, out int estimatedSize))
+                            if (!ArtCodec.ValidateStaticSize(bitmap, out int estimatedSize))
                             {
                                 bitmap.Dispose();
                                 MessageBox.Show(
@@ -889,7 +889,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ClientFileSaveCommand.Run(this, Client, FileType.ArtLegacyMul, path => Client.Art.Save(path, FileSaveEventProgress.Instance), "Art",
+            ClientFileSaveCommand.Run(this, Client, FileType.ArtLegacyMul, (path, progress) => Client.Art.Save(path, progress), "Art",
                 createProgress: () => new ProgressBarDialog(Client.Art.GetIdxLength(), "Save"));
         }
 
@@ -1350,7 +1350,7 @@ namespace UoFiddler.Controls.UserControls
                         }
 
                         Bitmap bitmap = SpriteSheetPacker.Crop(sheet, entry.Frame);
-                        if (!Art.ValidateStaticSize(bitmap, out int estimatedSize))
+                        if (!ArtCodec.ValidateStaticSize(bitmap, out int estimatedSize))
                         {
                             bitmap.Dispose();
                             skipped.Add($"{id}: too large for the MUL format ({estimatedSize:N0} of 65,535 ushorts)");
@@ -1754,7 +1754,7 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 // Checked before anything changes, so a failed file leaves the list as it was.
-                if (!Art.ValidateStaticSize(bitmap, out int estimatedSize))
+                if (!ArtCodec.ValidateStaticSize(bitmap, out int estimatedSize))
                 {
                     string size = $"{bitmap.Width}x{bitmap.Height}";
                     bitmap.Dispose();

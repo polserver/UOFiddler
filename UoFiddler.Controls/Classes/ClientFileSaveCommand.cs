@@ -47,6 +47,17 @@ namespace UoFiddler.Controls.Classes
         public static bool Run(Control owner, UltimaClient client, FileType type, Action<string> writeMul, string dirtyKey = null,
             int mapIndex = 0, Func<ProgressBarDialog> createProgress = null)
         {
+            return Run(owner, client, type, (path, _) => writeMul(path), dirtyKey, mapIndex, createProgress);
+        }
+
+        /// <summary>
+        /// As <see cref="Run(Control, UltimaClient, FileType, Action{string}, string, int, Func{ProgressBarDialog})"/>,
+        /// with the progress dialog handed to the save method as its per-entry progress sink (null when
+        /// there is no dialog).
+        /// </summary>
+        public static bool Run(Control owner, UltimaClient client, FileType type, Action<string, IProgress<int>> writeMul,
+            string dirtyKey = null, int mapIndex = 0, Func<ProgressBarDialog> createProgress = null)
+        {
             string outputDirectory = Options.OutputPath;
 
             if (!SaveFormatResolver.TryResolve(owner, client, type, outputDirectory, out ContainerFormat format, mapIndex))
@@ -74,7 +85,7 @@ namespace UoFiddler.Controls.Classes
                             ? null
                             : new CaptionProgress(progressDialog, uopName);
 
-                        result = ClientFileSaver.Save(client, type, outputDirectory, format, writeMul, mapIndex, packProgress);
+                        result = ClientFileSaver.Save(client, type, outputDirectory, format, path => writeMul(path, progressDialog), mapIndex, packProgress);
                     }
                     finally
                     {

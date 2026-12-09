@@ -33,55 +33,6 @@ namespace Ultima
         {
             UltimaClient.Default.Speech.ImportFromCsv(fileName);
         }
-
-        public class IdComparer : IComparer<SpeechEntry>
-        {
-            private readonly bool _sortDescending;
-
-            public IdComparer(bool sortDescending)
-            {
-                _sortDescending = sortDescending;
-            }
-
-            public int Compare(SpeechEntry x, SpeechEntry y)
-            {
-                if (x.Id == y.Id)
-                {
-                    return 0;
-                }
-
-                if (_sortDescending)
-                {
-                    return (x.Id < y.Id) ? 1 : -1;
-                }
-                else
-                {
-                    return (x.Id < y.Id) ? -1 : 1;
-                }
-            }
-        }
-
-        public class KeyWordComparer : IComparer<SpeechEntry>
-        {
-            private readonly bool _sortDescending;
-
-            public KeyWordComparer(bool sortDescending)
-            {
-                _sortDescending = sortDescending;
-            }
-
-            public int Compare(SpeechEntry x, SpeechEntry y)
-            {
-                if (_sortDescending)
-                {
-                    return string.CompareOrdinal(y.KeyWord, x.KeyWord);
-                }
-                else
-                {
-                    return string.CompareOrdinal(x.KeyWord, y.KeyWord);
-                }
-            }
-        }
     }
 
     public sealed class SpeechEntry

@@ -18,7 +18,7 @@ namespace Ultima
     /// </summary>
     public interface IAnimdataStore
     {
-        Dictionary<int, Animdata.AnimdataEntry> AnimData { get; set; }
+        Dictionary<int, AnimdataEntry> AnimData { get; set; }
 
         /// <summary>
         /// Entry slots in the loaded file, 8 per chunk. The last chunk can be short.
@@ -31,9 +31,9 @@ namespace Ultima
         void Initialize();
 
         /// <summary>
-        /// Gets Animation <see cref="Animdata.AnimdataEntry"/>
+        /// Gets Animation <see cref="AnimdataEntry"/>
         /// </summary>
-        Animdata.AnimdataEntry GetAnimData(int id);
+        AnimdataEntry GetAnimData(int id);
 
         void Save(string path);
     }

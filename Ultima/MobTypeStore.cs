@@ -22,6 +22,11 @@ namespace Ultima
     /// </summary>
     public sealed class MobTypeStore : IMobTypeStore
     {
+        /// <summary>
+        /// Highest body id <c>mobtypes.txt</c> can describe.
+        /// </summary>
+        public const int MaxBody = 2047;
+
         // Internal mobtypes.txt layout: monster, sea_monster, animal, human, equipment.
         // This matches UOFiddler's pre-existing AnimationListControl ordering
         // (Monster=0, Sea=1, Animal=2, Human=3, Equipment=4).
@@ -155,6 +160,25 @@ namespace Ultima
         public IEnumerable<int> GetDefinedBodies()
         {
             return _entries.Keys;
+        }
+
+        // Action counts per category. Equipment composites onto a humanoid so
+        // shares the human action set size.
+        private static readonly int[] _actionCounts = { 22, 9, 13, 35, 35 };
+
+
+        public static int GetActionCount(MobType type)
+        {
+            int idx = (int)type;
+            return (uint)idx < _actionCounts.Length ? _actionCounts[idx] : 22;
+        }
+
+        /// <summary>
+        /// idx records per body for a given category (5 directions × action count).
+        /// </summary>
+        public static int GetIdxStride(MobType type)
+        {
+            return GetActionCount(type) * 5;
         }
     }
 }

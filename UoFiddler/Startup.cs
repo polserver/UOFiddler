@@ -11,6 +11,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
+using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Controls.Plugin.Interfaces;
@@ -33,6 +34,9 @@ namespace UoFiddler
 
             // Extra client installs opened by plugins (Compare); disposed with the container.
             services.AddSingleton<ClientSessions>();
+
+            // Finds the client install folder (Path Settings' reload button probes it afresh each time).
+            services.AddSingleton<IClientLocator, RegistryClientLocator>();
 
             // Transient: FiddlerAppContext owns the forms' lifetime (the profile dialog is disposed after use,
             // MainForm is disposed by the WinForms close path). The container's later Dispose is a no-op for them.

@@ -328,8 +328,8 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient second = Open(secondDir);
 
             string missing = firstDir.FilePath("missing.txt");
-            await Assert.That(first.Multis.LoadFromFile(missing, Multis.ImportType.TXT)).IsEqualTo(MultiComponentList.Empty);
-            await Assert.That(first.Multis.ImportFromFile(0, missing, Multis.ImportType.TXT)).IsEqualTo(MultiComponentList.Empty);
+            await Assert.That(first.Multis.LoadFromFile(missing, MultiImportType.TXT)).IsEqualTo(MultiComponentList.Empty);
+            await Assert.That(first.Multis.ImportFromFile(0, missing, MultiImportType.TXT)).IsEqualTo(MultiComponentList.Empty);
 
             await Assert.That(first.Multis.GetComponents(0)).IsEqualTo(MultiComponentList.Empty);
             await Assert.That(second.Multis.GetComponents(0).SortedTiles.Length).IsEqualTo(3);
@@ -405,6 +405,58 @@ namespace Ultima.Tests.Synthetic
 
             await Assert.That(Multis.GetComponents(0)).IsEqualTo(previous.Multis.GetComponents(0));
             await Assert.That(client.Multis.GetComponents(0)).IsEqualTo(MultiComponentList.Empty);
+        }
+
+        [Test]
+        public async Task Dynamic_item_ids_mark_a_wsc_import_of_their_own_client_only()
+        {
+            using SyntheticDirectory firstDir = new SyntheticDirectory();
+            using SyntheticDirectory secondDir = new SyntheticDirectory();
+            Write(firstDir, false, 1, _house);
+            Write(secondDir, false, 2, _house);
+            string wsc = firstDir.FilePath("house.wsc");
+            File.WriteAllLines(wsc, new[]
+            {
+                "SECTION WORLDITEM 0", "{", "ID 1", "X 0", "Y 0", "Z 0", "}",
+                "SECTION WORLDITEM 1", "{", "ID 101", "X 1", "Y 2", "Z 10", "}",
+                "SECTION WORLDITEM 2", "{", "ID 100", "X 1", "Y 0", "Z 5", "}"
+            });
+
+            using UltimaClient first = Open(firstDir);
+            using UltimaClient second = Open(secondDir);
+            HashSet<ushort> ids = new HashSet<ushort> { 101 };
+            first.Multis.DynamicItemIds = ids;
+            first.Multis.Reload();
+
+            await Assert.That(first.Multis.DynamicItemIds).IsSameReferenceAs(ids);
+            await Assert.That(second.Multis.DynamicItemIds).IsNull();
+            await Assert.That(Flags(first.Multis.LoadFromFile(wsc, MultiImportType.WSC))).IsEquivalentTo(new[] { 1, 0, 1 });
+            await Assert.That(Flags(second.Multis.LoadFromFile(wsc, MultiImportType.WSC))).IsEquivalentTo(new[] { 1, 1, 1 });
+
+            UltimaClient previous = UltimaClient.Default;
+            UltimaClient.SetDefault(second);
+            try
+            {
+                MultiComponentList.DynamicItemIds = new HashSet<ushort> { 1 };
+                await Assert.That(second.Multis.DynamicItemIds.Contains(1)).IsTrue();
+                await Assert.That(first.Multis.DynamicItemIds).IsSameReferenceAs(ids);
+                await Assert.That(Flags(second.Multis.LoadFromFile(wsc, MultiImportType.WSC))).IsEquivalentTo(new[] { 0, 1, 1 });
+            }
+            finally
+            {
+                UltimaClient.SetDefault(previous);
+            }
+        }
+
+        private static int[] Flags(MultiComponentList list)
+        {
+            int[] flags = new int[list.SortedTiles.Length];
+            for (int i = 0; i < flags.Length; ++i)
+            {
+                flags[i] = list.SortedTiles[i].Flags;
+            }
+
+            return flags;
         }
 
         [Test]

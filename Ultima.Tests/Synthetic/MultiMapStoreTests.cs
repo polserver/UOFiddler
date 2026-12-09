@@ -84,12 +84,12 @@ namespace Ultima.Tests.Synthetic
             ushort[] secondPixels = { 0x8010, 0x8011, 0x8011, 0x8011, 0x8012, 0x8012 };
             using (Bitmap bmp = Pixels.Create(3, 2, firstPixels))
             {
-                MultiMap.SaveFacetImage(firstDir.FilePath("facet00.mul"), bmp);
+                MultiMapCodec.SaveFacetImage(firstDir.FilePath("facet00.mul"), bmp);
             }
 
             using (Bitmap bmp = Pixels.Create(3, 2, secondPixels))
             {
-                MultiMap.SaveFacetImage(secondDir.FilePath("facet00.mul"), bmp);
+                MultiMapCodec.SaveFacetImage(secondDir.FilePath("facet00.mul"), bmp);
             }
 
             using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
@@ -137,7 +137,7 @@ namespace Ultima.Tests.Synthetic
                 using (FileStream fs = new FileStream(dir.FilePath("multimap.rle"), FileMode.Create))
                 using (BinaryWriter bin = new BinaryWriter(fs))
                 {
-                    MultiMap.SaveMultiMap(source, bin);
+                    MultiMapCodec.SaveMultiMap(source, bin);
                 }
             }
 

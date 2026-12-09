@@ -51,7 +51,7 @@ namespace UoFiddler.Controls.UserControls
         private static AnimDataControl _refMarker;
         private static bool _loaded;
         private bool _eventsSubscribed;
-        private Animdata.AnimdataEntry _selAnimdataEntry;
+        private AnimdataEntry _selAnimdataEntry;
         private int _currentSelect;
         private int _currentFrame;
         private AnimDataImportForm _importForm;
@@ -213,7 +213,7 @@ namespace UoFiddler.Controls.UserControls
 
                 foreach (int id in Client.Animdata.AnimData.Keys)
                 {
-                    Animdata.AnimdataEntry animdataEntry = Client.Animdata.AnimData[id];
+                    AnimdataEntry animdataEntry = Client.Animdata.AnimData[id];
 
                     TreeNode node = new TreeNode
                     {
@@ -665,7 +665,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Client.Animdata.AnimData[index] = new Animdata.AnimdataEntry(new sbyte[64], 0, 1, 0, 0);
+            Client.Animdata.AnimData[index] = new AnimdataEntry(new sbyte[64], 0, 1, 0, 0);
             TreeNode node = new TreeNode
             {
                 Tag = index,

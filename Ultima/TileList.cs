@@ -78,23 +78,18 @@ namespace Ultima
 
         public int Count { get { return _tiles.Count; } }
 
-        public void Add(ushort id, sbyte z)
+        public void Add(IArtStore art, ushort id, sbyte z)
         {
-            _tiles.Add(new MTile(id, z));
+            _tiles.Add(new MTile(art, id, z));
         }
 
-        public void Add(ushort id, sbyte z, sbyte flag)
+        public void Add(IArtStore art, ushort id, sbyte z, sbyte flag)
         {
-            _tiles.Add(new MTile(id, z, flag));
-        }
-
-        public void Add(ushort id, sbyte z, sbyte flag, int unk1)
-        {
-            _tiles.Add(new MTile(id, z, flag, unk1));
+            _tiles.Add(new MTile(art, id, z, flag));
         }
 
         /// <summary>
-        /// Adds a tile whose id is made legal by <paramref name="art"/> instead of the default client's art.
+        /// Adds a tile whose id is made legal by <paramref name="art"/>.
         /// </summary>
         public void Add(IArtStore art, ushort id, sbyte z, sbyte flag, int unk1)
         {
@@ -120,27 +115,33 @@ namespace Ultima
             return _tiles[i];
         }
 
-        public void Set(int i, ushort id, sbyte z)
+        public void Set(int i, IArtStore art, ushort id, sbyte z)
         {
             if (i < Count)
             {
-                _tiles[i].Set(id, z);
+                MTile tile = _tiles[i];
+                tile.Set(art, id, z);
+                _tiles[i] = tile;
             }
         }
 
-        public void Set(int i, ushort id, sbyte z, sbyte flag)
+        public void Set(int i, IArtStore art, ushort id, sbyte z, sbyte flag)
         {
             if (i < Count)
             {
-                _tiles[i].Set(id, z, flag);
+                MTile tile = _tiles[i];
+                tile.Set(art, id, z, flag);
+                _tiles[i] = tile;
             }
         }
 
-        public void Set(int i, ushort id, sbyte z, sbyte flag, int unk1)
+        public void Set(int i, IArtStore art, ushort id, sbyte z, sbyte flag, int unk1)
         {
             if (i < Count)
             {
-                _tiles[i].Set(id, z, flag, unk1);
+                MTile tile = _tiles[i];
+                tile.Set(art, id, z, flag, unk1);
+                _tiles[i] = tile;
             }
         }
         public void Remove(int i)

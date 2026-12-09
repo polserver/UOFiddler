@@ -23,12 +23,26 @@ namespace Ultima
     /// </summary>
     public sealed class MultiStore : IMultiStore, IDisposable
     {
+        /// <summary>
+        /// Upper bound for multi ids, in memory only - neither multi.idx nor MultiCollection.uop caps
+        /// the id space (multi.idx is a flat array sized by the file, and the client addresses a multi
+        /// as an ushort item graphic minus 0x4000).
+        /// </summary>
+        /// <remarks>
+        /// Raised from 0x2200 (8704) because the shipped MultiCollection.uop contains ids up to 9000,
+        /// which the old bound silently dropped both when loading the UOP and when reading a multi.idx
+        /// extracted from it. Matches the bound the UOP packer uses. Surplus slots cost 8 bytes each and
+        /// entries missing from a shorter multi.idx are marked invalid by <see cref="MulFileAccessor"/>,
+        /// so over-sizing this is safe.
+        /// </remarks>
+        public const int MaximumMultiIndex = 0x2710;
+
         private readonly UltimaClient _client;
-        private MultiComponentList[] _components = new MultiComponentList[Multis.MaximumMultiIndex];
+        private MultiComponentList[] _components = new MultiComponentList[MaximumMultiIndex];
         private FileIndex _fileIndex;
         private bool _disposed;
 
-        private MultiComponentList[] _uopComponents = new MultiComponentList[Multis.MaximumMultiIndex];
+        private MultiComponentList[] _uopComponents = new MultiComponentList[MaximumMultiIndex];
         private bool _uopLoaded;
 
         /*
@@ -59,9 +73,15 @@ namespace Ultima
             _fileIndex = CreateIndex();
         }
 
+        /// <summary>
+        /// Item ids a WSC (<see cref="MultiImportType.WSC"/>) import marks as dynamic (flags 0).
+        /// An import setting of the host; it survives <see cref="Reload"/>.
+        /// </summary>
+        public HashSet<ushort> DynamicItemIds { get; set; }
+
         private FileIndex CreateIndex()
         {
-            return new FileIndex(_client, "Multi.idx", "Multi.mul", Multis.MaximumMultiIndex, 14);
+            return new FileIndex(_client, "Multi.idx", "Multi.mul", MaximumMultiIndex, 14);
         }
 
         /// <summary>
@@ -73,7 +93,7 @@ namespace Ultima
 
             _fileIndex?.Dispose();
             _fileIndex = CreateIndex();
-            _components = new MultiComponentList[Multis.MaximumMultiIndex];
+            _components = new MultiComponentList[MaximumMultiIndex];
             ReloadUop();
         }
 
@@ -145,7 +165,7 @@ namespace Ultima
             _components[index] = comp;
         }
 
-        public MultiComponentList ImportFromFile(int index, string fileName, Multis.ImportType type)
+        public MultiComponentList ImportFromFile(int index, string fileName, MultiImportType type)
         {
             try
             {
@@ -157,7 +177,7 @@ namespace Ultima
             }
         }
 
-        public MultiComponentList LoadFromFile(string fileName, Multis.ImportType type)
+        public MultiComponentList LoadFromFile(string fileName, MultiImportType type)
         {
             try
             {
@@ -288,7 +308,7 @@ namespace Ultima
 
         public void ReloadUop()
         {
-            _uopComponents = new MultiComponentList[Multis.MaximumMultiIndex];
+            _uopComponents = new MultiComponentList[MaximumMultiIndex];
             _uopLoaded = false;
         }
 
@@ -412,7 +432,7 @@ namespace Ultima
                     uint multiId = binaryReader.ReadUInt32();
                     int componentCount = binaryReader.ReadInt32();
 
-                    if (multiId >= Multis.MaximumMultiIndex || componentCount <= 0)
+                    if (multiId >= MaximumMultiIndex || componentCount <= 0)
                     {
                         continue;
                     }
@@ -515,11 +535,11 @@ namespace Ultima
             string idx = Path.Combine(path, "multi.idx");
             string mul = Path.Combine(path, "multi.mul");
 
-            // Write index rows only up to the highest populated multi. Multis.MaximumMultiIndex is an in-memory
+            // Write index rows only up to the highest populated multi. MaximumMultiIndex is an in-memory
             // bound with room for ids the client does not use yet; padding out to it would append tens of
             // thousands of sentinel rows that carry no information.
             int lastUsedIndex = -1;
-            for (int index = Multis.MaximumMultiIndex - 1; index >= 0; --index)
+            for (int index = MaximumMultiIndex - 1; index >= 0; --index)
             {
                 if (GetComponents(index) != MultiComponentList.Empty)
                 {
