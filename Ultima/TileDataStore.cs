@@ -1,0 +1,428 @@
+/***************************************************************************
+ *
+ * $Author: Turley
+ *
+ * "THE BEER-WARE LICENSE"
+ * As long as you retain this notice you can do whatever you want with
+ * this stuff. If we meet some day, and you think this stuff is worth it,
+ * you can buy me a beer in return.
+ *
+ ***************************************************************************/
+
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Text;
+using Ultima.Helpers;
+
+namespace Ultima
+{
+    /// <summary>
+    /// The <see cref="LandData">land</see> and <see cref="ItemData">item</see> tile data of one
+    /// <see cref="UltimaClient"/>, read from its tiledata.mul when created. The layout (old or High
+    /// Seas) follows the client's own art index, read when the tables are (re)loaded.
+    /// </summary>
+    public sealed class TileDataStore : ITileDataStore
+    {
+        private readonly UltimaClient _client;
+
+        private int[] _landHeader;
+        private int[] _itemHeader;
+
+        public TileDataStore(UltimaClient client)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
+            Initialize();
+        }
+
+        /// <summary>
+        /// Gets the list of <see cref="LandData">land tile data</see>.
+        /// </summary>
+        public LandData[] LandTable { get; private set; }
+
+        /// <summary>
+        /// Gets the list of <see cref="ItemData">item tile data</see>.
+        /// </summary>
+        public ItemData[] ItemTable { get; private set; }
+
+        public int[] HeightTable { get; private set; }
+
+        public unsafe void Initialize()
+        {
+            string filePath = _client.Files.GetFilePath("tiledata.mul");
+            if (filePath == null)
+            {
+                InitializeEmpty();
+                return;
+            }
+
+            using (FileStream fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                bool useNeWTileDataFormat = _client.Art.IsUOAHS();
+                _landHeader = new int[512];
+                int j = 0;
+                LandTable = new LandData[0x4000];
+
+                byte[] buffer = new byte[fs.Length];
+                fs.ReadExactly(buffer, 0, buffer.Length);
+                int currentPos = 0;
+
+                int landStructSize = useNeWTileDataFormat ? sizeof(NewLandTileDataMul) : sizeof(OldLandTileDataMul);
+
+                for (int i = 0; i < 0x4000; i += 32)
+                {
+                    _landHeader[j++] = BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(currentPos));
+                    currentPos += 4;
+                    for (int count = 0; count < 32; ++count)
+                    {
+                        if (useNeWTileDataFormat)
+                        {
+                            NewLandTileDataMul cur = Unsafe.ReadUnaligned<NewLandTileDataMul>(ref buffer[currentPos]);
+                            LandTable[i + count] = new LandData(cur);
+                        }
+                        else
+                        {
+                            OldLandTileDataMul cur = Unsafe.ReadUnaligned<OldLandTileDataMul>(ref buffer[currentPos]);
+                            LandTable[i + count] = new LandData(cur);
+                        }
+                        currentPos += landStructSize;
+                    }
+                }
+
+                long remaining = buffer.Length - currentPos;
+
+                int structSize = useNeWTileDataFormat ? sizeof(NewItemTileDataMul) : sizeof(OldItemTileDataMul);
+
+                _itemHeader = new int[remaining / ((structSize * 32) + 4)];
+                int itemLength = _itemHeader.Length * 32;
+
+                ItemTable = new ItemData[itemLength];
+                HeightTable = new int[itemLength];
+
+                j = 0;
+                for (int i = 0; i < itemLength; i += 32)
+                {
+                    _itemHeader[j++] = BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(currentPos));
+                    currentPos += 4;
+                    for (int count = 0; count < 32; ++count)
+                    {
+                        if (useNeWTileDataFormat)
+                        {
+                            NewItemTileDataMul cur = Unsafe.ReadUnaligned<NewItemTileDataMul>(ref buffer[currentPos]);
+                            ItemTable[i + count] = new ItemData(cur);
+                            HeightTable[i + count] = cur.height;
+                        }
+                        else
+                        {
+                            OldItemTileDataMul cur = Unsafe.ReadUnaligned<OldItemTileDataMul>(ref buffer[currentPos]);
+                            ItemTable[i + count] = new ItemData(cur);
+                            HeightTable[i + count] = cur.height;
+                        }
+                        currentPos += structSize;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Blank tables for a client without tiledata.mul, so nothing of the previous client's is kept.
+        /// Items cover the art id range, rounded up to the sizes shipped files have (0x4000, 0x8000, 0x10000).
+        /// </summary>
+        private void InitializeEmpty()
+        {
+            _landHeader = new int[0x4000 / 32];
+            LandTable = new LandData[0x4000];
+            for (int i = 0; i < LandTable.Length; ++i)
+            {
+                LandTable[i].Name = string.Empty;
+            }
+
+            int itemLength = Math.Max(0x4000, (_client.Art.GetMaxItemId() + 1 + 0xFFF) & ~0xFFF);
+            _itemHeader = new int[itemLength / 32];
+            ItemTable = new ItemData[itemLength];
+            HeightTable = new int[itemLength];
+            for (int i = 0; i < ItemTable.Length; ++i)
+            {
+                ItemTable[i].Name = string.Empty;
+            }
+        }
+
+        /// <summary>
+        /// Saves <see cref="LandData"/> and <see cref="ItemData"/> to tiledata.mul
+        /// </summary>
+        /// <param name="fileName"></param>
+        public void SaveTileData(string fileName)
+        {
+            using (FileStream fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.Write))
+            using (BinaryWriter bin = new BinaryWriter(fs))
+            {
+                int j = 0;
+                bool useNewTileDataFormat = _client.Art.IsUOAHS();
+                for (int i = 0; i < 0x4000; ++i)
+                {
+                    if ((i & 0x1F) == 0)
+                    {
+                        bin.Write(_landHeader[j++]); // header
+                    }
+
+                    if (useNewTileDataFormat)
+                    {
+                        bin.Write((ulong)LandTable[i].Flags);
+                    }
+                    else
+                    {
+                        bin.Write((uint)LandTable[i].Flags);
+                    }
+
+                    bin.Write(LandTable[i].TextureId);
+                    WriteName(bin, LandTable[i].Name, LandTable[i].RawName, LandTable[i].RawNameText);
+                }
+
+                j = 0;
+
+                for (int i = 0; i < ItemTable.Length; ++i)
+                {
+                    if ((i & 0x1F) == 0)
+                    {
+                        bin.Write(_itemHeader[j++]); // header
+                    }
+
+                    if (useNewTileDataFormat)
+                    {
+                        bin.Write((ulong)ItemTable[i].Flags);
+                    }
+                    else
+                    {
+                        bin.Write((uint)ItemTable[i].Flags);
+                    }
+
+                    bin.Write(ItemTable[i].Weight);
+                    bin.Write(ItemTable[i].Quality);
+                    bin.Write(ItemTable[i].MiscData);
+                    bin.Write(ItemTable[i].Unk2);
+                    bin.Write(ItemTable[i].Quantity);
+                    bin.Write(ItemTable[i].Animation);
+                    bin.Write(ItemTable[i].Unk3);
+                    bin.Write(ItemTable[i].Hue);
+                    bin.Write(ItemTable[i].StackingOffset); // unk4
+                    bin.Write(ItemTable[i].Value); // unk5
+                    bin.Write(ItemTable[i].Height);
+                    WriteName(bin, ItemTable[i].Name, ItemTable[i].RawName, ItemTable[i].RawNameText);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Writes the 20-byte name field: the loaded bytes while the name is unchanged, else the name encoded.
+        /// </summary>
+        private static void WriteName(BinaryWriter bin, string name, byte[] rawName, string rawNameText)
+        {
+            if (rawName?.Length == 20 && name == rawNameText)
+            {
+                bin.Write(rawName);
+                return;
+            }
+
+            Span<byte> field = stackalloc byte[20];
+            TileDataHelpers.EncodeName(name, field);
+            bin.Write(field);
+        }
+
+        /// <summary>
+        /// Exports <see cref="ItemData"/> to csv file
+        /// </summary>
+        /// <param name="fileName"></param>
+        public void ExportItemDataToCsv(string fileName)
+        {
+            using (StreamWriter tex = new StreamWriter(new FileStream(fileName, FileMode.Create, FileAccess.ReadWrite), Encoding.GetEncoding(1252)))
+            {
+                tex.Write("ID;Name;Weight/Quantity;Layer/Quality;Gump/AnimID;Height;Hue;Class/Quantity;StackingOffset;miscData;Unknown2;Unknown3");
+
+                // Value goes after the flags, so CSVs and readers that count columns by position still work.
+                string columnNames = GetTileFlagColumnNames();
+                tex.Write($"{columnNames};{TileData.ItemValueColumnName}\r\n");
+
+                for (int i = 0; i < ItemTable.Length; ++i)
+                {
+                    ItemData tile = ItemTable[i];
+                    tex.Write("0x{0:X4}", i);
+                    tex.Write(";{0}", tile.Name);
+                    tex.Write($";{tile.Weight}");
+                    tex.Write($";{tile.Quality}");
+                    tex.Write(";0x{0:X4}", tile.Animation);
+                    tex.Write($";{tile.Height}");
+                    tex.Write($";{tile.Hue}");
+                    tex.Write($";{tile.Quantity}");
+                    tex.Write($";{tile.StackingOffset}");
+                    tex.Write($";{tile.MiscData}");
+                    tex.Write($";{tile.Unk2}");
+                    tex.Write($";{tile.Unk3}");
+
+                    Array enumValues = Enum.GetValues(typeof(TileFlag));
+                    int maxLength = _client.Art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
+                    for (int t = 1; t < maxLength; ++t)
+                    {
+                        tex.Write($";{((tile.Flags & (TileFlag)enumValues.GetValue(t)) != 0 ? "1" : "0")}");
+                    }
+                    tex.Write($";{tile.Value}");
+                    tex.Write("\r\n");
+                }
+            }
+        }
+
+        private string GetTileFlagColumnNames()
+        {
+            string[] enumNames = Enum.GetNames(typeof(TileFlag));
+            int maxLength = _client.Art.IsUOAHS() ? enumNames.Length : (enumNames.Length / 2) + 1;
+
+            // full column string length for latest client is around ~580 characters
+            const int capacity = 600;
+
+            StringBuilder stringBuilder = new StringBuilder(capacity);
+
+            for (int i = 1; i < maxLength; ++i)
+            {
+                stringBuilder.Append(';').Append(enumNames[i]);
+            }
+
+            return stringBuilder.ToString();
+        }
+
+        /// <summary>
+        /// Exports <see cref="LandData"/> to csv file
+        /// </summary>
+        /// <param name="fileName"></param>
+        public void ExportLandDataToCsv(string fileName)
+        {
+            using (StreamWriter tex = new StreamWriter(new FileStream(fileName, FileMode.Create, FileAccess.ReadWrite)))
+            {
+                tex.Write("ID;Name;TextureId");
+
+                string columnNames = GetTileFlagColumnNames();
+                tex.Write($"{columnNames}\r\n");
+
+                for (int i = 0; i < LandTable.Length; ++i)
+                {
+                    LandData tile = LandTable[i];
+                    tex.Write("0x{0:X4}", i);
+                    tex.Write($";{tile.Name}");
+                    tex.Write($";0x{tile.TextureId:X4}");
+
+                    Array enumValues = Enum.GetValues(typeof(TileFlag));
+                    int maxLength = _client.Art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
+                    for (int t = 1; t < maxLength; ++t)
+                    {
+                        tex.Write($";{((tile.Flags & (TileFlag)enumValues.GetValue(t)) != 0 ? "1" : "0")}");
+                    }
+                    tex.Write("\r\n");
+                }
+            }
+        }
+
+        public void ImportItemDataFromCsv(string fileName)
+        {
+            if (!File.Exists(fileName))
+            {
+                return;
+            }
+
+            bool extendedFlags = _client.Art.IsUOAHS();
+            using (StreamReader sr = TileData.OpenCsv(fileName))
+            {
+                int valueColumn = -1;
+                Dictionary<int, TileFlag> flagColumns = null;
+                while (sr.ReadLine() is { } line)
+                {
+                    line = line.Trim();
+
+                    if (line.Length == 0 || line.StartsWith("#"))
+                    {
+                        continue;
+                    }
+
+                    if (line.StartsWith("ID;"))
+                    {
+                        valueColumn = TileData.FindItemValueColumn(line);
+                        flagColumns = TileData.FindFlagColumns(line);
+                        continue;
+                    }
+
+                    string[] split = line.Split(';');
+                    if (split.Length < 44)
+                    {
+                        continue;
+                    }
+
+                    int id = TileDataHelpers.ConvertStringToInt(split[0]);
+                    if (id < 0 || id >= ItemTable.Length)
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        ItemTable[id].ReadData(split, valueColumn, flagColumns, extendedFlags);
+                    }
+                    catch
+                    {
+                        // Malformed CSV field value — skip
+                    }
+                }
+            }
+        }
+
+        public void ImportLandDataFromCsv(string fileName)
+        {
+            if (!File.Exists(fileName))
+            {
+                return;
+            }
+
+            bool extendedFlags = _client.Art.IsUOAHS();
+            using (StreamReader sr = TileData.OpenCsv(fileName))
+            {
+                Dictionary<int, TileFlag> flagColumns = null;
+                while (sr.ReadLine() is { } line)
+                {
+                    line = line.Trim();
+
+                    if (line.Length == 0 || line.StartsWith("#"))
+                    {
+                        continue;
+                    }
+
+                    if (line.StartsWith("ID;"))
+                    {
+                        flagColumns = TileData.FindFlagColumns(line);
+                        continue;
+                    }
+
+                    string[] split = line.Split(';');
+                    if (split.Length < 35)
+                    {
+                        continue;
+                    }
+
+                    int id = TileDataHelpers.ConvertStringToInt(split[0]);
+                    if (id < 0 || id >= LandTable.Length)
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        LandTable[id].ReadData(split, flagColumns, extendedFlags);
+                    }
+                    catch
+                    {
+                        // Malformed CSV field value — skip
+                    }
+                }
+            }
+        }
+    }
+}

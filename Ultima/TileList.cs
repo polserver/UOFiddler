@@ -93,6 +93,11 @@ namespace Ultima
             _tiles.Add(new MTile(id, z, flag, unk1));
         }
 
+        internal void Add(IArtStore art, ushort id, sbyte z, sbyte flag, int unk1)
+        {
+            _tiles.Add(new MTile(art, id, z, flag, unk1));
+        }
+
         public MTile[] ToArray()
         {
             var tiles = new MTile[Count];

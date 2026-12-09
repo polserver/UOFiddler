@@ -13,11 +13,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Ultima.Caching;
 using Ultima.Helpers;
 
 namespace Ultima
 {
-    internal static class AnimationsUopLoader
+    /// <summary>
+    /// The AnimationFrame1..6.uop and AnimationSequence.uop of one client, owned by its <see cref="AnimationStore"/>.
+    /// Decoded frames go into the store's cache.
+    /// </summary>
+    internal sealed class AnimationsUopLoader : IDisposable
     {
         internal const int _maxAnimActions = 80;
         private const int _maxDirections = 5;
@@ -34,10 +39,12 @@ namespace Ultima
         /// <summary>Size of one property record hanging off a group: six ints, two shorts and a float.</summary>
         private const int _sequenceGroupPropSize = 32;
 
-        private static FileStream[] _uopFiles = new FileStream[6];
-        private static readonly Dictionary<ulong, UopEntry> _hashTable = new();
-        private static readonly Dictionary<int, int[]> _sequenceReplacements = new();
-        private static bool _isLoaded;
+        private readonly UltimaClient _client;
+        private readonly LruAnimationCache _cache;
+        private FileStream[] _uopFiles = new FileStream[6];
+        private readonly Dictionary<ulong, UopEntry> _hashTable = new();
+        private readonly Dictionary<int, int[]> _sequenceReplacements = new();
+        private bool _isLoaded;
 
         private struct UopEntry
         {
@@ -48,22 +55,18 @@ namespace Ultima
             public short CompressionFlag;
         }
 
-        static AnimationsUopLoader()
+        public AnimationsUopLoader(UltimaClient client, LruAnimationCache cache)
         {
+            _client = client;
+            _cache = cache;
             Initialize();
         }
 
-        public static bool IsLoaded => _isLoaded;
+        public bool IsLoaded => _isLoaded;
 
-        public static void Reload()
+        public void Reload()
         {
-            if (_uopFiles != null)
-            {
-                foreach (var f in _uopFiles)
-                {
-                    f?.Close();
-                }
-            }
+            CloseFiles();
 
             _uopFiles = new FileStream[6];
             _hashTable.Clear();
@@ -73,19 +76,39 @@ namespace Ultima
             Initialize();
         }
 
-        private static void Initialize()
+        private void CloseFiles()
+        {
+            if (_uopFiles != null)
+            {
+                foreach (var f in _uopFiles)
+                {
+                    f?.Close();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Closes the frame files. Lookups that need no file keep answering from the loaded tables.
+        /// </summary>
+        public void Dispose()
+        {
+            CloseFiles();
+            _uopFiles = new FileStream[6];
+        }
+
+        private void Initialize()
         {
             LoadUopFiles();
-            MobTypes.Reload();
+            _client.MobTypes.Reload();
             LoadAnimationSequence();
             _isLoaded = _uopFiles.Any(f => f != null);
         }
 
-        private static void LoadUopFiles()
+        private void LoadUopFiles()
         {
             for (int i = 0; i < _uopFiles.Length; i++)
             {
-                string path = Files.GetFilePath($"AnimationFrame{i + 1}.uop");
+                string path = _client.Files.GetFilePath($"AnimationFrame{i + 1}.uop");
                 if (path == null)
                 {
                     continue;
@@ -98,12 +121,13 @@ namespace Ultima
                 }
                 catch
                 {
+                    _uopFiles[i]?.Dispose();
                     _uopFiles[i] = null;
                 }
             }
         }
 
-        private static void BuildHashTable(FileStream fs, int fileIdx)
+        private void BuildHashTable(FileStream fs, int fileIdx)
         {
             using var reader = new BinaryReader(fs, System.Text.Encoding.Default, leaveOpen: true);
 
@@ -166,9 +190,9 @@ namespace Ultima
             while (true);
         }
 
-        private static void LoadAnimationSequence()
+        private void LoadAnimationSequence()
         {
-            string path = Files.GetFilePath("AnimationSequence.uop");
+            string path = _client.Files.GetFilePath("AnimationSequence.uop");
             if (path == null)
             {
                 return;
@@ -285,7 +309,7 @@ namespace Ultima
         /// body 666 resolves 67 to 66, and body 1253 resolves 2 to 0, 3 to 1 and 42 to 38.
         /// </para>
         /// </remarks>
-        private static void ParseSequenceEntry(int animId, byte[] data)
+        private void ParseSequenceEntry(int animId, byte[] data)
         {
             if (data.Length < 56)
             {
@@ -375,7 +399,7 @@ namespace Ultima
             return true;
         }
 
-        public static bool IsUopBody(int body)
+        public bool IsUopBody(int body)
         {
             if (!_isLoaded)
             {
@@ -385,15 +409,15 @@ namespace Ultima
             // Preserved-as-was: 0x10000u UOP-marker bit. Originating from a
             // sentinel in mobtypes.txt flags; pre-existing behavior was to
             // gate UOP-body detection on this bit. Not in scope to revise.
-            return (MobTypes.GetFlags(body) & 0x10000u) != 0;
+            return (_client.MobTypes.GetFlags(body) & 0x10000u) != 0;
         }
 
-        public static int GetAnimationType(int body)
+        public int GetAnimationType(int body)
         {
-            return MobTypes.TryGet(body, out MobType type, out _) ? (int)type : 0;
+            return _client.MobTypes.TryGet(body, out MobType type, out _) ? (int)type : 0;
         }
 
-        public static bool IsActionDefined(int body, int action)
+        public bool IsActionDefined(int body, int action)
         {
             if (!_isLoaded)
             {
@@ -405,7 +429,7 @@ namespace Ultima
             return _hashTable.ContainsKey(hash);
         }
 
-        public static List<int> GetDefinedActions(int body)
+        public List<int> GetDefinedActions(int body)
         {
             var result = new List<int>();
             if (!_isLoaded)
@@ -424,19 +448,19 @@ namespace Ultima
             return result;
         }
 
-        public static IEnumerable<int> GetAllUopBodyIds()
+        public IEnumerable<int> GetAllUopBodyIds()
         {
-            return MobTypes.GetDefinedBodies()
-                .Where(id => (MobTypes.GetFlags(id) & 0x10000u) != 0)
+            return _client.MobTypes.GetDefinedBodies()
+                .Where(id => (_client.MobTypes.GetFlags(id) & 0x10000u) != 0)
                 .OrderBy(id => id);
         }
 
-        public static IEnumerable<int> GetAllMobTypeBodyIds()
+        public IEnumerable<int> GetAllMobTypeBodyIds()
         {
-            return MobTypes.GetDefinedBodies().OrderBy(id => id);
+            return _client.MobTypes.GetDefinedBodies().OrderBy(id => id);
         }
 
-        public static string GetUopFileName(int body)
+        public string GetUopFileName(int body)
         {
             for (int action = 0; action < _maxAnimActions; action++)
             {
@@ -450,7 +474,7 @@ namespace Ultima
             return "AnimationFrame*.uop";
         }
 
-        private static int GetResolvedAction(int body, int action)
+        private int GetResolvedAction(int body, int action)
         {
             if (_sequenceReplacements.TryGetValue(body, out int[] repl) && action < repl.Length)
             {
@@ -460,7 +484,7 @@ namespace Ultima
             return action;
         }
 
-        public static AnimationFrame[] GetAnimation(int body, int action, int direction,
+        public AnimationFrame[] GetAnimation(int body, int action, int direction,
             ref int hue, bool preserveHue, bool firstFrame)
         {
             if (!_isLoaded)
@@ -471,7 +495,7 @@ namespace Ultima
             // UOP path leaves `hue` unchanged for the caller, so the key uses
             // the raw input hue and the hit path does not touch `hue`.
             long cacheKey = Animations.BuildAnimationKey(body, action, direction, 0, firstFrame, hue, isUop: true);
-            if (Animations.Cache.TryGet(cacheKey, out AnimationFrame[] cachedFrames))
+            if (_cache.TryGet(cacheKey, out AnimationFrame[] cachedFrames))
             {
                 return cachedFrames;
             }
@@ -501,9 +525,9 @@ namespace Ultima
 
             int hueIdx = (hue & 0x3FFF) - 1;
             bool onlyGray = (hue & 0x8000) != 0;
-            if (hueIdx >= 0 && hueIdx < Hues.List.Length)
+            if (hueIdx >= 0 && hueIdx < _client.Hues.List.Length)
             {
-                var hueObj = Hues.List[hueIdx];
+                var hueObj = _client.Hues.List[hueIdx];
                 foreach (var frame in frames)
                 {
                     if (frame?.Bitmap != null && frame != AnimationFrame.Empty)
@@ -517,12 +541,12 @@ namespace Ultima
                 ? new[] { frames[0] }
                 : frames;
 
-            Animations.Cache.Set(cacheKey, result);
+            _cache.Set(cacheKey, result);
 
             return result;
         }
 
-        private static byte[] ReadEntryData(UopEntry entry)
+        private byte[] ReadEntryData(UopEntry entry)
         {
             int idx = entry.FileIndex;
             if (idx < 0 || idx >= _uopFiles.Length || _uopFiles[idx] == null)

@@ -641,6 +641,18 @@ namespace Ultima
             Unk1 = unk1;
         }
 
+        /// <summary>
+        /// A tile whose id is made legal by <paramref name="art"/> instead of the default client's art.
+        /// </summary>
+        internal MTile(IArtStore art, ushort id, sbyte z, sbyte flag, int unk1)
+        {
+            Id = art.GetLegalItemId(id);
+            Z = z;
+            Flag = flag;
+            Solver = 0;
+            Unk1 = unk1;
+        }
+
         public void Set(ushort id, sbyte z)
         {
             Id = Art.GetLegalItemId(id);
@@ -674,10 +686,17 @@ namespace Ultima
                 throw new ArgumentNullException();
             }
 
-            var a = (MTile)x;
+            return Compare(this, (MTile)x, UltimaClient.Default.TileData);
+        }
 
-            ItemData ourData = TileData.ItemTable[Id];
-            ItemData theirData = TileData.ItemTable[a.Id];
+        /// <summary>
+        /// Orders two tiles the way the client draws them, reading item heights and flags from
+        /// <paramref name="tileData"/>.
+        /// </summary>
+        internal static int Compare(MTile ours, MTile theirs, ITileDataStore tileData)
+        {
+            ItemData ourData = tileData.ItemTable[ours.Id];
+            ItemData theirData = tileData.ItemTable[theirs.Id];
 
             int ourThreshold = 0;
             if (ourData.Height > 0)
@@ -690,7 +709,7 @@ namespace Ultima
                 ++ourThreshold;
             }
 
-            int ourZ = Z;
+            int ourZ = ours.Z;
             int theirThreshold = 0;
             if (theirData.Height > 0)
             {
@@ -702,7 +721,7 @@ namespace Ultima
                 ++theirThreshold;
             }
 
-            int theirZ = a.Z;
+            int theirZ = theirs.Z;
 
             ourZ += ourThreshold;
             theirZ += theirThreshold;
@@ -714,7 +733,7 @@ namespace Ultima
 
             if (res == 0)
             {
-                res = Solver - a.Solver;
+                res = ours.Solver - theirs.Solver;
             }
 
             return res;

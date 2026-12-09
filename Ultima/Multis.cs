@@ -1,3 +1,14 @@
+/***************************************************************************
+ *
+ * $Author: Turley
+ *
+ * "THE BEER-WARE LICENSE"
+ * As long as you retain this notice you can do whatever you want with
+ * this stuff. If we meet some day, and you think this stuff is worth it,
+ * you can buy me a beer in return.
+ *
+ ***************************************************************************/
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -6,7 +17,10 @@ using Ultima.Helpers;
 
 namespace Ultima
 {
-    public sealed class Multis
+    /// <summary>
+    /// The multis of <see cref="UltimaClient.Default"/> (see <see cref="MultiStore"/>).
+    /// </summary>
+    public static class Multis
     {
         /// <summary>
         /// Upper bound for multi ids, in memory only - neither multi.idx nor MultiCollection.uop caps
@@ -21,32 +35,6 @@ namespace Ultima
         /// so over-sizing this is safe.
         /// </remarks>
         public const int MaximumMultiIndex = 0x2710;
-
-        private static MultiComponentList[] _components = new MultiComponentList[MaximumMultiIndex];
-        private static FileIndex _fileIndex = new FileIndex("Multi.idx", "Multi.mul", MaximumMultiIndex, 14);
-
-        private static MultiComponentList[] _uopComponents = new MultiComponentList[MaximumMultiIndex];
-        private static bool _uopLoaded;
-
-        /*
-         * Visibility bits of a MultiCollection.uop tile record and where they land in a High Seas
-         * (16 byte row) multi.mul. Derived from the 53261 tiles that can be matched by id/x/y/z between
-         * the shipped MultiCollection.uop and the shipped multi.mul, with no exception:
-         *
-         *     multi.mul flags (int32 @+8)  = (uopFlags & 0x0001) != 0 ? 0 : 1     // note the inversion
-         *     multi.mul extra (int32 @+12) = (uopFlags & 0x0100) != 0 ? 1 : 0     // MultiTileEntry.Unk1
-         *
-         * 8207 of the 186695 shipped tiles carry bit 0x0100, so collapsing the field to a single
-         * boolean loses it. Kept in sync with LegacyMulFileConverter, which converts the same fields.
-         */
-        private const ushort _uopTileFlagLow = 0x0001;
-        private const ushort _uopTileFlagHigh = 0x0100;
-
-        /// <summary>
-        /// HashLittle2 of "build/multicollection/housing.bin" (0x126D1E99DDEDEE0A) - the one entry in
-        /// MultiCollection.uop that is not a multi.
-        /// </summary>
-        private static readonly ulong _housingBinIdentifier = UopUtils.HashFileName("build/multicollection/housing.bin");
 
         public enum ImportType
         {
@@ -71,10 +59,7 @@ namespace Ultima
         /// </summary>
         public static void Reload()
         {
-            _fileIndex?.Dispose();
-            _fileIndex = new FileIndex("Multi.idx", "Multi.mul", MaximumMultiIndex, 14);
-            _components = new MultiComponentList[MaximumMultiIndex];
-            ReloadUop();
+            UltimaClient.Default.Multis.Reload();
         }
 
         /// <summary>
@@ -84,486 +69,59 @@ namespace Ultima
         /// <returns></returns>
         public static MultiComponentList GetComponents(int index)
         {
-            MultiComponentList mcl;
-
-            if (index >= 0 && index < _components.Length)
-            {
-                mcl = _components[index];
-
-                if (mcl == null)
-                {
-                    _components[index] = mcl = Load(index);
-                }
-            }
-            else
-            {
-                mcl = MultiComponentList.Empty;
-            }
-
-            return mcl;
+            return UltimaClient.Default.Multis.GetComponents(index);
         }
 
         public static MultiComponentList Load(int index)
         {
-            try
-            {
-                Stream stream = _fileIndex.Seek(index, out int length, out int _, out bool _);
-
-                if (stream == null)
-                {
-                    return MultiComponentList.Empty;
-                }
-
-                // leaveOpen: stream is owned by the shared FileIndex; the
-                // BinaryReader is throwaway and must not close it.
-                if (Art.IsUOAHS())
-                {
-                    return new MultiComponentList(new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true), length / 16, true);
-                }
-                else
-                {
-                    return new MultiComponentList(new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true), length / 12, false);
-                }
-            }
-            catch
-            {
-                return MultiComponentList.Empty;
-            }
+            return UltimaClient.Default.Multis.Load(index);
         }
 
         public static void Remove(int index)
         {
-            _components[index] = MultiComponentList.Empty;
+            UltimaClient.Default.Multis.Remove(index);
         }
 
         public static void Add(int index, MultiComponentList comp)
         {
-            _components[index] = comp;
+            UltimaClient.Default.Multis.Add(index, comp);
         }
 
         public static MultiComponentList ImportFromFile(int index, string fileName, ImportType type)
         {
-            try
-            {
-                return _components[index] = new MultiComponentList(fileName, type);
-            }
-            catch
-            {
-                return _components[index] = MultiComponentList.Empty;
-            }
+            return UltimaClient.Default.Multis.ImportFromFile(index, fileName, type);
         }
 
         public static MultiComponentList LoadFromFile(string fileName, ImportType type)
         {
-            try
-            {
-                return new MultiComponentList(fileName, type);
-            }
-            catch
-            {
-                return MultiComponentList.Empty;
-            }
+            return UltimaClient.Default.Multis.LoadFromFile(fileName, type);
         }
 
         public static List<MultiComponentList> LoadFromCache(string fileName)
         {
-            var multiComponentLists = new List<MultiComponentList>();
-            using (var ip = new StreamReader(fileName))
-            {
-                while (ip.ReadLine() is { } line)
-                {
-                    string[] split = Regex.Split(line, @"\s+");
-                    if (split.Length != 7)
-                    {
-                        continue;
-                    }
-
-                    int count = Convert.ToInt32(split[2]);
-                    multiComponentLists.Add(new MultiComponentList(ip, count));
-                }
-            }
-            return multiComponentLists;
+            return UltimaClient.Default.Multis.LoadFromCache(fileName);
         }
 
         public static List<object[]> LoadFromDesigner(string fileName)
         {
-            var multiList = new List<object[]>();
-
-            string root = Path.GetFileNameWithoutExtension(fileName);
-            string idx = $"{root}.idx";
-            string bin = $"{root}.bin";
-
-            if ((!File.Exists(idx)) || (!File.Exists(bin)))
-            {
-                return multiList;
-            }
-
-            using (var idxfs = new FileStream(idx, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var binfs = new FileStream(bin, FileMode.Open, FileAccess.Read, FileShare.Read))
-            {
-                using (var idxbin = new BinaryReader(idxfs))
-                using (var binbin = new BinaryReader(binfs))
-                {
-                    int count = idxbin.ReadInt32();
-                    int version = idxbin.ReadInt32();
-
-                    for (int i = 0; i < count; ++i)
-                    {
-                        var data = new object[2];
-
-                        switch (version)
-                        {
-                            case 0:
-                                data[0] = MultiHelpers.ReadUOAString(idxbin);
-                                var arr = new List<MultiComponentList.MultiTileEntry>();
-                                data[0] += "-" + MultiHelpers.ReadUOAString(idxbin);
-                                data[0] += "-" + MultiHelpers.ReadUOAString(idxbin);
-
-                                _ = idxbin.ReadInt32();
-                                _ = idxbin.ReadInt32();
-                                _ = idxbin.ReadInt32();
-                                _ = idxbin.ReadInt32();
-
-                                long filepos = idxbin.ReadInt64();
-                                int reccount = idxbin.ReadInt32();
-
-                                binbin.BaseStream.Seek(filepos, SeekOrigin.Begin);
-                                for (int j = 0; j < reccount; ++j)
-                                {
-                                    int x;
-                                    int y;
-                                    int z;
-                                    int index = x = y = z = 0;
-
-                                    switch (binbin.ReadInt32())
-                                    {
-                                        case 0:
-                                            index = binbin.ReadInt32();
-                                            x = binbin.ReadInt32();
-                                            y = binbin.ReadInt32();
-                                            z = binbin.ReadInt32();
-                                            binbin.ReadInt32();
-                                            break;
-
-                                        case 1:
-                                            index = binbin.ReadInt32();
-                                            x = binbin.ReadInt32();
-                                            y = binbin.ReadInt32();
-                                            z = binbin.ReadInt32();
-                                            binbin.ReadInt32();
-                                            binbin.ReadInt32();
-                                            break;
-                                    }
-
-                                    var tempItem =
-                                        new MultiComponentList.MultiTileEntry
-                                        {
-                                            ItemId = (ushort)index,
-                                            Flags = 1,
-                                            OffsetX = (short)x,
-                                            OffsetY = (short)y,
-                                            OffsetZ = (short)z,
-                                            Unk1 = 0
-                                        };
-                                    arr.Add(tempItem);
-                                }
-
-                                data[1] = new MultiComponentList(arr);
-                                break;
-                        }
-
-                        multiList.Add(data);
-                    }
-                }
-
-                return multiList;
-            }
+            return UltimaClient.Default.Multis.LoadFromDesigner(fileName);
         }
 
-        public static bool HasUopFile => !string.IsNullOrEmpty(Files.GetFilePath("multicollection.uop"));
+        public static bool HasUopFile => UltimaClient.Default.Multis.HasUopFile;
 
         public static void ReloadUop()
         {
-            _uopComponents = new MultiComponentList[MaximumMultiIndex];
-            _uopLoaded = false;
+            UltimaClient.Default.Multis.ReloadUop();
         }
 
         public static MultiComponentList GetUopComponents(int index)
         {
-            if (!_uopLoaded)
-            {
-                LoadUop();
-            }
-
-            if (index >= 0 && index < _uopComponents.Length)
-            {
-                return _uopComponents[index] ?? MultiComponentList.Empty;
-            }
-
-            return MultiComponentList.Empty;
-        }
-
-        private static void LoadUop()
-        {
-            _uopLoaded = true;
-
-            string path = Files.GetFilePath("multicollection.uop");
-            if (path == null)
-            {
-                return;
-            }
-
-            try
-            {
-                using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-                using var reader = new BinaryReader(fileStream);
-
-                uint magic = reader.ReadUInt32();
-                if (magic != 0x0050594D)
-                {
-                    return;
-                }
-
-                uint version = reader.ReadUInt32();
-                if (version > 5)
-                {
-                    return;
-                }
-
-                reader.ReadUInt32(); // signature
-                ulong nextTableOffset = reader.ReadUInt64();
-                reader.ReadUInt32(); // block capacity
-                reader.ReadUInt32(); // file count
-                reader.ReadUInt32(); // reserved
-                reader.ReadUInt32(); // reserved
-                reader.ReadUInt32(); // reserved
-
-                var entries = new List<(long dataOffset, uint compressedSize, uint decompressedSize)>();
-
-                ulong next = nextTableOffset;
-                while (next != 0)
-                {
-                    fileStream.Seek((long)next, SeekOrigin.Begin);
-                    int count = reader.ReadInt32();
-                    next = reader.ReadUInt64();
-
-                    for (int i = 0; i < count; i++)
-                    {
-                        ulong dataOffset = reader.ReadUInt64();
-                        uint headerSize = reader.ReadUInt32();
-                        uint compressedSize = reader.ReadUInt32();
-                        uint decompressedSize = reader.ReadUInt32();
-                        ulong identifier = reader.ReadUInt64(); // filename hash
-                        reader.ReadUInt32(); // data hash
-                        ushort flag = reader.ReadUInt16();
-
-                        if (dataOffset == 0 || decompressedSize == 0)
-                        {
-                            continue;
-                        }
-
-                        if (identifier == _housingBinIdentifier)
-                        {
-                            // "build/multicollection/housing.bin" is the custom housing piece catalog, not a
-                            // multi. Its first two DWORDs happen to look like a valid (multiId, tileCount)
-                            // header - 7 and 1 - so parsing it would replace multi 7 with a one tile stub.
-                            continue;
-                        }
-
-                        if (flag == 0)
-                        {
-                            compressedSize = 0;
-                        }
-
-                        entries.Add(((long)(dataOffset + headerSize), compressedSize, decompressedSize));
-                    }
-                }
-
-                foreach (var (dataOffset, compressedSize, decompressedSize) in entries)
-                {
-                    fileStream.Seek(dataOffset, SeekOrigin.Begin);
-
-                    byte[] raw;
-                    if (compressedSize > 0)
-                    {
-                        byte[] compressed = reader.ReadBytes((int)compressedSize);
-                        (bool ok, byte[] decompressed) = UopUtils.Decompress(compressed);
-                        if (!ok)
-                        {
-                            continue;
-                        }
-
-                        raw = decompressed;
-                    }
-                    else
-                    {
-                        raw = reader.ReadBytes((int)decompressedSize);
-                    }
-
-                    using var memoryStream = new MemoryStream(raw);
-                    using var binaryReader = new BinaryReader(memoryStream);
-
-                    uint multiId = binaryReader.ReadUInt32();
-                    int componentCount = binaryReader.ReadInt32();
-
-                    if (multiId >= MaximumMultiIndex || componentCount <= 0)
-                    {
-                        continue;
-                    }
-
-                    var tiles = new List<MultiComponentList.MultiTileEntry>(componentCount);
-                    for (int j = 0; j < componentCount; j++)
-                    {
-                        ushort graphic = binaryReader.ReadUInt16();
-                        ushort ux = binaryReader.ReadUInt16();
-                        ushort uy = binaryReader.ReadUInt16();
-                        ushort uz = binaryReader.ReadUInt16();
-                        ushort uflags = binaryReader.ReadUInt16();
-                        int clilocsCount = binaryReader.ReadInt32();
-
-                        if (clilocsCount > 0)
-                        {
-                            binaryReader.BaseStream.Seek(clilocsCount * 4L, SeekOrigin.Current);
-                        }
-
-                        tiles.Add(new MultiComponentList.MultiTileEntry
-                        {
-                            ItemId = graphic,
-                            OffsetX = (short)ux,
-                            OffsetY = (short)uy,
-                            OffsetZ = (short)uz,
-                            Flags = (uflags & _uopTileFlagLow) != 0 ? 0 : 1,
-                            Unk1 = (uflags & _uopTileFlagHigh) != 0 ? 1 : 0
-                        });
-                    }
-
-                    if (tiles.Count > 0)
-                    {
-                        _uopComponents[multiId] = new MultiComponentList(tiles);
-                    }
-                }
-            }
-            catch
-            {
-                // leave array in its current partially-populated state
-            }
-        }
-
-        private static bool IsAnchorTile(MultiComponentList.MultiTileEntry tile)
-        {
-            return tile.OffsetX == 0 && tile.OffsetY == 0 && tile.OffsetZ == 0;
-        }
-
-        /// <summary>
-        /// Guarantees the first tile sits on the multi's anchor (0,0,0), where legacy tools expect the
-        /// reference tile. Everything else is left exactly as it is.
-        /// </summary>
-        /// <remarks>
-        /// This used to also delete every invisible (ItemId 0x1) tile and hoist a "real" tile to the front.
-        /// Both were destructive: the shipped MultiCollection.uop contains 314 invisible tiles, 293 of them
-        /// sitting on the anchor as the multi's own reference tile, and the client paints a multi in file
-        /// order - so reordering changes which tile wins where two overlap. On the shipped data the old rule
-        /// dropped 122 tiles and reshuffled 119 multis; this one leaves 860 of 871 untouched.
-        /// </remarks>
-        private static List<MultiComponentList.MultiTileEntry> RebuildTiles(MultiComponentList.MultiTileEntry[] tiles)
-        {
-            var newTiles = new List<MultiComponentList.MultiTileEntry>(tiles.Length + 1);
-            newTiles.AddRange(tiles);
-
-            if (newTiles.Count > 0 && IsAnchorTile(newTiles[0]))
-            {
-                return newTiles;
-            }
-
-            int anchorIndex = newTiles.FindIndex(IsAnchorTile);
-            if (anchorIndex > 0)
-            {
-                MultiComponentList.MultiTileEntry anchor = newTiles[anchorIndex];
-                newTiles.RemoveAt(anchorIndex);
-                newTiles.Insert(0, anchor);
-
-                return newTiles;
-            }
-
-            // Nothing on the anchor, so add a marker. ItemId 0x1 has no art and therefore paints nothing,
-            // which is how the shipped files mark an anchor that carries no graphic of its own.
-            newTiles.Insert(0, new MultiComponentList.MultiTileEntry
-            {
-                ItemId = 0x1,
-                OffsetX = 0,
-                OffsetY = 0,
-                OffsetZ = 0,
-                Flags = 0,
-                Unk1 = 0
-            });
-
-            return newTiles;
+            return UltimaClient.Default.Multis.GetUopComponents(index);
         }
 
         public static void Save(string path)
         {
-            bool isUOAHS = Art.IsUOAHS();
-
-            string idx = Path.Combine(path, "multi.idx");
-            string mul = Path.Combine(path, "multi.mul");
-
-            // Write index rows only up to the highest populated multi. MaximumMultiIndex is an in-memory
-            // bound with room for ids the client does not use yet; padding out to it would append tens of
-            // thousands of sentinel rows that carry no information.
-            int lastUsedIndex = -1;
-            for (int index = MaximumMultiIndex - 1; index >= 0; --index)
-            {
-                if (GetComponents(index) != MultiComponentList.Empty)
-                {
-                    lastUsedIndex = index;
-                    break;
-                }
-            }
-
-            using (var fsidx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var fsmul = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var binidx = new BinaryWriter(fsidx))
-            using (var binmul = new BinaryWriter(fsmul))
-            {
-                for (int index = 0; index <= lastUsedIndex; ++index)
-                {
-                    MultiComponentList comp = GetComponents(index);
-
-                    if (comp == MultiComponentList.Empty)
-                    {
-                        binidx.Write(-1); // lookup
-                        binidx.Write(-1); // length
-                        binidx.Write(-1); // extra
-                    }
-                    else
-                    {
-                        List<MultiComponentList.MultiTileEntry> tiles = RebuildTiles(comp.SortedTiles);
-                        binidx.Write((int)fsmul.Position); // lookup
-                        if (isUOAHS)
-                        {
-                            binidx.Write(tiles.Count * 16); // length
-                        }
-                        else
-                        {
-                            binidx.Write(tiles.Count * 12); // length
-                        }
-
-                        binidx.Write(0); // extra - unused for multis; both the client files and the UOP packer write 0
-                        for (int i = 0; i < tiles.Count; ++i)
-                        {
-                            binmul.Write(tiles[i].ItemId);
-                            binmul.Write(tiles[i].OffsetX);
-                            binmul.Write(tiles[i].OffsetY);
-                            binmul.Write(tiles[i].OffsetZ);
-                            binmul.Write(tiles[i].Flags);
-                            if (isUOAHS)
-                            {
-                                binmul.Write(tiles[i].Unk1);
-                            }
-                        }
-                    }
-                }
-            }
+            UltimaClient.Default.Multis.Save(path);
         }
     }
 }

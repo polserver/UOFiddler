@@ -1,0 +1,137 @@
+/***************************************************************************
+ *
+ * $Author: Turley
+ *
+ * "THE BEER-WARE LICENSE"
+ * As long as you retain this notice you can do whatever you want with
+ * this stuff. If we meet some day, and you think this stuff is worth it,
+ * you can buy me a beer in return.
+ *
+ ***************************************************************************/
+
+using System;
+using System.Drawing;
+using System.Threading.Tasks;
+using Ultima.Tests.Fixtures;
+
+namespace Ultima.Tests.Synthetic
+{
+    [NotInParallel(TestClient.StaticsKey)]
+    public class LightStoreTests
+    {
+        private static void WriteLights(SyntheticDirectory dir, sbyte value)
+        {
+            MulEntry[] slots = new MulEntry[100];
+            slots[0] = new MulEntry(LightFixture.Payload(new[] { value, value }), LightFixture.Extra(2, 1));
+            slots[3] = new MulEntry(LightFixture.Payload(new[] { value }), LightFixture.Extra(1, 1));
+            MulFixture.Write(dir, "lightidx.mul", "light.mul", slots, -1, 0, 0);
+        }
+
+        private static ushort FirstPixel(Bitmap bmp)
+        {
+            return Pixels.Read(bmp)[0];
+        }
+
+        [Test]
+        public async Task Two_clients_read_their_own_lights()
+        {
+            using SyntheticDirectory firstDir = new SyntheticDirectory();
+            using SyntheticDirectory secondDir = new SyntheticDirectory();
+            WriteLights(firstDir, -5);
+            WriteLights(secondDir, -20);
+
+            using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
+            using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
+
+            await Assert.That(first.Light).IsNotSameReferenceAs(second.Light);
+            await Assert.That(first.Light).IsSameReferenceAs(first.Light);
+            await Assert.That(FirstPixel(first.Light.GetLight(0))).IsEqualTo(LightFixture.Pixel(-5));
+            await Assert.That(FirstPixel(second.Light.GetLight(0))).IsEqualTo(LightFixture.Pixel(-20));
+            await Assert.That(first.Light.GetCount()).IsEqualTo(100);
+            await Assert.That(second.Light.TestLight(3)).IsTrue();
+            await Assert.That(second.Light.TestLight(4)).IsFalse();
+        }
+
+        [Test]
+        public async Task Edits_and_saves_of_one_client_do_not_reach_the_other()
+        {
+            using SyntheticDirectory firstDir = new SyntheticDirectory();
+            using SyntheticDirectory secondDir = new SyntheticDirectory();
+            WriteLights(firstDir, -5);
+            WriteLights(secondDir, -20);
+            byte[] secondBefore = secondDir.Read("light.mul");
+
+            using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
+            using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
+
+            first.Light.Remove(0);
+            first.Light.Replace(3, Pixels.Create(1, 1, new ushort[] { LightFixture.Pixel(-9) }));
+
+            await Assert.That(first.Light.TestLight(0)).IsFalse();
+            await Assert.That(first.Light.GetLight(0)).IsNull();
+            await Assert.That(second.Light.TestLight(0)).IsTrue();
+            await Assert.That(FirstPixel(second.Light.GetLight(3))).IsEqualTo(LightFixture.Pixel(-20));
+
+            first.Light.Save(firstDir.Output);
+
+            await Assert.That(secondDir.Read("light.mul")).IsEquivalentTo(secondBefore);
+            await Assert.That(second.Light.TestLight(0)).IsTrue();
+            await Assert.That(firstDir.ReadOutput("lightidx.mul").Length).IsEqualTo(1200);
+        }
+
+        [Test]
+        public async Task Reload_rereads_the_clients_files()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteLights(dir, -5);
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+
+            await Assert.That(client.Light.TestLight(0)).IsTrue();
+            client.Light.Remove(0);
+            client.Light.Reload();
+
+            await Assert.That(client.Light.TestLight(0)).IsTrue();
+        }
+
+        [Test]
+        public async Task Set_default_switches_what_the_static_class_sees()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteLights(dir, -12);
+            UltimaClient previous = UltimaClient.Default;
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+            UltimaClient.SetDefault(client);
+            try
+            {
+                await Assert.That(FirstPixel(Light.GetLight(0))).IsEqualTo(LightFixture.Pixel(-12));
+                Light.Remove(0);
+                await Assert.That(client.Light.TestLight(0)).IsFalse();
+            }
+            finally
+            {
+                UltimaClient.SetDefault(previous);
+            }
+
+            await Assert.That(Light.TestLight(0)).IsEqualTo(previous.Light.TestLight(0));
+            await Assert.That(client.Light.TestLight(0)).IsFalse();
+        }
+
+        [Test]
+        public async Task Disposing_a_client_releases_the_light_files()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteLights(dir, -5);
+
+            UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+            await Assert.That(client.Light.TestLight(0)).IsTrue();
+            await Assert.That(FileHandles.CanDelete(dir.FilePath("light.mul"))).IsFalse();
+
+            client.Dispose();
+
+            await Assert.That(FileHandles.CanDelete(dir.FilePath("light.mul"))).IsTrue();
+            await Assert.That(() => client.Light.GetLight(0)).Throws<ObjectDisposedException>();
+            await Assert.That(() => client.Light.TestLight(0)).Throws<ObjectDisposedException>();
+            await Assert.That(() => client.Light.Reload()).Throws<ObjectDisposedException>();
+        }
+    }
+}

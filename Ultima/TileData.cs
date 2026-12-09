@@ -1,8 +1,6 @@
 using System;
-using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using Ultima.Helpers;
@@ -63,6 +61,12 @@ namespace Ultima
         /// flags by position in the column order used before flag 39 was named.
         /// </param>
         public void ReadData(string[] split, IReadOnlyDictionary<int, TileFlag> flagColumns = null)
+        {
+            ReadData(split, flagColumns, Art.IsUOAHS());
+        }
+
+        // extendedFlags: the row has the flags above bit 31 (the High Seas layout).
+        internal void ReadData(string[] split, IReadOnlyDictionary<int, TileFlag> flagColumns, bool extendedFlags)
         {
             int i = 1;
             Name = split[i++];
@@ -268,7 +272,7 @@ namespace Ultima
             }
 
             // Read new flags if file format support them
-            if (!Art.IsUOAHS())
+            if (!extendedFlags)
             {
                 return;
             }
@@ -658,6 +662,12 @@ namespace Ultima
         /// </param>
         public void ReadData(string[] split, int valueColumn = -1, IReadOnlyDictionary<int, TileFlag> flagColumns = null)
         {
+            ReadData(split, valueColumn, flagColumns, Art.IsUOAHS());
+        }
+
+        // extendedFlags: the row has the flags above bit 31 (the High Seas layout).
+        internal void ReadData(string[] split, int valueColumn, IReadOnlyDictionary<int, TileFlag> flagColumns, bool extendedFlags)
+        {
             if (valueColumn > 0 && valueColumn < split.Length)
             {
                 Value = Convert.ToByte(split[valueColumn]);
@@ -879,7 +889,7 @@ namespace Ultima
             }
 
             // Read new flags if file format support them
-            if (!Art.IsUOAHS())
+            if (!extendedFlags)
             {
                 return;
             }
@@ -1351,7 +1361,9 @@ namespace Ultima
     }
 
     /// <summary>
-    /// Contains lists of <see cref="LandData">land</see> and <see cref="ItemData">item</see> tile data.
+    /// The tile data of <see cref="UltimaClient.Default"/> (see <see cref="TileDataStore"/>), plus the
+    /// CSV header helpers, which need no client. Lists <see cref="LandData">land</see> and
+    /// <see cref="ItemData">item</see> tile data.
     /// <seealso cref="LandData" />
     /// <seealso cref="ItemData" />
     /// </summary>
@@ -1360,121 +1372,21 @@ namespace Ultima
         /// <summary>
         /// Gets the list of <see cref="LandData">land tile data</see>.
         /// </summary>
-        public static LandData[] LandTable { get; private set; }
+        public static LandData[] LandTable => UltimaClient.Default.TileData.LandTable;
 
         /// <summary>
         /// Gets the list of <see cref="ItemData">item tile data</see>.
         /// </summary>
-        public static ItemData[] ItemTable { get; private set; }
+        public static ItemData[] ItemTable => UltimaClient.Default.TileData.ItemTable;
 
-        public static int[] HeightTable { get; private set; }
-
-        private static int[] _landHeader;
-        private static int[] _itemHeader;
-
-        static TileData()
-        {
-            Initialize();
-        }
-
-        public static unsafe void Initialize()
-        {
-            string filePath = Files.GetFilePath("tiledata.mul");
-            if (filePath == null)
-            {
-                InitializeEmpty();
-                return;
-            }
-
-            using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            {
-                bool useNeWTileDataFormat = Art.IsUOAHS();
-                _landHeader = new int[512];
-                int j = 0;
-                LandTable = new LandData[0x4000];
-
-                var buffer = new byte[fs.Length];
-                fs.ReadExactly(buffer, 0, buffer.Length);
-                int currentPos = 0;
-
-                int landStructSize = useNeWTileDataFormat ? sizeof(NewLandTileDataMul) : sizeof(OldLandTileDataMul);
-
-                for (int i = 0; i < 0x4000; i += 32)
-                {
-                    _landHeader[j++] = BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(currentPos));
-                    currentPos += 4;
-                    for (int count = 0; count < 32; ++count)
-                    {
-                        if (useNeWTileDataFormat)
-                        {
-                            var cur = Unsafe.ReadUnaligned<NewLandTileDataMul>(ref buffer[currentPos]);
-                            LandTable[i + count] = new LandData(cur);
-                        }
-                        else
-                        {
-                            var cur = Unsafe.ReadUnaligned<OldLandTileDataMul>(ref buffer[currentPos]);
-                            LandTable[i + count] = new LandData(cur);
-                        }
-                        currentPos += landStructSize;
-                    }
-                }
-
-                long remaining = buffer.Length - currentPos;
-
-                int structSize = useNeWTileDataFormat ? sizeof(NewItemTileDataMul) : sizeof(OldItemTileDataMul);
-
-                _itemHeader = new int[remaining / ((structSize * 32) + 4)];
-                int itemLength = _itemHeader.Length * 32;
-
-                ItemTable = new ItemData[itemLength];
-                HeightTable = new int[itemLength];
-
-                j = 0;
-                for (int i = 0; i < itemLength; i += 32)
-                {
-                    _itemHeader[j++] = BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(currentPos));
-                    currentPos += 4;
-                    for (int count = 0; count < 32; ++count)
-                    {
-                        if (useNeWTileDataFormat)
-                        {
-                            var cur = Unsafe.ReadUnaligned<NewItemTileDataMul>(ref buffer[currentPos]);
-                            ItemTable[i + count] = new ItemData(cur);
-                            HeightTable[i + count] = cur.height;
-                        }
-                        else
-                        {
-                            var cur = Unsafe.ReadUnaligned<OldItemTileDataMul>(ref buffer[currentPos]);
-                            ItemTable[i + count] = new ItemData(cur);
-                            HeightTable[i + count] = cur.height;
-                        }
-                        currentPos += structSize;
-                    }
-                }
-            }
-        }
+        public static int[] HeightTable => UltimaClient.Default.TileData.HeightTable;
 
         /// <summary>
-        /// Blank tables for a client without tiledata.mul, so nothing of the previous client's is kept.
-        /// Items cover the art id range, rounded up to the sizes shipped files have (0x4000, 0x8000, 0x10000).
+        /// Re-reads tiledata.mul in the layout the art index selects, so reload <see cref="Art"/> first.
         /// </summary>
-        private static void InitializeEmpty()
+        public static void Initialize()
         {
-            _landHeader = new int[0x4000 / 32];
-            LandTable = new LandData[0x4000];
-            for (int i = 0; i < LandTable.Length; ++i)
-            {
-                LandTable[i].Name = string.Empty;
-            }
-
-            int itemLength = Math.Max(0x4000, (Art.GetMaxItemId() + 1 + 0xFFF) & ~0xFFF);
-            _itemHeader = new int[itemLength / 32];
-            ItemTable = new ItemData[itemLength];
-            HeightTable = new int[itemLength];
-            for (int i = 0; i < ItemTable.Length; ++i)
-            {
-                ItemTable[i].Name = string.Empty;
-            }
+            UltimaClient.Default.TileData.Initialize();
         }
 
         /// <summary>
@@ -1483,79 +1395,7 @@ namespace Ultima
         /// <param name="fileName"></param>
         public static void SaveTileData(string fileName)
         {
-            using (var fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var bin = new BinaryWriter(fs))
-            {
-                int j = 0;
-                bool useNewTileDataFormat = Art.IsUOAHS();
-                for (int i = 0; i < 0x4000; ++i)
-                {
-                    if ((i & 0x1F) == 0)
-                    {
-                        bin.Write(_landHeader[j++]); // header
-                    }
-
-                    if (useNewTileDataFormat)
-                    {
-                        bin.Write((ulong)LandTable[i].Flags);
-                    }
-                    else
-                    {
-                        bin.Write((uint)LandTable[i].Flags);
-                    }
-
-                    bin.Write(LandTable[i].TextureId);
-                    WriteName(bin, LandTable[i].Name, LandTable[i].RawName, LandTable[i].RawNameText);
-                }
-
-                j = 0;
-
-                for (int i = 0; i < ItemTable.Length; ++i)
-                {
-                    if ((i & 0x1F) == 0)
-                    {
-                        bin.Write(_itemHeader[j++]); // header
-                    }
-
-                    if (useNewTileDataFormat)
-                    {
-                        bin.Write((ulong)ItemTable[i].Flags);
-                    }
-                    else
-                    {
-                        bin.Write((uint)ItemTable[i].Flags);
-                    }
-
-                    bin.Write(ItemTable[i].Weight);
-                    bin.Write(ItemTable[i].Quality);
-                    bin.Write(ItemTable[i].MiscData);
-                    bin.Write(ItemTable[i].Unk2);
-                    bin.Write(ItemTable[i].Quantity);
-                    bin.Write(ItemTable[i].Animation);
-                    bin.Write(ItemTable[i].Unk3);
-                    bin.Write(ItemTable[i].Hue);
-                    bin.Write(ItemTable[i].StackingOffset); // unk4
-                    bin.Write(ItemTable[i].Value); // unk5
-                    bin.Write(ItemTable[i].Height);
-                    WriteName(bin, ItemTable[i].Name, ItemTable[i].RawName, ItemTable[i].RawNameText);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Writes the 20-byte name field: the loaded bytes while the name is unchanged, else the name encoded.
-        /// </summary>
-        private static void WriteName(BinaryWriter bin, string name, byte[] rawName, string rawNameText)
-        {
-            if (rawName?.Length == 20 && name == rawNameText)
-            {
-                bin.Write(rawName);
-                return;
-            }
-
-            Span<byte> field = stackalloc byte[20];
-            TileDataHelpers.EncodeName(name, field);
-            bin.Write(field);
+            UltimaClient.Default.TileData.SaveTileData(fileName);
         }
 
         /// <summary>
@@ -1564,40 +1404,7 @@ namespace Ultima
         /// <param name="fileName"></param>
         public static void ExportItemDataToCsv(string fileName)
         {
-            using (var tex = new StreamWriter(new FileStream(fileName, FileMode.Create, FileAccess.ReadWrite), Encoding.GetEncoding(1252)))
-            {
-                tex.Write("ID;Name;Weight/Quantity;Layer/Quality;Gump/AnimID;Height;Hue;Class/Quantity;StackingOffset;miscData;Unknown2;Unknown3");
-
-                // Value goes after the flags, so CSVs and readers that count columns by position still work.
-                string columnNames = GetTileFlagColumnNames();
-                tex.Write($"{columnNames};{ItemValueColumnName}\r\n");
-
-                for (int i = 0; i < ItemTable.Length; ++i)
-                {
-                    ItemData tile = ItemTable[i];
-                    tex.Write("0x{0:X4}", i);
-                    tex.Write(";{0}", tile.Name);
-                    tex.Write($";{tile.Weight}");
-                    tex.Write($";{tile.Quality}");
-                    tex.Write(";0x{0:X4}", tile.Animation);
-                    tex.Write($";{tile.Height}");
-                    tex.Write($";{tile.Hue}");
-                    tex.Write($";{tile.Quantity}");
-                    tex.Write($";{tile.StackingOffset}");
-                    tex.Write($";{tile.MiscData}");
-                    tex.Write($";{tile.Unk2}");
-                    tex.Write($";{tile.Unk3}");
-
-                    Array enumValues = Enum.GetValues(typeof(TileFlag));
-                    int maxLength = Art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
-                    for (int t = 1; t < maxLength; ++t)
-                    {
-                        tex.Write($";{((tile.Flags & (TileFlag)enumValues.GetValue(t)) != 0 ? "1" : "0")}");
-                    }
-                    tex.Write($";{tile.Value}");
-                    tex.Write("\r\n");
-                }
-            }
+            UltimaClient.Default.TileData.ExportItemDataToCsv(fileName);
         }
 
         /// <summary>
@@ -1686,153 +1493,23 @@ namespace Ultima
             return -1;
         }
 
-        private static string GetTileFlagColumnNames()
-        {
-            string[] enumNames = Enum.GetNames(typeof(TileFlag));
-            int maxLength = Art.IsUOAHS() ? enumNames.Length : (enumNames.Length / 2) + 1;
-
-            // full column string length for latest client is around ~580 characters
-            const int capacity = 600;
-
-            var stringBuilder = new StringBuilder(capacity);
-
-            for (int i = 1; i < maxLength; ++i)
-            {
-                stringBuilder.Append(';').Append(enumNames[i]);
-            }
-
-            return stringBuilder.ToString();
-        }
-
         /// <summary>
         /// Exports <see cref="LandData"/> to csv file
         /// </summary>
         /// <param name="fileName"></param>
         public static void ExportLandDataToCsv(string fileName)
         {
-            using (var tex = new StreamWriter(new FileStream(fileName, FileMode.Create, FileAccess.ReadWrite)))
-            {
-                tex.Write("ID;Name;TextureId");
-
-                string columnNames = GetTileFlagColumnNames();
-                tex.Write($"{columnNames}\r\n");
-
-                for (int i = 0; i < LandTable.Length; ++i)
-                {
-                    LandData tile = LandTable[i];
-                    tex.Write("0x{0:X4}", i);
-                    tex.Write($";{tile.Name}");
-                    tex.Write($";0x{tile.TextureId:X4}");
-
-                    Array enumValues = Enum.GetValues(typeof(TileFlag));
-                    int maxLength = Art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
-                    for (int t = 1; t < maxLength; ++t)
-                    {
-                        tex.Write($";{((tile.Flags & (TileFlag)enumValues.GetValue(t)) != 0 ? "1" : "0")}");
-                    }
-                    tex.Write("\r\n");
-                }
-            }
+            UltimaClient.Default.TileData.ExportLandDataToCsv(fileName);
         }
 
         public static void ImportItemDataFromCsv(string fileName)
         {
-            if (!File.Exists(fileName))
-            {
-                return;
-            }
-
-            using (StreamReader sr = OpenCsv(fileName))
-            {
-                int valueColumn = -1;
-                Dictionary<int, TileFlag> flagColumns = null;
-                while (sr.ReadLine() is { } line)
-                {
-                    line = line.Trim();
-
-                    if (line.Length == 0 || line.StartsWith("#"))
-                    {
-                        continue;
-                    }
-
-                    if (line.StartsWith("ID;"))
-                    {
-                        valueColumn = FindItemValueColumn(line);
-                        flagColumns = FindFlagColumns(line);
-                        continue;
-                    }
-
-                    string[] split = line.Split(';');
-                    if (split.Length < 44)
-                    {
-                        continue;
-                    }
-
-                    int id = TileDataHelpers.ConvertStringToInt(split[0]);
-                    if (id < 0 || id >= ItemTable.Length)
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        ItemTable[id].ReadData(split, valueColumn, flagColumns);
-                    }
-                    catch
-                    {
-                        // Malformed CSV field value — skip
-                    }
-                }
-            }
+            UltimaClient.Default.TileData.ImportItemDataFromCsv(fileName);
         }
 
         public static void ImportLandDataFromCsv(string fileName)
         {
-            if (!File.Exists(fileName))
-            {
-                return;
-            }
-
-            using (StreamReader sr = OpenCsv(fileName))
-            {
-                Dictionary<int, TileFlag> flagColumns = null;
-                while (sr.ReadLine() is { } line)
-                {
-                    line = line.Trim();
-
-                    if (line.Length == 0 || line.StartsWith("#"))
-                    {
-                        continue;
-                    }
-
-                    if (line.StartsWith("ID;"))
-                    {
-                        flagColumns = FindFlagColumns(line);
-                        continue;
-                    }
-
-                    string[] split = line.Split(';');
-                    if (split.Length < 35)
-                    {
-                        continue;
-                    }
-
-                    int id = TileDataHelpers.ConvertStringToInt(split[0]);
-                    if (id < 0 || id >= LandTable.Length)
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        LandTable[id].ReadData(split, flagColumns);
-                    }
-                    catch
-                    {
-                        // Malformed CSV field value — skip
-                    }
-                }
-            }
+            UltimaClient.Default.TileData.ImportLandDataFromCsv(fileName);
         }
     }
 

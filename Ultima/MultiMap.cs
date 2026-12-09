@@ -1,72 +1,32 @@
+/***************************************************************************
+ *
+ * $Author: Turley
+ *
+ * "THE BEER-WARE LICENSE"
+ * As long as you retain this notice you can do whatever you want with
+ * this stuff. If we meet some day, and you think this stuff is worth it,
+ * you can buy me a beer in return.
+ *
+ ***************************************************************************/
+
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 
 namespace Ultima
 {
-    public sealed class MultiMap
+    /// <summary>
+    /// The multimap and facet images of <see cref="UltimaClient.Default"/> (see <see cref="MultiMapStore"/>),
+    /// plus the savers, which need no client.
+    /// </summary>
+    public static class MultiMap
     {
-        private static byte[] _streamBuffer;
-
         /// <summary>
         /// Returns Bitmap
         /// </summary>
-        public static unsafe Bitmap GetMultiMap()
+        public static Bitmap GetMultiMap()
         {
-            string path = Files.GetFilePath("Multimap.rle");
-            if (path == null)
-            {
-                return null;
-            }
-
-            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var bin = new BinaryReader(fs))
-            {
-                int x = 0;
-                int width = bin.ReadInt32();
-                int height = bin.ReadInt32();
-                var multimap = new Bitmap(width, height, PixelFormat.Format16bppArgb1555);
-                BitmapData bd = multimap.LockBits(
-                    new Rectangle(0, 0, multimap.Width, multimap.Height), ImageLockMode.WriteOnly,
-                    PixelFormat.Format16bppArgb1555);
-                var line = (ushort*)bd.Scan0;
-                int delta = bd.Stride >> 1;
-
-                ushort* cur = line;
-                var len = (int)(bin.BaseStream.Length - bin.BaseStream.Position);
-                if (_streamBuffer == null || _streamBuffer.Length < len)
-                {
-                    _streamBuffer = new byte[len];
-                }
-
-                bin.Read(_streamBuffer, 0, len);
-                int j = 0;
-                while (j != len)
-                {
-                    byte pixel = _streamBuffer[j++];
-                    int count = (pixel & 0x7f);
-
-                    // black or white color
-                    ushort c = (pixel & 0x80) != 0 ? (ushort) 0x8000 : (ushort) 0xffff;
-
-                    int i;
-                    for (i = 0; i < count; ++i)
-                    {
-                        cur[x++] = c;
-
-                        if (x < width)
-                        {
-                            continue;
-                        }
-
-                        cur += delta;
-                        x = 0;
-                    }
-                }
-
-                multimap.UnlockBits(bd);
-                return multimap;
-            }
+            return UltimaClient.Default.MultiMaps.GetMultiMap();
         }
 
         /// <summary>
@@ -145,51 +105,9 @@ namespace Ultima
         /// </summary>
         /// <param name="id">facet id</param>
         /// <returns>Bitmap</returns>
-        public static unsafe Bitmap GetFacetImage(int id)
+        public static Bitmap GetFacetImage(int id)
         {
-            string path = Files.GetFilePath($"facet0{id}.mul");
-            if (path == null)
-            {
-                return null;
-            }
-
-            Bitmap bmp;
-            using (var reader = new BinaryReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)))
-            {
-                int width = reader.ReadInt16();
-                int height = reader.ReadInt16();
-
-                bmp = new Bitmap(width, height);
-                BitmapData bd = bmp.LockBits(
-                    new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-                var line = (ushort*)bd.Scan0;
-                int delta = bd.Stride >> 1;
-
-                for (int y = 0; y < height; y++, line += delta)
-                {
-                    int colorsCount = reader.ReadInt32() / 3;
-                    ushort* endline = line + delta;
-                    ushort* cur = line;
-                    for (int c = 0; c < colorsCount; c++)
-                    {
-                        byte count = reader.ReadByte();
-                        short color = reader.ReadInt16();
-                        ushort* end = cur + count;
-                        while (cur < end)
-                        {
-                            if (cur > endline)
-                            {
-                                break;
-                            }
-
-                            *cur++ = (ushort)(color ^ 0x8000);
-                        }
-                    }
-                }
-                bmp.UnlockBits(bd);
-            }
-
-            return bmp;
+            return UltimaClient.Default.MultiMaps.GetFacetImage(id);
         }
 
         /// <summary>
