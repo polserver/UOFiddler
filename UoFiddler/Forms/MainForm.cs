@@ -53,9 +53,11 @@ namespace UoFiddler.Forms
         private ToolStripProgressBar _statusProgress;
         private readonly Dictionary<TabPage, string> _tabTitles = new();
 
-        public MainForm(ILogger<MainForm> logger, ClientSessions sessions, IClientLocator clientLocator)
+        public MainForm(ILogger<MainForm> logger, ClientSessions sessions, IClientLocator clientLocator,
+            IGameClientProcess gameClient)
         {
             ArgumentNullException.ThrowIfNull(sessions);
+            ArgumentNullException.ThrowIfNull(gameClient);
 
             _log = logger;
             _client = sessions.Primary;
@@ -64,6 +66,7 @@ namespace UoFiddler.Forms
 
             // Every tab control is in the tree now and none has loaded yet.
             SetClient(this, _client);
+            mapControl.GameClient = gameClient;
 
             InitializeStatusStrip();
             InitializeUnsavedTabMarkers();

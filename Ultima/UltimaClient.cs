@@ -12,6 +12,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Ultima
 {
@@ -27,41 +29,58 @@ namespace Ultima
         private readonly List<IDisposable> _ownedParts = new();
         private bool _disposed;
 
-        private readonly LazyPart<VerdataPatches> _verdata = new(client => new VerdataPatches(client.Files));
-        private readonly LazyPart<LightStore> _light = new(client => new LightStore(client));
-        private readonly LazyPart<TextureStore> _textures = new(client => new TextureStore(client));
-        private readonly LazyPart<SkillStore> _skills = new(client => new SkillStore(client));
-        private readonly LazyPart<SkillGroupStore> _skillGroups = new(client => new SkillGroupStore(client));
-        private readonly LazyPart<SpeechStore> _speech = new(client => new SpeechStore(client));
-        private readonly LazyPart<AnimdataStore> _animdata = new(client => new AnimdataStore(client));
-        private readonly LazyPart<SoundStore> _sounds = new(client => new SoundStore(client));
-        private readonly LazyPart<GumpStore> _gumps = new(client => new GumpStore(client));
-        private readonly LazyPart<AsciiFontStore> _asciiFonts = new(client => new AsciiFontStore(client));
-        private readonly LazyPart<UnicodeFontStore> _unicodeFonts = new(client => new UnicodeFontStore(client));
-        private readonly LazyPart<MultiMapStore> _multiMaps = new(client => new MultiMapStore(client));
-        private readonly LazyPart<MultiStore> _multis = new(client => new MultiStore(client));
-        private readonly LazyPart<MapStore> _maps = new(client => new MapStore(client));
-        private readonly LazyPart<HueStore> _hues = new(client => new HueStore(client));
-        private readonly LazyPart<RadarColorStore> _radarColors = new(client => new RadarColorStore(client));
-        private readonly LazyPart<ArtStore> _art = new(client => new ArtStore(client));
-        private readonly LazyPart<TileDataStore> _tileData = new(client => new TileDataStore(client));
-        private readonly LazyPart<BodyConverterStore> _bodyConverter = new(client => new BodyConverterStore(client));
-        private readonly LazyPart<BodyTableStore> _bodyTable = new(client => new BodyTableStore(client));
-        private readonly LazyPart<MobTypeStore> _mobTypes = new(client => new MobTypeStore(client));
-        private readonly LazyPart<AnimationStore> _animations = new(client => new AnimationStore(client));
-        private readonly LazyPart<AnimationEditStore> _animationEdit = new(client => new AnimationEditStore(client));
+        // Each part gets exactly what it reads. A sibling a part reads while it is created is passed as
+        // the instance; one it reads only later is passed as a delegate, so it is still created on first use.
+        private readonly LazyPart<VerdataPatches> _verdata = new(c => new VerdataPatches(c.Files));
+        private readonly LazyPart<LightStore> _light = new(c => new LightStore(c.Files, () => c.Verdata, c.Options));
+        private readonly LazyPart<TextureStore> _textures = new(c => new TextureStore(c.Files, () => c.Verdata, c.Options));
+        private readonly LazyPart<SkillStore> _skills = new(c => new SkillStore(c.Files, () => c.Verdata));
+        private readonly LazyPart<SkillGroupStore> _skillGroups = new(c => new SkillGroupStore(c.Files));
+        private readonly LazyPart<SpeechStore> _speech = new(c => new SpeechStore(c.Files));
+        private readonly LazyPart<AnimdataStore> _animdata = new(c => new AnimdataStore(c.Files));
+        private readonly LazyPart<SoundStore> _sounds = new(c => new SoundStore(c.Files, () => c.Verdata, c.Options));
+        private readonly LazyPart<GumpStore> _gumps = new(c => new GumpStore(c.Files, () => c.Verdata, c.Options));
+        private readonly LazyPart<AsciiFontStore> _asciiFonts = new(c => new AsciiFontStore(c.Files));
+        private readonly LazyPart<UnicodeFontStore> _unicodeFonts = new(c => new UnicodeFontStore(c.Files));
+        private readonly LazyPart<MultiMapStore> _multiMaps = new(c => new MultiMapStore(c.Files));
+        private readonly LazyPart<MultiStore> _multis = new(c =>
+            new MultiStore(c.Files, () => c.Verdata, c.Options, () => c.Art, () => c.TileData));
+        private readonly LazyPart<MapStore> _maps = new(c =>
+            new MapStore(c.Files, () => c.Art, () => c.TileData, () => c.Hues, () => c.RadarColors));
+        private readonly LazyPart<HueStore> _hues = new(c => new HueStore(c.Files));
+        private readonly LazyPart<RadarColorStore> _radarColors = new(c => new RadarColorStore(c.Files));
+        private readonly LazyPart<ArtStore> _art = new(c => new ArtStore(c.Files, () => c.Verdata, c.Options));
+        // Tile data reads the art index while it loads, so art is created first.
+        private readonly LazyPart<TileDataStore> _tileData = new(c => new TileDataStore(c.Files, c.Art));
+        private readonly LazyPart<BodyConverterStore> _bodyConverter = new(c => new BodyConverterStore(c.Files));
+        private readonly LazyPart<BodyTableStore> _bodyTable = new(c => new BodyTableStore(c.Files));
+        private readonly LazyPart<MobTypeStore> _mobTypes = new(c => new MobTypeStore(c.Files));
+        // The animation store reads mobtypes.txt while it loads, so the mob types are created first.
+        private readonly LazyPart<AnimationStore> _animations = new(c => new AnimationStore(c.Files, () => c.Verdata,
+            c.Options, c.MobTypes, () => c.Hues, () => c.BodyConverter, () => c.BodyTable));
+        private readonly LazyPart<AnimationEditStore> _animationEdit = new(c =>
+            new AnimationEditStore(c.Files, () => c.Verdata, () => c.Animations));
 
-        public UltimaClient(ClientFiles files, ClientOptions options = null)
+        /// <summary>
+        /// A client of <paramref name="files"/>. Without <paramref name="loggerFactory"/> nothing is logged.
+        /// </summary>
+        public UltimaClient(ClientFiles files, ClientOptions options = null, ILoggerFactory loggerFactory = null)
         {
             ArgumentNullException.ThrowIfNull(files);
 
             Files = files;
             Options = options ?? new ClientOptions();
+            LoggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         }
 
         public ClientFiles Files { get; }
 
         public ClientOptions Options { get; }
+
+        /// <summary>
+        /// Creates the loggers of the SDK code that works on this client.
+        /// </summary>
+        public ILoggerFactory LoggerFactory { get; }
 
         /// <summary>
         /// The verdata patches, read on first use.

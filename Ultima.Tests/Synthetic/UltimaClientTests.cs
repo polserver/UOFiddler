@@ -70,8 +70,8 @@ namespace Ultima.Tests.Synthetic
 
             using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
             using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
-            using FileIndex firstIndex = new FileIndex(first, IdxName, MulName, 2, PatchFile);
-            using FileIndex secondIndex = new FileIndex(second, IdxName, MulName, 2, PatchFile);
+            using FileIndex firstIndex = new FileIndex(first.Files, () => first.Verdata, IdxName, MulName, 2, PatchFile);
+            using FileIndex secondIndex = new FileIndex(second.Files, () => second.Verdata, IdxName, MulName, 2, PatchFile);
 
             await Assert.That(firstIndex.MulPath).IsEqualTo(firstDir.FilePath(MulName));
             await Assert.That(secondIndex.MulPath).IsEqualTo(secondDir.FilePath(MulName));
@@ -101,8 +101,8 @@ namespace Ultima.Tests.Synthetic
 
             using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
             using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
-            using FileIndex firstIndex = new FileIndex(first, IdxName, MulName, PatchFile);
-            using FileIndex secondIndex = new FileIndex(second, IdxName, MulName, PatchFile);
+            using FileIndex firstIndex = new FileIndex(first.Files, () => first.Verdata, IdxName, MulName, PatchFile);
+            using FileIndex secondIndex = new FileIndex(second.Files, () => second.Verdata, IdxName, MulName, PatchFile);
 
             await Assert.That(Convert.ToHexString(ReadEntry(firstIndex, 1))).IsEqualTo("6565");
             await Assert.That(Convert.ToHexString(ReadEntry(secondIndex, 1))).IsEqualTo("6666");
@@ -112,7 +112,7 @@ namespace Ultima.Tests.Synthetic
         public async Task A_client_with_no_files_gives_an_empty_index()
         {
             using UltimaClient client = new UltimaClient(new ClientFiles());
-            using FileIndex index = new FileIndex(client, IdxName, MulName, 2, PatchFile);
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 2, PatchFile);
 
             await Assert.That(index.FileAccessor).IsNull();
             await Assert.That(index.MulPath).IsNull();
@@ -149,7 +149,7 @@ namespace Ultima.Tests.Synthetic
             WriteClient(dir, 1);
 
             UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            using (FileIndex index = new FileIndex(client, IdxName, MulName, 2, PatchFile))
+            using (FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 2, PatchFile))
             {
                 // Opens the long-lived verdata stream.
                 await Assert.That(Convert.ToHexString(ReadEntry(index, 1))).IsEqualTo("6565");
@@ -255,7 +255,7 @@ namespace Ultima.Tests.Synthetic
 
             using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
 
-            await Assert.That(() => new FileIndex(client, "artidx.mul", "art.mul", "artlegacymul.uop", 0x14000, 4,
+            await Assert.That(() => new FileIndex(client.Files, () => client.Verdata, "artidx.mul", "art.mul", "artlegacymul.uop", 0x14000, 4,
                 ".tga", 0x13FDC, false)).Throws<ArgumentException>();
             await Assert.That(CanDelete(dir.FilePath("artlegacymul.uop"))).IsTrue();
         }

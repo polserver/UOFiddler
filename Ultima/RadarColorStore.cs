@@ -25,13 +25,13 @@ namespace Ultima
         // 0x4000 land colors followed by one color per item id up to 0xFFFF.
         private const int _maxColorIndex = 0x4000 + 0x10000 - 1;
 
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
 
-        public RadarColorStore(UltimaClient client)
+        public RadarColorStore(ClientFiles files)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
 
-            _client = client;
+            _files = files;
             Initialize();
         }
 
@@ -59,7 +59,7 @@ namespace Ultima
 
         public void Initialize()
         {
-            string path = _client.Files.GetFilePath("radarcol.mul");
+            string path = _files.GetFilePath("radarcol.mul");
             if (path != null)
             {
                 using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))

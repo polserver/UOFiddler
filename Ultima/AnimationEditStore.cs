@@ -27,7 +27,9 @@ namespace Ultima
         /// </summary>
         public const short ActionVdType = 3;
 
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
+        private readonly Func<VerdataPatches> _verdata;
+        private readonly Func<IAnimationStore> _animations;
 
         private FileIndex _fileIndex;
         private FileIndex _fileIndex2;
@@ -45,23 +47,31 @@ namespace Ultima
 
         private bool _disposed;
 
-        public AnimationEditStore(UltimaClient client)
+        /// <summary>
+        /// Reads the anim indexes. <paramref name="animations"/> is asked for only when a body's
+        /// animation length is needed.
+        /// </summary>
+        public AnimationEditStore(ClientFiles files, Func<VerdataPatches> verdata, Func<IAnimationStore> animations)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(verdata);
+            ArgumentNullException.ThrowIfNull(animations);
 
-            _client = client;
+            _files = files;
+            _verdata = verdata;
+            _animations = animations;
             CreateIndexes();
             InitializeCache();
         }
 
         private void CreateIndexes()
         {
-            _fileIndex = new FileIndex(_client, "Anim.idx", "Anim.mul", 6);
-            _fileIndex2 = new FileIndex(_client, "Anim2.idx", "Anim2.mul", -1);
-            _fileIndex3 = new FileIndex(_client, "Anim3.idx", "Anim3.mul", -1);
-            _fileIndex4 = new FileIndex(_client, "Anim4.idx", "Anim4.mul", -1);
-            _fileIndex5 = new FileIndex(_client, "Anim5.idx", "Anim5.mul", -1);
-            _fileIndex6 = new FileIndex(_client, "Anim6.idx", "Anim6.mul", -1);
+            _fileIndex = new FileIndex(_files, _verdata, "Anim.idx", "Anim.mul", 6);
+            _fileIndex2 = new FileIndex(_files, _verdata, "Anim2.idx", "Anim2.mul", -1);
+            _fileIndex3 = new FileIndex(_files, _verdata, "Anim3.idx", "Anim3.mul", -1);
+            _fileIndex4 = new FileIndex(_files, _verdata, "Anim4.idx", "Anim4.mul", -1);
+            _fileIndex5 = new FileIndex(_files, _verdata, "Anim5.idx", "Anim5.mul", -1);
+            _fileIndex6 = new FileIndex(_files, _verdata, "Anim6.idx", "Anim6.mul", -1);
         }
 
         private void DisposeIndexes()
@@ -301,7 +311,7 @@ namespace Ultima
         /// </summary>
         public int GetVdActionCount(int body, int fileType)
         {
-            int animLength = _client.Animations.GetAnimLength(body, fileType);
+            int animLength = _animations().GetAnimLength(body, fileType);
             return GetVdType(animLength) >= 0 ? animLength : AnimationStore.GetActionCapacity(body, fileType);
         }
 

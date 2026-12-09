@@ -79,7 +79,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         // so a corrupt gump file is reported on load, as it was before the store took over.
         private static void WarmUpGumps(UltimaClient client)
         {
-            using (new FileIndex(client, "Gumpidx.mul", "Gumpart.mul", "gumpartLegacyMUL.uop", 0x12000, 12, ".tga", -1, true))
+            using (new FileIndex(client.Files, () => client.Verdata, "Gumpidx.mul", "Gumpart.mul", "gumpartLegacyMUL.uop", 0x12000, 12, ".tga", -1, true))
             {
             }
 

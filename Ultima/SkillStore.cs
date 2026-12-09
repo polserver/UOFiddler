@@ -18,18 +18,21 @@ namespace Ultima
 {
     public sealed class SkillStore : ISkillStore
     {
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
+        private readonly Func<VerdataPatches> _verdata;
         private FileIndex _fileIndex;
         private bool _disposed;
 
         private List<SkillInfo> _skillEntries;
 
-        public SkillStore(UltimaClient client)
+        public SkillStore(ClientFiles files, Func<VerdataPatches> verdata)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(verdata);
 
-            _client = client;
-            _fileIndex = new FileIndex(_client, "skills.idx", "skills.mul", 16);
+            _files = files;
+            _verdata = verdata;
+            _fileIndex = new FileIndex(_files, _verdata, "skills.idx", "skills.mul", 16);
         }
 
         public List<SkillInfo> SkillEntries
@@ -78,7 +81,7 @@ namespace Ultima
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             _fileIndex?.Dispose();
-            _fileIndex = new FileIndex(_client, "skills.idx", "skills.mul", 16);
+            _fileIndex = new FileIndex(_files, _verdata, "skills.idx", "skills.mul", 16);
             _skillEntries = LoadEntries();
         }
 

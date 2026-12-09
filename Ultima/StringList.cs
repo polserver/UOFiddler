@@ -28,18 +28,18 @@ namespace Ultima
         private Dictionary<int, StringEntry> _entryTable;
 
         /// <summary>
-        /// Initialize <see cref="StringList"/> of Language from the cliloc file of <paramref name="client"/>
+        /// Initialize <see cref="StringList"/> of Language from the cliloc file in <paramref name="files"/>
         /// </summary>
-        /// <param name="client"></param>
+        /// <param name="files"></param>
         /// <param name="language"></param>
         /// <param name="decompress"></param>
-        public StringList(UltimaClient client, string language, bool decompress)
+        public StringList(ClientFiles files, string language, bool decompress)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
 
             _decompress = decompress;
             Language = language;
-            LoadEntry(client.Files.GetFilePath($"cliloc.{language}"));
+            LoadEntry(files.GetFilePath($"cliloc.{language}"));
         }
 
         /// <summary>

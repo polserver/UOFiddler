@@ -16,28 +16,57 @@ namespace Ultima
 {
     /// <summary>
     /// The facets of one <see cref="UltimaClient"/> with its Use Map Diff setting. Facets are bound to
-    /// the client: they read its map, statics and diff files, art, tile data, hues and radar colors.
+    /// the store: they read its map, statics and diff files, art, tile data, hues and radar colors.
     /// No file is opened until a facet's <see cref="Map.Tiles"/> reads a block.
     /// </summary>
     public sealed class MapStore : IMapStore, IDisposable
     {
-        private readonly UltimaClient _client;
+        private readonly Func<IArtStore> _art;
+        private readonly Func<ITileDataStore> _tileData;
+        private readonly Func<IHueStore> _hues;
+        private readonly Func<IRadarColorStore> _radarColors;
         private bool _useDiff;
         private bool _disposed;
 
-        public MapStore(UltimaClient client)
+        /// <summary>
+        /// The six facets of the map files in <paramref name="files"/>. Art, tile data, hues and radar
+        /// colors are asked for only when a facet reads or draws blocks.
+        /// </summary>
+        public MapStore(ClientFiles files, Func<IArtStore> art, Func<ITileDataStore> tileData, Func<IHueStore> hues,
+            Func<IRadarColorStore> radarColors)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(art);
+            ArgumentNullException.ThrowIfNull(tileData);
+            ArgumentNullException.ThrowIfNull(hues);
+            ArgumentNullException.ThrowIfNull(radarColors);
 
-            _client = client;
+            Files = files;
+            _art = art;
+            _tileData = tileData;
+            _hues = hues;
+            _radarColors = radarColors;
 
-            Felucca = new Map(client, 0, 0, 6144, 4096);
-            Trammel = new Map(client, 0, 1, 6144, 4096);
-            Ilshenar = new Map(client, 2, 2, 2304, 1600);
-            Malas = new Map(client, 3, 3, 2560, 2048);
-            Tokuno = new Map(client, 4, 4, 1448, 1448);
-            TerMur = new Map(client, 5, 5, 1280, 4096);
+            Felucca = new Map(this, 0, 0, 6144, 4096);
+            Trammel = new Map(this, 0, 1, 6144, 4096);
+            Ilshenar = new Map(this, 2, 2, 2304, 1600);
+            Malas = new Map(this, 3, 3, 2560, 2048);
+            Tokuno = new Map(this, 4, 4, 1448, 1448);
+            TerMur = new Map(this, 5, 5, 1280, 4096);
         }
+
+        /// <summary>
+        /// The client files the facets read, unless a facet was made from a folder.
+        /// </summary>
+        internal ClientFiles Files { get; }
+
+        internal IArtStore Art => _art();
+
+        internal ITileDataStore TileData => _tileData();
+
+        internal IHueStore Hues => _hues();
+
+        internal IRadarColorStore RadarColors => _radarColors();
 
         /// <summary>
         /// Facet 0. Replaceable, like <see cref="Trammel"/>: the app widens both to 7168 for the
@@ -72,7 +101,7 @@ namespace Ultima
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return new Map(_client, null, fileIndex, mapId, width, height);
+            return new Map(this, null, fileIndex, mapId, width, height);
         }
 
         /// <summary>
@@ -84,7 +113,7 @@ namespace Ultima
             ArgumentNullException.ThrowIfNull(path);
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return new Map(_client, path, fileIndex, mapId, width, height);
+            return new Map(this, path, fileIndex, mapId, width, height);
         }
 
         /// <summary>
@@ -135,12 +164,12 @@ namespace Ultima
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            int fileIndex = _client.Files.GetFilePath("map1.mul") != null
-                || _client.Files.GetFilePath("map1legacymul.uop") != null
+            int fileIndex = Files.GetFilePath("map1.mul") != null
+                || Files.GetFilePath("map1legacymul.uop") != null
                 ? 1
                 : 0;
 
-            Trammel = new Map(_client, fileIndex, 1, Trammel.Width == 7168 ? 7168 : 6144, 4096);
+            Trammel = new Map(this, fileIndex, 1, Trammel.Width == 7168 ? 7168 : 6144, 4096);
         }
 
         /// <summary>
@@ -152,7 +181,7 @@ namespace Ultima
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            string mapPath = _client.Files.GetFilePath($"map{mapIndex}.mul");
+            string mapPath = Files.GetFilePath($"map{mapIndex}.mul");
             if (mapPath == null)
             {
                 return;

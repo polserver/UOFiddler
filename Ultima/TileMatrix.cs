@@ -22,9 +22,9 @@ namespace Ultima
         private List<StaticTile>[][] _staticTilesToAdd;
 
         /// <summary>
-        /// The client whose art and diff setting this matrix reads.
+        /// The map store whose files, art and diff setting this matrix reads.
         /// </summary>
-        private readonly UltimaClient _client;
+        private readonly MapStore _maps;
 
         // Returned for blocks outside the grid and blocks without statics. Each matrix has its own, so
         // a caller writing into one cannot reach another matrix (they used to be swapped for fresh ones
@@ -73,9 +73,9 @@ namespace Ultima
         internal HuedTile[][][] EmptyBlock => _emptyStaticBlock;
 
         /// <summary>
-        /// The client this matrix reads.
+        /// The map store this matrix reads.
         /// </summary>
-        internal UltimaClient Owner => _client;
+        internal MapStore Owner => _maps;
 
         /// <summary>
         /// Closes the map and statics files. They are opened again by the next read.
@@ -122,10 +122,19 @@ namespace Ultima
         /// A non-null <paramref name="path"/> reads the map and statics files from that folder instead.
         /// </summary>
         public TileMatrix(UltimaClient client, int fileIndex, int mapId, int width, int height, string path)
+            : this(MapsOf(client), fileIndex, mapId, width, height, path)
         {
-            ArgumentNullException.ThrowIfNull(client);
+        }
 
-            _client = client;
+        /// <summary>
+        /// A matrix whose files, art and diff setting come from <paramref name="maps"/>.
+        /// A non-null <paramref name="path"/> reads the map and statics files from that folder instead.
+        /// </summary>
+        internal TileMatrix(MapStore maps, int fileIndex, int mapId, int width, int height, string path)
+        {
+            ArgumentNullException.ThrowIfNull(maps);
+
+            _maps = maps;
             ClientFiles files = path == null ? Owner.Files : null;
 
             Width = width;
@@ -325,7 +334,14 @@ namespace Ultima
         /// <summary>
         /// The client's Use Map Diff setting (<see cref="MapStore.UseDiff"/>).
         /// </summary>
-        private bool UseDiff => Owner.Maps.UseDiff;
+        private bool UseDiff => Owner.UseDiff;
+
+        private static MapStore MapsOf(UltimaClient client)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
+            return client.Maps;
+        }
 
         private unsafe HuedTile[][][] ReadStaticBlock(int x, int y)
         {

@@ -26,7 +26,9 @@ namespace Ultima
     /// </summary>
     public sealed class ArtStore : IArtStore, IDisposable
     {
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
+        private readonly Func<VerdataPatches> _verdata;
+        private readonly ClientOptions _options;
 
         private FileIndex _fileIndex;
         // LRU read cache replaces the old Bitmap[0x14000]. Sized via
@@ -53,13 +55,17 @@ namespace Ultima
             public int Length;
         }
 
-        public ArtStore(UltimaClient client)
+        public ArtStore(ClientFiles files, Func<VerdataPatches> verdata, ClientOptions options)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(verdata);
+            ArgumentNullException.ThrowIfNull(options);
 
-            _client = client;
+            _files = files;
+            _verdata = verdata;
+            _options = options;
             _fileIndex = CreateIndex();
-            _cache = new LruBitmapCache(client.Options.CacheCapacityArt);
+            _cache = new LruBitmapCache(options.CacheCapacityArt);
             _removed = new bool[0x14000];
         }
 
@@ -67,7 +73,7 @@ namespace Ultima
 
         private FileIndex CreateIndex()
         {
-            return new FileIndex(_client, "Artidx.mul", "Art.mul", "artLegacyMUL.uop", 0x14000, 4, ".tga", 0x13FDC, false);
+            return new FileIndex(_files, _verdata, "Artidx.mul", "Art.mul", "artLegacyMUL.uop", 0x14000, 4, ".tga", 0x13FDC, false);
         }
 
         /// <summary>
@@ -376,7 +382,7 @@ namespace Ultima
                 }
 
                 Bitmap bmp = LoadLand(stream, length);
-                if (_client.Options.CacheData && bmp != null)
+                if (_options.CacheData && bmp != null)
                 {
                     _cache.Set(index, bmp);
                 }
@@ -463,7 +469,7 @@ namespace Ultima
                 }
 
                 Bitmap bmp = LoadStatic(stream, length);
-                if (_client.Options.CacheData && bmp != null)
+                if (_options.CacheData && bmp != null)
                 {
                     _cache.Set(index, bmp);
                 }

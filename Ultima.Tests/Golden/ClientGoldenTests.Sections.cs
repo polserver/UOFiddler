@@ -579,7 +579,7 @@ namespace Ultima.Tests.Golden
             try
             {
                 // The way ClilocControl and TileGroupCliloc load it.
-                list = new StringList(_client, "enu", false);
+                list = new StringList(_client.Files, "enu", false);
             }
             catch (Exception ex) when (!GoldenHasher.IsFatal(ex))
             {

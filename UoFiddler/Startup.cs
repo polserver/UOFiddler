@@ -37,13 +37,16 @@ namespace UoFiddler
             // Finds the client install folder (Path Settings' reload button probes it afresh each time).
             services.AddSingleton<IClientLocator, RegistryClientLocator>();
 
+            services.AddSingleton<IUltimaClientFactory, UltimaClientFactory>();
+            services.AddSingleton<IGameClientProcess, GameClientProcess>();
+
             // The primary client, on the registered install (relative paths when none is found).
             // Disposed with the container.
             services.AddSingleton(sp =>
             {
                 ClientFiles files = new ClientFiles();
                 files.LoadMulPath(sp.GetRequiredService<IClientLocator>().FindDirectory());
-                return new UltimaClient(files);
+                return sp.GetRequiredService<IUltimaClientFactory>().Create(files);
             });
 
             // Extra client installs opened by plugins (Compare); disposed with the container.

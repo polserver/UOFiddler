@@ -69,18 +69,18 @@ namespace UoFiddler.Controls.UserControls
                 switch (value)
                 {
                     case 0:
-                        _cliloc = new StringList(Client, "enu", false);
+                        _cliloc = new StringList(Client.Files, "enu", false);
                         break;
                     case 1:
-                        _cliloc = new StringList(Client, "deu", false);
+                        _cliloc = new StringList(Client.Files, "deu", false);
                         break;
                     case 2:
                         TestCustomLang("cliloc.custom1");
-                        _cliloc = new StringList(Client, "custom1", false);
+                        _cliloc = new StringList(Client.Files, "custom1", false);
                         break;
                     case 3:
                         TestCustomLang("cliloc.custom2");
-                        _cliloc = new StringList(Client, "custom2", false);
+                        _cliloc = new StringList(Client.Files, "custom2", false);
                         break;
                 }
 

@@ -17,16 +17,21 @@ namespace UoFiddler.Plugin.ExamplePlugin.UserControls
 {
     public partial class ExampleControl : UserControl
     {
-        public ExampleControl()
+        private readonly IGameClientProcess _gameClient;
+
+        public ExampleControl(IGameClientProcess gameClient)
         {
+            ArgumentNullException.ThrowIfNull(gameClient);
+
+            _gameClient = gameClient;
             InitializeComponent();
         }
 
         private void OnClickSayHello(object sender, EventArgs e)
         {
-            if (Client.Running)
+            if (_gameClient.Running)
             {
-                Client.SendText("Hello World... I am an example plugIn form.");
+                _gameClient.SendText("Hello World... I am an example plugIn form.");
             }
             else
             {

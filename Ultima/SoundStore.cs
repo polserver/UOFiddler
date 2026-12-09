@@ -27,18 +27,24 @@ namespace Ultima
         /// </summary>
         private const int _mulNameLength = 0x28;
 
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
+        private readonly Func<VerdataPatches> _verdata;
+        private readonly ClientOptions _options;
         private Dictionary<int, int> _translations;
         private FileIndex _fileIndex;
         private bool _disposed;
         private UoSound[] _cache;
         private bool[] _removed;
 
-        public SoundStore(UltimaClient client)
+        public SoundStore(ClientFiles files, Func<VerdataPatches> verdata, ClientOptions options)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
+            ArgumentNullException.ThrowIfNull(verdata);
+            ArgumentNullException.ThrowIfNull(options);
 
-            _client = client;
+            _files = files;
+            _verdata = verdata;
+            _options = options;
             Initialize();
         }
 
@@ -52,12 +58,12 @@ namespace Ultima
             _cache = new UoSound[0xFFF];
             _removed = new bool[0xFFF];
             _fileIndex?.Dispose();
-            _fileIndex = new FileIndex(_client, "soundidx.mul", "sound.mul", "soundLegacyMUL.uop", 0xFFF, 8, ".dat", -1, false);
+            _fileIndex = new FileIndex(_files, _verdata, "soundidx.mul", "sound.mul", "soundLegacyMUL.uop", 0xFFF, 8, ".dat", -1, false);
             var reg = new Regex(@"(\d{1,4}) \x7B(\d{1,4})\x7D (\d{1,3})", RegexOptions.Compiled);
 
             _translations = new Dictionary<int, int>();
 
-            string path = _client.Files.GetFilePath("Sound.def");
+            string path = _files.GetFilePath("Sound.def");
             if (path == null)
             {
                 return;
@@ -161,7 +167,7 @@ namespace Ultima
 
             var sound = new UoSound(str, soundId, resultBuffer);
 
-            if (!_client.Options.CacheData)
+            if (!_options.CacheData)
             {
                 return sound;
             }

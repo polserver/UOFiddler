@@ -75,10 +75,16 @@ namespace UoFiddler.Plugin.SendItem
         /// </summary>
         private UltimaClient _client;
 
+        /// <summary>
+        /// The running game client the items are sent to, set in <see cref="Initialize"/>.
+        /// </summary>
+        private IGameClientProcess _gameClient;
+
         public override void Initialize()
         {
             _client = Host.Services.GetRequiredService<ClientSessions>().Primary;
             _ = _client.Files.RootDirectory;
+            _gameClient = Host.Services.GetRequiredService<IGameClientProcess>();
 
             // Done here, not in the constructor: the Manage Plugins form constructs disabled plugins too.
             _refMarker = this;
@@ -155,10 +161,10 @@ namespace UoFiddler.Plugin.SendItem
                 return;
             }
 
-            if (Client.Running)
+            if (_gameClient.Running)
             {
                 string format = "{0} " + CmdArg;
-                Client.SendText(string.Format(format, Cmd, currSelected));
+                _gameClient.SendText(string.Format(format, Cmd, currSelected));
             }
             else
             {

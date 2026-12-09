@@ -16,7 +16,7 @@ namespace Ultima
         private TileMatrix _tiles;
         private readonly int _mapId;
         private readonly string _path;
-        private readonly UltimaClient _client;
+        private readonly MapStore _store;
         private bool _disposed;
 
         // The shading options and generation the lit cache was built under; either changing drops it.
@@ -32,21 +32,21 @@ namespace Ultima
         }
 
         /// <summary>
-        /// A facet of <paramref name="client"/>'s own files.
+        /// A facet of <paramref name="store"/>'s own files.
         /// </summary>
-        internal Map(UltimaClient client, int fileIndex, int mapId, int width, int height)
-            : this(client, null, fileIndex, mapId, width, height)
+        internal Map(MapStore store, int fileIndex, int mapId, int width, int height)
+            : this(store, null, fileIndex, mapId, width, height)
         {
         }
 
         /// <summary>
         /// A facet whose art, tile data, hues, radar colors and diff setting come from
-        /// <paramref name="client"/>, and
-        /// whose files come from <paramref name="path"/> or, when that is null, from the client.
+        /// <paramref name="store"/>, and
+        /// whose files come from <paramref name="path"/> or, when that is null, from the store's client files.
         /// </summary>
-        internal Map(UltimaClient client, string path, int fileIndex, int mapId, int width, int height)
+        internal Map(MapStore store, string path, int fileIndex, int mapId, int width, int height)
         {
-            _client = client;
+            _store = store;
             FileIndex = fileIndex;
             _mapId = mapId;
             Width = width;
@@ -55,14 +55,14 @@ namespace Ultima
         }
 
         /// <summary>
-        /// The client this facet reads.
+        /// The store this facet belongs to: its files, art, tile data, hues and radar colors.
         /// </summary>
-        internal UltimaClient Client => _client;
+        internal MapStore Store => _store;
 
         /// <summary>
-        /// The Use Map Diff setting of <see cref="Client"/>.
+        /// The Use Map Diff setting of <see cref="Store"/>.
         /// </summary>
-        private bool DiffOn => Client.Maps.UseDiff;
+        private bool DiffOn => Store.UseDiff;
 
         /// <summary>
         /// Closes the map and statics files if they were opened, without creating the tile matrix.
@@ -144,7 +144,7 @@ namespace Ultima
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
 
-                return _tiles ??= new TileMatrix(_client, FileIndex, _mapId, Width, Height, _path);
+                return _tiles ??= new TileMatrix(_store, FileIndex, _mapId, Width, Height, _path);
             }
         }
 
@@ -411,7 +411,7 @@ namespace Ultima
         {
             TileMatrix matrix = Tiles;
 
-            MapShadingOptions shading = Client.Maps.Shading;
+            MapShadingOptions shading = Store.Shading;
             int generation = shading.Generation;
             if (_litShading != shading || _litGeneration != generation)
             {
@@ -582,12 +582,12 @@ namespace Ultima
 
             Tile[] tiles = _tiles.GetLandBlock(x, y, diff);
 
-            UltimaClient client = Client;
-            IHueStore hues = client.Hues;
+            MapStore store = Store;
+            IHueStore hues = store.Hues;
 
-            fixed (ushort* pColors = client.RadarColors.Colors)
+            fixed (ushort* pColors = store.RadarColors.Colors)
             {
-                fixed (int* pHeight = client.TileData.HeightTable)
+                fixed (int* pHeight = store.TileData.HeightTable)
                 {
                     fixed (Tile* ptTiles = tiles)
                     {
@@ -896,7 +896,7 @@ namespace Ultima
         public void ReportInvisibleStatics(string reportFile)
         {
             reportFile = Path.Combine(reportFile, $"staticReport-{_mapId}.csv");
-            ItemData[] items = Client.TileData.ItemTable;
+            ItemData[] items = Store.TileData.ItemTable;
 
             // The encoding first: when code page 1252 is not registered the file is not created.
             Encoding encoding = Encoding.GetEncoding(1252);
@@ -926,7 +926,7 @@ namespace Ultima
         public void ReportInvalidMapIDs(string reportFile)
         {
             reportFile = Path.Combine(reportFile, $"ReportInvalidMapIDs-{_mapId}.csv");
-            IArtStore art = Client.Art;
+            IArtStore art = Store.Art;
 
             Encoding encoding = Encoding.GetEncoding(1252);
             using (var tex = new StreamWriter(new FileStream(reportFile, FileMode.Create, FileAccess.ReadWrite), encoding))
@@ -1109,7 +1109,7 @@ namespace Ultima
 
             unsafe
             {
-                fixed (int* pHeight = Client.TileData.HeightTable)
+                fixed (int* pHeight = Store.TileData.HeightTable)
                 {
                     fixed (Tile* ptTiles = tiles)
                     {

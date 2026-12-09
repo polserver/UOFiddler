@@ -20,13 +20,13 @@ namespace Ultima
     /// </summary>
     public sealed class BodyTableStore : IBodyTableStore
     {
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
 
-        public BodyTableStore(UltimaClient client)
+        public BodyTableStore(ClientFiles files)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
 
-            _client = client;
+            _files = files;
             Initialize();
         }
 
@@ -36,7 +36,7 @@ namespace Ultima
         {
             Entries = new Dictionary<int, BodyTableEntry>();
 
-            string filePath = _client.Files.GetFilePath("body.def");
+            string filePath = _files.GetFilePath("body.def");
 
             if (filePath == null)
             {

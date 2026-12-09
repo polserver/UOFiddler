@@ -37,7 +37,7 @@ namespace Ultima
 
         private const int _nameSlot = 17;
 
-        private readonly UltimaClient _client;
+        private readonly ClientFiles _files;
 
         /// <summary>
         /// Groups in file order; index 0 is always Misc.
@@ -56,17 +56,17 @@ namespace Ultima
         /// </summary>
         public bool Unicode { get; private set; }
 
-        public SkillGroupStore(UltimaClient client)
+        public SkillGroupStore(ClientFiles files)
         {
-            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(files);
 
-            _client = client;
+            _files = files;
             Initialize();
         }
 
         public void Initialize()
         {
-            string path = _client.Files.GetFilePath("skillgrp.mul");
+            string path = _files.GetFilePath("skillgrp.mul");
 
             List = new List<SkillGroup> { new SkillGroup("Misc") };
             SkillList = new List<int>();

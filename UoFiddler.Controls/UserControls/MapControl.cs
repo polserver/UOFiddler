@@ -120,6 +120,20 @@ namespace UoFiddler.Controls.UserControls
             set => _client = value;
         }
 
+        private IGameClientProcess _gameClient;
+
+        /// <summary>
+        /// The running game client the map follows and sends the player to. Set by its owner before use.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public IGameClientProcess GameClient
+        {
+            get => _gameClient ?? throw new InvalidOperationException(
+                $"{GetType().Name} was used before its owner set {nameof(GameClient)}.");
+            set => _gameClient = value;
+        }
+
         private static bool _loaded;
 
         /// <summary>
@@ -588,13 +602,13 @@ namespace UoFiddler.Controls.UserControls
             int y = 0;
             int z = 0;
             int mapClient = 0;
-            if (!Ultima.Client.Running)
+            if (!GameClient.Running)
             {
                 return;
             }
 
-            Ultima.Client.Calibrate();
-            if (!Ultima.Client.FindLocation(ref x, ref y, ref z, ref mapClient))
+            GameClient.Calibrate();
+            if (!GameClient.FindLocation(ref x, ref y, ref z, ref mapClient))
             {
                 return;
             }
@@ -659,10 +673,10 @@ namespace UoFiddler.Controls.UserControls
             int z = 0;
             int mapClient = 0;
             string mapName = "";
-            if (Ultima.Client.Running)
+            if (GameClient.Running)
             {
-                Ultima.Client.Calibrate();
-                if (Ultima.Client.FindLocation(ref x, ref y, ref z, ref mapClient))
+                GameClient.Calibrate();
+                if (GameClient.FindLocation(ref x, ref y, ref z, ref mapClient))
                 {
                     if (_clientX == x && _clientY == y && _clientZ == z && _clientMap == mapClient)
                     {
@@ -898,7 +912,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            if (showClientCrossToolStripMenuItem.Checked && Ultima.Client.Running)
+            if (showClientCrossToolStripMenuItem.Checked && GameClient.Running)
             {
                 if (_clientX > hScrollBar.Value &&
                     _clientX < hScrollBar.Value + (e.ClipRectangle.Width / Zoom) &&
@@ -966,7 +980,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSendClient(object sender, EventArgs e)
         {
-            if (!Ultima.Client.Running)
+            if (!GameClient.Running)
             {
                 return;
             }
@@ -980,7 +994,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSendClientToPos(object sender, EventArgs e)
         {
-            if (Ultima.Client.Running)
+            if (GameClient.Running)
             {
                 SendCharTo(_currentPoint.X, _currentPoint.Y);
             }
@@ -990,7 +1004,7 @@ namespace UoFiddler.Controls.UserControls
         {
             string format = "{0} " + Options.MapArgs;
             int z = CurrentMap.Tiles.GetLandTile(x, y).Z;
-            Ultima.Client.SendText(string.Format(format, Options.MapCmd, x, y, z, _currentMapId, Options.MapNames[_currentMapId]));
+            GameClient.SendText(string.Format(format, Options.MapCmd, x, y, z, _currentMapId, Options.MapNames[_currentMapId]));
         }
 
         private void ExtractMapBmp(object sender, EventArgs e)

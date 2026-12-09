@@ -24,14 +24,18 @@ namespace UoFiddler.Controls.Classes
     {
         private readonly Lock _lock = new();
         private readonly Dictionary<string, UltimaClient> _sessions = new(StringComparer.OrdinalIgnoreCase);
+        private readonly IUltimaClientFactory _clientFactory;
         private bool _disposed;
 
         /// <param name="primary">The client the application has loaded; its owner disposes it.</param>
-        public ClientSessions(UltimaClient primary)
+        /// <param name="clientFactory">Opens the extra clients.</param>
+        public ClientSessions(UltimaClient primary, IUltimaClientFactory clientFactory)
         {
             ArgumentNullException.ThrowIfNull(primary);
+            ArgumentNullException.ThrowIfNull(clientFactory);
 
             Primary = primary;
+            _clientFactory = clientFactory;
         }
 
         /// <summary>
@@ -48,7 +52,7 @@ namespace UoFiddler.Controls.Classes
             ArgumentException.ThrowIfNullOrEmpty(name);
             ArgumentNullException.ThrowIfNull(files);
 
-            UltimaClient client = new UltimaClient(files, options);
+            UltimaClient client = _clientFactory.Create(files, options);
             UltimaClient replaced;
 
             lock (_lock)

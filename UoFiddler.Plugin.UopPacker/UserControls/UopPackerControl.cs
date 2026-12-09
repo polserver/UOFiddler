@@ -31,7 +31,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
         {
             InitializeComponent();
 
-            _conv = new LegacyMulFileConverter();
+            _conv = new LegacyMulFileConverter(AppLog.For(typeof(LegacyMulFileConverter)));
 
             var fileTypes = Enum.GetNames(typeof(FileType));
 
@@ -346,7 +346,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
 
                 var progress = new Progress<int>(p => singleFileProgressBar.Value = Math.Min(100, Math.Max(0, p)));
 
-                await Task.Run(() => LegacyMulFileConverter.ToUop(inMul, inIdxPath, outUopPath, fileType, mapIdx, selectedCompressionMethod, housingBin, progress));
+                await Task.Run(() => _conv.ToUop(inMul, inIdxPath, outUopPath, fileType, mapIdx, selectedCompressionMethod, housingBin, progress));
                 succeeded = true;
             }
             catch (Exception ex)
@@ -633,7 +633,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
 
                 ++_total;
 
-                LegacyMulFileConverter.ToUop(inFile, inIdx, outFile, type, typeIndex, compression, housingBinFile ?? string.Empty, progress);
+                _conv.ToUop(inFile, inIdx, outFile, type, typeIndex, compression, housingBinFile ?? string.Empty, progress);
 
                 ++_success;
             }
