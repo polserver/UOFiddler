@@ -16,7 +16,6 @@ using System.Text;
 using System.Windows.Forms;
 using System.Xml;
 using Ultima;
-using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
 {
@@ -121,9 +120,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// The multis a file holds. Throws with a readable message when the file cannot be read or
         /// holds nothing.
         /// </summary>
-        public static List<ImportedMulti> Load(string path, Multis.ImportType type) => Load(PrimaryClient.Current, path, type);
-
-        /// <inheritdoc cref="Load(string, Multis.ImportType)"/>
         public static List<ImportedMulti> Load(UltimaClient client, string path, Multis.ImportType type)
         {
             string title = Path.GetFileNameWithoutExtension(path);
@@ -157,7 +153,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                         foreach (UoaDesign design in designs)
                         {
                             string name = designs.Count == 1 ? DocumentIO.DesignTitle(design) : $"{title} - {DocumentIO.DesignTitle(design)}";
-                            result.Add(new ImportedMulti(name, type, path, design.ItemCount, () => LoadDesign(design)));
+                            result.Add(new ImportedMulti(name, type, path, design.ItemCount, () => LoadDesign(client, design)));
                         }
 
                         break;
@@ -234,9 +230,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             MessageBox.Show(owner, text.ToString(), "Multi Editor", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
-        private static MultiComponentList LoadDesign(UoaDesign design)
+        private static MultiComponentList LoadDesign(UltimaClient client, UoaDesign design)
         {
-            MultiComponentList multi = UoaDesignFile.Load(design);
+            MultiComponentList multi = UoaDesignFile.Load(client, design);
             return IsEmpty(multi) ? throw new InvalidDataException("The design holds no items.") : multi;
         }
 

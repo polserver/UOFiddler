@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -14,6 +15,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
 {
     public partial class CompareRadarColControl : UserControl
     {
+        private UltimaClient _primary;
+
+        /// <summary>
+        /// The client whose data this tab edits: the app's loaded client. The second client lives in
+        /// the tab's <c>_session</c> and is never written. Looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Primary
+        {
+            get => _primary ?? PrimaryClient.Current;
+            set => _primary = value;
+        }
+
         public CompareRadarColControl()
         {
             InitializeComponent();
@@ -202,7 +217,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void PopulateOrgOnly(bool isLand)
         {
             int start = isLand ? 0x0000 : 0x4000;
-            int end   = SectionEnd(isLand, RadarCol.Colors?.Length ?? 0);
+            int end   = SectionEnd(isLand, Primary.RadarColors.Colors?.Length ?? 0);
 
             var indices = isLand ? _landDisplayIndices : _itemDisplayIndices;
             indices.Clear();
@@ -221,7 +236,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         {
             using (new WaitCursorScope(this))
             {
-                int totalCount = Math.Max(RadarCol.Colors?.Length ?? 0,
+                int totalCount = Math.Max(Primary.RadarColors.Colors?.Length ?? 0,
                                            SecLoaded ? SecLength : 0);
                 if (totalCount == 0)
                 {
@@ -356,26 +371,26 @@ namespace UoFiddler.Plugin.Compare.UserControls
             {
                 return SecLoaded ? SecColor(idx) : (ushort)0;
             }
-            return RadarCol.Colors != null && idx < RadarCol.Colors.Length
-                ? RadarCol.Colors[idx]
+            return Primary.RadarColors.Colors != null && idx < Primary.RadarColors.Colors.Length
+                ? Primary.RadarColors.Colors[idx]
                 : (ushort)0;
         }
 
-        private static string GetTileName(int idx)
+        private string GetTileName(int idx)
         {
             if (idx < 0x4000)
             {
-                if (TileData.LandTable != null && idx < TileData.LandTable.Length)
+                if (Primary.TileData.LandTable != null && idx < Primary.TileData.LandTable.Length)
                 {
-                    return TileData.LandTable[idx].Name;
+                    return Primary.TileData.LandTable[idx].Name;
                 }
             }
             else
             {
                 int itemId = idx - 0x4000;
-                if (TileData.ItemTable != null && itemId < TileData.ItemTable.Length)
+                if (Primary.TileData.ItemTable != null && itemId < Primary.TileData.ItemTable.Length)
                 {
-                    return TileData.ItemTable[itemId].Name;
+                    return Primary.TileData.ItemTable[itemId].Name;
                 }
             }
             return null;
@@ -489,7 +504,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         {
             if (InOrg(idx))
             {
-                ushort orgColor = RadarCol.Colors[idx];
+                ushort orgColor = Primary.RadarColors.Colors[idx];
                 labelOrgColorValue.Text = $"0x{orgColor:X4} ({orgColor})";
                 pictureBoxOrgColor.BackColor = HueHelpers.HueToColor(orgColor);
             }
@@ -534,7 +549,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            if (CompareFiles.IsLoadedClientFile(path, "radarcol.mul"))
+            if (CompareFiles.IsLoadedClientFile(Primary, path, "radarcol.mul"))
             {
                 MessageBox.Show(
                     "The selected file is the same as the currently loaded radarcol.mul.\n\n" +
@@ -577,7 +592,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             PopulateSection(IsLandSection, checkBoxShowDiff.Checked);
         }
 
-        private static bool InOrg(int idx) => RadarCol.Colors != null && idx < RadarCol.Colors.Length;
+        private bool InOrg(int idx) => Primary.RadarColors.Colors != null && idx < Primary.RadarColors.Colors.Length;
 
         private bool InSec(int idx) => idx < SecLength;
 
@@ -593,7 +608,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return !cached;
             }
 
-            bool same = CanCopy(idx) && RadarCol.Colors[idx] == SecColor(idx);
+            bool same = CanCopy(idx) && Primary.RadarColors.Colors[idx] == SecColor(idx);
 
             _compare[idx] = same;
             return !same;
@@ -681,7 +696,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             bool isLand = IsLandSection;
             int start   = isLand ? 0x0000 : 0x4000;
-            int end     = SectionEnd(isLand, Math.Max(RadarCol.Colors?.Length ?? 0, SecLength));
+            int end     = SectionEnd(isLand, Math.Max(Primary.RadarColors.Colors?.Length ?? 0, SecLength));
             bool changed = false;
 
             using (new WaitCursorScope(this))
@@ -735,11 +750,11 @@ namespace UoFiddler.Plugin.Compare.UserControls
             ushort value = SecColor(idx);
             if (idx < 0x4000)
             {
-                RadarCol.SetLandColor(idx, value);
+                Primary.RadarColors.SetLandColor(idx, value);
             }
             else
             {
-                RadarCol.SetItemColor(idx - 0x4000, value);
+                Primary.RadarColors.SetItemColor(idx - 0x4000, value);
             }
 
             Options.ChangedUltimaClass["RadarCol"] = true;

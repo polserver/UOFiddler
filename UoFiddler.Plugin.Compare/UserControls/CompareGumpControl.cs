@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -27,6 +28,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
 {
     public partial class CompareGumpControl : UserControl
     {
+        private UltimaClient _primary;
+
+        /// <summary>
+        /// The client whose data this tab edits: the app's loaded client. The second client lives in
+        /// the tab's <c>_session</c> and is never written. Looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Primary
+        {
+            get => _primary ?? PrimaryClient.Current;
+            set => _primary = value;
+        }
+
         public CompareGumpControl()
         {
             InitializeComponent();
@@ -240,12 +255,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 e.Graphics.FillRectangle(backBrush, e.Bounds);
             }
 
-            bool valid = isSecondary ? SecValid(i) : Gumps.IsValidIndex(i);
+            bool valid = isSecondary ? SecValid(i) : Primary.Gumps.IsValidIndex(i);
             Brush fontBrush = Brushes.Gray;
 
             if (valid)
             {
-                Bitmap bmp = isSecondary ? SecGet(i) : Gumps.GetGump(i);
+                Bitmap bmp = isSecondary ? SecGet(i) : Primary.Gumps.GetGump(i);
                 if (bmp != null)
                 {
                     if (tileView2.VirtualListSize > 0 && !Compare(i))
@@ -326,10 +341,10 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private void UpdatePictureBox(PictureBox box, int i, bool isSecondary)
         {
-            bool valid = isSecondary ? SecValid(i) : Gumps.IsValidIndex(i);
+            bool valid = isSecondary ? SecValid(i) : Primary.Gumps.IsValidIndex(i);
             if (valid)
             {
-                Bitmap bmp = isSecondary ? SecGet(i) : Gumps.GetGump(i);
+                Bitmap bmp = isSecondary ? SecGet(i) : Primary.Gumps.GetGump(i);
                 box.BackgroundImage = bmp;
             }
             else
@@ -365,7 +380,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            if (CompareFiles.IsLoadedClientFile(resolvedMul, "gumpart.mul") || CompareFiles.IsLoadedClientFile(resolvedUop, "gumpartLegacyMUL.uop"))
+            if (CompareFiles.IsLoadedClientFile(Primary, resolvedMul, "gumpart.mul") || CompareFiles.IsLoadedClientFile(Primary, resolvedUop, "gumpartLegacyMUL.uop"))
             {
                 MessageBox.Show(
                     "The selected files are the same as the currently loaded gump files.\n\n" +
@@ -390,7 +405,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         /// </summary>
         private void RebuildDisplayIndices()
         {
-            _idRange = Math.Max(Gumps.GetCount(), _session.Client?.Gumps.GetCount() ?? 0);
+            _idRange = Math.Max(Primary.Gumps.GetCount(), _session.Client?.Gumps.GetCount() ?? 0);
 
             _displayIndices.Clear();
             for (int i = 0; i < _idRange; i++)
@@ -427,14 +442,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             // GetRawGump reads the file and doesn't see in-memory edits.
-            if (Gumps.IsEditedInMemory(index))
+            if (Primary.Gumps.IsEditedInMemory(index))
             {
-                bool same = SamePixels(Gumps.GetGump(index), SecGet(index));
+                bool same = SamePixels(Primary.Gumps.GetGump(index), SecGet(index));
                 _compare[index] = same;
                 return same;
             }
 
-            byte[] org = Gumps.GetRawGump(index, out int width1, out int height1);
+            byte[] org = Primary.Gumps.GetRawGump(index, out int width1, out int height1);
             byte[] sec = SecRaw(index, out int width2, out int height2);
             bool res;
 
@@ -643,7 +658,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             var ids = new List<int>();
             using (new WaitCursorScope(this))
             {
-                int count = Gumps.GetCount();
+                int count = Primary.Gumps.GetCount();
                 for (int i = 0; i < count; i++)
                 {
                     if (SecValid(i) && !Compare(i))
@@ -681,7 +696,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                         continue;
                     }
 
-                    Gumps.ReplaceGump(i, copy);
+                    Primary.Gumps.ReplaceGump(i, copy);
                     ControlEvents.FireGumpChangeEvent(this, i);
                     _compare[i] = true;
                     changed = true;
@@ -737,7 +752,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     int i = _displayIndices[focusIdx];
 
                     // Ids past the original's range have no slot to copy into.
-                    if (i >= Gumps.GetCount() || !SecValid(i))
+                    if (i >= Primary.Gumps.GetCount() || !SecValid(i))
                     {
                         continue;
                     }
@@ -750,7 +765,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     Bitmap copy = new Bitmap(source);
-                    Gumps.ReplaceGump(i, copy);
+                    Primary.Gumps.ReplaceGump(i, copy);
                     ControlEvents.FireGumpChangeEvent(this, i);
                     _compare[i] = true;
                     lastCopiedId = i;

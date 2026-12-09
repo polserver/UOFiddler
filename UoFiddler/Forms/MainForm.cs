@@ -45,17 +45,19 @@ namespace UoFiddler.Forms
         private const int MK_LBUTTON     = 0x0001;
 
         private readonly ILogger<MainForm> _log;
+        private readonly UltimaClient _client;
 
         private StatusStrip _statusStrip;
         private ToolStripStatusLabel _statusLabel;
         private ToolStripProgressBar _statusProgress;
         private readonly Dictionary<TabPage, string> _tabTitles = new();
 
-        public MainForm() : this(AppLog.For<MainForm>()) { }
+        public MainForm() : this(AppLog.For<MainForm>(), null) { }
 
-        public MainForm(ILogger<MainForm> logger)
+        public MainForm(ILogger<MainForm> logger, ClientSessions sessions)
         {
             _log = logger;
+            _client = sessions?.Primary ?? PrimaryClient.Current;
             InitializeComponent();
             InitializeStatusStrip();
             InitializeUnsavedTabMarkers();
@@ -123,13 +125,13 @@ namespace UoFiddler.Forms
             }
         }
 
-        private PathSettingsForm _pathSettingsForm = new PathSettingsForm();
+        private PathSettingsForm _pathSettingsForm;
 
         private void Click_path(object sender, EventArgs e)
         {
-            if (_pathSettingsForm.IsDisposed)
+            if (_pathSettingsForm == null || _pathSettingsForm.IsDisposed)
             {
-                _pathSettingsForm = new PathSettingsForm();
+                _pathSettingsForm = new PathSettingsForm(_client);
             }
             else
             {
@@ -168,37 +170,30 @@ namespace UoFiddler.Forms
                 }
             }
 
-            // Order matters: art has to be reloaded before tiledata for the latter to load properly.
-            var steps = new (string Label, bool Run, Action Reload)[]
+            // The client runs the parts in the order that works (art before tiledata).
+            (ClientData Part, string Label, bool Run)[] steps =
             {
-                ("Verdata", true, Verdata.Initialize),
-                ("Art and TileData", Options.LoadedUltimaClass["Art"] || Options.LoadedUltimaClass["TileData"], () =>
-                {
-                    Art.Reload();
-                    TileData.Initialize();
-                }),
-                ("Hues", Options.LoadedUltimaClass["Hues"], Hues.Initialize),
-                ("ASCII fonts", Options.LoadedUltimaClass["ASCIIFont"], AsciiText.Initialize),
-                ("Unicode fonts", Options.LoadedUltimaClass["UnicodeFont"], UnicodeFonts.Initialize),
-                ("Animdata", Options.LoadedUltimaClass["Animdata"], Animdata.Initialize),
-                ("Light", Options.LoadedUltimaClass["Light"], Light.Reload),
-                ("Skills", Options.LoadedUltimaClass["Skills"], Skills.Reload),
-                ("Sounds", Options.LoadedUltimaClass["Sound"], Sounds.Initialize),
-                ("Textures", Options.LoadedUltimaClass["Texture"], Textures.Reload),
-                ("Gumps", Options.LoadedUltimaClass["Gumps"], Gumps.Reload),
-                ("Animations", Options.LoadedUltimaClass["Animations"], Animations.Reload),
-                ("Radar colors", Options.LoadedUltimaClass["RadarColor"], RadarCol.Initialize),
-                ("Map", Options.LoadedUltimaClass["Map"], () =>
-                {
-                    MapHelper.CheckForNewMapSize();
-                    Map.Reload();
-                }),
-                ("Multis", Options.LoadedUltimaClass["Multis"], Multis.Reload),
-                ("Speech", Options.LoadedUltimaClass["Speech"], SpeechList.Initialize),
-                ("Animation editor", Options.LoadedUltimaClass["AnimationEdit"], AnimationEdit.Reload),
+                (ClientData.Verdata, "Verdata", true),
+                (ClientData.Art, "Art and TileData", Options.LoadedUltimaClass["Art"] || Options.LoadedUltimaClass["TileData"]),
+                (ClientData.Hues, "Hues", Options.LoadedUltimaClass["Hues"]),
+                (ClientData.AsciiFonts, "ASCII fonts", Options.LoadedUltimaClass["ASCIIFont"]),
+                (ClientData.UnicodeFonts, "Unicode fonts", Options.LoadedUltimaClass["UnicodeFont"]),
+                (ClientData.Animdata, "Animdata", Options.LoadedUltimaClass["Animdata"]),
+                (ClientData.Light, "Light", Options.LoadedUltimaClass["Light"]),
+                (ClientData.Skills, "Skills", Options.LoadedUltimaClass["Skills"]),
+                (ClientData.Sounds, "Sounds", Options.LoadedUltimaClass["Sound"]),
+                (ClientData.Textures, "Textures", Options.LoadedUltimaClass["Texture"]),
+                (ClientData.Gumps, "Gumps", Options.LoadedUltimaClass["Gumps"]),
+                (ClientData.Animations, "Animations", Options.LoadedUltimaClass["Animations"]),
+                (ClientData.RadarColors, "Radar colors", Options.LoadedUltimaClass["RadarColor"]),
+                (ClientData.Maps, "Map", Options.LoadedUltimaClass["Map"]),
+                (ClientData.Multis, "Multis", Options.LoadedUltimaClass["Multis"]),
+                (ClientData.Speech, "Speech", Options.LoadedUltimaClass["Speech"]),
+                (ClientData.AnimationEdit, "Animation editor", Options.LoadedUltimaClass["AnimationEdit"]),
             };
 
-            var toRun = steps.Where(step => step.Run).ToList();
+            List<ClientData> toRun = steps.Where(step => step.Run).Select(step => step.Part).ToList();
+            Dictionary<ClientData, string> labels = steps.ToDictionary(step => step.Part, step => step.Label);
 
             using (new WaitCursorScope(this))
             {
@@ -206,12 +201,19 @@ namespace UoFiddler.Forms
                 _statusProgress.Value = 0;
                 _statusProgress.Visible = true;
 
-                foreach (var step in toRun)
+                bool first = true;
+                _client.Reload(toRun, part =>
                 {
-                    SetStatus($"Reloading {step.Label}...");
-                    step.Reload();
-                    _statusProgress.Value++;
-                }
+                    // The progress counts a step once it is done, as it did when the steps were run here.
+                    if (!first)
+                    {
+                        _statusProgress.Value++;
+                    }
+
+                    first = false;
+                    SetStatus($"Reloading {labels[part]}...");
+                });
+                _statusProgress.Value++;
 
                 SetStatus("Refreshing tabs...");
                 ControlEvents.FireFilePathChangeEvent();
@@ -376,6 +378,7 @@ namespace UoFiddler.Forms
             }
 
             _optionsForm = new OptionsForm(
+                _client,
                 UpdateAllTileViews,
                 UpdateItemsTab,
                 UpdateSoundTab,
@@ -436,7 +439,7 @@ namespace UoFiddler.Forms
         {
             if (Options.LoadedUltimaClass["Map"])
             {
-                Map.Reload();
+                _client.Maps.Reload();
             }
 
             ControlEvents.FireMapSizeChangeEvent();

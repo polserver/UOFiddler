@@ -738,7 +738,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ClientFileSaveCommand.Run(this, FileType.ArtLegacyMul, path => Client.Art.Save(path, FileSaveEventProgress.Instance), "Art");
+            ClientFileSaveCommand.Run(this, Client, FileType.ArtLegacyMul, path => Client.Art.Save(path, FileSaveEventProgress.Instance), "Art");
         }
 
         private void OnClickExportBmp(object sender, EventArgs e)

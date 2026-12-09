@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -22,6 +23,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
 {
     public partial class CompareHuesControl : UserControl
     {
+        private UltimaClient _primary;
+
+        /// <summary>
+        /// The client whose data this tab edits: the app's loaded client. The second client lives in
+        /// the tab's <c>_session</c> and is never written. Looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Primary
+        {
+            get => _primary ?? PrimaryClient.Current;
+            set => _primary = value;
+        }
+
         public CompareHuesControl()
         {
             InitializeComponent();
@@ -60,7 +75,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // Makes MainForm reload Hues on a client path change.
             Options.LoadedUltimaClass["Hues"] = true;
 
-            vScrollBar.Maximum = Hues.List.Length;
+            vScrollBar.Maximum = Primary.Hues.List.Length;
             vScrollBar.Minimum = 0;
             vScrollBar.Value = 0;
             vScrollBar.SmallChange = 1;
@@ -102,7 +117,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _compare.Clear();
             _multiSelected.Clear();
             _selected = 0;
-            vScrollBar.Maximum = Hues.List.Length;
+            vScrollBar.Maximum = Primary.Hues.List.Length;
             vScrollBar.Value = 0;
             PaintBox1();
             if (_hue2Loaded)
@@ -114,7 +129,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private int GetIndex(int y)
         {
             int value = vScrollBar.Value + y;
-            return Hues.List.Length > value ? value : -1;
+            return Primary.Hues.List.Length > value ? value : -1;
         }
 
         private void PaintBox1()
@@ -146,7 +161,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     float size = (float)(pictureBox1.Width - 200) / 32;
-                    Hue hue = Hues.List[index];
+                    Hue hue = Primary.Hues.List[index];
                     Rectangle stringRect = new Rectangle(3, y * _itemHeight, pictureBox1.Width, _itemHeight);
                     g.DrawString($"{hue.Index + 1,-5} {$"(0x{hue.Index + 1:X})",-7} {hue.Name}", Font, SystemBrushes.ControlText, stringRect);
 
@@ -301,7 +316,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            if (CompareFiles.IsLoadedClientFile(file, "hues.mul"))
+            if (CompareFiles.IsLoadedClientFile(Primary, file, "hues.mul"))
             {
                 MessageBox.Show(
                     "The selected file is the same as the currently loaded hues.mul.\n\n" +
@@ -377,7 +392,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 // range from the anchor, so a contiguous block can be selected or deselected in one action.
                 if ((mods & Keys.Shift) == Keys.Shift)
                 {
-                    int anchor = _multiSelectAnchor >= 0 && _multiSelectAnchor < Hues.List.Length
+                    int anchor = _multiSelectAnchor >= 0 && _multiSelectAnchor < Primary.Hues.List.Length
                         ? _multiSelectAnchor
                         : index;
                     bool select = !_multiSelected.Contains(index);
@@ -416,7 +431,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             for (int i = start; i <= end; i++)
             {
-                if (i < 0 || i >= Hues.List.Length)
+                if (i < 0 || i >= Primary.Hues.List.Length)
                 {
                     continue;
                 }
@@ -444,7 +459,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return true;
             }
 
-            Hue org = Hues.List[index];
+            Hue org = Primary.Hues.List[index];
             Hue sec = SecList[index];
             if (org == null && sec == null)
             {
@@ -490,12 +505,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
             bool changed = false;
             foreach (int index in targets)
             {
-                if (index < 0 || index >= Hues.List.Length || index >= SecList.Length)
+                if (index < 0 || index >= Primary.Hues.List.Length || index >= SecList.Length)
                 {
                     continue;
                 }
 
-                Hue org = Hues.List[index];
+                Hue org = Primary.Hues.List[index];
                 Hue sec = SecList[index];
                 if (org == null || sec == null)
                 {

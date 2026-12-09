@@ -134,7 +134,18 @@ namespace Ultima
         }
 
         /// <summary>The items of a design as a multi. Hue and level are dropped; Z is kept within a multi's range.</summary>
+        /// <remarks>The list follows <see cref="UltimaClient.Default"/> at the time it is used.</remarks>
         public static MultiComponentList Load(UoaDesign design)
+        {
+            return Load(null, design);
+        }
+
+        /// <summary>
+        /// <see cref="Load(UoaDesign)"/> as a list bound to <paramref name="client"/>: it draws and measures with
+        /// that client's art and tile data. A null client follows <see cref="UltimaClient.Default"/>, as the
+        /// list constructors do.
+        /// </summary>
+        public static MultiComponentList Load(UltimaClient client, UoaDesign design)
         {
             var entries = new List<MultiComponentList.MultiTileEntry>(Math.Max(0, design.ItemCount));
             string path = design.InDesignSet ? Path.ChangeExtension(design.FileName, ".bin") : design.FileName;
@@ -180,7 +191,7 @@ namespace Ultima
                 }
             }
 
-            return entries.Count == 0 ? MultiComponentList.Empty : new MultiComponentList(entries);
+            return entries.Count == 0 ? MultiComponentList.Empty : new MultiComponentList(client, entries);
         }
 
         /// <summary>

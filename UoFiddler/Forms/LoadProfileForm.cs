@@ -23,12 +23,14 @@ namespace UoFiddler.Forms
     {
         private readonly string[] _profiles;
         private readonly ILogger<LoadProfileForm> _log;
+        private readonly Ultima.UltimaClient _client;
 
-        public LoadProfileForm() : this(AppLog.For<LoadProfileForm>()) { }
+        public LoadProfileForm() : this(AppLog.For<LoadProfileForm>(), null) { }
 
-        public LoadProfileForm(ILogger<LoadProfileForm> logger)
+        public LoadProfileForm(ILogger<LoadProfileForm> logger, ClientSessions sessions)
         {
             _log = logger;
+            _client = sessions?.Primary ?? PrimaryClient.Current;
             InitializeComponent();
 
             Icon = Options.GetFiddlerIcon();
@@ -74,7 +76,7 @@ namespace UoFiddler.Forms
 
             Options.ProfileName = $"{_profiles[comboBoxLoad.SelectedIndex]}.xml";
             _log.LogInformation("Loading profile: {ProfileName}", Options.ProfileName);
-            FiddlerOptions.LoadProfile($"{_profiles[comboBoxLoad.SelectedIndex]}.xml");
+            FiddlerOptions.LoadProfile(_client, $"{_profiles[comboBoxLoad.SelectedIndex]}.xml");
 
             // The Enter key path closes the form without a button, so set the result here.
             DialogResult = DialogResult.OK;
@@ -91,7 +93,7 @@ namespace UoFiddler.Forms
 
             Options.ProfileName = $"Options_{textBoxCreate.Text}.xml";
             _log.LogInformation("Creating profile: {ProfileName}", Options.ProfileName);
-            FiddlerOptions.LoadProfile($"{_profiles[comboBoxBasedOn.SelectedIndex]}.xml");
+            FiddlerOptions.LoadProfile(_client, $"{_profiles[comboBoxBasedOn.SelectedIndex]}.xml");
 
             Close();
         }

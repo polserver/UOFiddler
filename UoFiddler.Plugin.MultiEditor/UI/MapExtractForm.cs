@@ -9,6 +9,7 @@
 
 using System;
 using System.Windows.Forms;
+using Ultima;
 using UoFiddler.Plugin.MultiEditor.Storage;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
@@ -16,16 +17,20 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// <summary>Asks for the facet, the rectangle and the Z range to extract statics from.</summary>
     internal sealed partial class MapExtractForm : Form
     {
-        public MapExtractForm(MapArea initial, bool canPlaceIntoDesign)
+        private readonly UltimaClient _client;
+
+        public MapExtractForm(UltimaClient client, MapArea initial, bool canPlaceIntoDesign)
         {
             InitializeComponent();
+
+            _client = client;
 
             foreach (var (name, _) in MapExtract.Facets)
             {
                 _facet.Items.Add(name);
             }
 
-            int facetIndex = Array.FindIndex(MapExtract.Facets, f => f.Map() == initial.Map);
+            int facetIndex = Array.FindIndex(MapExtract.Facets, f => f.Map(client.Maps) == initial.Map);
             _facet.SelectedIndex = Math.Max(0, facetIndex);
 
             SetValue(_x, initial.X);
@@ -39,7 +44,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         }
 
         /// <summary>The area as entered, valid after the form returned OK.</summary>
-        public MapArea Area => new MapArea(MapExtract.Facets[_facet.SelectedIndex].Map(), (int)_x.Value, (int)_y.Value, (int)_width.Value, (int)_height.Value,
+        public MapArea Area => new MapArea(MapExtract.Facets[_facet.SelectedIndex].Map(_client.Maps), (int)_x.Value, (int)_y.Value, (int)_width.Value, (int)_height.Value,
             (int)Math.Min(_minZ.Value, _maxZ.Value), (int)Math.Max(_minZ.Value, _maxZ.Value), _newDesign.Checked);
 
         private static void SetValue(NumericUpDown box, int value)

@@ -51,17 +51,17 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void OpenFromClient()
         {
-            AddDocuments(DocumentIO.OpenFromClient(this, BlueprintsSaved));
+            AddDocuments(DocumentIO.OpenFromClient(this, Client, BlueprintsSaved));
         }
 
         private void ImportFile()
         {
-            AddImported(DocumentIO.ImportFromFile(this, BlueprintsSaved));
+            AddImported(DocumentIO.ImportFromFile(this, Client, BlueprintsSaved));
         }
 
         private void ImportFolder()
         {
-            AddImported(DocumentIO.ImportFromFolder(this, BlueprintsSaved));
+            AddImported(DocumentIO.ImportFromFolder(this, Client, BlueprintsSaved));
         }
 
         /// <summary>Blueprints were written by an open or import dialog: the Blueprints page shows the group (null for all).</summary>
@@ -178,7 +178,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             MultiEditorComponentList list = Session.CompList;
-            int? id = DocumentIO.SaveToClient(this, list, _active.ClientId, includeHidden);
+            int? id = DocumentIO.SaveToClient(this, Client, list, _active.ClientId, includeHidden);
             if (id == null)
             {
                 return;

@@ -30,6 +30,7 @@ namespace UoFiddler.Controls.Forms
 {
     public partial class MapReplaceForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly Map _workingMap;
 
         private CancellationTokenSource _cancellation;
@@ -58,12 +59,13 @@ namespace UoFiddler.Controls.Forms
         private ZSurveyRequest _zPending;
         private CancellationTokenSource _zCancellation;
 
-        public MapReplaceForm(Map currentMap)
+        public MapReplaceForm(UltimaClient client, Map currentMap)
         {
             InitializeComponent();
 
             Icon = Options.GetFiddlerIcon();
 
+            _client = client ?? throw new ArgumentNullException(nameof(client));
             _workingMap = currentMap ?? throw new ArgumentNullException(nameof(currentMap));
 
             Text = $"Map and Statics Copy - into map {_workingMap.FileIndex}";
@@ -401,7 +403,7 @@ namespace UoFiddler.Controls.Forms
 
             if (map != null && Directory.Exists(textBoxFolder.Text))
             {
-                _sourceMap = new Map(textBoxFolder.Text, map.Id, map.Id, map.Width, map.Height);
+                _sourceMap = _client.Maps.CreateMap(textBoxFolder.Text, map.Id, map.Id, map.Width, map.Height);
             }
 
             previewSource.Map = _sourceMap;
@@ -757,7 +759,7 @@ namespace UoFiddler.Controls.Forms
                 {
                     // The same rules this feature has always applied, so a copy keeps its old shape.
                     DropInvalidItemIds = true,
-                    MaxItemId = Art.GetMaxItemId(),
+                    MaxItemId = _client.Art.GetMaxItemId(),
                     OutOfBlockTiles = OutOfBlockAction.Keep,
                     DropInvalidZ = false,
                     NormalizeNegativeHue = true,
@@ -822,7 +824,7 @@ namespace UoFiddler.Controls.Forms
             progressBar1.Value = 100;
             labelStatus.Text = "Done.";
 
-            using (var form = new MapRegionCopyResultForm(result))
+            using (var form = new MapRegionCopyResultForm(_client, result))
             {
                 form.ShowDialog(this);
             }

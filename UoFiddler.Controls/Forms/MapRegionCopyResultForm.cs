@@ -23,14 +23,16 @@ namespace UoFiddler.Controls.Forms
 {
     public sealed partial class MapRegionCopyResultForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly MapRegionCopyResult _result;
 
-        public MapRegionCopyResultForm(MapRegionCopyResult result)
+        public MapRegionCopyResultForm(UltimaClient client, MapRegionCopyResult result)
         {
             InitializeComponent();
 
             Icon = Options.GetFiddlerIcon();
 
+            _client = client;
             _result = result;
 
             reportTextBox.Text = result.ToReport();
@@ -69,11 +71,11 @@ namespace UoFiddler.Controls.Forms
             string outputDirectory = Path.GetDirectoryName(_result.OutputMapPath);
 
             // Three views: what was written, where the region came from, and the map it replaced.
-            var written = new TileMatrix(_result.DestinationFileIndex, _result.DestinationFileIndex,
+            var written = new TileMatrix(_client, _result.DestinationFileIndex, _result.DestinationFileIndex,
                 destination.Width, destination.Height, outputDirectory);
-            var from = new TileMatrix(_result.SourceFileIndex, _result.SourceFileIndex,
+            var from = new TileMatrix(_client, _result.SourceFileIndex, _result.SourceFileIndex,
                 source.Width, source.Height, _result.SourceDirectory);
-            var original = new TileMatrix(_result.DestinationFileIndex, _result.DestinationFileIndex,
+            var original = new TileMatrix(_client, _result.DestinationFileIndex, _result.DestinationFileIndex,
                 destination.Width, destination.Height, null);
 
             try

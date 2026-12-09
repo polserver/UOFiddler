@@ -18,7 +18,7 @@ namespace UoFiddler.Controls.Forms
 {
     public partial class MapDetailsForm : Form
     {
-        public MapDetailsForm(Map currentMap, Point point)
+        public MapDetailsForm(UltimaClient client, Map currentMap, Point point)
         {
             InitializeComponent();
 
@@ -28,13 +28,13 @@ namespace UoFiddler.Controls.Forms
             Tile currentTile = currentMap.Tiles.GetLandTile(point.X, point.Y);
             richTextBox.AppendText($"X: {point.X} Y: {point.Y}\n\n");
             richTextBox.AppendText("LandTile:\n");
-            richTextBox.AppendText($"{TileData.LandTable[currentTile.Id].Name}: 0x{currentTile.Id:X} Altitude: {currentTile.Z}\n\n");
+            richTextBox.AppendText($"{client.TileData.LandTable[currentTile.Id].Name}: 0x{currentTile.Id:X} Altitude: {currentTile.Z}\n\n");
             HuedTile[] staticsAtPoint = currentMap.Tiles.GetStaticTiles(point.X, point.Y);
             richTextBox.AppendText("Statics:\n");
             foreach (HuedTile @static in staticsAtPoint)
             {
                 ushort id = @static.Id;
-                richTextBox.AppendText($"{TileData.ItemTable[id].Name}: 0x{id:X} Hue: {@static.Hue} Altitude: {@static.Z}\n");
+                richTextBox.AppendText($"{client.TileData.ItemTable[id].Name}: 0x{id:X} Hue: {@static.Hue} Altitude: {@static.Z}\n");
             }
         }
     }

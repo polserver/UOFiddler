@@ -16,21 +16,23 @@ namespace UoFiddler.Controls.Classes.TilesInfo
     public static class TileGroupCliloc
     {
         private static StringList _list;
+        private static UltimaClient _listClient;
         private static bool _attempted;
 
-        public static string Lookup(int tid)
+        public static string Lookup(UltimaClient client, int tid)
         {
             if (tid == 0)
             {
                 return null;
             }
 
-            if (!_attempted)
+            if (!_attempted || !ReferenceEquals(_listClient, client))
             {
                 _attempted = true;
+                _listClient = client;
                 try
                 {
-                    _list = new StringList("enu", false);
+                    _list = new StringList(client, "enu", false);
                 }
                 catch
                 {
@@ -44,6 +46,7 @@ namespace UoFiddler.Controls.Classes.TilesInfo
         public static void Reset()
         {
             _list = null;
+            _listClient = null;
             _attempted = false;
         }
     }

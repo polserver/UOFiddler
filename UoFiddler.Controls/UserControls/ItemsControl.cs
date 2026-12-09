@@ -889,7 +889,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ClientFileSaveCommand.Run(this, FileType.ArtLegacyMul, path => Client.Art.Save(path, FileSaveEventProgress.Instance), "Art",
+            ClientFileSaveCommand.Run(this, Client, FileType.ArtLegacyMul, path => Client.Art.Save(path, FileSaveEventProgress.Instance), "Art",
                 createProgress: () => new ProgressBarDialog(Client.Art.GetIdxLength(), "Save"));
         }
 

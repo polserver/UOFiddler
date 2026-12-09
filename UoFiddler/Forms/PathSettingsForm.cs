@@ -22,23 +22,28 @@ namespace UoFiddler.Forms
 {
     public partial class PathSettingsForm : Form
     {
-        public PathSettingsForm()
+        private readonly UltimaClient _client;
+
+        public PathSettingsForm() : this(PrimaryClient.Current) { }
+
+        public PathSettingsForm(UltimaClient client)
         {
+            _client = client;
             InitializeComponent();
             Icon = Options.GetFiddlerIcon();
 
-            pgPaths.SelectedObject = new DictionaryPropertyGridAdapter(Files.MulPath);
-            tsTbRootPath.Text = Files.RootDir;
+            pgPaths.SelectedObject = new DictionaryPropertyGridAdapter(_client.Files.Paths);
+            tsTbRootPath.Text = _client.Files.RootDirectory;
         }
 
         private void ReloadPath(object sender, EventArgs e)
         {
             Files.ReLoadDirectory();
-            Files.LoadMulPath();
-            MapHelper.CheckForNewMapSize();
-            pgPaths.SelectedObject = new DictionaryPropertyGridAdapter(Files.MulPath);
+            _client.Files.LoadMulPath(Files.Directory);
+            MapHelper.CheckForNewMapSize(_client);
+            pgPaths.SelectedObject = new DictionaryPropertyGridAdapter(_client.Files.Paths);
             pgPaths.Refresh();
-            tsTbRootPath.Text = Files.RootDir;
+            tsTbRootPath.Text = _client.Files.RootDirectory;
         }
 
         private void OnClickManual(object sender, EventArgs e)
@@ -52,11 +57,11 @@ namespace UoFiddler.Forms
                     return;
                 }
 
-                Files.SetMulPath(dialog.SelectedPath);
-                pgPaths.SelectedObject = new DictionaryPropertyGridAdapter(Files.MulPath);
+                _client.Files.SetMulPath(dialog.SelectedPath);
+                pgPaths.SelectedObject = new DictionaryPropertyGridAdapter(_client.Files.Paths);
                 pgPaths.Update();
-                tsTbRootPath.Text = Files.RootDir;
-                MapHelper.CheckForNewMapSize();
+                tsTbRootPath.Text = _client.Files.RootDirectory;
+                MapHelper.CheckForNewMapSize(_client);
             }
         }
 
@@ -67,11 +72,11 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            Files.SetMulPath(tsTbRootPath.Text);
-            pgPaths.SelectedObject = new DictionaryPropertyGridAdapter(Files.MulPath);
+            _client.Files.SetMulPath(tsTbRootPath.Text);
+            pgPaths.SelectedObject = new DictionaryPropertyGridAdapter(_client.Files.Paths);
             pgPaths.Refresh();
-            tsTbRootPath.Text = Files.RootDir;
-            MapHelper.CheckForNewMapSize();
+            tsTbRootPath.Text = _client.Files.RootDirectory;
+            MapHelper.CheckForNewMapSize(_client);
         }
     }
 

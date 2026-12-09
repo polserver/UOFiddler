@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System.Windows.Forms;
+using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Forms;
 
@@ -24,7 +25,7 @@ namespace UoFiddler.Controls.Classes
         /// The container to write without asking anything. Use this where a prompt would be wrong -
         /// a batch, or a form that already has its own format control.
         /// </summary>
-        public static ContainerFormat Resolve(FileType type, int mapIndex = 0)
+        public static ContainerFormat Resolve(UltimaClient client, FileType type, int mapIndex = 0)
         {
             switch (Options.SaveFormat)
             {
@@ -36,7 +37,7 @@ namespace UoFiddler.Controls.Classes
 
                 default:
                     // Ask falls back to the source format: a batch must not stop on a dialog.
-                    return ClientFileSaver.ClientUsesUop(type, mapIndex)
+                    return ClientFileSaver.ClientUsesUop(client, type, mapIndex)
                         ? ContainerFormat.Uop
                         : ContainerFormat.Mul;
             }
@@ -46,17 +47,17 @@ namespace UoFiddler.Controls.Classes
         /// The container to write, prompting when the option says to ask. Returns false when the user
         /// cancelled, in which case nothing should be written.
         /// </summary>
-        public static bool TryResolve(IWin32Window owner, FileType type, string outputDirectory,
+        public static bool TryResolve(IWin32Window owner, UltimaClient client, FileType type, string outputDirectory,
             out ContainerFormat format, int mapIndex = 0)
         {
-            format = Resolve(type, mapIndex);
+            format = Resolve(client, type, mapIndex);
 
             if (Options.SaveFormat != ClientFileSaveFormat.Ask)
             {
                 return true;
             }
 
-            using (var dialog = new SaveFormatDialog(type, outputDirectory, format, mapIndex))
+            using (var dialog = new SaveFormatDialog(client, type, outputDirectory, format, mapIndex))
             {
                 if (dialog.ShowDialog(owner) != DialogResult.OK)
                 {

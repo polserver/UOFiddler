@@ -15,6 +15,7 @@ using System.Drawing.Imaging;
 using System.Windows.Forms;
 using OpenTK.Graphics.OpenGL4;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MapPreview.Scene;
 using UoFiddler.Rendering;
 using GdiPixelFormat = System.Drawing.Imaging.PixelFormat;
@@ -74,6 +75,20 @@ namespace UoFiddler.Plugin.MapPreview.Rendering
         public event Action ZoomChanged;
 
         public Camera2D Camera { get; } = new Camera2D { MinZoom = 1f / 64f };
+
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client whose art, hues and tile data the preview draws with. Defaults to the primary client,
+        /// looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
 
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -172,7 +187,7 @@ namespace UoFiddler.Plugin.MapPreview.Rendering
             MakeCurrent();
             _atlas.Clear();
             _hues.Dispose();
-            _hues = new HueTexture();
+            _hues = new HueTexture(Client);
             _meshDirty = true;
             Invalidate();
         }
@@ -251,8 +266,8 @@ namespace UoFiddler.Plugin.MapPreview.Rendering
             GL.BlendFuncSeparate(BlendingFactorSrc.SrcAlpha, BlendingFactorDest.OneMinusSrcAlpha,
                 BlendingFactorSrc.One, BlendingFactorDest.OneMinusSrcAlpha);
 
-            _atlas = new ArtAtlas();
-            _hues = new HueTexture();
+            _atlas = new ArtAtlas(Client);
+            _hues = new HueTexture(Client);
             _batch = new MapBatch();
             _ready = true;
         }
@@ -493,7 +508,7 @@ namespace UoFiddler.Plugin.MapPreview.Rendering
                         continue;
                     }
 
-                    string name = s.Id < TileData.ItemTable.Length ? TileData.ItemTable[s.Id].Name : string.Empty;
+                    string name = s.Id < Client.TileData.ItemTable.Length ? Client.TileData.ItemTable[s.Id].Name : string.Empty;
                     return $"{_scene.Area.X + s.X},{_scene.Area.Y + s.Y},{s.Z}  static 0x{s.Id:X4} {name}" +
                            (s.Hue != 0 ? $"  hue {s.Hue & 0x3FFF}" : string.Empty);
                 }
@@ -505,7 +520,7 @@ namespace UoFiddler.Plugin.MapPreview.Rendering
 
                 int width = _scene.Area.Width;
                 SceneLand land = _scene.Land[item.Index];
-                string landName = land.Id < TileData.LandTable.Length ? TileData.LandTable[land.Id].Name : string.Empty;
+                string landName = land.Id < Client.TileData.LandTable.Length ? Client.TileData.LandTable[land.Id].Name : string.Empty;
                 return $"{_scene.Area.X + (item.Index % width)},{_scene.Area.Y + (item.Index / width)},{land.Z}  " +
                        $"land 0x{land.Id:X4} {landName}" + (land.Stretched ? $"  texmap 0x{land.TextureId:X4}" : string.Empty);
             }
@@ -513,9 +528,9 @@ namespace UoFiddler.Plugin.MapPreview.Rendering
             return string.Empty;
         }
 
-        private static bool IsOpaque(ushort id, int x, int y)
+        private bool IsOpaque(ushort id, int x, int y)
         {
-            Bitmap art = Art.GetStatic(id);
+            Bitmap art = Client.Art.GetStatic(id);
             return art != null && x >= 0 && y >= 0 && x < art.Width && y < art.Height && art.GetPixel(x, y).A != 0;
         }
 

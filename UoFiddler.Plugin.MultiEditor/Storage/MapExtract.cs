@@ -27,14 +27,14 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
     /// </summary>
     internal static class MapExtract
     {
-        public static readonly (string Name, Func<Map> Map)[] Facets =
+        public static readonly (string Name, Func<IMapStore, Map> Map)[] Facets =
         {
-            ("Felucca", () => Map.Felucca),
-            ("Trammel", () => Map.Trammel),
-            ("Ilshenar", () => Map.Ilshenar),
-            ("Malas", () => Map.Malas),
-            ("Tokuno", () => Map.Tokuno),
-            ("Ter Mur", () => Map.TerMur)
+            ("Felucca", maps => maps.Felucca),
+            ("Trammel", maps => maps.Trammel),
+            ("Ilshenar", maps => maps.Ilshenar),
+            ("Malas", maps => maps.Malas),
+            ("Tokuno", maps => maps.Tokuno),
+            ("Ter Mur", maps => maps.TerMur)
         };
 
         /// <summary>
@@ -83,9 +83,9 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
         /// <summary>
         /// Asks for the area, starting from <paramref name="initial"/>. Returns null when cancelled.
         /// </summary>
-        public static MapArea Ask(IWin32Window owner, MapArea initial, bool canPlaceIntoDesign)
+        public static MapArea Ask(IWin32Window owner, UltimaClient client, MapArea initial, bool canPlaceIntoDesign)
         {
-            using var form = new MapExtractForm(initial, canPlaceIntoDesign);
+            using var form = new MapExtractForm(client, initial, canPlaceIntoDesign);
             return form.ShowDialog(owner) == DialogResult.OK ? form.Area : null;
         }
     }

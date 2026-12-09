@@ -31,7 +31,7 @@ namespace UoFiddler.Controls.UserControls
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
-            if (!Files.CacheData)
+            if (!Client.Options.CacheData)
             {
                 PreloadMap.Visible = false;
             }
@@ -112,6 +112,19 @@ namespace UoFiddler.Controls.UserControls
         private int VScrollBar => vScrollBar.Value;
         public Map CurrentMap { get; private set; }
 
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         private static bool _loaded;
 
         /// <summary>
@@ -147,7 +160,7 @@ namespace UoFiddler.Controls.UserControls
                 Options.LoadedUltimaClass["Map"] = true;
                 Options.LoadedUltimaClass["RadarColor"] = true;
 
-                CurrentMap = Map.Felucca;
+                CurrentMap = Client.Maps.Felucca;
                 feluccaToolStripMenuItem.Checked = true;
                 trammelToolStripMenuItem.Checked = false;
                 ilshenarToolStripMenuItem.Checked = false;
@@ -382,7 +395,7 @@ namespace UoFiddler.Controls.UserControls
 
             ResetCheckedMap();
             feluccaToolStripMenuItem.Checked = true;
-            CurrentMap = Map.Felucca;
+            CurrentMap = Client.Maps.Felucca;
             _currentMapId = 0;
             ChangeMap();
         }
@@ -396,7 +409,7 @@ namespace UoFiddler.Controls.UserControls
 
             ResetCheckedMap();
             trammelToolStripMenuItem.Checked = true;
-            CurrentMap = Map.Trammel;
+            CurrentMap = Client.Maps.Trammel;
             _currentMapId = 1;
             ChangeMap();
         }
@@ -410,7 +423,7 @@ namespace UoFiddler.Controls.UserControls
 
             ResetCheckedMap();
             ilshenarToolStripMenuItem.Checked = true;
-            CurrentMap = Map.Ilshenar;
+            CurrentMap = Client.Maps.Ilshenar;
             _currentMapId = 2;
             ChangeMap();
         }
@@ -424,7 +437,7 @@ namespace UoFiddler.Controls.UserControls
 
             ResetCheckedMap();
             malasToolStripMenuItem.Checked = true;
-            CurrentMap = Map.Malas;
+            CurrentMap = Client.Maps.Malas;
             _currentMapId = 3;
             ChangeMap();
         }
@@ -438,7 +451,7 @@ namespace UoFiddler.Controls.UserControls
 
             ResetCheckedMap();
             tokunoToolStripMenuItem.Checked = true;
-            CurrentMap = Map.Tokuno;
+            CurrentMap = Client.Maps.Tokuno;
             _currentMapId = 4;
             ChangeMap();
         }
@@ -452,7 +465,7 @@ namespace UoFiddler.Controls.UserControls
 
             ResetCheckedMap();
             terMurToolStripMenuItem.Checked = true;
-            CurrentMap = Map.TerMur;
+            CurrentMap = Client.Maps.TerMur;
             _currentMapId = 5;
             ChangeMap();
         }
@@ -580,13 +593,13 @@ namespace UoFiddler.Controls.UserControls
             int y = 0;
             int z = 0;
             int mapClient = 0;
-            if (!Client.Running)
+            if (!Ultima.Client.Running)
             {
                 return;
             }
 
-            Client.Calibrate();
-            if (!Client.FindLocation(ref x, ref y, ref z, ref mapClient))
+            Ultima.Client.Calibrate();
+            if (!Ultima.Client.FindLocation(ref x, ref y, ref z, ref mapClient))
             {
                 return;
             }
@@ -614,27 +627,27 @@ namespace UoFiddler.Controls.UserControls
             {
                 case 0:
                     feluccaToolStripMenuItem.Checked = true;
-                    CurrentMap = Map.Felucca;
+                    CurrentMap = Client.Maps.Felucca;
                     break;
                 case 1:
                     trammelToolStripMenuItem.Checked = true;
-                    CurrentMap = Map.Trammel;
+                    CurrentMap = Client.Maps.Trammel;
                     break;
                 case 2:
                     ilshenarToolStripMenuItem.Checked = true;
-                    CurrentMap = Map.Ilshenar;
+                    CurrentMap = Client.Maps.Ilshenar;
                     break;
                 case 3:
                     malasToolStripMenuItem.Checked = true;
-                    CurrentMap = Map.Malas;
+                    CurrentMap = Client.Maps.Malas;
                     break;
                 case 4:
                     tokunoToolStripMenuItem.Checked = true;
-                    CurrentMap = Map.Tokuno;
+                    CurrentMap = Client.Maps.Tokuno;
                     break;
                 case 5:
                     terMurToolStripMenuItem.Checked = true;
-                    CurrentMap = Map.TerMur;
+                    CurrentMap = Client.Maps.TerMur;
                     break;
             }
         }
@@ -651,10 +664,10 @@ namespace UoFiddler.Controls.UserControls
             int z = 0;
             int mapClient = 0;
             string mapName = "";
-            if (Client.Running)
+            if (Ultima.Client.Running)
             {
-                Client.Calibrate();
-                if (Client.FindLocation(ref x, ref y, ref z, ref mapClient))
+                Ultima.Client.Calibrate();
+                if (Ultima.Client.FindLocation(ref x, ref y, ref z, ref mapClient))
                 {
                     if (_clientX == x && _clientY == y && _clientZ == z && _clientMap == mapClient)
                     {
@@ -675,7 +688,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void GetMapInfo(object sender, EventArgs e)
         {
-            new MapDetailsForm(CurrentMap, _currentPoint).Show();
+            new MapDetailsForm(Client, CurrentMap, _currentPoint).Show();
         }
 
         private void OnOpenContext(object sender, CancelEventArgs e)  // Save for GetMapInfo
@@ -890,7 +903,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            if (showClientCrossToolStripMenuItem.Checked && Client.Running)
+            if (showClientCrossToolStripMenuItem.Checked && Ultima.Client.Running)
             {
                 if (_clientX > hScrollBar.Value &&
                     _clientX < hScrollBar.Value + (e.ClipRectangle.Width / Zoom) &&
@@ -958,7 +971,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSendClient(object sender, EventArgs e)
         {
-            if (!Client.Running)
+            if (!Ultima.Client.Running)
             {
                 return;
             }
@@ -972,7 +985,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSendClientToPos(object sender, EventArgs e)
         {
-            if (Client.Running)
+            if (Ultima.Client.Running)
             {
                 SendCharTo(_currentPoint.X, _currentPoint.Y);
             }
@@ -982,7 +995,7 @@ namespace UoFiddler.Controls.UserControls
         {
             string format = "{0} " + Options.MapArgs;
             int z = CurrentMap.Tiles.GetLandTile(x, y).Z;
-            Client.SendText(string.Format(format, Options.MapCmd, x, y, z, _currentMapId, Options.MapNames[_currentMapId]));
+            Ultima.Client.SendText(string.Format(format, Options.MapCmd, x, y, z, _currentMapId, Options.MapNames[_currentMapId]));
         }
 
         private void ExtractMapBmp(object sender, EventArgs e)
@@ -1305,7 +1318,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickDefragStatics(object sender, EventArgs e)
         {
-            using (var form = new MapDefragStaticsForm(CurrentMap, Options.OutputPath))
+            using (var form = new MapDefragStaticsForm(Client, CurrentMap, Options.OutputPath))
             {
                 form.ShowDialog(FindForm());
             }
@@ -1331,7 +1344,7 @@ namespace UoFiddler.Controls.UserControls
         {
             using (new WaitCursorScope(this))
             {
-                Map.RewriteMap(Options.OutputPath,
+                Client.Maps.RewriteMap(Options.OutputPath,
                     _currentMapId, CurrentMap.Width, CurrentMap.Height);
             }
             FileSavedDialog.Show(FindForm(), Options.OutputPath, "Files saved successfully.");
@@ -1364,7 +1377,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showForm = new MapReplaceForm(CurrentMap)
+            _showForm = new MapReplaceForm(Client, CurrentMap)
             {
                 TopMost = true
             };
@@ -1380,7 +1393,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showFormMapDiff = new MapDiffInsertForm(CurrentMap)
+            _showFormMapDiff = new MapDiffInsertForm(Client, CurrentMap)
             {
                 TopMost = true
             };
@@ -1447,7 +1460,7 @@ namespace UoFiddler.Controls.UserControls
                         line = line.Remove(0, 2);
                         line = line.TrimStart(' ');
                         line = line.TrimEnd(' ');
-                        newTile.Id = Art.GetLegalItemId(Convert.ToUInt16(line));
+                        newTile.Id = Client.Art.GetLegalItemId(Convert.ToUInt16(line));
                     }
                     else if (line.StartsWith("X"))
                     {
@@ -1544,7 +1557,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showMapReplaceTilesForm = new MapReplaceTilesForm(CurrentMap)
+            _showMapReplaceTilesForm = new MapReplaceTilesForm(Client, CurrentMap)
             {
                 TopMost = true
             };

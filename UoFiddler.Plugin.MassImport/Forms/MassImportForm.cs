@@ -15,6 +15,7 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 using System.Xml;
+using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Forms;
@@ -24,9 +25,13 @@ namespace UoFiddler.Plugin.MassImport.Forms
 {
     public partial class MassImportForm : Form
     {
-        public MassImportForm()
+        private readonly UltimaClient _client;
+
+        public MassImportForm(UltimaClient client)
         {
             InitializeComponent();
+
+            _client = client;
 
             Icon = Options.GetFiddlerIcon();
             _importList = new List<ImportEntry>();
@@ -216,6 +221,8 @@ namespace UoFiddler.Plugin.MassImport.Forms
                         break;
                 }
 
+                entry.Client = _client;
+
                 // A missing attribute reads as empty: no file, an invalid index, or not a removal.
                 entry.File = xNode.Attributes?["file"]?.InnerText ?? string.Empty;
                 if (!string.IsNullOrEmpty(entry.File))
@@ -327,37 +334,37 @@ namespace UoFiddler.Plugin.MassImport.Forms
                     if (changedUltimaClass["Art"])
                     {
                         OutputBox.AppendText($"Saving Items/LandTiles..{Environment.NewLine}");
-                        SaveInChosenFormat(FileType.ArtLegacyMul, Ultima.Art.Save);
+                        SaveInChosenFormat(FileType.ArtLegacyMul, path => _client.Art.Save(path, FileSaveEventProgress.Instance));
                     }
 
                     if (changedUltimaClass["Texture"])
                     {
                         OutputBox.AppendText($"Saving Textures..{Environment.NewLine}");
-                        Ultima.Textures.Save(Options.OutputPath);
+                        _client.Textures.Save(Options.OutputPath);
                     }
 
                     if (changedUltimaClass["Gumps"])
                     {
                         OutputBox.AppendText($"Saving Gumps..{Environment.NewLine}");
-                        SaveInChosenFormat(FileType.GumpartLegacyMul, Ultima.Gumps.Save);
+                        SaveInChosenFormat(FileType.GumpartLegacyMul, path => _client.Gumps.Save(path, FileSaveEventProgress.Instance));
                     }
 
                     if (changedUltimaClass["TileData"])
                     {
                         OutputBox.AppendText($"Saving TileData..{Environment.NewLine}");
-                        Ultima.TileData.SaveTileData(Path.Combine(Options.OutputPath, "tiledata.mul"));
+                        _client.TileData.SaveTileData(Path.Combine(Options.OutputPath, "tiledata.mul"));
                     }
 
                     if (changedUltimaClass["Hues"])
                     {
                         OutputBox.AppendText($"Saving Hues..{Environment.NewLine}");
-                        Ultima.Hues.Save(Options.OutputPath);
+                        _client.Hues.Save(Options.OutputPath);
                     }
 
                     if (changedUltimaClass["Multis"])
                     {
                         OutputBox.AppendText($"Saving Multis..{Environment.NewLine}");
-                        SaveInChosenFormat(FileType.MultiCollection, Ultima.Multis.Save);
+                        SaveInChosenFormat(FileType.MultiCollection, _client.Multis.Save);
                     }
 
                     OutputBox.AppendText($"Done{Environment.NewLine}");
@@ -371,16 +378,16 @@ namespace UoFiddler.Plugin.MassImport.Forms
         /// </summary>
         private void SaveInChosenFormat(FileType type, Action<string> writeMul)
         {
-            ContainerFormat format = SaveFormatResolver.Resolve(type);
+            ContainerFormat format = SaveFormatResolver.Resolve(_client, type);
 
             try
             {
-                foreach (string concern in ClientFileSaver.Preflight(type, format))
+                foreach (string concern in ClientFileSaver.Preflight(_client, type, format))
                 {
                     OutputBox.AppendText($"{concern}{Environment.NewLine}");
                 }
 
-                ClientFileSaveResult result = ClientFileSaver.Save(type, Options.OutputPath, format, writeMul);
+                ClientFileSaveResult result = ClientFileSaver.Save(_client, type, Options.OutputPath, format, writeMul);
 
                 foreach (string warning in result.Warnings)
                 {

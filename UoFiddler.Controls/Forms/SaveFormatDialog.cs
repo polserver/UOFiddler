@@ -12,6 +12,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using Ultima;
 using Ultima.Uop;
 
 namespace UoFiddler.Controls.Forms
@@ -26,7 +27,7 @@ namespace UoFiddler.Controls.Forms
         private readonly int _mapIndex;
         private readonly string _outputDirectory;
 
-        public SaveFormatDialog(FileType type, string outputDirectory, ContainerFormat suggested, int mapIndex = 0)
+        public SaveFormatDialog(UltimaClient client, FileType type, string outputDirectory, ContainerFormat suggested, int mapIndex = 0)
         {
             _type = type;
             _mapIndex = mapIndex;
@@ -37,7 +38,7 @@ namespace UoFiddler.Controls.Forms
             iconPictureBox.Image = SystemIcons.Question.ToBitmap();
 
             var (mulName, idxName, uopName) = UopFileNames.For(type, mapIndex);
-            bool clientUsesUop = ClientFileSaver.ClientUsesUop(type, mapIndex);
+            bool clientUsesUop = ClientFileSaver.ClientUsesUop(client, type, mapIndex);
 
             string mulItem = idxName == null ? mulName : $"{mulName} + {idxName}";
 

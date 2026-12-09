@@ -8,6 +8,7 @@
  ***************************************************************************/
 
 using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
@@ -45,6 +46,8 @@ namespace UoFiddler.Plugin.MapPreview.UI
         private readonly MapPreviewCanvas _canvas;
         private readonly TrackBar _maxZ;
 
+        private UltimaClient _client;
+
         private Map _map;
 
         /// <summary>Which of the six facets <see cref="_map"/> is, or -1; found again after a client reload.</summary>
@@ -65,6 +68,22 @@ namespace UoFiddler.Plugin.MapPreview.UI
 
         /// <summary>True while the slider is moved to show <see cref="_cutZ"/>, so it does not round it.</summary>
         private bool _showingCut;
+
+        /// <summary>
+        /// The client whose facets, art and hues the preview shows. Defaults to the primary client, looked
+        /// up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set
+            {
+                _client = value;
+                _canvas.Client = value;
+            }
+        }
 
         public MapPreviewForm()
         {
@@ -180,7 +199,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
         private void ShowArea(Map map, Point center, bool recut)
         {
             _map = map;
-            _facet = Facets.IndexOf(map);
+            _facet = Facets.IndexOf(Client.Maps, map);
             _center = center;
             ShowCurrentArea(false, recut);
         }
@@ -198,7 +217,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
 
             if (_facet >= 0)
             {
-                _map = Facets.Get(_facet);
+                _map = Facets.Get(Client.Maps, _facet);
             }
 
             ShowCurrentArea(true, false);
@@ -352,7 +371,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
 
                 // On the UI thread: the map caches are not safe to read from two threads, and the
                 // map tab reads them from this one.
-                _canvas.ShowScene(MapPreviewScene.Build(_map, _area), _center);
+                _canvas.ShowScene(MapPreviewScene.Build(Client, _map, _area), _center);
                 _statusLabel.Text = $"{_canvas.Scene.Statics.Count:N0} statics";
                 return true;
             }

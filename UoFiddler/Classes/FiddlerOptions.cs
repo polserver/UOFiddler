@@ -97,7 +97,7 @@ namespace UoFiddler.Classes
             DynamicItemsConfig.EnsureLoaded();
         }
 
-        public static void SaveProfile()
+        public static void SaveProfile(UltimaClient client)
         {
             if (Options.ProfileName is null)
             {
@@ -132,7 +132,7 @@ namespace UoFiddler.Classes
             comment = dom.CreateComment("CacheData should mul entries be cached for faster load");
             sr.AppendChild(comment);
             elem = dom.CreateElement("CacheData");
-            elem.SetAttribute("active", Files.CacheData.ToString());
+            elem.SetAttribute("active", client.Options.CacheData.ToString());
             sr.AppendChild(elem);
             comment = dom.CreateComment(
                 "SaveFormat for art, gumpart, sound, multis and maps: FollowSource, Mul, Uop or Ask");
@@ -178,12 +178,12 @@ namespace UoFiddler.Classes
             comment = dom.CreateComment("NewMapSize Felucca/Trammel width 7168?");
             sr.AppendChild(comment);
             elem = dom.CreateElement("NewMapSize");
-            elem.SetAttribute("active", Map.Felucca.Width == 7168 ? true.ToString() : false.ToString());
+            elem.SetAttribute("active", client.Maps.Felucca.Width == 7168 ? true.ToString() : false.ToString());
             sr.AppendChild(elem);
             comment = dom.CreateComment("UseMapDiff should mapdiff files be used");
             sr.AppendChild(comment);
             elem = dom.CreateElement("UseMapDiff");
-            elem.SetAttribute("active", Map.UseDiff.ToString());
+            elem.SetAttribute("active", client.Maps.UseDiff.ToString());
             sr.AppendChild(elem);
             comment = dom.CreateComment("Offset Sound Ids by 1 (POL specific setting)");
             sr.AppendChild(comment);
@@ -267,15 +267,15 @@ namespace UoFiddler.Classes
             comment = dom.CreateComment("Path settings");
             sr.AppendChild(comment);
             elem = dom.CreateElement("RootPath");
-            elem.SetAttribute("path", Files.RootDir);
+            elem.SetAttribute("path", client.Files.RootDirectory);
             sr.AppendChild(elem);
-            List<string> sorter = new List<string>(Files.MulPath.Keys);
+            List<string> sorter = new List<string>(client.Files.Paths.Keys);
             sorter.Sort();
             foreach (string key in sorter)
             {
                 XmlElement path = dom.CreateElement("Paths");
                 path.SetAttribute("key", key);
-                path.SetAttribute("value", Files.MulPath[key]);
+                path.SetAttribute("value", client.Files.Paths[key]);
                 sr.AppendChild(path);
             }
             dom.AppendChild(sr);
@@ -326,7 +326,7 @@ namespace UoFiddler.Classes
             return int.TryParse(elem.GetAttribute(attribute), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int value) ? value : fallback;
         }
 
-        public static void LoadProfile(string filename)
+        public static void LoadProfile(UltimaClient client, string filename)
         {
             _log.LogInformation("LoadProfile - start: {Filename}", filename);
 
@@ -382,7 +382,7 @@ namespace UoFiddler.Classes
             elem = (XmlElement)xOptions.SelectSingleNode("CacheData");
             if (elem != null)
             {
-                Files.CacheData = ReadBool(elem, "active", Files.CacheData);
+                client.Options.CacheData = ReadBool(elem, "active", client.Options.CacheData);
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("TileFocusColor");
@@ -437,14 +437,14 @@ namespace UoFiddler.Classes
             elem = (XmlElement)xOptions.SelectSingleNode("NewMapSize");
             if (elem != null && ReadBool(elem, "active", false))
             {
-                Map.Felucca.Width = 7168;
-                Map.Trammel.Width = 7168;
+                client.Maps.Felucca.Width = 7168;
+                client.Maps.Trammel.Width = 7168;
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("UseMapDiff");
             if (elem != null)
             {
-                Map.StartUpSetDiff(ReadBool(elem, "active", false));
+                client.Maps.StartUpSetDiff(ReadBool(elem, "active", false));
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("PolSoundIdOffset");
@@ -509,13 +509,13 @@ namespace UoFiddler.Classes
             elem = (XmlElement)xOptions.SelectSingleNode("RootPath");
             if (elem != null)
             {
-                Files.RootDir = elem.GetAttribute("path");
+                client.Files.RootDirectory = elem.GetAttribute("path");
             }
 
             foreach (XmlElement xPath in xOptions.SelectNodes("Paths"))
             {
                 string key = xPath.GetAttribute("key");
-                Files.MulPath[key] = xPath.GetAttribute("value");
+                client.Files.Paths[key] = xPath.GetAttribute("value");
             }
 
             foreach (XmlElement xTab in xOptions.SelectNodes("TabView"))
@@ -538,7 +538,7 @@ namespace UoFiddler.Classes
             elem = (XmlElement)xOptions.SelectSingleNode("TileDataDirectlySaveOnChange");
             Options.TileDataDirectlySaveOnChange = elem != null && (elem.GetAttribute("value") ?? "").Equals("true", StringComparison.OrdinalIgnoreCase);
 
-            MapHelper.CheckForNewMapSize();
+            MapHelper.CheckForNewMapSize(client);
 
             _log.LogInformation("LoadProfile - done: {Filename}", filename);
         }

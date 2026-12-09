@@ -144,10 +144,11 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             var designOf = new Dictionary<BlueprintSource, UoaDesign>();
             var sources = new List<BlueprintSource>();
+            UltimaClient client = Client;
             foreach (UoaDesign design in designs)
             {
                 var source = new BlueprintSource(DocumentIO.DesignTitle(design), design.ItemCount,
-                    () => Blueprints.FromComponents(UoaDesignFile.Load(design)));
+                    () => Blueprints.FromComponents(UoaDesignFile.Load(client, design)));
                 sources.Add(source);
                 designOf[source] = design;
             }
@@ -398,7 +399,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             try
             {
-                MultiComponentList multi = UoaDesignFile.Load(design);
+                MultiComponentList multi = UoaDesignFile.Load(Client, design);
                 SetPreview(multi == MultiComponentList.Empty ? null : Blueprints.Thumbnail(Client, ToTiles(multi), _previewSize));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

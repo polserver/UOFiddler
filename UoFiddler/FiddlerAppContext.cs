@@ -95,7 +95,7 @@ namespace UoFiddler
 
         private void OnApplicationExit(object sender, EventArgs e)
         {
-            FiddlerOptions.SaveProfile();
+            FiddlerOptions.SaveProfile(_services.GetRequiredService<ClientSessions>().Primary);
             MapControl.SaveMapOverlays();
             _logger.LogInformation("UOFiddler - Application exit");
         }

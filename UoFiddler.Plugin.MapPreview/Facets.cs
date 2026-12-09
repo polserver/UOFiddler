@@ -14,18 +14,18 @@ namespace UoFiddler.Plugin.MapPreview
 {
     /// <summary>
     /// The six facets by index. A preview keeps the index, not the <see cref="Map"/>, because a
-    /// client reload can put a new instance in the static field.
+    /// client reload can put a new instance in the client's map store.
     /// </summary>
     internal static class Facets
     {
         public const int Count = 6;
 
         /// <summary>The facet's index, or -1 for a map that is not one of the six.</summary>
-        public static int IndexOf(Map map)
+        public static int IndexOf(IMapStore maps, Map map)
         {
             for (int i = 0; i < Count; i++)
             {
-                if (ReferenceEquals(Get(i), map))
+                if (ReferenceEquals(Get(maps, i), map))
                 {
                     return i;
                 }
@@ -34,16 +34,16 @@ namespace UoFiddler.Plugin.MapPreview
             return -1;
         }
 
-        public static Map Get(int index)
+        public static Map Get(IMapStore maps, int index)
         {
             return index switch
             {
-                0 => Map.Felucca,
-                1 => Map.Trammel,
-                2 => Map.Ilshenar,
-                3 => Map.Malas,
-                4 => Map.Tokuno,
-                5 => Map.TerMur,
+                0 => maps.Felucca,
+                1 => maps.Trammel,
+                2 => maps.Ilshenar,
+                3 => maps.Malas,
+                4 => maps.Tokuno,
+                5 => maps.TerMur,
                 _ => null
             };
         }

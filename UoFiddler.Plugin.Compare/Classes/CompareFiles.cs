@@ -41,10 +41,10 @@ namespace UoFiddler.Plugin.Compare.Classes
         }
 
         /// <summary>
-        /// Returns true when the chosen path matches the currently loaded client file resolved
-        /// from any of the given client file names (via <see cref="Files.GetFilePath"/>).
+        /// Returns true when the chosen path matches the primary client's file resolved
+        /// from any of the given client file names (via <see cref="ClientFiles.GetFilePath"/> of <paramref name="primary"/>).
         /// </summary>
-        public static bool IsLoadedClientFile(string chosenPath, params string[] clientFileNames)
+        public static bool IsLoadedClientFile(UltimaClient primary, string chosenPath, params string[] clientFileNames)
         {
             if (string.IsNullOrEmpty(chosenPath))
             {
@@ -53,7 +53,7 @@ namespace UoFiddler.Plugin.Compare.Classes
 
             foreach (string name in clientFileNames)
             {
-                if (IsSamePath(Files.GetFilePath(name), chosenPath))
+                if (IsSamePath(primary.Files.GetFilePath(name), chosenPath))
                 {
                     return true;
                 }

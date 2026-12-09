@@ -21,13 +21,15 @@ namespace UoFiddler.Controls.Forms
 {
     public partial class MapReplaceTilesForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly Map _map;
         private List<ModArea> _toReplace;
 
-        public MapReplaceTilesForm(Map map)
+        public MapReplaceTilesForm(UltimaClient client, Map map)
         {
             InitializeComponent();
 
+            _client = client;
             _map = map;
         }
 
@@ -187,7 +189,7 @@ namespace UoFiddler.Controls.Forms
 
         private void ReplaceMap(string path, int map, int width, int height)
         {
-            string mapPath = Files.GetFilePath($"map{map}.mul");
+            string mapPath = _client.Files.GetFilePath($"map{map}.mul");
             BinaryReader mMapReader;
             if (mapPath != null)
             {
@@ -262,7 +264,7 @@ namespace UoFiddler.Controls.Forms
 
         private void ReplaceStatic(string path, int map, int width, int height)
         {
-            string indexPath = Files.GetFilePath($"staidx{map}.mul");
+            string indexPath = _client.Files.GetFilePath($"staidx{map}.mul");
             BinaryReader mIndexReader;
             if (indexPath != null)
             {
@@ -274,7 +276,7 @@ namespace UoFiddler.Controls.Forms
                 return;
             }
 
-            string staticsPath = Files.GetFilePath($"statics{map}.mul");
+            string staticsPath = _client.Files.GetFilePath($"statics{map}.mul");
 
             FileStream mStatics;
             BinaryReader staticsReader;
@@ -333,7 +335,7 @@ namespace UoFiddler.Controls.Forms
                                         short sHue = staticsReader.ReadInt16();
                                         int temp = ModArea.IsStaticReplace(_toReplace, graphic, x, y, i);
 
-                                        if (graphic > Art.GetMaxItemId())
+                                        if (graphic > _client.Art.GetMaxItemId())
                                         {
                                             continue;
                                         }

@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -27,6 +28,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
 {
     public partial class CompareLandControl : UserControl
     {
+        private UltimaClient _primary;
+
+        /// <summary>
+        /// The client whose data this tab edits: the app's loaded client. The second client lives in
+        /// the tab's <c>_session</c> and is never written. Looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Primary
+        {
+            get => _primary ?? PrimaryClient.Current;
+            set => _primary = value;
+        }
+
         public CompareLandControl()
         {
             InitializeComponent();
@@ -195,7 +210,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             Brush fontBrush = Brushes.Gray;
-            bool valid = isSecondary ? SecValid(i) : Art.IsValidLand(i);
+            bool valid = isSecondary ? SecValid(i) : Primary.Art.IsValidLand(i);
 
             if (!valid)
             {
@@ -237,7 +252,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 finally { _syncingSelection = false; }
             }
 
-            pictureBoxOrg.BackgroundImage = Art.IsValidLand(i) ? Art.GetLand(i) : null;
+            pictureBoxOrg.BackgroundImage = Primary.Art.IsValidLand(i) ? Primary.Art.GetLand(i) : null;
             pictureBoxSec.BackgroundImage = _secondLoaded && SecValid(i) ? SecGet(i) : null;
             tileViewOrg.Invalidate();
         }
@@ -260,7 +275,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             try { tileViewOrg.FocusIndex = e.FocusedItemIndex; }
             finally { _syncingSelection = false; }
 
-            pictureBoxOrg.BackgroundImage = Art.IsValidLand(i) ? Art.GetLand(i) : null;
+            pictureBoxOrg.BackgroundImage = Primary.Art.IsValidLand(i) ? Primary.Art.GetLand(i) : null;
             pictureBoxSec.BackgroundImage = SecValid(i) ? SecGet(i) : null;
             tileViewSec.Invalidate();
         }
@@ -279,7 +294,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            if (CompareFiles.IsLoadedClientFile(resolvedMul, "art.mul") || CompareFiles.IsLoadedClientFile(resolvedUop, "artLegacyMUL.uop"))
+            if (CompareFiles.IsLoadedClientFile(Primary, resolvedMul, "art.mul") || CompareFiles.IsLoadedClientFile(Primary, resolvedUop, "artLegacyMUL.uop"))
             {
                 MessageBox.Show(
                     "The selected files are the same as the currently loaded art files.\n\n" +
@@ -312,7 +327,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return _compare[index];
             }
 
-            Bitmap bitorg = Art.GetLand(index);
+            Bitmap bitorg = Primary.Art.GetLand(index);
             Bitmap bitsec = SecGet(index);
             if (bitorg == null && bitsec == null) { _compare[index] = true;  return true; }
             if (bitorg == null || bitsec == null || bitorg.Size != bitsec.Size) { _compare[index] = false; return false; }
@@ -494,7 +509,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     Bitmap copy = new Bitmap(source);
-                    Art.ReplaceLand(i, copy);
+                    Primary.Art.ReplaceLand(i, copy);
                     ControlEvents.FireLandTileChangeEvent(this, i);
                     _compare[i] = true;
                     lastCopiedId = i;
@@ -531,7 +546,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 tileViewSec.Invalidate();
                 if (lastCopiedId >= 0)
                 {
-                    pictureBoxOrg.BackgroundImage = Art.IsValidLand(lastCopiedId) ? Art.GetLand(lastCopiedId) : null;
+                    pictureBoxOrg.BackgroundImage = Primary.Art.IsValidLand(lastCopiedId) ? Primary.Art.GetLand(lastCopiedId) : null;
                 }
             }
         }
@@ -570,7 +585,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     Bitmap copy = new Bitmap(source);
-                    Art.ReplaceLand(i, copy);
+                    Primary.Art.ReplaceLand(i, copy);
                     ControlEvents.FireLandTileChangeEvent(this, i);
                     _compare[i] = true;
                     changed = true;

@@ -71,13 +71,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private readonly Action<string> _blueprintsSaved;
 
         public FolderImportDialog()
-            : this(null)
-        {
-        }
-
-        /// <summary>Reads from the primary client; for callers that have no client to give.</summary>
-        public FolderImportDialog(Action<string> blueprintsSaved)
-            : this(PrimaryClient.Current, blueprintsSaved)
+            : this(PrimaryClient.Current, null)
         {
         }
 

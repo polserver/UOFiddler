@@ -56,7 +56,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// Null when cancelled. The list can also save the chosen multis as blueprints, after which
         /// <paramref name="blueprintsSaved"/> gets the group to show (null for all).
         /// </summary>
-        public static List<OpenedMulti> OpenFromClient(IWin32Window owner, Action<string> blueprintsSaved = null)
+        public static List<OpenedMulti> OpenFromClient(IWin32Window owner, UltimaClient client, Action<string> blueprintsSaved = null)
         {
             Dictionary<int, string> names = LoadNames();
             var entries = new List<MultiPickEntry>();
@@ -67,18 +67,18 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             {
                 for (int i = 0; i < Multis.MaximumMultiIndex; ++i)
                 {
-                    MultiComponentList comp = Multis.GetComponents(i);
+                    MultiComponentList comp = client.Multis.GetComponents(i);
                     if (comp != MultiComponentList.Empty)
                     {
                         entries.Add(new MultiPickEntry(i, NameFor(names, i), "multi.mul", comp));
                     }
                 }
 
-                if (Multis.HasUopFile)
+                if (client.Multis.HasUopFile)
                 {
                     for (int i = 0; i < Multis.MaximumMultiIndex; ++i)
                     {
-                        MultiComponentList comp = Multis.GetUopComponents(i);
+                        MultiComponentList comp = client.Multis.GetUopComponents(i);
                         if (comp != MultiComponentList.Empty)
                         {
                             entries.Add(new MultiPickEntry(i, NameFor(names, i), "UOP", comp));
@@ -174,7 +174,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// is skipped and listed in the result; the multis of files that hold several are chosen
         /// from a list, which can also save them as blueprints. Null when cancelled.
         /// </summary>
-        public static ImportResult ImportFromFile(IWin32Window owner, Action<string> blueprintsSaved = null)
+        public static ImportResult ImportFromFile(IWin32Window owner, UltimaClient client, Action<string> blueprintsSaved = null)
         {
             if (AskImportFiles(owner, "Import multis from files") is not { } picked)
             {
@@ -196,7 +196,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                     List<ImportedMulti> multis;
                     try
                     {
-                        multis = MultiFileImport.Load(file, type);
+                        multis = MultiFileImport.Load(client, file, type);
                     }
                     catch (Exception ex)
                     {
@@ -249,16 +249,16 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// Lists the multis in every supported file under a folder and returns the chosen ones. Null when cancelled.
         /// The list can also save the chosen multis as blueprints.
         /// </summary>
-        public static ImportResult ImportFromFolder(IWin32Window owner, Action<string> blueprintsSaved = null)
+        public static ImportResult ImportFromFolder(IWin32Window owner, UltimaClient client, Action<string> blueprintsSaved = null)
         {
-            using var dialog = new FolderImportDialog(blueprintsSaved);
+            using var dialog = new FolderImportDialog(client, blueprintsSaved);
             return dialog.ShowDialog(owner) == DialogResult.OK ? new ImportResult(dialog.Opened, dialog.Failures) : null;
         }
 
         /// <summary>A UO Architect design as an opened multi, named after the design (or its file). Null when it holds no items.</summary>
-        public static OpenedMulti FromDesign(UoaDesign design)
+        public static OpenedMulti FromDesign(UltimaClient client, UoaDesign design)
         {
-            MultiComponentList multi = UoaDesignFile.Load(design);
+            MultiComponentList multi = UoaDesignFile.Load(client, design);
             return multi == MultiComponentList.Empty ? null : new OpenedMulti(multi, DesignTitle(design), null);
         }
 
@@ -380,7 +380,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// Asks for the multi id and stores the design into the client table. Returns the id, or null when cancelled.
         /// </summary>
         /// <param name="includeHidden">False leaves the tiles on hidden layers out of the client's multi.</param>
-        public static int? SaveToClient(IWin32Window owner, MultiEditorComponentList list, int? suggestedId, bool includeHidden = true)
+        public static int? SaveToClient(IWin32Window owner, UltimaClient client, MultiEditorComponentList list, int? suggestedId, bool includeHidden = true)
         {
             if (list == null)
             {
@@ -388,7 +388,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             // Every slot is listed, free ones marked, so a free slot can be picked without guessing ids.
-            using var dialog = new DocumentIOSaveDialog(LoadNames(), suggestedId);
+            using var dialog = new DocumentIOSaveDialog(client, LoadNames(), suggestedId);
             if (dialog.ShowDialog(owner) != DialogResult.OK)
             {
                 return null;
@@ -397,7 +397,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             list.AddToSdkComponentList(dialog.SelectedId, includeHidden); // marks Multis changed and fires MultiChangeEvent
             if (dialog.WriteFormat is { } format)
             {
-                WriteMultiFiles(owner, format);
+                WriteMultiFiles(owner, client, format);
             }
 
             return dialog.SelectedId;
@@ -408,18 +408,18 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// Multis tab's Save does: first anything the save would cost is confirmed, then the files are
         /// written and the result shown.
         /// </summary>
-        private static void WriteMultiFiles(IWin32Window owner, Ultima.Uop.ContainerFormat format)
+        private static void WriteMultiFiles(IWin32Window owner, UltimaClient client, Ultima.Uop.ContainerFormat format)
         {
             try
             {
-                IReadOnlyList<string> concerns = Ultima.Uop.ClientFileSaver.Preflight(Ultima.Uop.FileType.MultiCollection, format);
+                IReadOnlyList<string> concerns = Ultima.Uop.ClientFileSaver.Preflight(client, Ultima.Uop.FileType.MultiCollection, format);
                 if (concerns.Count > 0 && MessageBox.Show(owner, string.Join("\r\n\r\n", concerns) + "\r\n\r\nSave anyway?", _caption,
                         MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 {
                     return;
                 }
 
-                Ultima.Uop.ClientFileSaveResult result = WriteMultiTable(format);
+                Ultima.Uop.ClientFileSaveResult result = WriteMultiTable(client, format);
                 string message = "Saved " + string.Join(", ", result.FilesWritten) + ".";
                 foreach (string warning in result.Warnings)
                 {
@@ -437,10 +437,10 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         }
 
         /// <summary>Writes the multi table to <see cref="Options.OutputPath"/> and clears its unsaved mark.</summary>
-        internal static Ultima.Uop.ClientFileSaveResult WriteMultiTable(Ultima.Uop.ContainerFormat format)
+        internal static Ultima.Uop.ClientFileSaveResult WriteMultiTable(UltimaClient client, Ultima.Uop.ContainerFormat format)
         {
             Ultima.Uop.ClientFileSaveResult result = Ultima.Uop.ClientFileSaver.Save(
-                Ultima.Uop.FileType.MultiCollection, Options.OutputPath, format, Multis.Save);
+                client, Ultima.Uop.FileType.MultiCollection, Options.OutputPath, format, client.Multis.Save);
             Options.ChangedUltimaClass["Multis"] = false;
             return result;
         }
@@ -449,14 +449,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// Asks for the map area (facet, position, size, Z range) and returns the statics in it as tiles to paste.
         /// Null when cancelled or the area holds no statics.
         /// </summary>
-        public static List<ClipboardTile> ExtractFromMap(IWin32Window owner, Map map, Point location)
+        public static List<ClipboardTile> ExtractFromMap(IWin32Window owner, UltimaClient client, Map map, Point location)
         {
             const int defaultSize = 16;
-            var initial = new MapArea(map ?? Map.Felucca, Math.Max(0, location.X - (defaultSize / 2)), Math.Max(0, location.Y - (defaultSize / 2)),
+            var initial = new MapArea(map ?? client.Maps.Felucca, Math.Max(0, location.X - (defaultSize / 2)), Math.Max(0, location.Y - (defaultSize / 2)),
                 defaultSize, defaultSize, sbyte.MinValue, sbyte.MaxValue, false);
 
             // The caller pastes the tiles, so the "open as new design" choice is not offered.
-            MapArea area = MapExtract.Ask(owner, initial, canPlaceIntoDesign: false);
+            MapArea area = MapExtract.Ask(owner, client, initial, canPlaceIntoDesign: false);
             if (area == null)
             {
                 return null;
