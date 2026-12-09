@@ -73,6 +73,7 @@ namespace UoFiddler.Forms
             darkModeMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             optionsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             pathSettingsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            switchProfileMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             tsSettingsSeparator = new System.Windows.Forms.ToolStripSeparator();
             reloadFilesMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             toolStripDropDownButtonView = new System.Windows.Forms.ToolStripDropDownButton();
@@ -488,12 +489,12 @@ namespace UoFiddler.Forms
             // SettingsMenu
             // 
             SettingsMenu.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            SettingsMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { AlwaysOnTopMenuitem, toolStripSeparator3, darkModeMenuItem, toolStripSeparator2, optionsToolStripMenuItem, pathSettingsMenuItem, tsSettingsSeparator, reloadFilesMenuItem });
+            SettingsMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { AlwaysOnTopMenuitem, toolStripSeparator3, darkModeMenuItem, toolStripSeparator2, optionsToolStripMenuItem, pathSettingsMenuItem, switchProfileMenuItem, tsSettingsSeparator, reloadFilesMenuItem });
             SettingsMenu.ImageTransparentColor = System.Drawing.Color.Magenta;
             SettingsMenu.Name = "SettingsMenu";
             SettingsMenu.Size = new System.Drawing.Size(62, 22);
             SettingsMenu.Text = "Settings";
-            SettingsMenu.ToolTipText = "Options, client paths and reloading files";
+            SettingsMenu.ToolTipText = "Options, client paths, profiles and reloading files";
             // 
             // AlwaysOnTopMenuitem
             // 
@@ -524,7 +525,14 @@ namespace UoFiddler.Forms
             pathSettingsMenuItem.Size = new System.Drawing.Size(212, 22);
             pathSettingsMenuItem.Text = "Path Settings..";
             pathSettingsMenuItem.Click += Click_path;
-            // 
+            //
+            // switchProfileMenuItem
+            //
+            switchProfileMenuItem.Name = "switchProfileMenuItem";
+            switchProfileMenuItem.Size = new System.Drawing.Size(212, 22);
+            switchProfileMenuItem.Text = "Switch Profile..";
+            switchProfileMenuItem.Click += OnClickSwitchProfile;
+            //
             // tsSettingsSeparator
             // 
             tsSettingsSeparator.Name = "tsSettingsSeparator";
@@ -928,6 +936,7 @@ namespace UoFiddler.Forms
         private System.Windows.Forms.ToolStripMenuItem AlwaysOnTopMenuitem;
         private System.Windows.Forms.ToolStripMenuItem darkModeMenuItem;
         private System.Windows.Forms.ToolStripMenuItem pathSettingsMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem switchProfileMenuItem;
         private System.Windows.Forms.ToolStripSeparator tsSettingsSeparator;
         private System.Windows.Forms.ToolStripMenuItem reloadFilesMenuItem;
         private System.Windows.Forms.TabPage MultiMapTab;

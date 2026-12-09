@@ -13,28 +13,26 @@ using System;
 using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Ultima;
 using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
-using UoFiddler.Controls.UserControls;
 using UoFiddler.Forms;
 using Ultima.Helpers;
 
 namespace UoFiddler
 {
     /// <summary>
-    /// Runs the application: settings, the profile dialog, then one profile session. A session is a service
-    /// scope opened for the chosen profile; it holds the profile's settings, the client, the tabs, the plugins
-    /// and <see cref="MainForm"/>, and is saved and disposed when the application exits.
+    /// Runs the application: settings, the profile dialog, then profile sessions. A session is a service scope
+    /// opened for the chosen profile (<see cref="ProfileSessionHost"/>); it holds the profile's settings, the
+    /// client, the tabs, the plugins and <see cref="MainForm"/>, and is saved and disposed when the user switches
+    /// profile or the application exits.
     /// </summary>
     internal sealed class FiddlerAppContext : ApplicationContext
     {
         private readonly IServiceProvider _services;
         private readonly ILogger<FiddlerAppContext> _logger;
         private readonly AppSettings _appSettings;
-        private readonly IProfileStore _profileStore;
-        private IServiceScope _session;
+        private readonly ProfileSessionHost _sessions;
 
         internal FiddlerAppContext(IServiceProvider services)
         {
@@ -42,7 +40,8 @@ namespace UoFiddler
             _services = services;
             _logger = services.GetRequiredService<ILogger<FiddlerAppContext>>();
             _appSettings = services.GetRequiredService<AppSettings>();
-            _profileStore = services.GetRequiredService<IProfileStore>();
+            _sessions = new ProfileSessionHost(services, services.GetRequiredService<IProfileStore>(), _appSettings,
+                services.GetRequiredService<ILogger<ProfileSessionHost>>());
 
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
             Application.EnableVisualStyles();
@@ -52,6 +51,7 @@ namespace UoFiddler
             // TEMPORARY: the Options bridge reads the app settings before a session exists.
             Options.Bind(services.GetRequiredService<AppPaths>(), _appSettings);
 
+            // Fixed for the run: a profile switch keeps the theme the application started with.
             if (_appSettings.DarkMode)
             {
                 Application.SetColorMode(SystemColorMode.Dark);
@@ -60,13 +60,14 @@ namespace UoFiddler
 
             services.GetRequiredService<AppDataBootstrapper>().Run();
 
-            if (!ChooseProfile(out string profileName, out string sourceProfileName))
+            ProfileChoice choice = ChooseProfile();
+            if (choice == null)
             {
                 _logger.LogInformation("No profile loaded... exiting");
                 return;
             }
 
-            ProfileSettings settings = OpenSession(profileName, sourceProfileName);
+            ProfileSettings settings = _sessions.Open(choice);
 
             if (settings.UpdateCheckOnStart)
             {
@@ -78,64 +79,82 @@ namespace UoFiddler
         }
 
         /// <summary>
-        /// Shows the profile dialog. False when it was cancelled.
+        /// Shows the profile dialog. Null when it was cancelled.
         /// </summary>
-        private bool ChooseProfile(out string profileName, out string sourceProfileName)
+        private ProfileChoice ChooseProfile()
         {
             _logger.LogInformation("Starting loading profile form...");
             using LoadProfileForm profile = _services.GetRequiredService<LoadProfileForm>();
             profile.TopMost = true;
             DialogResult result = profile.ShowDialog();
 
-            profileName = profile.ProfileName;
-            sourceProfileName = profile.SourceProfileName;
-            return result != DialogResult.Cancel && profileName != null;
-        }
+            if (result == DialogResult.Cancel || profile.ProfileName == null)
+            {
+                return null;
+            }
 
-        /// <summary>
-        /// Reads <paramref name="sourceProfileName"/> and opens a session scope for the profile
-        /// <paramref name="profileName"/> with it; its client is built from the profile when first resolved.
-        /// </summary>
-        private ProfileSettings OpenSession(string profileName, string sourceProfileName)
-        {
-            ProfileData data = _profileStore.Load(sourceProfileName);
-            data.Settings.ApplyThemeDefaults(_appSettings.DarkMode);
-
-            _session = _services.CreateScope();
-            _session.ServiceProvider.GetRequiredService<ProfileSession>().Open(profileName, data);
-            return data.Settings;
+            return new ProfileChoice(profile.ProfileName, profile.SourceProfileName);
         }
 
         private void ShowMainForm()
         {
             _logger.LogInformation("Starting main form...");
-            string profileName = _session.ServiceProvider.GetRequiredService<ProfileSession>().ProfileName;
-            MainForm = _session.ServiceProvider.GetRequiredService<MainForm>();
-            MainForm.Text = $"{Application.ProductName} (Profile: {profileName.Replace("Options_", "").Replace(".xml", "")})";
-            MainForm.Show();
+            MainForm form = _sessions.Services.GetRequiredService<MainForm>();
+            form.Text = $"{Application.ProductName} (Profile: {_sessions.ProfileName.Replace("Options_", "").Replace(".xml", "")})";
+            form.SwitchProfileRequested += OnSwitchProfileRequested;
+            MainForm = form;
+            form.Show();
+        }
+
+        private void OnSwitchProfileRequested(object sender, EventArgs e)
+        {
+            // Raised from the form's menu click: tear the form down only after that handler has returned.
+            ((Control)sender).BeginInvoke(new Action(SwitchProfile));
         }
 
         /// <summary>
-        /// Saves the profile and the map overlays, then disposes the session with its client.
+        /// Closes the main form and its session as an exit would, without ending the application, then opens the
+        /// profile chosen in the profile dialog (the same one again when the dialog is cancelled).
         /// </summary>
-        private void CloseSession()
+        private void SwitchProfile()
         {
-            if (_session == null)
+            Form oldForm = MainForm;
+            if (oldForm == null)
             {
                 return;
             }
 
-            ProfileSession session = _session.ServiceProvider.GetRequiredService<ProfileSession>();
-            _profileStore.Save(session.ProfileName, session.Settings, _session.ServiceProvider.GetRequiredService<UltimaClient>());
-            MapControl.SaveMapOverlays();
+            _logger.LogInformation("Switching profile from {ProfileName}", _sessions.ProfileName);
 
-            _session.Dispose();
-            _session = null;
+            // Closing the context's main form ends the message loop; a form that is not the main form does not.
+            MainForm = null;
+            oldForm.Close();
+            if (!oldForm.IsDisposed)
+            {
+                _logger.LogInformation("Profile switch cancelled while closing the main form");
+                MainForm = oldForm;
+                return;
+            }
+
+            try
+            {
+                _sessions.Switch(ChooseProfile);
+                ShowMainForm();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Profile switch failed");
+                MessageBox.Show($"Opening the profile failed:\r\n{ex.Message}", "Switch Profile",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+
+                // Without a main form nothing would end the message loop.
+                ExitThread();
+            }
         }
 
         private void OnApplicationExit(object sender, EventArgs e)
         {
-            CloseSession();
+            _sessions.Close();
             _logger.LogInformation("UOFiddler - Application exit");
         }
     }
