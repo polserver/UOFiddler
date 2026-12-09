@@ -18,6 +18,7 @@ namespace Ultima.Helpers
         /// <summary>
         /// Checks if map1.mul exists and sets <see cref="Ultima.Map"/>
         /// </summary>
+        [Obsolete("Use MapHelper.CheckForNewMapSize(UltimaClient).")]
         public static void CheckForNewMapSize()
         {
             CheckForNewMapSize(UltimaClient.Default);

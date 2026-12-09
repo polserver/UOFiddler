@@ -119,6 +119,7 @@ namespace Ultima
             return _mapPath != null && _indexPath != null && _staticsPath != null;
         }
 
+        [Obsolete("Use the TileMatrix constructor taking an UltimaClient, or Map.Tiles of a facet of that client.")]
         public TileMatrix(int fileIndex, int mapId, int width, int height, string path)
             : this(null, fileIndex, mapId, width, height, path)
         {

@@ -1,21 +1,13 @@
+using System;
 using System.Collections.Generic;
 
 namespace Ultima
 {
-    public sealed class SkillGroup
-    {
-        public string Name { get; }
-
-        public SkillGroup(string name)
-        {
-            Name = name;
-        }
-    }
-
     /// <summary>
     /// skillgrp.mul: a group count, the names of groups 1..count-1 (group 0, Misc, has no stored name),
     /// then one int32 group id per skill. The order of skills inside a group is not stored.
     /// </summary>
+    [Obsolete("Use UltimaClient.SkillGroups (ISkillGroupStore) of the client you work with.")]
     public sealed class SkillGroups
     {
         public const int ClientSkillLimit = SkillGroupStore.ClientSkillLimit;

@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 
 namespace Ultima
 {
+    [Obsolete("Use UltimaClient.Animdata (IAnimdataStore) of the client you work with.")]
     public sealed class Animdata
     {
         public static Dictionary<int, AnimdataEntry> AnimData

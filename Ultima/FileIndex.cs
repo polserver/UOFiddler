@@ -78,17 +78,20 @@ namespace Ultima
         /// </summary>
         public string MulPath => _mulPath;
 
+        [Obsolete("Use the FileIndex constructor taking an UltimaClient.")]
         public FileIndex(string idxFile, string mulFile, int length, int file) : this(idxFile, mulFile, null, length,
             file, ".dat", -1, false)
         {
         }
 
+        [Obsolete("Use the FileIndex constructor taking an UltimaClient.")]
         public FileIndex(string idxFile, string mulFile, string uopFile, int length, int file, string uopEntryExtension,
             int idxLength, bool hasExtra) : this(LegacyClient(), idxFile, mulFile, uopFile, length, file,
             uopEntryExtension, idxLength, hasExtra)
         {
         }
 
+        [Obsolete("Use the FileIndex constructor taking an UltimaClient.")]
         public FileIndex(string idxFile, string mulFile, int file) : this(LegacyClient(), idxFile, mulFile, file)
         {
         }
@@ -223,9 +226,9 @@ namespace Ultima
         /// </summary>
         private static UltimaClient LegacyClient()
         {
-            if (Files.MulPath == null)
+            if (UltimaClient.Default.Files.Paths == null)
             {
-                Files.LoadMulPath();
+                UltimaClient.Default.Files.LoadMulPath(DefaultInstallDirectory.Get());
             }
 
             return UltimaClient.Default;

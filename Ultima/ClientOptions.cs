@@ -9,6 +9,8 @@
  *
  ***************************************************************************/
 
+using System.Collections.Generic;
+
 namespace Ultima
 {
     /// <summary>
@@ -48,5 +50,10 @@ namespace Ultima
         /// runtime.
         /// </summary>
         public int CacheCapacityAnimations { get; set; } = 1024;
+
+        /// <summary>
+        /// Item ids a WSC multi import marks as dynamic (flags 0). Null marks none.
+        /// </summary>
+        public HashSet<ushort> DynamicMultiItemIds { get; set; }
     }
 }

@@ -32,6 +32,7 @@ namespace Ultima
         /// </summary>
         /// <param name="language"></param>
         /// <param name="decompress"></param>
+        [Obsolete("Use StringList(UltimaClient, string, bool).")]
         public StringList(string language, bool decompress) : this(UltimaClient.Default, language, decompress)
         {
         }

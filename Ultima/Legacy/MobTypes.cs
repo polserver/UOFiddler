@@ -9,19 +9,11 @@
  *
  ***************************************************************************/
 
+using System;
 using System.Collections.Generic;
 
 namespace Ultima
 {
-    public enum MobType
-    {
-        Monster = 0,
-        Sea = 1,
-        Animal = 2,
-        Human = 3,
-        Equipment = 4
-    }
-
     /// <summary>
     /// Single source of truth for <c>mobtypes.txt</c>.
     ///
@@ -33,6 +25,7 @@ namespace Ultima
     /// The file is read per client by <see cref="MobTypeStore"/>; this class forwards to
     /// <see cref="UltimaClient.Default"/> and holds the per-category action counts, which need no client.
     /// </summary>
+    [Obsolete("Use UltimaClient.MobTypes (IMobTypeStore) of the client you work with.")]
     public static class MobTypes
     {
         public const int MaxBody = MobTypeStore.MaxBody;

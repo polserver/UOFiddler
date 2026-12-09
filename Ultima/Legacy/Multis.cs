@@ -20,6 +20,7 @@ namespace Ultima
     /// <summary>
     /// The multis of <see cref="UltimaClient.Default"/> (see <see cref="MultiStore"/>).
     /// </summary>
+    [Obsolete("Use UltimaClient.Multis (IMultiStore) of the client you work with.")]
     public static class Multis
     {
         public const int MaximumMultiIndex = MultiStore.MaximumMultiIndex;

@@ -75,9 +75,13 @@ namespace Ultima
 
         /// <summary>
         /// Item ids a WSC (<see cref="MultiImportType.WSC"/>) import marks as dynamic (flags 0).
-        /// An import setting of the host; it survives <see cref="Reload"/>.
+        /// An import setting of the host, kept in <see cref="ClientOptions.DynamicMultiItemIds"/>.
         /// </summary>
-        public HashSet<ushort> DynamicItemIds { get; set; }
+        public HashSet<ushort> DynamicItemIds
+        {
+            get => _client.Options.DynamicMultiItemIds;
+            set => _client.Options.DynamicMultiItemIds = value;
+        }
 
         private FileIndex CreateIndex()
         {

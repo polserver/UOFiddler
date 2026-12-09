@@ -135,6 +135,7 @@ namespace Ultima
 
         /// <summary>The items of a design as a multi. Hue and level are dropped; Z is kept within a multi's range.</summary>
         /// <remarks>The list follows <see cref="UltimaClient.Default"/> at the time it is used.</remarks>
+        [Obsolete("Use UoaDesignFile.Load(UltimaClient, UoaDesign).")]
         public static MultiComponentList Load(UoaDesign design)
         {
             return Load(null, design);

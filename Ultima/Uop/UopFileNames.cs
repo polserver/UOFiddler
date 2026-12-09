@@ -40,6 +40,7 @@ namespace Ultima.Uop
         /// Asks the loaded client for the type's uop. <see cref="Files.MulPath"/> is keyed case
         /// insensitively, so the conventional name doubles as the lookup key.
         /// </summary>
+        [Obsolete("Use UopFileNames.ClientUopPath(UltimaClient, FileType, int).")]
         public static string ClientUopPath(FileType type, int mapIndex = 0)
         {
             return ClientUopPath(UltimaClient.Default, type, mapIndex);
@@ -58,6 +59,7 @@ namespace Ultima.Uop
         /// <summary>
         /// Asks the loaded client for the type's mul.
         /// </summary>
+        [Obsolete("Use UopFileNames.ClientMulPath(UltimaClient, FileType, int).")]
         public static string ClientMulPath(FileType type, int mapIndex = 0)
         {
             return ClientMulPath(UltimaClient.Default, type, mapIndex);

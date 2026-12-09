@@ -19,6 +19,7 @@ namespace Ultima
     /// The gumps of <see cref="UltimaClient.Default"/> (see <see cref="GumpStore"/>), plus the gump
     /// decoder, which needs no client.
     /// </summary>
+    [Obsolete("Use UltimaClient.Gumps (IGumpStore) of the client you work with.")]
     public static class Gumps
     {
         /// <inheritdoc cref="IGumpStore.SetCacheCapacity"/>

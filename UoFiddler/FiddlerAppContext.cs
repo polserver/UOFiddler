@@ -62,7 +62,6 @@ namespace UoFiddler
                 return;
             }
 
-            // After the profile set the paths: this opens the client's multi store.
             DynamicItemsConfig.ApplyTo(_services.GetRequiredService<ClientSessions>().Primary);
 
             if (AppSettings.DarkMode)

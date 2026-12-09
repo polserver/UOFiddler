@@ -107,7 +107,7 @@ namespace Ultima
         private static UltimaClient CreateDefault()
         {
             ClientFiles files = new ClientFiles();
-            files.LoadMulPath(Ultima.Files.Directory);
+            files.LoadMulPath(DefaultInstallDirectory.Get());
             return new UltimaClient(files);
         }
 

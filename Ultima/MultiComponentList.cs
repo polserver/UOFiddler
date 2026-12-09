@@ -49,12 +49,13 @@ namespace Ultima
         private UltimaClient Client => _client ?? UltimaClient.Default;
 
         /// <summary>
-        /// The default client's <see cref="MultiStore.DynamicItemIds"/>.
+        /// The default client's <see cref="ClientOptions.DynamicMultiItemIds"/>.
         /// </summary>
+        [Obsolete("Use UltimaClient.Options.DynamicMultiItemIds (ClientOptions) of the client you work with.")]
         public static HashSet<ushort> DynamicItemIds
         {
-            get => UltimaClient.Default.Multis.DynamicItemIds;
-            set => UltimaClient.Default.Multis.DynamicItemIds = value;
+            get => UltimaClient.Default.Options.DynamicMultiItemIds;
+            set => UltimaClient.Default.Options.DynamicMultiItemIds = value;
         }
 
         public struct MultiTileEntry
@@ -169,6 +170,7 @@ namespace Ultima
             return canvas;
         }
 
+        [Obsolete("Use UltimaClient.Multis (IMultiStore), whose lists are bound to that client.")]
         public MultiComponentList(BinaryReader reader, int count, bool useNewMultiFormat)
             : this((UltimaClient)null, reader, count, useNewMultiFormat)
         {
@@ -220,6 +222,7 @@ namespace Ultima
             ConvertList();
         }
 
+        [Obsolete("Use the MultiComponentList constructor taking an UltimaClient.")]
         public MultiComponentList(string fileName, MultiImportType type)
             : this((UltimaClient)null, fileName, type)
         {
@@ -455,7 +458,7 @@ namespace Ultima
                     }
                 case MultiImportType.WSC:
                     {
-                        HashSet<ushort> dynamicItemIds = Client.Multis.DynamicItemIds;
+                        HashSet<ushort> dynamicItemIds = Client.Options.DynamicMultiItemIds;
                         itemCount = 0;
                         using (var ip = new StreamReader(fileName))
                         {
@@ -997,6 +1000,7 @@ namespace Ultima
             return list;
         }
 
+        [Obsolete("Use the MultiComponentList constructor taking an UltimaClient.")]
         public MultiComponentList(List<MultiTileEntry> arr)
             : this((UltimaClient)null, arr)
         {
@@ -1050,6 +1054,7 @@ namespace Ultima
             ConvertList();
         }
 
+        [Obsolete("Use UltimaClient.Multis (IMultiStore), whose lists are bound to that client.")]
         public MultiComponentList(StreamReader stream, int count)
             : this((UltimaClient)null, stream, count)
         {
@@ -1165,6 +1170,7 @@ namespace Ultima
             }
         }
 
+        [Obsolete("Use the MultiComponentList constructor taking an UltimaClient.")]
         public MultiComponentList(MTileList[][] newTiles, int count, int width, int height)
             : this((UltimaClient)null, newTiles, count, width, height)
         {

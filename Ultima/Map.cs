@@ -124,6 +124,7 @@ namespace Ultima
         /// <summary>
         /// The default client's <see cref="MapShadingOptions.AltitudeIntensity"/>.
         /// </summary>
+        [Obsolete("Use UltimaClient.Maps.Shading (MapShadingOptions) of the client you work with.")]
         public static int AltitudeIntensity
         {
             get => UltimaClient.Default.Maps.Shading.AltitudeIntensity;
@@ -133,6 +134,7 @@ namespace Ultima
         /// <summary>
         /// The default client's <see cref="MapShadingOptions.ShadingPreset"/>.
         /// </summary>
+        [Obsolete("Use UltimaClient.Maps.Shading (MapShadingOptions) of the client you work with.")]
         public static AltitudeShadingPreset ShadingPreset
         {
             get => UltimaClient.Default.Maps.Shading.ShadingPreset;
@@ -142,6 +144,7 @@ namespace Ultima
         /// <summary>
         /// The default client's <see cref="MapShadingOptions.CustomShadingSettings"/>.
         /// </summary>
+        [Obsolete("Use UltimaClient.Maps.Shading (MapShadingOptions) of the client you work with.")]
         public static AltitudeShadingSettings CustomShadingSettings
         {
             get => UltimaClient.Default.Maps.Shading.CustomShadingSettings;
@@ -152,6 +155,7 @@ namespace Ultima
         /// Clears the cached altitude-shaded color blocks of the default client's facets
         /// (<see cref="MapShadingOptions.InvalidateAltitudeShadingCache"/>).
         /// </summary>
+        [Obsolete("Use UltimaClient.Maps.Shading (MapShadingOptions) of the client you work with.")]
         public static void InvalidateAltitudeShadingCache()
         {
             UltimaClient.Default.Maps.Shading.InvalidateAltitudeShadingCache();
@@ -169,48 +173,59 @@ namespace Ultima
         /// The default client's Use Map Diff setting (<see cref="MapStore.UseDiff"/>). Setting it
         /// reloads the default client's facets.
         /// </summary>
+        [Obsolete("Use UltimaClient.Maps.UseDiff (IMapStore) of the client you work with.")]
         public static bool UseDiff
         {
             get => UltimaClient.Default.Maps.UseDiff;
             set => UltimaClient.Default.Maps.UseDiff = value;
         }
 
+        [Obsolete("Use UltimaClient.Maps.Felucca (IMapStore) of the client you work with.")]
         public static Map Felucca
         {
             get => UltimaClient.Default.Maps.Felucca;
             set => UltimaClient.Default.Maps.Felucca = value;
         }
 
+        [Obsolete("Use UltimaClient.Maps.Trammel (IMapStore) of the client you work with.")]
         public static Map Trammel
         {
             get => UltimaClient.Default.Maps.Trammel;
             set => UltimaClient.Default.Maps.Trammel = value;
         }
 
+        [Obsolete("Use UltimaClient.Maps.Ilshenar (IMapStore) of the client you work with.")]
         public static Map Ilshenar => UltimaClient.Default.Maps.Ilshenar;
 
+        [Obsolete("Use UltimaClient.Maps.Malas (IMapStore) of the client you work with.")]
         public static Map Malas => UltimaClient.Default.Maps.Malas;
 
+        [Obsolete("Use UltimaClient.Maps.Tokuno (IMapStore) of the client you work with.")]
         public static Map Tokuno => UltimaClient.Default.Maps.Tokuno;
 
+        [Obsolete("Use UltimaClient.Maps.TerMur (IMapStore) of the client you work with.")]
         public static Map TerMur => UltimaClient.Default.Maps.TerMur;
 
+        [Obsolete("Use UltimaClient.Maps.Custom (IMapStore) of the client you work with.")]
         public static Map Custom
         {
             get => UltimaClient.Default.Maps.Custom;
             set => UltimaClient.Default.Maps.Custom = value;
         }
 
+        [Obsolete("Use UltimaClient.Maps.StartUpSetDiff (IMapStore) of the client you work with.")]
         public static void StartUpSetDiff(bool value)
         {
             UltimaClient.Default.Maps.StartUpSetDiff(value);
         }
 
+        [Obsolete("Use UltimaClient.Maps.CreateMap (IMapStore) of the client you work with.")]
         public Map(int fileIndex, int mapId, int width, int height)
             : this(null, null, fileIndex, mapId, width, height)
         {
         }
 
+        [Obsolete("Use UltimaClient.Maps.CreateMap (IMapStore) of the client you work with.")]
         public Map(string path, int fileIndex, int mapId, int width, int height)
             : this(null, path, fileIndex, mapId, width, height)
         {
@@ -261,6 +276,7 @@ namespace Ultima
         /// Closes the files of the default client's facets and drops their blocks and caches
         /// (<see cref="MapStore.Reload"/>).
         /// </summary>
+        [Obsolete("Use UltimaClient.Maps.Reload (IMapStore) of the client you work with.")]
         public static void Reload()
         {
             UltimaClient.Default.Maps.Reload();
@@ -1106,6 +1122,7 @@ namespace Ultima
         /// <summary>
         /// <see cref="MapStore.RewriteMap"/> of the default client.
         /// </summary>
+        [Obsolete("Use UltimaClient.Maps.RewriteMap (IMapStore) of the client you work with.")]
         public static void RewriteMap(string path, int mapIndex, int width, int height)
         {
             UltimaClient.Default.Maps.RewriteMap(path, mapIndex, width, height);

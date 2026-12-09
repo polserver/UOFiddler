@@ -9,6 +9,7 @@
  *
  ***************************************************************************/
 
+using System;
 using System.Drawing;
 using System.IO;
 
@@ -18,6 +19,7 @@ namespace Ultima
     /// The multimap and facet images of <see cref="UltimaClient.Default"/> (see <see cref="MultiMapStore"/>),
     /// plus the savers, which need no client.
     /// </summary>
+    [Obsolete("Use UltimaClient.MultiMaps (IMultiMapStore) of the client you work with.")]
     public static class MultiMap
     {
         /// <summary>
