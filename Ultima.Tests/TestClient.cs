@@ -12,9 +12,8 @@
 namespace Ultima.Tests
 {
     /// <summary>
-    /// Shared test settings. Tests that touch process-wide SDK state (the default client and
-    /// the static classes that follow it), and the golden tests, which share one client between
-    /// their sections, are marked <c>[NotInParallel(TestClient.StaticsKey)]</c>.
+    /// Shared test settings. The golden tests, which share one client between their sections, are
+    /// marked <c>[NotInParallel(TestClient.StaticsKey)]</c>.
     /// </summary>
     public static class TestClient
     {

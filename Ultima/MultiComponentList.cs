@@ -43,20 +43,10 @@ namespace Ultima
         public int Surface { get; private set; }
 
         /// <summary>
-        /// The client whose art and tile data this list draws and measures with. Lists made without one
-        /// (every public constructor) follow <see cref="UltimaClient.Default"/> at the time they are used.
+        /// The client whose art and tile data this list draws and measures with. <see cref="Empty"/>
+        /// has none and never reads it.
         /// </summary>
-        private UltimaClient Client => _client ?? UltimaClient.Default;
-
-        /// <summary>
-        /// The default client's <see cref="ClientOptions.DynamicMultiItemIds"/>.
-        /// </summary>
-        [Obsolete("Use UltimaClient.Options.DynamicMultiItemIds (ClientOptions) of the client you work with.")]
-        public static HashSet<ushort> DynamicItemIds
-        {
-            get => UltimaClient.Default.Options.DynamicMultiItemIds;
-            set => UltimaClient.Default.Options.DynamicMultiItemIds = value;
-        }
+        private UltimaClient Client => _client;
 
         public struct MultiTileEntry
         {
@@ -170,12 +160,6 @@ namespace Ultima
             return canvas;
         }
 
-        [Obsolete("Use UltimaClient.Multis (IMultiStore), whose lists are bound to that client.")]
-        public MultiComponentList(BinaryReader reader, int count, bool useNewMultiFormat)
-            : this((UltimaClient)null, reader, count, useNewMultiFormat)
-        {
-        }
-
         internal MultiComponentList(UltimaClient client, BinaryReader reader, int count, bool useNewMultiFormat)
         {
             _client = client;
@@ -222,17 +206,13 @@ namespace Ultima
             ConvertList();
         }
 
-        [Obsolete("Use the MultiComponentList constructor taking an UltimaClient.")]
-        public MultiComponentList(string fileName, MultiImportType type)
-            : this((UltimaClient)null, fileName, type)
-        {
-        }
-
         /// <summary>
         /// A list read from <paramref name="fileName"/> and bound to <paramref name="client"/>.
         /// </summary>
         public MultiComponentList(UltimaClient client, string fileName, MultiImportType type)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
             _client = client;
             _min = _max = Point.Empty;
 
@@ -1000,17 +980,13 @@ namespace Ultima
             return list;
         }
 
-        [Obsolete("Use the MultiComponentList constructor taking an UltimaClient.")]
-        public MultiComponentList(List<MultiTileEntry> arr)
-            : this((UltimaClient)null, arr)
-        {
-        }
-
         /// <summary>
         /// A list bound to <paramref name="client"/>: it draws and measures with that client's art and tile data.
         /// </summary>
         public MultiComponentList(UltimaClient client, List<MultiTileEntry> arr)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
             _client = client;
             _min = _max = Point.Empty;
             int itemCount = arr.Count;
@@ -1052,12 +1028,6 @@ namespace Ultima
             arr.Clear();
 
             ConvertList();
-        }
-
-        [Obsolete("Use UltimaClient.Multis (IMultiStore), whose lists are bound to that client.")]
-        public MultiComponentList(StreamReader stream, int count)
-            : this((UltimaClient)null, stream, count)
-        {
         }
 
         internal MultiComponentList(UltimaClient client, StreamReader stream, int count)
@@ -1170,18 +1140,14 @@ namespace Ultima
             }
         }
 
-        [Obsolete("Use the MultiComponentList constructor taking an UltimaClient.")]
-        public MultiComponentList(MTileList[][] newTiles, int count, int width, int height)
-            : this((UltimaClient)null, newTiles, count, width, height)
-        {
-        }
-
         /// <summary>
         /// A list built from cell tiles and bound to <paramref name="client"/>. Fill the cells with
         /// <see cref="MTileList.Add(IArtStore, ushort, sbyte, sbyte, int)"/> of the same client.
         /// </summary>
         public MultiComponentList(UltimaClient client, MTileList[][] newTiles, int count, int width, int height)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
             _client = client;
             _min = _max = Point.Empty;
             SortedTiles = new MultiTileEntry[count];

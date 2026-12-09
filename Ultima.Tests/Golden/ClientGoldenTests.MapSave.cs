@@ -26,8 +26,8 @@ namespace Ultima.Tests.Golden
     {
         /// <summary>
         /// Every map and statics write path that runs without a dialog, into the temp directory:
-        /// map rewrite, statics defrag (default, the UI's filters, the StaticFix preset, the old
-        /// <c>Map.DefragStatics</c> overload and in-memory edits), diff folding, region copy (MUL and
+        /// map rewrite, statics defrag (default, the UI's filters, the StaticFix preset, the
+        /// legacy preset and in-memory edits), diff folding, region copy (MUL and
         /// UOP), the UOP save of a rewritten map and the two CSV reports (Tokuno only). Felucca
         /// (facet 0, up to ~90 MB of map) only gets the rewrite, the default defrag and the diff fold;
         /// the smaller facets 2 to 5 get everything. Trammel shares the code paths of Felucca and is
@@ -183,10 +183,14 @@ namespace Ultima.Tests.Golden
             }));
             AddResult(s, $"defrag-staticfix {name}.result", staticFixResult);
 
-            // The duplicates-with-hue variant through the obsolete overload plugins still call.
-#pragma warning disable CS0618
-            Save(s, $"defrag-legacy {name}", dir => Map.DefragStatics(dir, map, map.Width, map.Height, true));
-#pragma warning restore CS0618
+            // The duplicates-with-hue variant of the legacy preset.
+            Save(s, $"defrag-legacy {name}", dir =>
+            {
+                StaticsDefragOptions options = StaticsDefragOptions.Legacy(dir, map, true);
+                options.BlockWidth = map.Width >> 3;
+                options.BlockHeight = map.Height >> 3;
+                StaticsDefragmenter.Defrag(options);
+            });
         }
 
         private static void CaptureRegionCopies(GoldenSection s, string name, Map map)

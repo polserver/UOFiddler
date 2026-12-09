@@ -386,7 +386,7 @@ namespace UoFiddler.Controls.UserControls
 
         private static (int body, int action, int direction) DecodeAnimIndex(int index)
         {
-            // Reverse of GetFileIndex for fileType 1 (anim.mul, body ranges from Animations.cs)
+            // Reverse of GetFileIndex for fileType 1 (anim.mul, body ranges from AnimationStore.cs)
             int body, inner;
             if (index < 22000)
             {

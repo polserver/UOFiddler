@@ -53,7 +53,7 @@ namespace Ultima.Maps
 
             if (land)
             {
-                // Reads the folder's files; a null client follows the default, as the client-less overload did.
+                // Reads the folder's files; a null client follows the default client.
                 var matrix = new TileMatrix(null, fileIndex, fileIndex, size.Width, size.Height, directory);
 
                 try

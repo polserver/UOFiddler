@@ -17,7 +17,7 @@ namespace Ultima
 {
     /// <summary>
     /// One client install: its file paths, options and everything read from it. Several can be
-    /// open at once. The static SDK classes forward to <see cref="Default"/>.
+    /// open at once.
     /// </summary>
     public sealed class UltimaClient : IDisposable
     {
@@ -44,8 +44,8 @@ namespace Ultima
         }
 
         /// <summary>
-        /// The client the static SDK classes use. Created on first use from the registered client
-        /// install (none off Windows), with relative paths, unless <see cref="SetDefault"/> ran first.
+        /// The process-wide default client. Created on first use from the registered client install
+        /// (none off Windows), with relative paths, unless <see cref="SetDefault"/> ran first.
         /// </summary>
         public static UltimaClient Default
         {
@@ -66,8 +66,8 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Makes <paramref name="client"/> the one the static SDK classes use. The previous default
-        /// is not disposed. Classes that already loaded keep their data until they are reloaded.
+        /// Makes <paramref name="client"/> the <see cref="Default"/> client. The previous default is
+        /// not disposed.
         /// </summary>
         public static void SetDefault(UltimaClient client)
         {

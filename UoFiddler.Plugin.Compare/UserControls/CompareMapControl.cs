@@ -51,7 +51,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private Point _movingPoint;
         private Point _currentPoint;
         private Map _currentMap;
-        // Looked up each time: Map.Trammel is replaced on a client path change.
+        // Looked up each time: Maps.Trammel is replaced on a client path change.
         private Map OriginalMap => _currentMapId switch
         {
             1 => Primary.Maps.Trammel,

@@ -16,15 +16,6 @@ namespace Ultima.Helpers
     public sealed class MapHelper
     {
         /// <summary>
-        /// Checks if map1.mul exists and sets <see cref="Ultima.Map"/>
-        /// </summary>
-        [Obsolete("Use MapHelper.CheckForNewMapSize(UltimaClient).")]
-        public static void CheckForNewMapSize()
-        {
-            CheckForNewMapSize(UltimaClient.Default);
-        }
-
-        /// <summary>
         /// Checks if <paramref name="client"/> has a map1 and points its Trammel at it
         /// (<see cref="MapStore.CheckForNewMapSize"/>).
         /// </summary>

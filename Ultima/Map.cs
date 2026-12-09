@@ -9,10 +9,7 @@ namespace Ultima
 {
     /// <summary>
     /// One facet: its block grid (<see cref="Tiles"/>) and the radar-colour renderings drawn from it.
-    /// A facet made by a <see cref="MapStore"/> reads that store's client; one made with a public
-    /// constructor follows <see cref="UltimaClient.Default"/> at the time of use. The static members
-    /// forward to <see cref="UltimaClient.Default"/>'s <see cref="UltimaClient.Maps"/>, except the
-    /// altitude-shading settings, which are drawing preferences shared by every facet of every client.
+    /// Facets are made by a <see cref="MapStore"/> and read that store's client.
     /// </summary>
     public sealed class Map : IDisposable
     {
@@ -26,114 +23,12 @@ namespace Ultima
         private MapShadingOptions _litShading;
         private int _litGeneration;
 
-        /// <summary>
-        /// The default client's <see cref="MapShadingOptions.AltitudeIntensity"/>.
-        /// </summary>
-        [Obsolete("Use UltimaClient.Maps.Shading (MapShadingOptions) of the client you work with.")]
-        public static int AltitudeIntensity
-        {
-            get => UltimaClient.Default.Maps.Shading.AltitudeIntensity;
-            set => UltimaClient.Default.Maps.Shading.AltitudeIntensity = value;
-        }
-
-        /// <summary>
-        /// The default client's <see cref="MapShadingOptions.ShadingPreset"/>.
-        /// </summary>
-        [Obsolete("Use UltimaClient.Maps.Shading (MapShadingOptions) of the client you work with.")]
-        public static AltitudeShadingPreset ShadingPreset
-        {
-            get => UltimaClient.Default.Maps.Shading.ShadingPreset;
-            set => UltimaClient.Default.Maps.Shading.ShadingPreset = value;
-        }
-
-        /// <summary>
-        /// The default client's <see cref="MapShadingOptions.CustomShadingSettings"/>.
-        /// </summary>
-        [Obsolete("Use UltimaClient.Maps.Shading (MapShadingOptions) of the client you work with.")]
-        public static AltitudeShadingSettings CustomShadingSettings
-        {
-            get => UltimaClient.Default.Maps.Shading.CustomShadingSettings;
-            set => UltimaClient.Default.Maps.Shading.CustomShadingSettings = value;
-        }
-
-        /// <summary>
-        /// Clears the cached altitude-shaded color blocks of the default client's facets
-        /// (<see cref="MapShadingOptions.InvalidateAltitudeShadingCache"/>).
-        /// </summary>
-        [Obsolete("Use UltimaClient.Maps.Shading (MapShadingOptions) of the client you work with.")]
-        public static void InvalidateAltitudeShadingCache()
-        {
-            UltimaClient.Default.Maps.Shading.InvalidateAltitudeShadingCache();
-        }
-
         private void ClearLitCache()
         {
             _litCache = null;
             _litCacheNoStatics = null;
             _litCacheNoPatch = null;
             _litCacheNoStaticsNoPatch = null;
-        }
-
-        /// <summary>
-        /// The default client's Use Map Diff setting (<see cref="MapStore.UseDiff"/>). Setting it
-        /// reloads the default client's facets.
-        /// </summary>
-        [Obsolete("Use UltimaClient.Maps.UseDiff (IMapStore) of the client you work with.")]
-        public static bool UseDiff
-        {
-            get => UltimaClient.Default.Maps.UseDiff;
-            set => UltimaClient.Default.Maps.UseDiff = value;
-        }
-
-        [Obsolete("Use UltimaClient.Maps.Felucca (IMapStore) of the client you work with.")]
-        public static Map Felucca
-        {
-            get => UltimaClient.Default.Maps.Felucca;
-            set => UltimaClient.Default.Maps.Felucca = value;
-        }
-
-        [Obsolete("Use UltimaClient.Maps.Trammel (IMapStore) of the client you work with.")]
-        public static Map Trammel
-        {
-            get => UltimaClient.Default.Maps.Trammel;
-            set => UltimaClient.Default.Maps.Trammel = value;
-        }
-
-        [Obsolete("Use UltimaClient.Maps.Ilshenar (IMapStore) of the client you work with.")]
-        public static Map Ilshenar => UltimaClient.Default.Maps.Ilshenar;
-
-        [Obsolete("Use UltimaClient.Maps.Malas (IMapStore) of the client you work with.")]
-        public static Map Malas => UltimaClient.Default.Maps.Malas;
-
-        [Obsolete("Use UltimaClient.Maps.Tokuno (IMapStore) of the client you work with.")]
-        public static Map Tokuno => UltimaClient.Default.Maps.Tokuno;
-
-        [Obsolete("Use UltimaClient.Maps.TerMur (IMapStore) of the client you work with.")]
-        public static Map TerMur => UltimaClient.Default.Maps.TerMur;
-
-        [Obsolete("Use UltimaClient.Maps.Custom (IMapStore) of the client you work with.")]
-        public static Map Custom
-        {
-            get => UltimaClient.Default.Maps.Custom;
-            set => UltimaClient.Default.Maps.Custom = value;
-        }
-
-        [Obsolete("Use UltimaClient.Maps.StartUpSetDiff (IMapStore) of the client you work with.")]
-        public static void StartUpSetDiff(bool value)
-        {
-            UltimaClient.Default.Maps.StartUpSetDiff(value);
-        }
-
-        [Obsolete("Use UltimaClient.Maps.CreateMap (IMapStore) of the client you work with.")]
-        public Map(int fileIndex, int mapId, int width, int height)
-            : this(null, null, fileIndex, mapId, width, height)
-        {
-        }
-
-        [Obsolete("Use UltimaClient.Maps.CreateMap (IMapStore) of the client you work with.")]
-        public Map(string path, int fileIndex, int mapId, int width, int height)
-            : this(null, path, fileIndex, mapId, width, height)
-        {
         }
 
         /// <summary>
@@ -146,7 +41,7 @@ namespace Ultima
 
         /// <summary>
         /// A facet whose art, tile data, hues, radar colors and diff setting come from
-        /// <paramref name="client"/> (null: <see cref="UltimaClient.Default"/> at the time of use), and
+        /// <paramref name="client"/>, and
         /// whose files come from <paramref name="path"/> or, when that is null, from the client.
         /// </summary>
         internal Map(UltimaClient client, string path, int fileIndex, int mapId, int width, int height)
@@ -162,7 +57,7 @@ namespace Ultima
         /// <summary>
         /// The client this facet reads.
         /// </summary>
-        internal UltimaClient Client => _client ?? UltimaClient.Default;
+        internal UltimaClient Client => _client;
 
         /// <summary>
         /// The Use Map Diff setting of <see cref="Client"/>.
@@ -175,16 +70,6 @@ namespace Ultima
         public void CloseStreams()
         {
             _tiles?.CloseStreams();
-        }
-
-        /// <summary>
-        /// Closes the files of the default client's facets and drops their blocks and caches
-        /// (<see cref="MapStore.Reload"/>).
-        /// </summary>
-        [Obsolete("Use UltimaClient.Maps.Reload (IMapStore) of the client you work with.")]
-        public static void Reload()
-        {
-            UltimaClient.Default.Maps.Reload();
         }
 
         /// <summary>
@@ -1006,31 +891,6 @@ namespace Ultima
             }
 
             bmp.UnlockBits(bd);
-        }
-
-        /// <summary>
-        /// Kept so existing plugins keep compiling. New code should drive
-        /// <see cref="Ultima.Statics.StaticsDefragmenter"/> directly, which exposes the filters,
-        /// the dry run and the report this overload cannot.
-        /// </summary>
-        [Obsolete("Use Ultima.Statics.StaticsDefragmenter, which reports what it removed instead of dropping tiles silently.")]
-        public static void DefragStatics(string path, Map map, int width, int height, bool remove)
-        {
-            StaticsDefragOptions options = StaticsDefragOptions.Legacy(path, map, remove);
-
-            options.BlockWidth = width >> 3;
-            options.BlockHeight = height >> 3;
-
-            StaticsDefragmenter.Defrag(options);
-        }
-
-        /// <summary>
-        /// <see cref="MapStore.RewriteMap"/> of the default client.
-        /// </summary>
-        [Obsolete("Use UltimaClient.Maps.RewriteMap (IMapStore) of the client you work with.")]
-        public static void RewriteMap(string path, int mapIndex, int width, int height)
-        {
-            UltimaClient.Default.Maps.RewriteMap(path, mapIndex, width, height);
         }
 
         public void ReportInvisibleStatics(string reportFile)

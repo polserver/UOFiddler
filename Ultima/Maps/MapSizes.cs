@@ -78,15 +78,6 @@ namespace Ultima.Maps
         }
 
         /// <summary>
-        /// Detects the shape of a facet in the currently loaded client.
-        /// </summary>
-        [Obsolete("Use MapSizes.TryDetect(UltimaClient, int, out MapSize, out string).")]
-        public static bool TryDetect(int fileIndex, out MapSize size, out string evidence)
-        {
-            return TryDetect(UltimaClient.Default, fileIndex, out size, out evidence);
-        }
-
-        /// <summary>
         /// Detects the shape of a facet in <paramref name="client"/>'s files.
         /// </summary>
         public static bool TryDetect(UltimaClient client, int fileIndex, out MapSize size, out string evidence)
