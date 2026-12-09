@@ -33,6 +33,16 @@ namespace UoFiddler.Controls.Plugin
         protected ILogger Logger => AppLog.For(GetType());
 
         public abstract void Initialize();
+
+        /// <summary>
+        /// Called by the host instead of <see cref="Initialize()"/>. Override it to receive the application's
+        /// services; the default implementation just calls <see cref="Initialize()"/>.
+        /// </summary>
+        public virtual void Initialize(System.IServiceProvider services)
+        {
+            Initialize();
+        }
+
         public abstract void Unload();
 
         /// <summary>

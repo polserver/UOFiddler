@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 
 /*
@@ -27,83 +26,28 @@ using System.IO;
 
 namespace Ultima
 {
+    /// <summary>
+    /// The verdata patches of <see cref="UltimaClient.Default"/>.
+    /// </summary>
     public sealed class Verdata
     {
-        public static Stream Stream { get; private set; }
-        public static Entry5D[] Patches { get; private set; }
-
-        private static string _path;
-
-        static Verdata()
-        {
-            Initialize();
-        }
+        public static Stream Stream => UltimaClient.Default.Verdata.Stream;
+        public static Entry5D[] Patches => UltimaClient.Default.Verdata.Patches;
 
         public static void Initialize()
         {
-            _path = Files.GetFilePath("verdata.mul");
-            if (_path == null)
-            {
-                Patches = Array.Empty<Entry5D>();
-                Stream = Stream.Null;
-            }
-            else
-            {
-                using (Stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read))
-                using (var bin = new BinaryReader(Stream))
-                {
-                    Patches = new Entry5D[bin.ReadInt32()];
-
-                    for (int i = 0; i < Patches.Length; ++i)
-                    {
-                        Patches[i].File = bin.ReadInt32();
-                        Patches[i].Index = bin.ReadInt32();
-                        Patches[i].Lookup = bin.ReadInt32();
-                        Patches[i].Length = bin.ReadInt32();
-                        Patches[i].Extra = bin.ReadInt32();
-                    }
-                }
-
-                Stream.Close();
-            }
+            UltimaClient.Default.Verdata.Reload();
         }
 
-        private static readonly object _readLock = new object();
-
-        /// <summary>
-        /// Reads a patch into a stream of its own. Every client file shares the one verdata stream,
-        /// so seek and read are done under a lock and callers never touch the shared position.
-        /// </summary>
-        /// <remarks>
-        /// A short or missing verdata.mul gives a shorter stream; the caller's read then fails the
-        /// same way it did when reading the shared stream directly.
-        /// </remarks>
+        /// <inheritdoc cref="VerdataPatches.ReadPatch"/>
         public static Stream ReadPatch(int lookup, int length)
         {
-            if (length <= 0)
-            {
-                return new MemoryStream(Array.Empty<byte>(), false);
-            }
-
-            var buffer = new byte[length];
-            int read;
-            lock (_readLock)
-            {
-                Seek(lookup);
-                read = Stream.ReadAtLeast(buffer, length, throwOnEndOfStream: false);
-            }
-
-            return new MemoryStream(buffer, 0, read, false);
+            return UltimaClient.Default.Verdata.ReadPatch(lookup, length);
         }
 
         public static void Seek(int lookup)
         {
-            if ((Stream?.CanRead != true || !Stream.CanSeek) && _path != null)
-            {
-                Stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            }
-
-            _ = Stream.Seek(lookup, SeekOrigin.Begin);
+            UltimaClient.Default.Verdata.Seek(lookup);
         }
     }
 

@@ -38,7 +38,7 @@ namespace UoFiddler.Forms
                 if (plugin.Instance == null)
                 {
                     _log.LogInformation("ManagePlugins - creating plugin instance: {Plugin} path: {AssemblyPath}", plugin.Type, plugin.AssemblyPath);
-                    plugin.CreateInstance();
+                    plugin.CreateInstance(GlobalPlugins.Plugins.Services);
                     _temporaryInstances.Add(plugin);
                 }
 

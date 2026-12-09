@@ -17,6 +17,11 @@ namespace UoFiddler.Controls.Plugin.Interfaces
     public interface IPluginHost
     {
         /// <summary>
+        /// The application's service provider (logging, the plugin host itself, ...).
+        /// </summary>
+        System.IServiceProvider Services { get; }
+
+        /// <summary>
         /// Returns the ItemsControl
         /// </summary>
         /// <returns></returns>

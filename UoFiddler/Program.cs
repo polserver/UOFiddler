@@ -43,7 +43,7 @@ namespace UoFiddler
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
             var services = new ServiceCollection();
-            services.AddLogging(b => b.AddSerilog(serilogLogger, dispose: true));
+            Startup.ConfigureServices(services, serilogLogger);
             using var serviceProvider = services.BuildServiceProvider();
 
             try

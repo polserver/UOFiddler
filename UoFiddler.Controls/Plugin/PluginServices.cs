@@ -28,6 +28,11 @@ namespace UoFiddler.Controls.Plugin
         private static readonly ILogger _log = AppLog.For(typeof(PluginServices));
 
         /// <summary>
+        /// The application's service provider (set up through <see cref="AppServices"/> at startup).
+        /// </summary>
+        public IServiceProvider Services => AppServices.Services;
+
+        /// <summary>
         /// A Collection of all Plugins Found
         /// </summary>
         public AvailablePlugins AvailablePlugins { get; set; } = new AvailablePlugins();
@@ -166,9 +171,9 @@ namespace UoFiddler.Controls.Plugin
                 if (Options.PluginsToLoad?.Contains(pluginType.ToString()) == true)
                 {
                     _log.LogInformation("FindPlugins - AddPlugin of type: {Type} from file: {FileName}", pluginType.ToString(), newPlugin.AssemblyPath);
-                    newPlugin.CreateInstance();
+                    newPlugin.CreateInstance(Services);
                     newPlugin.Instance.Host = this;
-                    newPlugin.Instance.Initialize();
+                    newPlugin.Instance.Initialize(Services);
                 }
 
                 AvailablePlugins.Add(newPlugin);

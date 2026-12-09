@@ -79,9 +79,6 @@ namespace Ultima.Tests.Fixtures
 
         public void Dispose()
         {
-            // Verdata.Initialize replaces its stream without closing the old one.
-            Verdata.Stream?.Dispose();
-
             string empty = System.IO.Path.Combine(Path, "_empty");
             Directory.CreateDirectory(empty);
             TestClient.PointAt(empty);
@@ -98,31 +95,17 @@ namespace Ultima.Tests.Fixtures
             Animdata.Initialize();
             Multis.Reload();
 
-            if (!TryDelete())
-            {
-                // A constructor that threw (a bad UOP file) leaves its stream to the finalizer.
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                TryDelete();
-            }
-        }
-
-        private bool TryDelete()
-        {
             try
             {
                 Directory.Delete(Path, true);
-                return true;
             }
             catch (IOException)
             {
                 // Best effort.
-                return false;
             }
             catch (UnauthorizedAccessException)
             {
                 // Best effort.
-                return false;
             }
         }
     }

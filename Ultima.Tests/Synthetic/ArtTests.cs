@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Threading.Tasks;
 using Ultima.Tests.Fixtures;
 
@@ -342,6 +343,10 @@ namespace Ultima.Tests.Synthetic
             // Pins current behaviour: Art.Reload lets the exception through, where Gumps.Reload
             // swallows it and loads no gumps.
             await Assert.That(() => Art.Reload()).Throws<ArgumentException>();
+
+            // The failed read closed the file.
+            File.Delete(dir.FilePath("artlegacymul.uop"));
+            await Assert.That(File.Exists(dir.FilePath("artlegacymul.uop"))).IsFalse();
         }
     }
 }
