@@ -1,3 +1,5 @@
+using System;
+
 namespace Ultima
 {
     /// <summary>
@@ -5,6 +7,7 @@ namespace Ultima
     /// <see cref="UltimaClient.Default"/> (see <see cref="BodyConverterStore"/>).
     /// <seealso cref="Animations" />
     /// </summary>
+    [Obsolete("Use UltimaClient.BodyConverter (IBodyConverterStore) of the client you work with.")]
     public static class BodyConverter
     {
         public static int[] Table1 => UltimaClient.Default.BodyConverter.Table1;

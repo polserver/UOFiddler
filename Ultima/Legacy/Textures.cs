@@ -3,6 +3,7 @@ using System.Drawing;
 
 namespace Ultima
 {
+    [Obsolete("Use UltimaClient.Textures (ITextureStore) of the client you work with.")]
     public sealed class Textures
     {
         /// <summary>

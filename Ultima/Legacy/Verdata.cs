@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 
 /*
@@ -29,6 +30,7 @@ namespace Ultima
     /// <summary>
     /// The verdata patches of <see cref="UltimaClient.Default"/>.
     /// </summary>
+    [Obsolete("Use UltimaClient.Verdata (VerdataPatches) of the client you work with.")]
     public sealed class Verdata
     {
         public static Stream Stream => UltimaClient.Default.Verdata.Stream;
@@ -49,14 +51,5 @@ namespace Ultima
         {
             UltimaClient.Default.Verdata.Seek(lookup);
         }
-    }
-
-    public struct Entry5D
-    {
-        public int File;
-        public int Index;
-        public int Lookup;
-        public int Length;
-        public int Extra;
     }
 }

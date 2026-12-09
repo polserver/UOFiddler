@@ -8,6 +8,7 @@ namespace Ultima
     /// The art of <see cref="UltimaClient.Default"/> (see <see cref="ArtStore"/>), plus the art codecs,
     /// which need no client.
     /// </summary>
+    [Obsolete("Use UltimaClient.Art (IArtStore) of the client you work with.")]
     public static class Art
     {
         /// <inheritdoc cref="IArtStore.Modified"/>

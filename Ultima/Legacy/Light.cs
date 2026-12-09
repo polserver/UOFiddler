@@ -1,7 +1,9 @@
+using System;
 using System.Drawing;
 
 namespace Ultima
 {
+    [Obsolete("Use UltimaClient.Light (ILightStore) of the client you work with.")]
     public sealed class Light
     {
         /// <summary>

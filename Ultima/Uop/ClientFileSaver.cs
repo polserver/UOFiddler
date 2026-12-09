@@ -61,6 +61,7 @@ namespace Ultima.Uop
         /// Whether the loaded client keeps this type in a uop. The choice is per file - a client can be
         /// uop art and mul gumps - so it is asked per type rather than once for the whole client.
         /// </summary>
+        [Obsolete("Use ClientFileSaver.ClientUsesUop(UltimaClient, FileType, int).")]
         public static bool ClientUsesUop(FileType type, int mapIndex = 0)
         {
             return ClientUsesUop(UltimaClient.Default, type, mapIndex);
@@ -79,6 +80,7 @@ namespace Ultima.Uop
         /// to weigh up. Conditions that make a save impossible are not listed here - those throw from
         /// <see cref="Save"/>.
         /// </summary>
+        [Obsolete("Use ClientFileSaver.Preflight(UltimaClient, FileType, ContainerFormat, int).")]
         public static IReadOnlyList<string> Preflight(FileType type, ContainerFormat format, int mapIndex = 0)
         {
             return Preflight(UltimaClient.Default, type, format, mapIndex);
@@ -151,6 +153,7 @@ namespace Ultima.Uop
         /// container. <paramref name="writeMul"/> is the domain's existing save method, which is handed
         /// the directory to write its mul and idx into.
         /// </summary>
+        [Obsolete("Use ClientFileSaver.Save taking an UltimaClient.")]
         public static ClientFileSaveResult Save(FileType type, string outputDirectory, ContainerFormat format,
             Action<string> writeMul, int mapIndex = 0, IProgress<int> progress = null)
         {

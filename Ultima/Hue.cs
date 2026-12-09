@@ -3,54 +3,11 @@ using System.Buffers.Binary;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Text;
 using Ultima.Helpers;
 
 namespace Ultima
 {
-    /// <summary>
-    /// The hues of <see cref="UltimaClient.Default"/>. See <see cref="HueStore"/>.
-    /// </summary>
-    public static class Hues
-    {
-        public static Hue[] List => UltimaClient.Default.Hues.List;
-
-        /// <summary>
-        /// Reads hues.mul and fills <see cref="List"/>
-        /// </summary>
-        public static void Initialize()
-        {
-            UltimaClient.Default.Hues.Initialize();
-        }
-
-        public static void Save(string path)
-        {
-            UltimaClient.Default.Hues.Save(path);
-        }
-
-        /// <summary>
-        /// Exports list of all hue names and id (as hex)
-        /// </summary>
-        /// <param name="fileName">Output file name</param>
-        public static void ExportHueList(string fileName)
-        {
-            UltimaClient.Default.Hues.ExportHueList(fileName);
-        }
-
-        /// <summary>
-        /// Returns <see cref="Hue"/>
-        /// </summary>
-        /// <param name="index"></param>
-        /// <returns></returns>
-        public static Hue GetHue(int index)
-        {
-            return UltimaClient.Default.Hues.GetHue(index);
-        }
-
-        public static unsafe void ApplyTo(Bitmap bmp, ushort[] colors, bool onlyHueGrayPixels) => HueHelpers.ApplyTo(bmp, colors, onlyHueGrayPixels);
-    }
-
     public sealed class Hue
     {
         public int Index { get; }
@@ -300,16 +257,5 @@ namespace Ultima
                 }
             }
         }
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    public readonly struct HueDataMul
-    {
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)]
-        public readonly ushort[] colors;
-        public readonly ushort tableStart;
-        public readonly ushort tableEnd;
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 20)]
-        public readonly byte[] name;
     }
 }

@@ -1,8 +1,9 @@
+using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 
 namespace Ultima
 {
+    [Obsolete("Use UltimaClient.Speech (ISpeechStore) of the client you work with.")]
     public sealed class SpeechList
     {
         public static List<SpeechEntry> Entries => UltimaClient.Default.Speech.Entries;
@@ -32,22 +33,6 @@ namespace Ultima
         public static void ImportFromCsv(string fileName)
         {
             UltimaClient.Default.Speech.ImportFromCsv(fileName);
-        }
-    }
-
-    public sealed class SpeechEntry
-    {
-        public short Id { get; }
-        public string KeyWord { get; set; }
-
-        [Browsable(false)]
-        public int Order { get; }
-
-        public SpeechEntry(short id, string keyword, int order)
-        {
-            Id = id;
-            KeyWord = keyword;
-            Order = order;
         }
     }
 }

@@ -1,6 +1,4 @@
 using System.Drawing;
-using System.Drawing.Imaging;
-using System.IO;
 
 // ascii text support written by arul
 namespace Ultima
@@ -61,36 +59,6 @@ namespace Ultima
             }
 
             return fonts[font];
-        }
-    }
-
-    /// <summary>
-    /// The ASCII fonts of <see cref="UltimaClient.Default"/> (see <see cref="AsciiFontStore"/>).
-    /// </summary>
-    public static class AsciiText
-    {
-        /// <inheritdoc cref="IAsciiFontStore.Fonts"/>
-        public static AsciiFont[] Fonts => UltimaClient.Default.AsciiFonts.Fonts;
-
-        /// <summary>
-        /// Reads fonts.mul
-        /// </summary>
-        public static void Initialize()
-        {
-            UltimaClient.Default.AsciiFonts.Initialize();
-        }
-
-        public static void Save(string fileName)
-        {
-            UltimaClient.Default.AsciiFonts.Save(fileName);
-        }
-
-        /// <summary>
-        /// Draws Text with font in Bitmap and returns
-        /// </summary>
-        public static Bitmap DrawText(int fontId, string text)
-        {
-            return UltimaClient.Default.AsciiFonts.DrawText(fontId, text);
         }
     }
 }

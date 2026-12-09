@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
-using static Ultima.Animdata;
 
 namespace UoFiddler.Controls.Forms
 {

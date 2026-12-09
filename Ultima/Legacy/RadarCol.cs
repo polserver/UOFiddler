@@ -1,8 +1,11 @@
-﻿namespace Ultima
+﻿using System;
+
+namespace Ultima
 {
     /// <summary>
     /// The radar colors of <see cref="UltimaClient.Default"/>. See <see cref="RadarColorStore"/>.
     /// </summary>
+    [Obsolete("Use UltimaClient.RadarColors (IRadarColorStore) of the client you work with.")]
     public sealed class RadarCol
     {
         public static ushort[] Colors => UltimaClient.Default.RadarColors.Colors;

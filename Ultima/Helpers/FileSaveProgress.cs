@@ -17,6 +17,7 @@ namespace Ultima.Helpers
     /// Turns a store's save progress into <see cref="Files.FileSaveEvent"/>, on the saving thread and
     /// at the moment of each report, as the static classes always raised it.
     /// </summary>
+    [Obsolete("Plumbing of the obsolete static save methods; pass an IProgress<int> to the store's Save.")]
     internal sealed class FileSaveProgress : IProgress<int>
     {
         public static readonly FileSaveProgress Instance = new FileSaveProgress();

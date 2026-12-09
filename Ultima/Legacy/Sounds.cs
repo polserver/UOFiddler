@@ -1,20 +1,9 @@
 
+using System;
+
 namespace Ultima
 {
-    public sealed class UoSound
-    {
-        public string Name;
-        public int Id;
-        public readonly byte[] Buffer;
-
-        public UoSound(string name, int id, byte[] buff)
-        {
-            Name = name;
-            Id = id;
-            Buffer = buff;
-        }
-    };
-
+    [Obsolete("Use UltimaClient.Sounds (ISoundStore) of the client you work with.")]
     public static class Sounds
     {
         /// <summary>

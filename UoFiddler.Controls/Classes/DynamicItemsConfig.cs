@@ -38,7 +38,7 @@ namespace UoFiddler.Controls.Classes
 
             if (_ids != null)
             {
-                client.Multis.DynamicItemIds = _ids;
+                client.Options.DynamicMultiItemIds = _ids;
             }
         }
 

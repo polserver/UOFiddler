@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Threading;
 
 namespace Ultima
 {
+    [Obsolete("Use UltimaClient.Files (ClientFiles) of the client you work with; IClientLocator finds an install folder.")]
     public sealed class Files
     {
         public static event FileSaveHandler FileSaveEvent;
@@ -59,37 +59,10 @@ namespace Ultima
             set => UltimaClient.Default.Files.Paths = value;
         }
 
-        private static readonly Lock _directoryLock = new();
-        private static string _directory;
-        private static bool _directoryLoaded;
-
         /// <summary>
         /// Gets a list of paths to the Client's data files.
         /// </summary>
-        public static string Directory
-        {
-            get
-            {
-                lock (_directoryLock)
-                {
-                    if (!_directoryLoaded)
-                    {
-                        _directory = LocateDirectory();
-                        _directoryLoaded = true;
-                    }
-
-                    return _directory;
-                }
-            }
-            private set
-            {
-                lock (_directoryLock)
-                {
-                    _directory = value;
-                    _directoryLoaded = true;
-                }
-            }
-        }
+        public static string Directory => DefaultInstallDirectory.Get();
 
         /// <summary>
         /// Contains the rootDir (so relative values are possible for <see cref="MulPath"/>
@@ -105,7 +78,7 @@ namespace Ultima
         /// </summary>
         public static void ReLoadDirectory()
         {
-            Directory = LocateDirectory();
+            DefaultInstallDirectory.Reload();
         }
 
         /// <summary>
@@ -144,11 +117,6 @@ namespace Ultima
         public static string GetFilePath(string file)
         {
             return UltimaClient.Default.Files.GetFilePath(file);
-        }
-
-        private static string LocateDirectory()
-        {
-            return OperatingSystem.IsWindows() ? new RegistryClientLocator().FindDirectory() : null;
         }
     }
 }
