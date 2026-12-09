@@ -28,16 +28,6 @@ namespace Ultima
         private Dictionary<int, StringEntry> _entryTable;
 
         /// <summary>
-        /// Initialize <see cref="StringList"/> of Language
-        /// </summary>
-        /// <param name="language"></param>
-        /// <param name="decompress"></param>
-        [Obsolete("Use StringList(UltimaClient, string, bool).")]
-        public StringList(string language, bool decompress) : this(UltimaClient.Default, language, decompress)
-        {
-        }
-
-        /// <summary>
         /// Initialize <see cref="StringList"/> of Language from the cliloc file of <paramref name="client"/>
         /// </summary>
         /// <param name="client"></param>

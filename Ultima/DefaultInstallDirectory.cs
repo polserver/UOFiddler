@@ -15,8 +15,8 @@ using System.Threading;
 namespace Ultima
 {
     /// <summary>
-    /// The registry install folder the default client starts from, probed once and kept for the
-    /// process (<see cref="Files.Directory"/>).
+    /// The registry install folder <see cref="UltimaClient.Default"/> starts from, probed once and kept
+    /// for the process.
     /// </summary>
     internal static class DefaultInstallDirectory
     {
@@ -38,20 +38,6 @@ namespace Ultima
                 }
 
                 return _directory;
-            }
-        }
-
-        /// <summary>
-        /// Probes the registry again and keeps the result.
-        /// </summary>
-        public static void Reload()
-        {
-            string directory = Locate();
-
-            lock (_lock)
-            {
-                _directory = directory;
-                _loaded = true;
             }
         }
 

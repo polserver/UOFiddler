@@ -103,18 +103,9 @@ namespace Ultima
             return design;
         }
 
-        /// <summary>The items of a design as a multi. Hue and level are dropped; Z is kept within a multi's range.</summary>
-        /// <remarks>The list follows <see cref="UltimaClient.Default"/> at the time it is used.</remarks>
-        [Obsolete("Use UoaDesignFile.Load(UltimaClient, UoaDesign).")]
-        public static MultiComponentList Load(UoaDesign design)
-        {
-            return Load(null, design);
-        }
-
         /// <summary>
-        /// <see cref="Load(UoaDesign)"/> as a list bound to <paramref name="client"/>: it draws and measures with
-        /// that client's art and tile data. A null client follows <see cref="UltimaClient.Default"/>, as the
-        /// list constructors do.
+        /// The items of a design as a multi bound to <paramref name="client"/>: it draws and measures with
+        /// that client's art and tile data. Hue and level are dropped; Z is kept within a multi's range.
         /// </summary>
         public static MultiComponentList Load(UltimaClient client, UoaDesign design)
         {

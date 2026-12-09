@@ -135,7 +135,7 @@ namespace Ultima.Statics
         }
 
         /// <summary>
-        /// Reproduces the call shape of the old <c>Map.DefragStatics</c> overload.
+        /// The settings of the defrag that shipped before the filters existed.
         /// </summary>
         public static StaticsDefragOptions Legacy(string outputDirectory, Map map, bool removeDuplicates)
         {

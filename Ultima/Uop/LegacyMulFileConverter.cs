@@ -509,7 +509,7 @@ namespace Ultima.Uop
 
         /// <summary>
         /// Entry count that makes <see cref="ArtStore.IsUOAHS"/> classify an artidx.mul as High Seas.
-        /// Kept in sync with the 0x13FDC threshold in Ultima/Art.cs.
+        /// Kept in sync with the 0x13FDC threshold in Ultima/ArtStore.cs.
         /// </summary>
         private const int _uoahsArtIdxEntryCount = 0x13FDC;
 

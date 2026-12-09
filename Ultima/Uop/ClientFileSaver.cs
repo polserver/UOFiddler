@@ -27,17 +27,8 @@ namespace Ultima.Uop
     public static class ClientFileSaver
     {
         /// <summary>
-        /// Whether the loaded client keeps this type in a uop. The choice is per file - a client can be
-        /// uop art and mul gumps - so it is asked per type rather than once for the whole client.
-        /// </summary>
-        [Obsolete("Use ClientFileSaver.ClientUsesUop(UltimaClient, FileType, int).")]
-        public static bool ClientUsesUop(FileType type, int mapIndex = 0)
-        {
-            return ClientUsesUop(UltimaClient.Default, type, mapIndex);
-        }
-
-        /// <summary>
-        /// Whether <paramref name="client"/> keeps this type in a uop.
+        /// Whether <paramref name="client"/> keeps this type in a uop. The choice is per file - a client
+        /// can be uop art and mul gumps - so it is asked per type rather than once for the whole client.
         /// </summary>
         public static bool ClientUsesUop(UltimaClient client, FileType type, int mapIndex = 0)
         {
@@ -45,18 +36,9 @@ namespace Ultima.Uop
         }
 
         /// <summary>
-        /// What the user should be asked to confirm before this save runs. Empty when there is nothing
-        /// to weigh up. Conditions that make a save impossible are not listed here - those throw from
-        /// <see cref="Save"/>.
-        /// </summary>
-        [Obsolete("Use ClientFileSaver.Preflight(UltimaClient, FileType, ContainerFormat, int).")]
-        public static IReadOnlyList<string> Preflight(FileType type, ContainerFormat format, int mapIndex = 0)
-        {
-            return Preflight(UltimaClient.Default, type, format, mapIndex);
-        }
-
-        /// <summary>
-        /// <see cref="Preflight(FileType, ContainerFormat, int)"/> for the multis of <paramref name="client"/>.
+        /// What the user should be asked to confirm before this save of <paramref name="client"/>'s files
+        /// runs. Empty when there is nothing to weigh up. Conditions that make a save impossible are not
+        /// listed here - those throw from <see cref="Save"/>.
         /// </summary>
         public static IReadOnlyList<string> Preflight(UltimaClient client, FileType type, ContainerFormat format, int mapIndex = 0)
         {
@@ -120,19 +102,8 @@ namespace Ultima.Uop
         /// <summary>
         /// Writes <paramref name="type"/> into <paramref name="outputDirectory"/> in the requested
         /// container. <paramref name="writeMul"/> is the domain's existing save method, which is handed
-        /// the directory to write its mul and idx into.
-        /// </summary>
-        [Obsolete("Use ClientFileSaver.Save taking an UltimaClient.")]
-        public static ClientFileSaveResult Save(FileType type, string outputDirectory, ContainerFormat format,
-            Action<string> writeMul, int mapIndex = 0, IProgress<int> progress = null)
-        {
-            return Save(UltimaClient.Default, type, outputDirectory, format, writeMul, mapIndex, progress);
-        }
-
-        /// <summary>
-        /// <see cref="Save(FileType, string, ContainerFormat, Action{string}, int, IProgress{int})"/> for
-        /// <paramref name="client"/>, whose MultiCollection.uop a multi UOP save takes housing.bin and the
-        /// component ids from.
+        /// the directory to write its mul and idx into. A multi UOP save takes housing.bin and the
+        /// component ids from <paramref name="client"/>'s MultiCollection.uop.
         /// </summary>
         public static ClientFileSaveResult Save(UltimaClient client, FileType type, string outputDirectory,
             ContainerFormat format, Action<string> writeMul, int mapIndex = 0, IProgress<int> progress = null)

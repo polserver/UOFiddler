@@ -5,8 +5,8 @@
 
 .DESCRIPTION
     Builds Ultima.Tests once (Release), then runs the test executable once per client directory,
-    because the SDK's static state can't switch clients inside one process. Each client's golden file
-    is Ultima.Tests/Golden/Data/<client folder name>.txt.
+    because the golden tests open one client per process, named by UOFIDDLER_CLIENT_DIR. Each client's
+    golden file is Ultima.Tests/Golden/Data/<client folder name>.txt.
 
 .PARAMETER Clients
     Client folders. Defaults to every F:\UOClients\UOClassic_* folder. A folder whose data sits one or

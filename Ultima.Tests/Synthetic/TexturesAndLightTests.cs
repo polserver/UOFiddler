@@ -238,7 +238,7 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient client = Write(dir, (index, data));
 
             // Pins current behaviour: -31 decodes to pixel 0 and Light.Save keeps "0 means transparent",
-            // so the value comes back as 0 (Ultima/Light.cs, the "Zero should stay zero" branch).
+            // so the value comes back as 0 (Ultima/LightStore.cs, the "Zero should stay zero" branch).
             await Assert.That(Pixels.Read(client.Light.GetLight(0))[0]).IsEqualTo((ushort)0);
             client.Light.Save(dir.Output);
 
