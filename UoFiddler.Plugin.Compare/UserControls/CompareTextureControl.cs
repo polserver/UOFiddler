@@ -30,7 +30,17 @@ namespace UoFiddler.Plugin.Compare.UserControls
         public CompareTextureControl()
         {
             InitializeComponent();
+
+            // The second client's stores own the bitmaps shown in pictureBoxSec: let go before they close.
+            _session.Closing += () => pictureBoxSec.BackgroundImage = null;
+            Disposed += (s, e) => _session.Dispose();
         }
+
+        private readonly CompareSession _session = new CompareSession("compare:textures");
+
+        private bool SecValid(int i) => _session.Client?.Textures.IsValidTexture(i) ?? false;
+
+        private Bitmap SecGet(int i) => _session.Client?.Textures.GetTextureOrNull(i);
 
         private readonly Dictionary<int, bool> _compare = new Dictionary<int, bool>();
         private readonly SHA256 _sha256 = SHA256.Create();
@@ -180,7 +190,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             Brush fontBrush = Brushes.Gray;
-            bool valid = isSecondary ? SecondTexture.IsValidTexture(i) : Textures.TestTexture(i);
+            bool valid = isSecondary ? SecValid(i) : Textures.TestTexture(i);
 
             if (!valid)
             {
@@ -223,7 +233,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             pictureBoxOrg.BackgroundImage = Textures.TestTexture(i) ? Textures.GetTexture(i) : null;
-            pictureBoxSec.BackgroundImage = SecondTexture.IsValidTexture(i) ? SecondTexture.GetTexture(i) : null;
+            pictureBoxSec.BackgroundImage = SecGet(i);
             tileViewOrg.Invalidate();
         }
 
@@ -246,7 +256,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             finally { _syncingSelection = false; }
 
             pictureBoxOrg.BackgroundImage = Textures.TestTexture(i) ? Textures.GetTexture(i) : null;
-            pictureBoxSec.BackgroundImage = SecondTexture.IsValidTexture(i) ? SecondTexture.GetTexture(i) : null;
+            pictureBoxSec.BackgroundImage = SecGet(i);
             tileViewSec.Invalidate();
         }
 
@@ -273,11 +283,11 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     return;
                 }
 
-                // SetFileIndex disposes the outgoing bitmap cache, and this box holds one of its
-                // instances (GetTexture returns the cached bitmap, not a copy).
-                pictureBoxSec.BackgroundImage = null;
+                ClientFiles files = new ClientFiles();
+                files.SetMulPath(file2, "texidx.mul");
+                files.SetMulPath(file, "texmaps.mul");
 
-                if (CompareFiles.TryLoad("the second texture files", () => SecondTexture.SetFileIndex(file2, file)))
+                if (CompareFiles.TryLoad("the second texture files", () => _session.Open(files, client => _ = client.Textures)))
                 {
                     LoadSecond();
                 }
@@ -300,7 +310,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             Bitmap bitorg = Textures.GetTexture(index);
-            Bitmap bitsec = SecondTexture.GetTexture(index);
+            Bitmap bitsec = SecGet(index);
             if (bitorg == null && bitsec == null) { _compare[index] = true;  return true; }
             if (bitorg == null || bitsec == null || bitorg.Size != bitsec.Size) { _compare[index] = false; return false; }
 
@@ -358,7 +368,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecondTexture.IsValidTexture(i) ? SecondTexture.GetTexture(i) : null;
+            Bitmap bmp = SecGet(i);
             if (bmp == null)
             {
                 return;
@@ -378,7 +388,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecondTexture.IsValidTexture(i) ? SecondTexture.GetTexture(i) : null;
+            Bitmap bmp = SecGet(i);
             if (bmp == null)
             {
                 return;
@@ -398,7 +408,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecondTexture.IsValidTexture(i) ? SecondTexture.GetTexture(i) : null;
+            Bitmap bmp = SecGet(i);
             if (bmp == null)
             {
                 return;
@@ -418,7 +428,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecondTexture.IsValidTexture(i) ? SecondTexture.GetTexture(i) : null;
+            Bitmap bmp = SecGet(i);
             if (bmp == null)
             {
                 return;
@@ -465,12 +475,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     int i = _displayIndices[focusIdx];
-                    if (!SecondTexture.IsValidTexture(i))
+                    if (!SecValid(i))
                     {
                         continue;
                     }
 
-                    Bitmap source = SecondTexture.GetTexture(i);
+                    Bitmap source = SecGet(i);
                     if (source == null)
                     {
                         continue;
@@ -538,12 +548,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
             bool changed = false;
             for (int i = 0; i < 0x4000; i++)
             {
-                if (!SecondTexture.IsValidTexture(i) || Compare(i))
+                if (!SecValid(i) || Compare(i))
                 {
                     continue;
                 }
 
-                Bitmap source = SecondTexture.GetTexture(i);
+                Bitmap source = SecGet(i);
                 if (source == null)
                 {
                     continue;
@@ -595,12 +605,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
             bool changed = false;
             for (int i = 0; i < 0x4000; i++)
             {
-                if (!SecondTexture.IsValidTexture(i) || Textures.TestTexture(i))
+                if (!SecValid(i) || Textures.TestTexture(i))
                 {
                     continue;
                 }
 
-                Bitmap source = SecondTexture.GetTexture(i);
+                Bitmap source = SecGet(i);
                 if (source == null)
                 {
                     continue;

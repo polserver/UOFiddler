@@ -30,7 +30,17 @@ namespace UoFiddler.Plugin.Compare.UserControls
         public CompareLandControl()
         {
             InitializeComponent();
+
+            // The second client's stores own the bitmaps shown in pictureBoxSec: let go before they close.
+            _session.Closing += () => pictureBoxSec.BackgroundImage = null;
+            Disposed += (s, e) => _session.Dispose();
         }
+
+        private readonly CompareSession _session = new CompareSession("compare:land");
+
+        private bool SecValid(int i) => _session.Client?.Art.IsValidLand(i) ?? false;
+
+        private Bitmap SecGet(int i) => _session.Client?.Art.GetLandOrNull(i);
 
         private readonly Dictionary<int, bool> _compare = new Dictionary<int, bool>();
         private readonly SHA256 _sha256 = SHA256.Create();
@@ -67,7 +77,6 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 comboBoxFileMode.SelectedIndex = 0;
             }
 
-            SecondArt.FileIndexChanged += OnSecondArtChanged;
             ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
             ControlEvents.LandTileChangeEvent += OnLandTileChangeEvent;
         }
@@ -151,23 +160,6 @@ namespace UoFiddler.Plugin.Compare.UserControls
             tileViewSec.Invalidate();
         }
 
-        private void OnSecondArtChanged()
-        {
-            if (!_secondLoaded)
-            {
-                return;
-            }
-
-            // Raised before SecondArt disposes the outgoing bitmap cache - drop the instance this box
-            // holds (GetLand returns the cached bitmap, not a copy). Also reached when another tab,
-            // e.g. Compare TileData, re-points the shared SecondArt index.
-            pictureBoxSec.BackgroundImage = null;
-
-            _compare.Clear();
-            tileViewOrg.Invalidate();
-            tileViewSec.Invalidate();
-        }
-
         private void OnTileViewSizeChanged(object sender, EventArgs e)
         {
             var tv = (TileViewControl)sender;
@@ -203,7 +195,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             Brush fontBrush = Brushes.Gray;
-            bool valid = isSecondary ? SecondArt.IsValidLand(i) : Art.IsValidLand(i);
+            bool valid = isSecondary ? SecValid(i) : Art.IsValidLand(i);
 
             if (!valid)
             {
@@ -246,7 +238,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             pictureBoxOrg.BackgroundImage = Art.IsValidLand(i) ? Art.GetLand(i) : null;
-            pictureBoxSec.BackgroundImage = _secondLoaded && SecondArt.IsValidLand(i) ? SecondArt.GetLand(i) : null;
+            pictureBoxSec.BackgroundImage = _secondLoaded && SecValid(i) ? SecGet(i) : null;
             tileViewOrg.Invalidate();
         }
 
@@ -269,7 +261,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             finally { _syncingSelection = false; }
 
             pictureBoxOrg.BackgroundImage = Art.IsValidLand(i) ? Art.GetLand(i) : null;
-            pictureBoxSec.BackgroundImage = SecondArt.IsValidLand(i) ? SecondArt.GetLand(i) : null;
+            pictureBoxSec.BackgroundImage = SecValid(i) ? SecGet(i) : null;
             tileViewSec.Invalidate();
         }
 
@@ -280,13 +272,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            string path = textBoxSecondDir.Text;
-            string mulFile = Path.Combine(path, "art.mul");
-            string idxFile = Path.Combine(path, "artidx.mul");
-            string uopFile = Path.Combine(path, "artLegacyMUL.uop");
-
-            if (!SecondLoadHelper.TryResolveArtPaths(comboBoxFileMode.Text, idxFile, mulFile, uopFile,
-                    out string resolvedIdx, out string resolvedMul, out string resolvedUop, out string error))
+            if (!CompareClientFiles.TryResolveArt(comboBoxFileMode.Text, textBoxSecondDir.Text, out ClientFiles files,
+                    out string resolvedMul, out string resolvedUop, out string error))
             {
                 MessageBox.Show(error, "Missing Files", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -304,7 +291,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             if (CompareFiles.TryLoad("the second art files",
-                    () => SecondArt.SetFileIndex(resolvedIdx, resolvedMul, resolvedUop)))
+                    () => _session.Open(files, client => _ = client.Art)))
             {
                 LoadSecond();
             }
@@ -326,7 +313,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             Bitmap bitorg = Art.GetLand(index);
-            Bitmap bitsec = SecondArt.GetLand(index);
+            Bitmap bitsec = SecGet(index);
             if (bitorg == null && bitsec == null) { _compare[index] = true;  return true; }
             if (bitorg == null || bitsec == null || bitorg.Size != bitsec.Size) { _compare[index] = false; return false; }
 
@@ -386,7 +373,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecondArt.IsValidLand(i) ? SecondArt.GetLand(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
             if (bmp == null)
             {
                 return;
@@ -407,7 +394,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecondArt.IsValidLand(i) ? SecondArt.GetLand(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
             if (bmp == null)
             {
                 return;
@@ -427,7 +414,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecondArt.IsValidLand(i) ? SecondArt.GetLand(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
             if (bmp == null)
             {
                 return;
@@ -447,7 +434,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecondArt.IsValidLand(i) ? SecondArt.GetLand(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
             if (bmp == null)
             {
                 return;
@@ -494,13 +481,13 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     int i = _displayIndices[focusIdx];
-                    if (!SecondArt.IsValidLand(i))
+                    if (!SecValid(i))
                     {
                         continue;
                     }
 
                     // Can still fail to decode.
-                    Bitmap source = SecondArt.GetLand(i);
+                    Bitmap source = SecGet(i);
                     if (source == null)
                     {
                         continue;
@@ -570,13 +557,13 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 bool changed = false;
                 for (int i = 0; i < 0x4000; i++)
                 {
-                    if (!SecondArt.IsValidLand(i) || Compare(i))
+                    if (!SecValid(i) || Compare(i))
                     {
                         continue;
                     }
 
                     // Can still fail to decode.
-                    Bitmap source = SecondArt.GetLand(i);
+                    Bitmap source = SecGet(i);
                     if (source == null)
                     {
                         continue;

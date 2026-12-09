@@ -30,6 +30,39 @@ namespace UoFiddler.Plugin.Compare.UserControls
         public CompareGumpControl()
         {
             InitializeComponent();
+
+            // The second client's stores own the bitmaps shown in pictureBox2: let go before they close.
+            _session.Closing += () => pictureBox2.BackgroundImage = null;
+            Disposed += (s, e) => _session.Dispose();
+        }
+
+        private readonly CompareSession _session = new CompareSession("compare:gumps");
+
+        private bool SecValid(int i) => _session.Client?.Gumps.IsValidIndex(i) ?? false;
+
+        private Bitmap SecGet(int i) => _session.Client?.Gumps.GetGumpOrNull(i);
+
+        private byte[] SecRaw(int i, out int width, out int height)
+        {
+            UltimaClient client = _session.Client;
+            if (client == null)
+            {
+                width = height = -1;
+                return null;
+            }
+
+            return client.Gumps.GetRawGumpOrNull(i, out width, out height);
+        }
+
+        // GumpStore swallows a bad index and falls back to an empty one. Build the index once more here
+        // so a corrupt gump file is reported on load, as it was before the store took over.
+        private static void WarmUpGumps(UltimaClient client)
+        {
+            using (new FileIndex(client, "Gumpidx.mul", "Gumpart.mul", "gumpartLegacyMUL.uop", 0x12000, 12, ".tga", -1, true))
+            {
+            }
+
+            _ = client.Gumps;
         }
 
         private readonly Dictionary<int, bool> _compare = new Dictionary<int, bool>();
@@ -207,12 +240,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 e.Graphics.FillRectangle(backBrush, e.Bounds);
             }
 
-            bool valid = isSecondary ? SecondGump.IsValidIndex(i) : Gumps.IsValidIndex(i);
+            bool valid = isSecondary ? SecValid(i) : Gumps.IsValidIndex(i);
             Brush fontBrush = Brushes.Gray;
 
             if (valid)
             {
-                Bitmap bmp = isSecondary ? SecondGump.GetGump(i) : Gumps.GetGump(i);
+                Bitmap bmp = isSecondary ? SecGet(i) : Gumps.GetGump(i);
                 if (bmp != null)
                 {
                     if (tileView2.VirtualListSize > 0 && !Compare(i))
@@ -293,10 +326,10 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private void UpdatePictureBox(PictureBox box, int i, bool isSecondary)
         {
-            bool valid = isSecondary ? SecondGump.IsValidIndex(i) : Gumps.IsValidIndex(i);
+            bool valid = isSecondary ? SecValid(i) : Gumps.IsValidIndex(i);
             if (valid)
             {
-                Bitmap bmp = isSecondary ? SecondGump.GetGump(i) : Gumps.GetGump(i);
+                Bitmap bmp = isSecondary ? SecGet(i) : Gumps.GetGump(i);
                 box.BackgroundImage = bmp;
             }
             else
@@ -325,13 +358,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            string path = textBoxSecondDir.Text;
-            string mulFile = Path.Combine(path, "gumpart.mul");
-            string idxFile = Path.Combine(path, "gumpidx.mul");
-            string uopFile = Path.Combine(path, "gumpartLegacyMUL.uop");
-
-            if (!SecondLoadHelper.TryResolveGumpPaths(comboBoxFileMode.Text, idxFile, mulFile, uopFile,
-                    out string resolvedIdx, out string resolvedMul, out string resolvedUop, out string error))
+            if (!CompareClientFiles.TryResolveGump(comboBoxFileMode.Text, textBoxSecondDir.Text, out ClientFiles files,
+                    out string resolvedMul, out string resolvedUop, out string error))
             {
                 MessageBox.Show(error, "Missing Files", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -350,12 +378,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             using (new WaitCursorScope(this))
             {
-                // SetFileIndex disposes the outgoing bitmap cache, and this box holds one of its
-                // instances (GetGump returns the cached bitmap, not a copy).
-                pictureBox2.BackgroundImage = null;
-
-                if (CompareFiles.TryLoad("the second gump files",
-                        () => SecondGump.SetFileIndex(resolvedIdx, resolvedMul, resolvedUop)))
+                if (CompareFiles.TryLoad("the second gump files", () => _session.Open(files, WarmUpGumps)))
                 {
                     LoadSecond();
                 }
@@ -367,7 +390,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         /// </summary>
         private void RebuildDisplayIndices()
         {
-            _idRange = Math.Max(Gumps.GetCount(), SecondGump.GetCount());
+            _idRange = Math.Max(Gumps.GetCount(), _session.Client?.Gumps.GetCount() ?? 0);
 
             _displayIndices.Clear();
             for (int i = 0; i < _idRange; i++)
@@ -406,13 +429,13 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // GetRawGump reads the file and doesn't see in-memory edits.
             if (Gumps.IsEditedInMemory(index))
             {
-                bool same = SamePixels(Gumps.GetGump(index), SecondGump.GetGump(index));
+                bool same = SamePixels(Gumps.GetGump(index), SecGet(index));
                 _compare[index] = same;
                 return same;
             }
 
             byte[] org = Gumps.GetRawGump(index, out int width1, out int height1);
-            byte[] sec = SecondGump.GetRawGump(index, out int width2, out int height2);
+            byte[] sec = SecRaw(index, out int width2, out int height2);
             bool res;
 
             if (org == null && sec == null)
@@ -528,7 +551,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecondGump.IsValidIndex(i) ? SecondGump.GetGump(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
             if (bmp == null)
             {
                 return;
@@ -550,7 +573,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecondGump.IsValidIndex(i) ? SecondGump.GetGump(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
             if (bmp == null)
             {
                 return;
@@ -572,7 +595,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecondGump.IsValidIndex(i) ? SecondGump.GetGump(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
             if (bmp == null)
             {
                 return;
@@ -594,7 +617,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecondGump.IsValidIndex(i) ? SecondGump.GetGump(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
             if (bmp == null)
             {
                 return;
@@ -623,7 +646,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 int count = Gumps.GetCount();
                 for (int i = 0; i < count; i++)
                 {
-                    if (SecondGump.IsValidIndex(i) && !Compare(i))
+                    if (SecValid(i) && !Compare(i))
                     {
                         ids.Add(i);
                     }
@@ -652,7 +675,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 foreach (int i in ids)
                 {
                     // Uncached copy; null if the decode fails.
-                    Bitmap copy = SecondGump.GetGumpCopy(i);
+                    Bitmap copy = _session.Client?.Gumps.GetGumpCopy(i);
                     if (copy == null)
                     {
                         continue;
@@ -714,13 +737,13 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     int i = _displayIndices[focusIdx];
 
                     // Ids past the original's range have no slot to copy into.
-                    if (i >= Gumps.GetCount() || !SecondGump.IsValidIndex(i))
+                    if (i >= Gumps.GetCount() || !SecValid(i))
                     {
                         continue;
                     }
 
                     // IsValidIndex only probes compressed entries, so decoding can still fail.
-                    Bitmap source = SecondGump.GetGump(i);
+                    Bitmap source = SecGet(i);
                     if (source == null)
                     {
                         continue;

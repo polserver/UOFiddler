@@ -16,11 +16,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
         public CompareTileDataControl()
         {
             InitializeComponent();
+
+            Disposed += (s, e) => _session.Dispose();
         }
 
         // ── State ────────────────────────────────────────────────────────────────
 
-        private SecondTileData _secondTileData;
+        private readonly CompareSession _session = new CompareSession("compare:tiledata");
+        private TileDataStore _secondTileData;
         private readonly Dictionary<int, bool> _compareLand = new Dictionary<int, bool>();
         private readonly Dictionary<int, bool> _compareItem = new Dictionary<int, bool>();
         private readonly TileDataCompareOptions _options = new TileDataCompareOptions();
@@ -462,23 +465,21 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            string mulFile = Path.Combine(path, "art.mul");
-            string idxFile = Path.Combine(path, "artidx.mul");
-            string uopFile = Path.Combine(path, "artLegacyMUL.uop");
-
-            if (!SecondLoadHelper.TryResolveArtPaths("Auto", idxFile, mulFile, uopFile,
-                    out string resolvedIdx, out string resolvedMul, out string resolvedUop, out string error))
+            // The art of the same directory picks the tiledata layout (old or high seas): the store asks its
+            // own client's art, so a directory without art cannot be loaded.
+            if (!CompareClientFiles.TryResolveArt("Auto", path, out ClientFiles files,
+                    out _, out _, out string error))
             {
                 MessageBox.Show(error, "Missing Files", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
+            files.SetMulPath(tileFile, "tiledata.mul");
+
             // Keep the previous comparison if loading fails.
-            var loaded = new SecondTileData();
             try
             {
-                SecondArt.SetFileIndex(resolvedIdx, resolvedMul, resolvedUop);
-                loaded.Initialize(tileFile, SecondArt.IsUOAHS());
+                _session.Open(files, client => _ = client.TileData);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                           or ArgumentException or IndexOutOfRangeException)
@@ -488,7 +489,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            _secondTileData = loaded;
+            _secondTileData = _session.Client.TileData;
 
             InvalidateCompareCache();
             RefreshBothLists();
