@@ -33,6 +33,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UoFiddler.Rendering", "UoFi
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UoFiddler.Plugin.MapPreview", "UoFiddler.Plugin.MapPreview\UoFiddler.Plugin.MapPreview.csproj", "{6780FAB6-9A07-48BB-9D18-872B44CDCDB6}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ultima.Tests", "Ultima.Tests\Ultima.Tests.csproj", "{D0257C0C-2998-467E-BFC0-52ABBA8D9551}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -175,6 +177,18 @@ Global
 		{6780FAB6-9A07-48BB-9D18-872B44CDCDB6}.Release|x64.Build.0 = Release|Any CPU
 		{6780FAB6-9A07-48BB-9D18-872B44CDCDB6}.Release|x86.ActiveCfg = Release|Any CPU
 		{6780FAB6-9A07-48BB-9D18-872B44CDCDB6}.Release|x86.Build.0 = Release|Any CPU
+		{D0257C0C-2998-467E-BFC0-52ABBA8D9551}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D0257C0C-2998-467E-BFC0-52ABBA8D9551}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D0257C0C-2998-467E-BFC0-52ABBA8D9551}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{D0257C0C-2998-467E-BFC0-52ABBA8D9551}.Debug|x64.Build.0 = Debug|Any CPU
+		{D0257C0C-2998-467E-BFC0-52ABBA8D9551}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{D0257C0C-2998-467E-BFC0-52ABBA8D9551}.Debug|x86.Build.0 = Debug|Any CPU
+		{D0257C0C-2998-467E-BFC0-52ABBA8D9551}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D0257C0C-2998-467E-BFC0-52ABBA8D9551}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D0257C0C-2998-467E-BFC0-52ABBA8D9551}.Release|x64.ActiveCfg = Release|Any CPU
+		{D0257C0C-2998-467E-BFC0-52ABBA8D9551}.Release|x64.Build.0 = Release|Any CPU
+		{D0257C0C-2998-467E-BFC0-52ABBA8D9551}.Release|x86.ActiveCfg = Release|Any CPU
+		{D0257C0C-2998-467E-BFC0-52ABBA8D9551}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

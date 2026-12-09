@@ -1,0 +1,254 @@
+/***************************************************************************
+ *
+ * $Author: Turley
+ *
+ * "THE BEER-WARE LICENSE"
+ * As long as you retain this notice you can do whatever you want with
+ * this stuff. If we meet some day, and you think this stuff is worth it,
+ * you can buy me a beer in return.
+ *
+ ***************************************************************************/
+
+using System;
+using System.Drawing;
+using System.Threading.Tasks;
+using Ultima.Tests.Fixtures;
+
+namespace Ultima.Tests.Synthetic
+{
+    [NotInParallel(TestClient.StaticsKey)]
+    public class TexturesTests
+    {
+        // An unused texture row is (0, 0, 0): Textures.Save writes that, not -1.
+        private static (byte[] Index, byte[] Data) Build(params MulEntry[] slots)
+        {
+            return MulFixture.Build(slots, 0, 0, 0);
+        }
+
+        private static MulEntry Texture(int size, int seed)
+        {
+            return new MulEntry(TextureFixture.Payload(TextureFixture.Raw(size, seed)), TextureFixture.Extra(size));
+        }
+
+        private static void Write(SyntheticDirectory dir, (byte[] Index, byte[] Data) files)
+        {
+            dir.Write("texidx.mul", files.Index);
+            dir.Write("texmaps.mul", files.Data);
+            dir.Activate();
+            Textures.Reload();
+        }
+
+        [Test]
+        public async Task Textures_of_both_sizes_decode_to_their_words_with_bit_15_flipped()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, Build(Texture(64, 1), null, Texture(128, 2)));
+
+            Bitmap small = Textures.GetTexture(0);
+            await Assert.That(small.Width).IsEqualTo(64);
+            await Assert.That(small.Height).IsEqualTo(64);
+            await Assert.That(Pixels.Format(Pixels.Read(small)))
+                .IsEqualTo(Pixels.Format(TextureFixture.Decoded(TextureFixture.Raw(64, 1))));
+
+            Bitmap large = Textures.GetTexture(2);
+            await Assert.That(large.Width).IsEqualTo(128);
+            await Assert.That(large.Height).IsEqualTo(128);
+            await Assert.That(Pixels.Format(Pixels.Read(large)))
+                .IsEqualTo(Pixels.Format(TextureFixture.Decoded(TextureFixture.Raw(128, 2))));
+        }
+
+        [Test]
+        public async Task Empty_missing_and_truncated_textures_are_not_valid()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, Build(Texture(64, 1), null, new MulEntry(new byte[100], 0)));
+
+            await Assert.That(Textures.TestTexture(0)).IsTrue();
+            // zero length
+            await Assert.That(Textures.TestTexture(1)).IsFalse();
+            await Assert.That(Textures.GetTexture(1)).IsNull();
+            // past the end of the idx
+            await Assert.That(Textures.TestTexture(3)).IsFalse();
+            // an entry shorter than the 64x64 it claims to be: listed as valid, but it does not decode
+            await Assert.That(Textures.GetTexture(2)).IsNull();
+        }
+
+        [Test]
+        public async Task Unmodified_textures_save_back_to_the_same_bytes()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            (byte[] index, byte[] data) files = Build(Texture(64, 1), null, Texture(128, 2), Texture(64, 3), null);
+            Write(dir, files);
+
+            Textures.Save(dir.Output);
+
+            await Assert.That(Pixels.Diff(dir.ReadOutput("texidx.mul"), files.index)).IsEqualTo("identical");
+            await Assert.That(Pixels.Diff(dir.ReadOutput("texmaps.mul"), files.data)).IsEqualTo("identical");
+        }
+
+        [Test]
+        public async Task Save_stores_identical_textures_once()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, Build(Texture(64, 5), Texture(64, 5), Texture(64, 6)));
+
+            // Not byte identical to the input on purpose: rows 0 and 1 share a copy.
+            Textures.Save(dir.Output);
+
+            byte[] savedIndex = dir.ReadOutput("texidx.mul");
+            await Assert.That(dir.ReadOutput("texmaps.mul").Length).IsEqualTo(2 * 64 * 64 * 2);
+            await Assert.That(BitConverter.ToInt32(savedIndex, 0)).IsEqualTo(BitConverter.ToInt32(savedIndex, 12));
+            await Assert.That(BitConverter.ToInt32(savedIndex, 24)).IsEqualTo(64 * 64 * 2);
+        }
+
+        [Test]
+        public async Task Replaced_texture_is_saved_with_the_size_flag_of_its_bitmap()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, Build(Texture(64, 1), Texture(64, 2)));
+
+            ushort[] pixels = TextureFixture.Decoded(TextureFixture.Raw(128, 9));
+            Textures.Replace(1, Pixels.Create(128, 128, pixels));
+            Textures.Remove(0);
+            await Assert.That(Textures.IsModified(0)).IsTrue();
+            await Assert.That(Textures.IsModified(1)).IsTrue();
+            Textures.Save(dir.Output);
+
+            byte[] savedIndex = dir.ReadOutput("texidx.mul");
+            // row 0 was removed
+            await Assert.That(BitConverter.ToInt32(savedIndex, 4)).IsEqualTo(0);
+            // row 1: lookup 0 (nothing precedes it), 128x128 bytes, extra 1
+            await Assert.That(BitConverter.ToInt32(savedIndex, 12)).IsEqualTo(0);
+            await Assert.That(BitConverter.ToInt32(savedIndex, 16)).IsEqualTo(128 * 128 * 2);
+            await Assert.That(BitConverter.ToInt32(savedIndex, 20)).IsEqualTo(1);
+
+            TestClient.PointAt(dir.Output);
+            Textures.Reload();
+            await Assert.That(Textures.TestTexture(0)).IsFalse();
+            await Assert.That(Pixels.Format(Pixels.Read(Textures.GetTexture(1)))).IsEqualTo(Pixels.Format(pixels));
+        }
+
+        [Test]
+        public async Task Replacement_that_is_not_64_or_128_square_is_refused()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, Build(Texture(64, 1)));
+
+            Bitmap odd = Pixels.Create(2, 2, new ushort[4]);
+            await Assert.That(() => Textures.Replace(0, odd)).Throws<ArgumentException>();
+        }
+    }
+
+    [NotInParallel(TestClient.StaticsKey)]
+    public class LightTests
+    {
+        // 3 wide, 2 high; values stay between -30 and 0, which is what a 5 bit level can carry back.
+        private static readonly sbyte[] _values = { 0, -1, -10, -20, -30, -15 };
+
+        private static (byte[] Index, byte[] Data) Build()
+        {
+            MulEntry[] slots = new MulEntry[100];
+            slots[0] = new MulEntry(LightFixture.Payload(_values), LightFixture.Extra(3, 2));
+            slots[7] = new MulEntry(LightFixture.Payload(new sbyte[] { -5 }), LightFixture.Extra(1, 1));
+            return MulFixture.Build(slots, -1, 0, 0);
+        }
+
+        private static void Write(SyntheticDirectory dir, (byte[] Index, byte[] Data) files)
+        {
+            dir.Write("lightidx.mul", files.Index);
+            dir.Write("light.mul", files.Data);
+            dir.Activate();
+            Light.Reload();
+        }
+
+        [Test]
+        public async Task Light_decodes_signed_bytes_to_gray_levels_with_width_and_height_in_the_right_order()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, Build());
+
+            Bitmap bmp = Light.GetLight(0);
+
+            await Assert.That(bmp.Width).IsEqualTo(3);
+            await Assert.That(bmp.Height).IsEqualTo(2);
+            ushort[] expected = new ushort[_values.Length];
+            for (int i = 0; i < expected.Length; ++i)
+            {
+                expected[i] = LightFixture.Pixel(_values[i]);
+            }
+
+            await Assert.That(Pixels.Format(Pixels.Read(bmp))).IsEqualTo(Pixels.Format(expected));
+        }
+
+        [Test]
+        public async Task Light_validity_follows_the_idx_extra()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, Build());
+
+            await Assert.That(Light.GetCount()).IsEqualTo(100);
+            await Assert.That(Light.TestLight(0)).IsTrue();
+            await Assert.That(Light.TestLight(7)).IsTrue();
+            await Assert.That(Light.TestLight(1)).IsFalse();
+            await Assert.That(Light.GetLight(1)).IsNull();
+        }
+
+        [Test]
+        public async Task Raw_light_returns_the_bytes_and_the_size()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, Build());
+
+            byte[] raw = Light.GetRawLight(0, out int width, out int height);
+
+            await Assert.That(width).IsEqualTo(3);
+            await Assert.That(height).IsEqualTo(2);
+            await Assert.That(Convert.ToHexString(raw)).IsEqualTo(Convert.ToHexString(LightFixture.Payload(_values)));
+        }
+
+        [Test]
+        public async Task Unmodified_lights_save_back_to_the_same_bytes()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            (byte[] index, byte[] data) files = Build();
+            Write(dir, files);
+
+            Light.Save(dir.Output);
+
+            await Assert.That(Pixels.Diff(dir.ReadOutput("lightidx.mul"), files.index)).IsEqualTo("identical");
+            await Assert.That(Pixels.Diff(dir.ReadOutput("light.mul"), files.data)).IsEqualTo("identical");
+        }
+
+        [Test]
+        public async Task Removed_light_is_saved_as_unused()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, Build());
+
+            Light.Remove(0);
+            Light.Save(dir.Output);
+
+            TestClient.PointAt(dir.Output);
+            Light.Reload();
+            await Assert.That(Light.TestLight(0)).IsFalse();
+            await Assert.That(Light.TestLight(7)).IsTrue();
+        }
+
+        [Test]
+        public async Task Level_minus_31_does_not_survive_a_save()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            MulEntry[] slots = new MulEntry[100];
+            slots[0] = new MulEntry(LightFixture.Payload(new sbyte[] { -31 }), LightFixture.Extra(1, 1));
+            (byte[] index, byte[] data) = MulFixture.Build(slots, -1, 0, 0);
+            Write(dir, (index, data));
+
+            // Pins current behaviour: -31 decodes to pixel 0 and Light.Save keeps "0 means transparent",
+            // so the value comes back as 0 (Ultima/Light.cs, the "Zero should stay zero" branch).
+            await Assert.That(Pixels.Read(Light.GetLight(0))[0]).IsEqualTo((ushort)0);
+            Light.Save(dir.Output);
+
+            await Assert.That(dir.ReadOutput("light.mul")[0]).IsEqualTo((byte)0);
+        }
+    }
+}
