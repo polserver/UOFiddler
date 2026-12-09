@@ -17,6 +17,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryTexture : ImportEntry
     {
+        public ImportEntryTexture(Ultima.UltimaClient client)
+            : base(client)
+        {
+        }
+
         public override int MaxIndex => Client.Textures.GetIdxLength() - 1;
 
         public override string Name => "Texture";

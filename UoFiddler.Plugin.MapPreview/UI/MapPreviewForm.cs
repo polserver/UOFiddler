@@ -24,7 +24,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
     /// A map area drawn as the client would, with the toggles to look into it. One window is kept
     /// and pointed at each new spot; its toggles are the saved <see cref="PreviewSettings"/>.
     /// </summary>
-    public partial class MapPreviewForm : Form, IClientBound
+    public partial class MapPreviewForm : Form
     {
         /// <summary>The highest Z: a cut here or above it hides nothing.</summary>
         private const int NoCut = 127;
@@ -46,7 +46,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
         private readonly MapPreviewCanvas _canvas;
         private readonly TrackBar _maxZ;
 
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
 
         private Map _map;
 
@@ -70,25 +70,19 @@ namespace UoFiddler.Plugin.MapPreview.UI
         private bool _showingCut;
 
         /// <summary>
-        /// The client whose facets, art and hues the preview shows. Set by its owner before use.
+        /// The client whose facets, art and hues the preview shows.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set
-            {
-                _client = value;
-                _canvas.Client = value;
-            }
-        }
+        public UltimaClient Client => _client;
 
-        public MapPreviewForm()
+        /// <param name="client">The client whose facets, art and hues the preview shows.</param>
+        public MapPreviewForm(UltimaClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
             InitializeComponent();
 
-            _canvas = new MapPreviewCanvas { Dock = DockStyle.Fill };
+            _canvas = new MapPreviewCanvas(client) { Dock = DockStyle.Fill };
             _canvas.ContextFailed += message =>
             {
                 _canvas.Visible = false;

@@ -21,30 +21,25 @@ using UoFiddler.Plugin.Compare.Classes;
 
 namespace UoFiddler.Plugin.Compare.UserControls
 {
-    public partial class CompareHuesControl : UserControl, IClientBound
+    public partial class CompareHuesControl : UserControl
     {
-        private UltimaClient _primary;
+        private readonly UltimaClient _primary;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
-        /// the tab's <c>_session</c> and is never written. Set by the plugin before use.
+        /// the tab's <c>_session</c> and is never written.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Primary
-        {
-            get => _primary ?? throw ClientBound.Missing(this);
-            set => _primary = value;
-        }
+        public UltimaClient Primary => _primary;
 
-        UltimaClient IClientBound.Client
+        /// <param name="primary">The app's loaded client.</param>
+        /// <param name="sessions">Opens the tab's second client.</param>
+        public CompareHuesControl(UltimaClient primary, ClientSessions sessions)
         {
-            get => Primary;
-            set => Primary = value;
-        }
+            ArgumentNullException.ThrowIfNull(primary);
+            ArgumentNullException.ThrowIfNull(sessions);
 
-        public CompareHuesControl()
-        {
+            _primary = primary;
+            _session = new CompareSession(sessions, "compare:hues");
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -59,7 +54,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             Disposed += (s, e) => _session.Dispose();
         }
 
-        private readonly CompareSession _session = new CompareSession("compare:hues");
+        private readonly CompareSession _session;
 
         // Hue objects are the store's own and are drawn from, never disposed or kept past a re-load.
         private Hue[] SecList => _session.Client.Hues.List;

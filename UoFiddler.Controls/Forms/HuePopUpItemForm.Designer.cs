@@ -44,7 +44,6 @@ namespace UoFiddler.Controls.Forms
             this.toolStrip1 = new System.Windows.Forms.ToolStrip();
             this.toolStripButton1 = new System.Windows.Forms.ToolStripButton();
             this.toolStripButton2 = new System.Windows.Forms.ToolStripButton();
-            this.control = new UoFiddler.Controls.UserControls.HuesControl();
             this.toolStrip1.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -81,23 +80,11 @@ namespace UoFiddler.Controls.Forms
             this.toolStripButton2.Text = "Clear";
             this.toolStripButton2.Click += new System.EventHandler(this.OnClick_Clear);
             // 
-            // control
-            // 
-            this.control.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.control.ForeColor = System.Drawing.SystemColors.ControlText;
-            this.control.Location = new System.Drawing.Point(0, 0);
-            this.control.Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
-            this.control.Name = "control";
-            this.control.Padding = new System.Windows.Forms.Padding(1);
-            this.control.Size = new System.Drawing.Size(608, 314);
-            this.control.TabIndex = 1;
-            // 
             // HuePopUpItemForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(608, 339);
-            this.Controls.Add(this.control);
             this.Controls.Add(this.toolStrip1);
             this.DoubleBuffered = true;
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.SizableToolWindow;
@@ -113,7 +100,6 @@ namespace UoFiddler.Controls.Forms
 
         #endregion
 
-        private UoFiddler.Controls.UserControls.HuesControl control;
         private System.Windows.Forms.ToolStrip toolStrip1;
         private System.Windows.Forms.ToolStripButton toolStripButton1;
         private System.Windows.Forms.ToolStripButton toolStripButton2;

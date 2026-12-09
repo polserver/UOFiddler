@@ -15,18 +15,18 @@ using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MassImport.Imports
 {
-    public abstract class ImportEntry : IClientBound
+    public abstract class ImportEntry
     {
-        private Ultima.UltimaClient _client;
+        /// <param name="client">The client the entry imports into.</param>
+        protected ImportEntry(Ultima.UltimaClient client)
+        {
+            Client = client ?? throw new System.ArgumentNullException(nameof(client));
+        }
 
         /// <summary>
-        /// The client the entry imports into. Set by its owner before use.
+        /// The client the entry imports into.
         /// </summary>
-        public Ultima.UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set => _client = value;
-        }
+        public Ultima.UltimaClient Client { get; }
 
         public virtual int MaxIndex => 0x3FFF;
 

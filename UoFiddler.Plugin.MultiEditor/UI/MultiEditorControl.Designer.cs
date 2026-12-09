@@ -32,7 +32,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _hostMenuBlocker = new System.Windows.Forms.ContextMenuStrip(components);
             _centre = new System.Windows.Forms.Panel();
             _emptyHint = new System.Windows.Forms.Label();
-            _canvas = new UoFiddler.Plugin.MultiEditor.Rendering.GlCanvas();
             _docTabs = new UoFiddler.Controls.UserControls.ThemedTabControl();
             _toolPalette = new System.Windows.Forms.ToolStrip();
             _editToolsLabel = new System.Windows.Forms.ToolStripLabel();
@@ -41,8 +40,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _sideSplitter = new UoFiddler.Plugin.MultiEditor.UI.GripSplitter();
             _sidePanel = new System.Windows.Forms.Panel();
             _sideSplit = new System.Windows.Forms.SplitContainer();
-            _browser = new UoFiddler.Plugin.MultiEditor.UI.TileBrowserPanel();
-            _inspector = new UoFiddler.Plugin.MultiEditor.UI.InspectorPanel();
             _optionsStrip = new System.Windows.Forms.ToolStrip();
             _toolLabel = new System.Windows.Forms.ToolStripLabel();
             _optionsSeparator1 = new System.Windows.Forms.ToolStripSeparator();
@@ -100,7 +97,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             // _centre
             //
             _centre.Controls.Add(_emptyHint);
-            _centre.Controls.Add(_canvas);
             _centre.Controls.Add(_docTabs);
             _centre.Dock = System.Windows.Forms.DockStyle.Fill;
             _centre.Location = new System.Drawing.Point(96, 50);
@@ -117,17 +113,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _emptyHint.TabIndex = 1;
             _emptyHint.Text = "Open a multi from the client (Ctrl+O), import files (Ctrl+I),\r\nimport from a folder (Ctrl+Shift+I) or start a new one (Ctrl+N).";
             _emptyHint.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
-            //
-            // _canvas
-            //
-            _canvas.Dock = System.Windows.Forms.DockStyle.Fill;
-            _canvas.Location = new System.Drawing.Point(0, 24);
-            _canvas.Name = "_canvas";
-            _canvas.Size = new System.Drawing.Size(532, 622);
-            _canvas.TabIndex = 0;
-            _canvas.ContextFailed += ShowMessage;
-            _canvas.CameraChanged += UpdateZoomLabel;
-            _canvas.ContextRequested += ShowCanvasMenu;
             //
             // _docTabs
             //
@@ -214,32 +199,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             //
             // _sideSplit.Panel1
             //
-            _sideSplit.Panel1.Controls.Add(_browser);
             //
             // _sideSplit.Panel2
             //
-            _sideSplit.Panel2.Controls.Add(_inspector);
             _sideSplit.Size = new System.Drawing.Size(645, 646);
             _sideSplit.SplitterDistance = 545;
             _sideSplit.SplitterWidth = 5;
             _sideSplit.TabIndex = 0;
             _sideSplit.SplitterMoved += SideSplit_SplitterMoved;
-            //
-            // _browser
-            //
-            _browser.Dock = System.Windows.Forms.DockStyle.Fill;
-            _browser.Location = new System.Drawing.Point(0, 0);
-            _browser.Name = "_browser";
-            _browser.Size = new System.Drawing.Size(545, 646);
-            _browser.TabIndex = 0;
-            //
-            // _inspector
-            //
-            _inspector.Dock = System.Windows.Forms.DockStyle.Fill;
-            _inspector.Location = new System.Drawing.Point(0, 0);
-            _inspector.Name = "_inspector";
-            _inspector.Size = new System.Drawing.Size(95, 646);
-            _inspector.TabIndex = 0;
             //
             // _optionsStrip
             //
@@ -517,7 +484,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private System.Windows.Forms.ContextMenuStrip _hostMenuBlocker;
         private System.Windows.Forms.Panel _centre;
         private System.Windows.Forms.Label _emptyHint;
-        private UoFiddler.Plugin.MultiEditor.Rendering.GlCanvas _canvas;
         private UoFiddler.Controls.UserControls.ThemedTabControl _docTabs;
         private System.Windows.Forms.ToolStrip _toolPalette;
         private System.Windows.Forms.ToolStripLabel _editToolsLabel;
@@ -526,8 +492,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private System.Windows.Forms.Splitter _sideSplitter;
         private System.Windows.Forms.Panel _sidePanel;
         private System.Windows.Forms.SplitContainer _sideSplit;
-        private UoFiddler.Plugin.MultiEditor.UI.TileBrowserPanel _browser;
-        private UoFiddler.Plugin.MultiEditor.UI.InspectorPanel _inspector;
         private System.Windows.Forms.ToolStrip _optionsStrip;
         private System.Windows.Forms.ToolStripLabel _toolLabel;
         private System.Windows.Forms.ToolStripSeparator _optionsSeparator1;

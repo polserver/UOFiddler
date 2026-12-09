@@ -14,12 +14,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
-using UoFiddler.Controls.Plugin.Interfaces;
 using UoFiddler.Plugin.ExamplePlugin.Forms;
 using UoFiddler.Plugin.ExamplePlugin.UserControls;
 
@@ -50,37 +48,33 @@ namespace UoFiddler.Plugin.ExamplePlugin
         public override string Version { get; } = "1.0.0";
 
         /// <summary>
-        /// Host of the plugin.
+        /// The running game client.
         /// </summary>
-        public override IPluginHost Host { get; set; }
+        private readonly IGameClientProcess _gameClient;
 
         /// <summary>
-        /// The client the application has loaded, set in <see cref="Initialize"/>.
+        /// The Items tab, whose items are exported.
         /// </summary>
-        private UltimaClient _client;
+        private readonly IItemsSelection _items;
+
+        private readonly ILogger<ExamplePluginBase> _logger;
 
         /// <summary>
-        /// The running game client, set in <see cref="Initialize()"/>.
+        /// The plugin's dependencies come in through its constructor; it only stores them.
         /// </summary>
-        private IGameClientProcess _gameClient;
-
-        /// <summary>
-        /// Receives the application's services. Plugins that don't need them can keep overriding Initialize() only.
-        /// </summary>
-        public override void Initialize(IServiceProvider services)
+        public ExamplePluginBase(IGameClientProcess gameClient, IItemsSelection items, ILogger<ExamplePluginBase> logger)
         {
-            ILogger logger = services.GetRequiredService<ILoggerFactory>().CreateLogger<ExamplePluginBase>();
-            logger.LogInformation("{Plugin} initialized", Name);
+            ArgumentNullException.ThrowIfNull(gameClient);
+            ArgumentNullException.ThrowIfNull(items);
 
-            Initialize();
+            _gameClient = gameClient;
+            _items = items;
+            _logger = logger;
         }
 
         public override void Initialize()
         {
-            // The client the application has loaded; Host is set before Initialize is called.
-            _client = Host.Services.GetRequiredService<ClientSessions>().Primary;
-            _ = _client.Files.RootDirectory;
-            _gameClient = Host.Services.GetRequiredService<IGameClientProcess>();
+            _logger.LogInformation("{Plugin} initialized", Name);
 
             // Subscribe here, not in the constructor: the Manage Plugins form constructs disabled plugins too.
             PluginEvents.ModifyItemsControlContextMenuEvent += EventsModifyItemsControlContextMenuEvent;
@@ -141,9 +135,9 @@ namespace UoFiddler.Plugin.ExamplePlugin
         private void ExportToOffsetClicked(object sender, EventArgs e)
         {
             // The client of the Items tab, whose ids are exported.
-            UltimaClient client = Host.GetItemsControl().Client;
+            UltimaClient client = _items.ItemsControl.Client;
             List<int> itemIds = new List<int>();
-            itemIds.AddRange(Host.GetItemsControl().ItemList);
+            itemIds.AddRange(_items.ItemsControl.ItemList);
 
             string fileName = Path.Combine(Options.OutputPath, "offset.cfg");
 
@@ -185,9 +179,9 @@ namespace UoFiddler.Plugin.ExamplePlugin
         private void ExportToItemDescClicked(object sender, EventArgs e)
         {
             var selectedArtIds = new List<int>();
-            var itemsControl = Host.GetItemsControl();
+            var itemsControl = _items.ItemsControl;
             UltimaClient client = itemsControl.Client;
-            var itemsControlTileView = Host.GetItemsControlTileView();
+            var itemsControlTileView = _items.TileView;
 
             foreach (var item in itemsControlTileView.SelectedIndices)
             {

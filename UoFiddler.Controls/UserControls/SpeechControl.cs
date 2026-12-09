@@ -21,20 +21,14 @@ using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class SpeechControl : UserControl, IClientBound
+    public partial class SpeechControl : UserControl
     {
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
 
         /// <summary>
-        /// The client this control reads from. Set by its owner before use.
+        /// The client this control reads from.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set => _client = value;
-        }
+        public UltimaClient Client => _client;
 
         private const string _idEntryPlaceholder = "Find ID...";
         private const string _keywordEntryPlaceholder = "KeyWord...";
@@ -44,8 +38,11 @@ namespace UoFiddler.Controls.UserControls
         private int _sortColumn;
         private bool _loaded;
 
-        public SpeechControl()
+        public SpeechControl(UltimaClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 

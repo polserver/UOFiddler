@@ -52,7 +52,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _recentBar = new System.Windows.Forms.ToolStrip();
             _clearRecentButton = new System.Windows.Forms.ToolStripButton();
             _housePage = new System.Windows.Forms.TabPage();
-            _houseGallery = new TileBrowserHouseGallery();
             _piecesSplitter = new GripSplitter();
             _swapButton = new System.Windows.Forms.Button();
             _houseHint = new System.Windows.Forms.Label();
@@ -64,7 +63,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _blueprintIcons = new System.Windows.Forms.ImageList(components);
             _blueprintGroupBar = new System.Windows.Forms.ToolStrip();
             _designsPage = new System.Windows.Forms.TabPage();
-            _designLibrary = new DesignLibraryPanel();
             _toolTip = new System.Windows.Forms.ToolTip(components);
             _searchTimer = new System.Windows.Forms.Timer(components);
             _tileMenu = new System.Windows.Forms.ContextMenuStrip(components);
@@ -306,7 +304,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             // 
             // _housePage
             // 
-            _housePage.Controls.Add(_houseGallery);
             _housePage.Controls.Add(_piecesSplitter);
             _housePage.Controls.Add(_swapButton);
             _housePage.Controls.Add(_houseHint);
@@ -316,17 +313,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _housePage.Size = new System.Drawing.Size(192, 52);
             _housePage.TabIndex = 3;
             _housePage.Text = "House";
-            // 
-            // _houseGallery
-            // 
-            _houseGallery.BackColor = System.Drawing.SystemColors.Window;
-            _houseGallery.Dock = System.Windows.Forms.DockStyle.Fill;
-            _houseGallery.Location = new System.Drawing.Point(0, 22);
-            _houseGallery.Name = "_houseGallery";
-            _houseGallery.Size = new System.Drawing.Size(192, 0);
-            _houseGallery.TabIndex = 0;
-            _houseGallery.StyleChosen += PickHouseStyle;
-            _houseGallery.TagChosen += HouseGallery_TagChosen;
             // 
             // _piecesSplitter
             // 
@@ -428,23 +414,11 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             // 
             // _designsPage
             // 
-            _designsPage.Controls.Add(_designLibrary);
             _designsPage.Location = new System.Drawing.Point(4, 44);
             _designsPage.Name = "_designsPage";
             _designsPage.Size = new System.Drawing.Size(192, 52);
             _designsPage.TabIndex = 5;
             _designsPage.Text = "Designs";
-            // 
-            // _designLibrary
-            // 
-            _designLibrary.Dock = System.Windows.Forms.DockStyle.Fill;
-            _designLibrary.Location = new System.Drawing.Point(0, 0);
-            _designLibrary.Name = "_designLibrary";
-            _designLibrary.Size = new System.Drawing.Size(192, 52);
-            _designLibrary.TabIndex = 0;
-            _designLibrary.OpenRequested += DesignLibrary_OpenRequested;
-            _designLibrary.PlaceRequested += DesignLibrary_PlaceRequested;
-            _designLibrary.BlueprintsSaved += DesignLibrary_BlueprintsSaved;
             // 
             // _searchTimer
             // 
@@ -519,7 +493,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private System.Windows.Forms.ToolStrip _recentBar;
         private System.Windows.Forms.ToolStripButton _clearRecentButton;
         private System.Windows.Forms.TabPage _housePage;
-        private TileBrowserHouseGallery _houseGallery;
         private GripSplitter _piecesSplitter;
         private System.Windows.Forms.Button _swapButton;
         private System.Windows.Forms.Label _houseHint;
@@ -531,7 +504,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private System.Windows.Forms.ImageList _blueprintIcons;
         private System.Windows.Forms.ToolStrip _blueprintGroupBar;
         private System.Windows.Forms.TabPage _designsPage;
-        private DesignLibraryPanel _designLibrary;
         private System.Windows.Forms.ToolTip _toolTip;
         private System.Windows.Forms.Timer _searchTimer;
         private System.Windows.Forms.ContextMenuStrip _tileMenu;

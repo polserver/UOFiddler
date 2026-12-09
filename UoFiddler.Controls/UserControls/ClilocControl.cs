@@ -23,23 +23,20 @@ using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class ClilocControl : UserControl, IClientBound
+    public partial class ClilocControl : UserControl
     {
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
 
         /// <summary>
-        /// The client this control reads from. Set by its owner before use.
+        /// The client this control reads from.
         /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set => _client = value;
-        }
+        public UltimaClient Client => _client;
 
-        public ClilocControl()
+        public ClilocControl(UltimaClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 

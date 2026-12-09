@@ -46,6 +46,8 @@ namespace UoFiddler.Forms
 
         private readonly ILogger<MainForm> _log;
         private readonly UltimaClient _client;
+        private readonly MainFormTabs _tabs;
+        private readonly PluginManager _plugins;
         private readonly IClientLocator _clientLocator;
 
         private StatusStrip _statusStrip;
@@ -53,20 +55,20 @@ namespace UoFiddler.Forms
         private ToolStripProgressBar _statusProgress;
         private readonly Dictionary<TabPage, string> _tabTitles = new();
 
-        public MainForm(ILogger<MainForm> logger, ClientSessions sessions, IClientLocator clientLocator,
-            IGameClientProcess gameClient)
+        public MainForm(ILogger<MainForm> logger, UltimaClient client, MainFormTabs tabs, PluginManager plugins,
+            IClientLocator clientLocator)
         {
-            ArgumentNullException.ThrowIfNull(sessions);
-            ArgumentNullException.ThrowIfNull(gameClient);
+            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(tabs);
+            ArgumentNullException.ThrowIfNull(plugins);
 
             _log = logger;
-            _client = sessions.Primary;
+            _client = client;
+            _tabs = tabs;
+            _plugins = plugins;
             _clientLocator = clientLocator;
             InitializeComponent();
-
-            // Every tab control is in the tree now and none has loaded yet.
-            SetClient(this, _client);
-            mapControl.GameClient = gameClient;
+            DockTabs();
 
             InitializeStatusStrip();
             InitializeUnsavedTabMarkers();
@@ -107,22 +109,13 @@ namespace UoFiddler.Forms
             Versionlabel.Left = StartTab.Size.Width - Versionlabel.Width - 5;
 
             LoadExternToolStripMenu();
-            GlobalPlugins.Plugins.FindPlugins($@"{Application.StartupPath}\plugins");
+            _plugins.Load(Options.PluginsToLoad);
 
             SetStyle(ControlStyles.OptimizedDoubleBuffer, true);
             SetStyle(ControlStyles.UserPaint, true);
             SetStyle(ControlStyles.AllPaintingInWmPaint, true);
 
-            foreach (AvailablePlugin plug in GlobalPlugins.Plugins.AvailablePlugins)
-            {
-                if (!plug.Loaded)
-                {
-                    continue;
-                }
-
-                plug.Instance.ModifyPluginToolStrip(toolStripDropDownButtonPlugins);
-                plug.Instance.ModifyTabPages(TabPanel);
-            }
+            _plugins.ModifyMainForm(toolStripDropDownButtonPlugins, TabPanel);
 
             foreach (TabPage tab in TabPanel.TabPages)
             {
@@ -135,19 +128,213 @@ namespace UoFiddler.Forms
         }
 
         /// <summary>
-        /// Gives <paramref name="client"/> to every control under <paramref name="parent"/> that reads one.
+        /// Puts each tab control into its (designer-made) tab page, laid out as the designer used to.
         /// </summary>
-        private static void SetClient(Control parent, UltimaClient client)
+        private void DockTabs()
         {
-            foreach (Control control in parent.Controls)
-            {
-                if (control is IClientBound bound)
-                {
-                    bound.Client = client;
-                }
+            TabPanel.SuspendLayout();
 
-                SetClient(control, client);
-            }
+            // MultisTab
+            _tabs.Multis.Dock = DockStyle.Fill;
+            _tabs.Multis.Location = new Point(4, 3);
+            _tabs.Multis.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Multis.Name = "multisControl";
+            _tabs.Multis.Size = new Size(898, 592);
+            _tabs.Multis.TabIndex = 0;
+            MultisTab.Controls.Add(_tabs.Multis);
+
+            // AnimationTab
+            _tabs.Animations.Dock = DockStyle.Fill;
+            _tabs.Animations.Location = new Point(4, 3);
+            _tabs.Animations.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Animations.Name = "animationsControl";
+            _tabs.Animations.Size = new Size(898, 592);
+            _tabs.Animations.TabIndex = 0;
+            AnimationTab.Controls.Add(_tabs.Animations);
+
+            // ItemsTab
+            _tabs.Items.Dock = DockStyle.Fill;
+            _tabs.Items.Location = new Point(4, 3);
+            _tabs.Items.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Items.Name = "itemShowControl";
+            _tabs.Items.Size = new Size(898, 592);
+            _tabs.Items.TabIndex = 0;
+            ItemsTab.Controls.Add(_tabs.Items);
+
+            // LandTilesTab
+            _tabs.LandTiles.Dock = DockStyle.Fill;
+            _tabs.LandTiles.Location = new Point(4, 3);
+            _tabs.LandTiles.Margin = new Padding(5, 3, 5, 3);
+            _tabs.LandTiles.Name = "landTilesControl";
+            _tabs.LandTiles.Size = new Size(898, 592);
+            _tabs.LandTiles.TabIndex = 0;
+            LandTilesTab.Controls.Add(_tabs.LandTiles);
+
+            // TextureTab
+            _tabs.Textures.Dock = DockStyle.Fill;
+            _tabs.Textures.Location = new Point(4, 3);
+            _tabs.Textures.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Textures.Name = "textureControl";
+            _tabs.Textures.Size = new Size(898, 592);
+            _tabs.Textures.TabIndex = 0;
+            TextureTab.Controls.Add(_tabs.Textures);
+
+            // GumpsTab
+            _tabs.Gumps.Dock = DockStyle.Fill;
+            _tabs.Gumps.Location = new Point(4, 3);
+            _tabs.Gumps.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Gumps.Name = "gumpsControl";
+            _tabs.Gumps.Size = new Size(898, 592);
+            _tabs.Gumps.TabIndex = 0;
+            GumpsTab.Controls.Add(_tabs.Gumps);
+
+            // SoundsTab
+            _tabs.Sounds.Dock = DockStyle.Fill;
+            _tabs.Sounds.Location = new Point(4, 3);
+            _tabs.Sounds.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Sounds.Name = "soundControl";
+            _tabs.Sounds.Size = new Size(898, 592);
+            _tabs.Sounds.TabIndex = 0;
+            SoundsTab.Controls.Add(_tabs.Sounds);
+
+            // HuesTab
+            _tabs.Hues.Dock = DockStyle.Fill;
+            _tabs.Hues.ForeColor = SystemColors.ControlText;
+            _tabs.Hues.Location = new Point(4, 3);
+            _tabs.Hues.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Hues.Name = "hueControl";
+            _tabs.Hues.Padding = new Padding(1);
+            _tabs.Hues.Size = new Size(898, 592);
+            _tabs.Hues.TabIndex = 0;
+            HuesTab.Controls.Add(_tabs.Hues);
+
+            // FontsTab
+            _tabs.Fonts.Dock = DockStyle.Fill;
+            _tabs.Fonts.Location = new Point(4, 3);
+            _tabs.Fonts.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Fonts.Name = "fontsControl";
+            _tabs.Fonts.Size = new Size(898, 592);
+            _tabs.Fonts.TabIndex = 0;
+            FontsTab.Controls.Add(_tabs.Fonts);
+
+            // ClilocTab
+            _tabs.Cliloc.Dock = DockStyle.Fill;
+            _tabs.Cliloc.Location = new Point(4, 3);
+            _tabs.Cliloc.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Cliloc.Name = "clilocControl";
+            _tabs.Cliloc.Size = new Size(898, 592);
+            _tabs.Cliloc.TabIndex = 0;
+            ClilocTab.Controls.Add(_tabs.Cliloc);
+
+            // MapTab
+            _tabs.Map.Dock = DockStyle.Fill;
+            _tabs.Map.Location = new Point(4, 3);
+            _tabs.Map.Margin = new Padding(0);
+            _tabs.Map.Name = "mapControl";
+            _tabs.Map.Size = new Size(898, 592);
+            _tabs.Map.TabIndex = 0;
+            MapTab.Controls.Add(_tabs.Map);
+
+            // LightTab
+            _tabs.Light.Dock = DockStyle.Fill;
+            _tabs.Light.Location = new Point(0, 0);
+            _tabs.Light.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Light.Name = "lightControl";
+            _tabs.Light.Size = new Size(906, 598);
+            _tabs.Light.TabIndex = 0;
+            LightTab.Controls.Add(_tabs.Light);
+
+            // SpeechTab
+            _tabs.Speech.Dock = DockStyle.Fill;
+            _tabs.Speech.Location = new Point(0, 0);
+            _tabs.Speech.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Speech.Name = "speechControl";
+            _tabs.Speech.Size = new Size(906, 598);
+            _tabs.Speech.TabIndex = 0;
+            SpeechTab.Controls.Add(_tabs.Speech);
+
+            // SkillsTab
+            _tabs.Skills.Dock = DockStyle.Fill;
+            _tabs.Skills.Location = new Point(4, 3);
+            _tabs.Skills.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Skills.Name = "skillsControl";
+            _tabs.Skills.Size = new Size(898, 592);
+            _tabs.Skills.TabIndex = 0;
+            SkillsTab.Controls.Add(_tabs.Skills);
+
+            // AnimDataTab
+            _tabs.AnimData.Dock = DockStyle.Fill;
+            _tabs.AnimData.Location = new Point(0, 0);
+            _tabs.AnimData.Margin = new Padding(5, 3, 5, 3);
+            _tabs.AnimData.Name = "animdataControl";
+            _tabs.AnimData.Size = new Size(906, 598);
+            _tabs.AnimData.TabIndex = 0;
+            AnimDataTab.Controls.Add(_tabs.AnimData);
+
+            // MultiMapTab
+            _tabs.MultiMap.Dock = DockStyle.Fill;
+            _tabs.MultiMap.Location = new Point(4, 3);
+            _tabs.MultiMap.Margin = new Padding(5, 3, 5, 3);
+            _tabs.MultiMap.Name = "multimapControl";
+            _tabs.MultiMap.Size = new Size(898, 592);
+            _tabs.MultiMap.TabIndex = 0;
+            MultiMapTab.Controls.Add(_tabs.MultiMap);
+
+            // DressTab
+            _tabs.Dress.Dock = DockStyle.Fill;
+            _tabs.Dress.Location = new Point(4, 3);
+            _tabs.Dress.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Dress.Name = "dressControl";
+            _tabs.Dress.Size = new Size(898, 592);
+            _tabs.Dress.TabIndex = 0;
+            DressTab.Controls.Add(_tabs.Dress);
+
+            // TileDataTab
+            _tabs.TileData.Dock = DockStyle.Fill;
+            _tabs.TileData.Location = new Point(0, 0);
+            _tabs.TileData.Margin = new Padding(5, 3, 5, 3);
+            _tabs.TileData.Name = "tileDataControl";
+            _tabs.TileData.Size = new Size(906, 598);
+            _tabs.TileData.TabIndex = 0;
+            TileDataTab.Controls.Add(_tabs.TileData);
+
+            // RadarColTab
+            _tabs.RadarColor.Dock = DockStyle.Fill;
+            _tabs.RadarColor.Location = new Point(0, 0);
+            _tabs.RadarColor.Margin = new Padding(5);
+            _tabs.RadarColor.Name = "radarColControl";
+            _tabs.RadarColor.Size = new Size(906, 598);
+            _tabs.RadarColor.TabIndex = 0;
+            RadarColTab.Controls.Add(_tabs.RadarColor);
+
+            // SkillGrpTab
+            _tabs.SkillGroups.Dock = DockStyle.Fill;
+            _tabs.SkillGroups.Location = new Point(4, 3);
+            _tabs.SkillGroups.Margin = new Padding(5, 3, 5, 3);
+            _tabs.SkillGroups.Name = "skillGroupControl";
+            _tabs.SkillGroups.Size = new Size(898, 592);
+            _tabs.SkillGroups.TabIndex = 0;
+            SkillGrpTab.Controls.Add(_tabs.SkillGroups);
+
+            // VerdataTab
+            _tabs.Verdata.Dock = DockStyle.Fill;
+            _tabs.Verdata.Location = new Point(4, 3);
+            _tabs.Verdata.Margin = new Padding(5, 3, 5, 3);
+            _tabs.Verdata.Name = "verdataControl";
+            _tabs.Verdata.Size = new Size(898, 592);
+            _tabs.Verdata.TabIndex = 0;
+            VerdataTab.Controls.Add(_tabs.Verdata);
+
+            // TileGroupsTab
+            _tabs.TileGroups.Dock = DockStyle.Fill;
+            _tabs.TileGroups.Location = new Point(4, 3);
+            _tabs.TileGroups.Margin = new Padding(5, 3, 5, 3);
+            _tabs.TileGroups.Name = "tileGroupsControl";
+            _tabs.TileGroups.Size = new Size(898, 592);
+            _tabs.TileGroups.TabIndex = 0;
+            TileGroupsTab.Controls.Add(_tabs.TileGroups);
+
+            TabPanel.ResumeLayout(true);
         }
 
         private PathSettingsForm _pathSettingsForm;
@@ -430,7 +617,7 @@ namespace UoFiddler.Forms
         /// </summary>
         private void UpdateItemsTab()
         {
-            itemShowControl.UpdateTileView();
+            _tabs.Items.UpdateTileView();
         }
 
         /// <summary>
@@ -438,7 +625,7 @@ namespace UoFiddler.Forms
         /// </summary>
         private void UpdateLandTilesTab()
         {
-            landTilesControl.UpdateTileView();
+            _tabs.LandTiles.UpdateTileView();
         }
 
         /// <summary>
@@ -446,7 +633,7 @@ namespace UoFiddler.Forms
         /// </summary>
         private void UpdateTexturesTab()
         {
-            textureControl.UpdateTileView();
+            _tabs.Textures.UpdateTileView();
         }
 
         /// <summary>
@@ -454,7 +641,7 @@ namespace UoFiddler.Forms
         /// </summary>
         private void UpdateFontsTab()
         {
-            fontsControl.UpdateTileView();
+            _tabs.Fonts.UpdateTileView();
         }
 
         /// <summary>
@@ -475,7 +662,7 @@ namespace UoFiddler.Forms
         /// </summary>
         private void UpdateSoundTab()
         {
-            soundControl.Reload();
+            _tabs.Sounds.Reload();
         }
 
         private void OnClickUnDock(object sender, EventArgs e)
@@ -526,7 +713,7 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            _pluginsFormForm = new ManagePluginsForm
+            _pluginsFormForm = new ManagePluginsForm(_plugins)
             {
                 TopMost = true
             };
@@ -568,7 +755,7 @@ namespace UoFiddler.Forms
             FiddlerOptions.FormSize = bounds.Size;
 
             _log.LogInformation("MainForm - OnClosing - unloading plugins");
-            GlobalPlugins.Plugins.ClosePlugins();
+            _plugins.Unload();
 
             _log.LogInformation("MainForm - OnClosing - done");
         }

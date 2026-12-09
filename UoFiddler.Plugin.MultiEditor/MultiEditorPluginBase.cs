@@ -9,11 +9,8 @@
 
 using System;
 using System.Windows.Forms;
-using Microsoft.Extensions.DependencyInjection;
 using Ultima;
-using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
-using UoFiddler.Controls.Plugin.Interfaces;
 using UoFiddler.Plugin.MultiEditor.UI;
 
 namespace UoFiddler.Plugin.MultiEditor
@@ -23,24 +20,34 @@ namespace UoFiddler.Plugin.MultiEditor
         private MultiEditorControl _editor;
 
         /// <summary>
-        /// The client the application has loaded, set in <see cref="Initialize"/>.
+        /// The client the application has loaded.
         /// </summary>
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
+
+        /// <summary>
+        /// The Items tab, whose selected item becomes the draw tile.
+        /// </summary>
+        private readonly IItemsSelection _items;
 
         public override string Author { get; } = "MuadDib & Turley";
 
         public override string Description { get; } = "Plugin to Edit Multis\r\n(Adds 1 new Tab)";
 
-        public override IPluginHost Host { get; set; }
-
         public override string Name { get; } = "MultiEditorPlugin";
 
         public override string Version { get; } = "3.0.0";
 
+        public MultiEditorPluginBase(UltimaClient client, IItemsSelection items)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(items);
+
+            _client = client;
+            _items = items;
+        }
+
         public override void Initialize()
         {
-            _client = Host.Services.GetRequiredService<ClientSessions>().Primary;
-
             // The Manage Plugins form also constructs disabled plugins, so events are
             // subscribed here and not in the constructor.
             PluginEvents.ModifyItemsControlContextMenuEvent += OnItemsContextMenu;
@@ -65,7 +72,7 @@ namespace UoFiddler.Plugin.MultiEditor
                 Text = "Multi Editor"
             };
 
-            _editor = new MultiEditorControl { Dock = DockStyle.Fill, Client = _client };
+            _editor = new MultiEditorControl(_client) { Dock = DockStyle.Fill };
             page.Controls.Add(_editor);
             tabControl.TabPages.Add(page);
 
@@ -84,7 +91,7 @@ namespace UoFiddler.Plugin.MultiEditor
             var item = new ToolStripMenuItem { Text = "MultiEditor: Draw with this item" };
             item.Click += (_, _) =>
             {
-                int selected = Host.GetSelectedIdFromItemsControl();
+                int selected = _items.SelectedGraphicId;
                 if (selected > -1)
                 {
                     _editor?.SelectDrawTile((ushort)selected);

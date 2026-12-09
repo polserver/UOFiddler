@@ -219,7 +219,11 @@ namespace UoFiddler.Controls.Classes
 
         public static Icon GetFiddlerIcon()
         {
-            return new Icon(System.Reflection.Assembly.GetEntryAssembly().GetManifestResourceStream("UoFiddler.Resources.UOFiddlerIcon.ico"));
+            const string iconResource = "UoFiddler.Resources.UOFiddlerIcon.ico";
+
+            // The app is the entry assembly; under a test host it is loaded by name.
+            return new Icon(System.Reflection.Assembly.GetEntryAssembly()?.GetManifestResourceStream(iconResource)
+                            ?? System.Reflection.Assembly.Load("UoFiddler").GetManifestResourceStream(iconResource));
         }
 
         public static bool TileDataDirectlySaveOnChange { get; set; }

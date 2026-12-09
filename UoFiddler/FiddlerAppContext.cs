@@ -13,6 +13,7 @@ using System;
 using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Ultima;
 using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.UserControls;
@@ -21,15 +22,20 @@ using Ultima.Helpers;
 
 namespace UoFiddler
 {
+    /// <summary>
+    /// Runs the application: settings, the profile dialog, then one profile session. A session is a service
+    /// scope opened for the chosen profile; it holds the client, the tabs, the plugins and <see cref="MainForm"/>,
+    /// and is saved and disposed when the application exits.
+    /// </summary>
     internal sealed class FiddlerAppContext : ApplicationContext
     {
         private readonly IServiceProvider _services;
         private readonly ILogger<FiddlerAppContext> _logger;
+        private IServiceScope _session;
 
         internal FiddlerAppContext(IServiceProvider services)
         {
             AppLog.Initialize(services.GetRequiredService<ILoggerFactory>());
-            AppServices.Initialize(services);
             _services = services;
             _logger = services.GetRequiredService<ILogger<FiddlerAppContext>>();
 
@@ -48,21 +54,13 @@ namespace UoFiddler
 
             FiddlerOptions.Startup(services.GetRequiredService<AppPaths>());
 
-            _logger.LogInformation("Starting loading profile form...");
-            DialogResult profileResult;
-            using (LoadProfileForm profile = _services.GetRequiredService<LoadProfileForm>())
-            {
-                profile.TopMost = true;
-                profileResult = profile.ShowDialog();
-            }
-
-            if (profileResult == DialogResult.Cancel)
+            if (!ChooseProfile(out string profileName, out string sourceProfileName))
             {
                 _logger.LogInformation("No profile loaded... exiting");
                 return;
             }
 
-            DynamicItemsConfig.ApplyTo(_services.GetRequiredService<ClientSessions>().Primary);
+            OpenSession(profileName, sourceProfileName);
 
             if (AppSettings.DarkMode)
             {
@@ -89,16 +87,65 @@ namespace UoFiddler
                 UpdateRunner.RunAsync(FiddlerOptions.RepositoryOwner, FiddlerOptions.RepositoryName, FiddlerOptions.AppVersion, false).GetAwaiter().GetResult();
             }
 
+            ShowMainForm();
+        }
+
+        /// <summary>
+        /// Shows the profile dialog. False when it was cancelled.
+        /// </summary>
+        private bool ChooseProfile(out string profileName, out string sourceProfileName)
+        {
+            _logger.LogInformation("Starting loading profile form...");
+            using LoadProfileForm profile = _services.GetRequiredService<LoadProfileForm>();
+            profile.TopMost = true;
+            DialogResult result = profile.ShowDialog();
+
+            profileName = profile.ProfileName;
+            sourceProfileName = profile.SourceProfileName;
+            return result != DialogResult.Cancel && profileName != null;
+        }
+
+        /// <summary>
+        /// Loads <paramref name="sourceProfileName"/> into the settings and opens a session scope for the profile
+        /// <paramref name="profileName"/>; its client is built from the profile when first resolved.
+        /// </summary>
+        private void OpenSession(string profileName, string sourceProfileName)
+        {
+            Options.ProfileName = profileName;
+            ProfileClientSettings clientSettings = FiddlerOptions.LoadProfile(sourceProfileName);
+
+            _session = _services.CreateScope();
+            _session.ServiceProvider.GetRequiredService<ProfileSession>().Open(profileName, clientSettings);
+        }
+
+        private void ShowMainForm()
+        {
             _logger.LogInformation("Starting main form...");
-            MainForm = _services.GetRequiredService<MainForm>();
+            MainForm = _session.ServiceProvider.GetRequiredService<MainForm>();
             MainForm.Text = $"{Application.ProductName} (Profile: {Options.ProfileName.Replace("Options_", "").Replace(".xml", "")})";
             MainForm.Show();
         }
 
+        /// <summary>
+        /// Saves the profile and the map overlays, then disposes the session with its client.
+        /// </summary>
+        private void CloseSession()
+        {
+            if (_session == null)
+            {
+                return;
+            }
+
+            FiddlerOptions.SaveProfile(_session.ServiceProvider.GetRequiredService<UltimaClient>());
+            MapControl.SaveMapOverlays();
+
+            _session.Dispose();
+            _session = null;
+        }
+
         private void OnApplicationExit(object sender, EventArgs e)
         {
-            FiddlerOptions.SaveProfile(_services.GetRequiredService<ClientSessions>().Primary);
-            MapControl.SaveMapOverlays();
+            CloseSession();
             _logger.LogInformation("UOFiddler - Application exit");
         }
     }

@@ -46,7 +46,7 @@ namespace UoFiddler
 
             var services = new ServiceCollection();
             Startup.ConfigureServices(services, serilogLogger, paths);
-            using var serviceProvider = services.BuildServiceProvider();
+            using ServiceProvider serviceProvider = Startup.BuildServiceProvider(services);
 
             try
             {

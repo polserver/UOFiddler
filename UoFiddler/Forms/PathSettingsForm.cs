@@ -25,16 +25,15 @@ namespace UoFiddler.Forms
         private readonly UltimaClient _client;
         private readonly IClientLocator _clientLocator;
 
-        public PathSettingsForm(UltimaClient client) : this(client, null) { }
-
         /// <param name="client">The client whose paths are edited.</param>
-        /// <param name="clientLocator">
-        /// Finds the install folder for the reload button; null takes the registered one, or the registry.
-        /// </param>
+        /// <param name="clientLocator">Finds the install folder for the reload button.</param>
         public PathSettingsForm(UltimaClient client, IClientLocator clientLocator)
         {
+            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(clientLocator);
+
             _client = client;
-            _clientLocator = clientLocator ?? DefaultLocator();
+            _clientLocator = clientLocator;
             InitializeComponent();
             Icon = Options.GetFiddlerIcon();
 
@@ -49,11 +48,6 @@ namespace UoFiddler.Forms
             pgPaths.SelectedObject = new DictionaryPropertyGridAdapter(_client.Files.Paths);
             pgPaths.Refresh();
             tsTbRootPath.Text = _client.Files.RootDirectory;
-        }
-
-        private static IClientLocator DefaultLocator()
-        {
-            return (AppServices.IsInitialized ? AppServices.GetService<IClientLocator>() : null) ?? new RegistryClientLocator();
         }
 
         private void OnClickManual(object sender, EventArgs e)

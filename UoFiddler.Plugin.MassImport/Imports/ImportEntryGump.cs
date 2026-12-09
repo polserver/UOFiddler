@@ -17,6 +17,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryGump : ImportEntry
     {
+        public ImportEntryGump(Ultima.UltimaClient client)
+            : base(client)
+        {
+        }
+
         public override int MaxIndex => 0xFFFF;
 
         public override string Name => "Gump";

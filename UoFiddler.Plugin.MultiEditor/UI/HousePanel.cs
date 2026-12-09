@@ -30,7 +30,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// draft's undo, redo, place and drop. The row of the storey that the chosen floor means is
     /// marked, as that is the storey the wall, door, floor and stair tools work on.
     /// </summary>
-    internal sealed partial class HousePanel : UserControl, IClientBound
+    internal sealed partial class HousePanel : UserControl
     {
         private readonly Button[] _wallButtons;
         private readonly Button[] _floorButtons;
@@ -40,19 +40,16 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private EditorSession _session;
         private bool _updating;
 
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
 
-        /// <summary>The client whose art the style icons are drawn from. Set by its owner before use.</summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set => _client = value;
-        }
+        /// <summary>The client whose art the style icons are drawn from.</summary>
+        public UltimaClient Client => _client;
 
-        public HousePanel()
+        public HousePanel(UltimaClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
             InitializeComponent();
             _thumbnails = new TileBrowserThumbnails(() => Client);
             _wallButtons = new[] { _wall1, _wall2, _wall3, _wall4 };

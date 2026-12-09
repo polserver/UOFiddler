@@ -24,11 +24,17 @@ namespace UoFiddler.Plugin.Compare.Classes
     {
         private static readonly List<CompareSession> _all = new();
 
+        private readonly ClientSessions _sessions;
         private readonly string _name;
         private int _slot;
 
-        public CompareSession(string name)
+        /// <param name="sessions">Opens and closes the second client.</param>
+        /// <param name="name">The session name prefix, unique per tab.</param>
+        public CompareSession(ClientSessions sessions, string name)
         {
+            ArgumentNullException.ThrowIfNull(sessions);
+
+            _sessions = sessions;
             _name = name;
 
             lock (_all)
@@ -55,24 +61,22 @@ namespace UoFiddler.Plugin.Compare.Classes
         /// </summary>
         public void Open(ClientFiles files, Action<UltimaClient> warmUp)
         {
-            ClientSessions sessions = AppServices.GetRequiredService<ClientSessions>();
-
             string next = SlotName(_slot ^ 1);
-            UltimaClient client = sessions.Open(next, files);
+            UltimaClient client = _sessions.Open(next, files);
             try
             {
                 warmUp(client);
             }
             catch
             {
-                sessions.Close(next);
+                _sessions.Close(next);
                 throw;
             }
 
             if (Client != null)
             {
                 Closing?.Invoke();
-                sessions.Close(SlotName(_slot));
+                _sessions.Close(SlotName(_slot));
             }
 
             _slot ^= 1;
@@ -95,10 +99,7 @@ namespace UoFiddler.Plugin.Compare.Classes
             }
 
             Client = null;
-            if (AppServices.IsInitialized)
-            {
-                AppServices.GetRequiredService<ClientSessions>().Close(SlotName(_slot));
-            }
+            _sessions.Close(SlotName(_slot));
         }
 
         /// <summary>

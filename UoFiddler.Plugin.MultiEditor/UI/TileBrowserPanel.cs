@@ -26,7 +26,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// favorites, recently placed tiles, house part styles and blueprints. Data files are read on
     /// first show, and a missing file only leaves its page empty.
     /// </summary>
-    internal sealed partial class TileBrowserPanel : UserControl, IClientBound
+    internal sealed partial class TileBrowserPanel : UserControl
     {
         private const string _messageTitle = "Multi Editor";
 
@@ -79,29 +79,55 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private int _houseVersion = -1;
         private int _blueprintsVersion = -1;
 
-        private UltimaClient _client;
+        private readonly UltimaClient _client;
+        private readonly TileBrowserHouseGallery _houseGallery;
+        private readonly DesignLibraryPanel _designLibrary;
 
-        /// <summary>The client whose tiles the browser lists. Set by its owner before use.</summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public UltimaClient Client
-        {
-            get => _client ?? throw ClientBound.Missing(this);
-            set
-            {
-                _client = value;
-                _houseGallery.Client = value;
-                _designLibrary.Client = value;
-            }
-        }
+        /// <summary>The client whose tiles the browser lists.</summary>
+        public UltimaClient Client => _client;
 
         /// <summary>
         /// House styles are not passed here: they arrive through <see cref="SetHouseStyles"/>,
         /// before or after the panel is first shown.
         /// </summary>
-        public TileBrowserPanel()
+        public TileBrowserPanel(UltimaClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
             InitializeComponent();
+
+            // Created here rather than in the designer: they need the client.
+            SuspendLayout();
+            _houseGallery = new TileBrowserHouseGallery(client)
+            {
+                BackColor = SystemColors.Window,
+                Dock = DockStyle.Fill,
+                Location = new Point(0, 22),
+                Name = "_houseGallery",
+                Size = new Size(192, 0),
+                TabIndex = 0
+            };
+            _houseGallery.StyleChosen += PickHouseStyle;
+            _houseGallery.TagChosen += HouseGallery_TagChosen;
+            _housePage.Controls.Add(_houseGallery);
+            _housePage.Controls.SetChildIndex(_houseGallery, 0);
+
+            _designLibrary = new DesignLibraryPanel(client)
+            {
+                Dock = DockStyle.Fill,
+                Location = new Point(0, 0),
+                Name = "_designLibrary",
+                Size = new Size(192, 52),
+                TabIndex = 0
+            };
+            _designLibrary.OpenRequested += DesignLibrary_OpenRequested;
+            _designLibrary.PlaceRequested += DesignLibrary_PlaceRequested;
+            _designLibrary.BlueprintsSaved += DesignLibrary_BlueprintsSaved;
+            _designsPage.Controls.Add(_designLibrary);
+            _designsPage.Controls.SetChildIndex(_designLibrary, 0);
+            ResumeLayout(true);
+
             _thumbnails = new TileBrowserThumbnails(() => Client);
 
             // The type filter choices come from the table above; filled quietly, as the

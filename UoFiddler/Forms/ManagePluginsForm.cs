@@ -24,28 +24,54 @@ namespace UoFiddler.Forms
     {
         private static readonly ILogger _log = AppLog.For(typeof(ManagePluginsForm));
 
-        // Instances made only to show a plugin's name and details. They are never initialized,
-        // so they are dropped again on close and never unloaded.
-        private readonly HashSet<AvailablePlugin> _temporaryInstances = new HashSet<AvailablePlugin>();
+        // Every plugin found with an instance to show its name and details: the loaded one, or one made only
+        // for this form. Those are never initialized, so they are dropped again on close and never unloaded.
+        private readonly List<(PluginDescriptor Descriptor, PluginBase Instance)> _plugins = new();
 
-        public ManagePluginsForm()
+        /// <param name="pluginManager">The session's plugins.</param>
+        public ManagePluginsForm(PluginManager pluginManager)
         {
+            ArgumentNullException.ThrowIfNull(pluginManager);
+
             InitializeComponent();
             Icon = Options.GetFiddlerIcon();
 
-            foreach (AvailablePlugin plugin in GlobalPlugins.Plugins.AvailablePlugins)
+            foreach (PluginDescriptor plugin in pluginManager.Available)
             {
-                if (plugin.Instance == null)
+                PluginBase instance = pluginManager.GetLoaded(plugin);
+                if (instance == null)
                 {
                     _log.LogInformation("ManagePlugins - creating plugin instance: {Plugin} path: {AssemblyPath}", plugin.Type, plugin.AssemblyPath);
-                    plugin.CreateInstance(GlobalPlugins.Plugins.Services);
-                    _temporaryInstances.Add(plugin);
+                    try
+                    {
+                        instance = pluginManager.CreatePreview(plugin);
+                    }
+                    catch (Exception ex)
+                    {
+                        _log.LogError(ex, "ManagePlugins - plugin {Plugin} could not be created", plugin.Type);
+                        continue;
+                    }
                 }
 
+                _plugins.Add((plugin, instance));
+
                 // The profile decides what is enabled; a change here takes effect on the next start.
-                bool enabled = Options.PluginsToLoad?.Contains(plugin.Type.ToString()) == true;
-                checkedListBox1.Items.Add(plugin.Instance.Name, enabled);
+                bool enabled = Options.PluginsToLoad?.Contains(plugin.TypeName) == true;
+                checkedListBox1.Items.Add(instance.Name, enabled);
             }
+        }
+
+        private PluginBase FindByName(string name)
+        {
+            foreach ((PluginDescriptor _, PluginBase instance) in _plugins)
+            {
+                if (instance.Name.Equals(name))
+                {
+                    return instance;
+                }
+            }
+
+            return null;
         }
 
         private void OnSelect(object sender, EventArgs e)
@@ -56,33 +82,33 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            AvailablePlugin selPlugin = GlobalPlugins.Plugins.AvailablePlugins.Find(checkedListBox1.SelectedItem.ToString());
+            PluginBase selPlugin = FindByName(checkedListBox1.SelectedItem.ToString());
             if (selPlugin == null)
             {
                 return;
             }
 
             Font font = new Font(richTextBox1.Font.FontFamily, richTextBox1.Font.Size, FontStyle.Bold);
-            richTextBox1.AppendText($"Name: {selPlugin.Instance.Name}\n");
+            richTextBox1.AppendText($"Name: {selPlugin.Name}\n");
             richTextBox1.Select(0, 5);
             richTextBox1.SelectionFont = font;
-            richTextBox1.AppendText($"Version: {selPlugin.Instance.Version}\n");
+            richTextBox1.AppendText($"Version: {selPlugin.Version}\n");
             richTextBox1.Select(richTextBox1.Text.IndexOf("Version: ", StringComparison.Ordinal), 9);
             richTextBox1.SelectionFont = font;
-            richTextBox1.AppendText($"Author: {selPlugin.Instance.Author}\n");
+            richTextBox1.AppendText($"Author: {selPlugin.Author}\n");
             richTextBox1.Select(richTextBox1.Text.IndexOf("Author: ", StringComparison.Ordinal), 8);
             richTextBox1.SelectionFont = font;
-            richTextBox1.AppendText($"Description:\n{selPlugin.Instance.Description}\n");
+            richTextBox1.AppendText($"Description:\n{selPlugin.Description}\n");
             richTextBox1.Select(richTextBox1.Text.IndexOf("Description:", StringComparison.Ordinal), 12);
             richTextBox1.SelectionFont = font;
         }
 
         private void OnClosing(object sender, FormClosingEventArgs e)
         {
-            foreach (AvailablePlugin plug in GlobalPlugins.Plugins.AvailablePlugins)
+            foreach ((PluginDescriptor plug, PluginBase instance) in _plugins)
             {
-                string type = plug.Type.ToString();
-                bool isChecked = checkedListBox1.CheckedItems.Contains(plug.Instance.Name);
+                string type = plug.TypeName;
+                bool isChecked = checkedListBox1.CheckedItems.Contains(instance.Name);
                 bool enabled = Options.PluginsToLoad?.Contains(type) == true;
 
                 if (Options.PluginsToLoad != null && isChecked && !enabled)
@@ -95,12 +121,9 @@ namespace UoFiddler.Forms
                     _log.LogInformation("ManagePlugins - removing plugin from profile: {Plugin}", type);
                     Options.PluginsToLoad.Remove(type);
                 }
-
-                if (_temporaryInstances.Contains(plug))
-                {
-                    plug.Instance = null;
-                }
             }
+
+            _plugins.Clear();
         }
     }
 }
