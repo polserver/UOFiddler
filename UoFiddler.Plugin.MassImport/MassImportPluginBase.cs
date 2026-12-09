@@ -73,7 +73,7 @@ namespace UoFiddler.Plugin.MassImport
                 return;
             }
 
-            _importForm = new Forms.MassImportForm
+            _importForm = new Forms.MassImportForm(PrimaryClient.Current)
             {
                 TopMost = true
             };

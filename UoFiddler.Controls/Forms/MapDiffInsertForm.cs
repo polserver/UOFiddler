@@ -28,6 +28,7 @@ namespace UoFiddler.Controls.Forms
 {
     public partial class MapDiffInsertForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly Map _workingMap;
 
         private CancellationTokenSource _cancellation;
@@ -35,12 +36,13 @@ namespace UoFiddler.Controls.Forms
         /// <summary>Guards the round trip between a drag on the panel and the spinners it writes to.</summary>
         private bool _syncingPreview;
 
-        public MapDiffInsertForm(Map currentMap)
+        public MapDiffInsertForm(UltimaClient client, Map currentMap)
         {
             InitializeComponent();
 
             Icon = Options.GetFiddlerIcon();
 
+            _client = client ?? throw new ArgumentNullException(nameof(client));
             _workingMap = currentMap ?? throw new ArgumentNullException(nameof(currentMap));
 
             Text = $"Diff to Map Copy - map {_workingMap.FileIndex}";
@@ -235,7 +237,7 @@ namespace UoFiddler.Controls.Forms
                 {
                     // The rules this feature has always applied, so its output keeps its old shape.
                     DropInvalidItemIds = true,
-                    MaxItemId = Art.GetMaxItemId(),
+                    MaxItemId = _client.Art.GetMaxItemId(),
                     OutOfBlockTiles = OutOfBlockAction.Keep,
                     DropInvalidZ = false,
                     NormalizeNegativeHue = true,
@@ -310,7 +312,7 @@ namespace UoFiddler.Controls.Forms
             progressBar1.Value = 100;
             labelStatus.Text = "Done.";
 
-            using (var form = new MapDiffApplyResultForm(result))
+            using (var form = new MapDiffApplyResultForm(_client, result))
             {
                 form.ShowDialog(this);
             }

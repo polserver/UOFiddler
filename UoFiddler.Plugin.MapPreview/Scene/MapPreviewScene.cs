@@ -53,9 +53,11 @@ namespace UoFiddler.Plugin.MapPreview.Scene
 
         private readonly sbyte[] _heights;
         private readonly int _heightsWidth;
+        private readonly UltimaClient _client;
 
-        private MapPreviewScene(Map map, Rectangle area, sbyte[] heights, int heightsWidth)
+        private MapPreviewScene(UltimaClient client, Map map, Rectangle area, sbyte[] heights, int heightsWidth)
         {
+            _client = client;
             Map = map;
             Area = area;
             _heights = heights;
@@ -77,7 +79,7 @@ namespace UoFiddler.Plugin.MapPreview.Scene
         /// Reads an area. Every Ultima call is made here, on the calling thread, so the caller picks
         /// the thread the map caches are used from.
         /// </summary>
-        public static MapPreviewScene Build(Map map, Rectangle area)
+        public static MapPreviewScene Build(UltimaClient client, Map map, Rectangle area)
         {
             area = Rectangle.Intersect(area, new Rectangle(0, 0, map.Width, map.Height));
             if (area.Width <= 0 || area.Height <= 0)
@@ -102,7 +104,7 @@ namespace UoFiddler.Plugin.MapPreview.Scene
                 }
             }
 
-            var scene = new MapPreviewScene(map, area, heights, heightsWidth);
+            var scene = new MapPreviewScene(client, map, area, heights, heightsWidth);
 
             for (int dy = 0; dy < area.Height; dy++)
             {
@@ -119,7 +121,7 @@ namespace UoFiddler.Plugin.MapPreview.Scene
                             continue;
                         }
 
-                        ItemData data = tile.Id < TileData.ItemTable.Length ? TileData.ItemTable[tile.Id] : default;
+                        ItemData data = tile.Id < client.TileData.ItemTable.Length ? client.TileData.ItemTable[tile.Id] : default;
                         scene.Statics.Add(new SceneStatic(dx, dy, tile.Z, tile.Id, tile.Hue, data.Flags, data.Height));
                     }
                 }
@@ -234,10 +236,10 @@ namespace UoFiddler.Plugin.MapPreview.Scene
                 LightLeft = CornerLight(dx, dy + 1)
             };
 
-            land.TextureId = id < TileData.LandTable.Length ? TileData.LandTable[id].TextureId : (ushort)0;
+            land.TextureId = id < _client.TileData.LandTable.Length ? _client.TileData.LandTable[id].TextureId : (ushort)0;
 
             // Land without a texmap has nothing to stretch, and stays flat whatever its corners say.
-            bool canStretch = land.TextureId != 0 && Textures.TestTexture(land.TextureId);
+            bool canStretch = land.TextureId != 0 && _client.Textures.TestTexture(land.TextureId);
 
             // A level tile next to a slope still stretches, so its corners share the slope's light.
             land.Stretched = canStretch &&

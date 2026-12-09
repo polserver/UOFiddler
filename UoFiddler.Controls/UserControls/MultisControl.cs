@@ -709,7 +709,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            ClientFileSaveCommand.Run(this, FileType.MultiCollection, Client.Multis.Save, "Multis");
+            ClientFileSaveCommand.Run(this, Client, FileType.MultiCollection, Client.Multis.Save, "Multis");
         }
 
         private void OnClickRemove(object sender, EventArgs e)

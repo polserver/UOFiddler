@@ -25,6 +25,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
 {
     public partial class CompareMapControl : UserControl
     {
+        private UltimaClient _primary;
+
+        /// <summary>
+        /// The client whose data this tab edits: the app's loaded client. The second client lives in
+        /// the tab's <c>_session</c> and is never written. Looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Primary
+        {
+            get => _primary ?? PrimaryClient.Current;
+            set => _primary = value;
+        }
+
         public CompareMapControl()
         {
             InitializeComponent();
@@ -40,12 +54,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
         // Looked up each time: Map.Trammel is replaced on a client path change.
         private Map OriginalMap => _currentMapId switch
         {
-            1 => Map.Trammel,
-            2 => Map.Ilshenar,
-            3 => Map.Malas,
-            4 => Map.Tokuno,
-            5 => Map.TerMur,
-            _ => Map.Felucca,
+            1 => Primary.Maps.Trammel,
+            2 => Primary.Maps.Ilshenar,
+            3 => Primary.Maps.Malas,
+            4 => Primary.Maps.Tokuno,
+            5 => Primary.Maps.TerMur,
+            _ => Primary.Maps.Felucca,
         };
 
         private int _currentMapId;
@@ -68,7 +82,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private void OnLoad(object sender, EventArgs e)
         {
-            _currentMap = Map.Custom;
+            _currentMap = Primary.Maps.Custom;
             feluccaToolStripMenuItem.Checked = true;
             trammelToolStripMenuItem.Checked = false;
             ilshenarToolStripMenuItem.Checked = false;
@@ -660,7 +674,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 string candidate = Path.Combine(path, name);
                 if (File.Exists(candidate))
                 {
-                    return CompareFiles.IsLoadedClientFile(candidate, name);
+                    return CompareFiles.IsLoadedClientFile(Primary, candidate, name);
                 }
             }
 
@@ -679,7 +693,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 {
                     // Release the replaced map's files.
                     Map previous = _currentMap;
-                    _currentMap = Map.Custom = new Map(path, OriginalMap.FileIndex, _currentMapId, OriginalMap.Width, OriginalMap.Height);
+                    _currentMap = Primary.Maps.Custom = Primary.Maps.CreateMap(path, OriginalMap.FileIndex, _currentMapId, OriginalMap.Width, OriginalMap.Height);
                     previous?.CloseStreams();
                 }
 
@@ -694,7 +708,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 // Leave nothing half-loaded behind: OnPaint and OnMouseMove would re-enter TileMatrix
                 // and throw again on the UI thread.
                 _currentMap?.CloseStreams();
-                _currentMap = Map.Custom = null;
+                _currentMap = Primary.Maps.Custom = null;
                 _diffMasks = null;
                 _diffWidthBlocks = 0;
                 _diffHeightBlocks = 0;

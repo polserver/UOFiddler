@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -27,6 +28,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
 {
     public partial class CompareItemControl : UserControl
     {
+        private UltimaClient _primary;
+
+        /// <summary>
+        /// The client whose data this tab edits: the app's loaded client. The second client lives in
+        /// the tab's <c>_session</c> and is never written. Looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Primary
+        {
+            get => _primary ?? PrimaryClient.Current;
+            set => _primary = value;
+        }
+
         public CompareItemControl()
         {
             InitializeComponent();
@@ -45,9 +60,9 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private bool _secondLoaded;
 
         // Art maps ids past its max to item 0, so only ask about ids the original has.
-        private static bool OrgValid(int i) => i <= Art.GetMaxItemId() && Art.IsValidStatic(i);
+        private bool OrgValid(int i) => i <= Primary.Art.GetMaxItemId() && Primary.Art.IsValidStatic(i);
 
-        private static Bitmap OrgStatic(int i) => i <= Art.GetMaxItemId() ? Art.GetStatic(i) : null;
+        private Bitmap OrgStatic(int i) => i <= Primary.Art.GetMaxItemId() ? Primary.Art.GetStatic(i) : null;
 
         private int SecMaxId() => _session.Client?.Art.GetMaxItemId() ?? 0x3FFF;
 
@@ -56,7 +71,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private Bitmap SecGet(int i) => _session.Client?.Art.GetStaticOrNull(i);
 
-        private int RowCount() => Math.Max(Art.GetMaxItemId(), SecMaxId()) + 1;
+        private int RowCount() => Math.Max(Primary.Art.GetMaxItemId(), SecMaxId()) + 1;
 
         private void OnLoad(object sender, EventArgs e)
         {
@@ -64,7 +79,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             ConfigureTileView(tileViewSec);
 
             _displayIndices.Clear();
-            int count = Art.GetMaxItemId() + 1;
+            int count = Primary.Art.GetMaxItemId() + 1;
             for (int i = 0; i < count; i++)
             {
                 _displayIndices.Add(i);
@@ -305,7 +320,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            if (CompareFiles.IsLoadedClientFile(resolvedMul, "art.mul") || CompareFiles.IsLoadedClientFile(resolvedUop, "artLegacyMUL.uop"))
+            if (CompareFiles.IsLoadedClientFile(Primary, resolvedMul, "art.mul") || CompareFiles.IsLoadedClientFile(Primary, resolvedUop, "artLegacyMUL.uop"))
             {
                 MessageBox.Show(
                     "The selected files are the same as the currently loaded art files.\n\n" +
@@ -499,7 +514,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             using (new WaitCursorScope(this))
             {
-                int maxId = Art.GetMaxItemId() + 1;
+                int maxId = Primary.Art.GetMaxItemId() + 1;
                 int lastCopiedId = -1;
                 bool changed = false;
                 // Only copied rows leave the show-differences list.
@@ -527,7 +542,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     Bitmap copy = new Bitmap(source);
-                    Art.ReplaceStatic(i, copy);
+                    Primary.Art.ReplaceStatic(i, copy);
                     ControlEvents.FireItemChangeEvent(this, i);
                     _compare[i] = true;
                     lastCopiedId = i;
@@ -587,7 +602,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             using (new WaitCursorScope(this))
             {
-                int maxId = Art.GetMaxItemId() + 1;
+                int maxId = Primary.Art.GetMaxItemId() + 1;
                 int rowCount = RowCount();
                 bool changed = false;
                 for (int i = 0; i < maxId; i++)
@@ -605,7 +620,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     Bitmap copy = new Bitmap(source);
-                    Art.ReplaceStatic(i, copy);
+                    Primary.Art.ReplaceStatic(i, copy);
                     ControlEvents.FireItemChangeEvent(this, i);
                     _compare[i] = true;
                     changed = true;

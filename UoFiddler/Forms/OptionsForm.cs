@@ -22,6 +22,7 @@ namespace UoFiddler.Forms
 {
     public partial class OptionsForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly Action _updateAllTileViewsAction;
         private readonly Action _updateMapTabAction;
         private readonly Action _updateItemsTabAction;
@@ -31,11 +32,13 @@ namespace UoFiddler.Forms
         private readonly Timer _savedTimer;
         private readonly string _title;
 
-        public OptionsForm(Action updateAllTileViewsAction,
+        public OptionsForm(UltimaClient client,
+            Action updateAllTileViewsAction,
             Action updateItemsTabAction,
             Action updateSoundTabAction,
             Action updateMapTabAction)
         {
+            _client = client;
             InitializeComponent();
 
             radioExportFilenameHex.Checked = AppSettings.ExportFilenameInHex;
@@ -87,9 +90,9 @@ namespace UoFiddler.Forms
 
             PreviewBackgroundColorButton.BackColor = Options.PreviewBackgroundColor;
 
-            checkBoxCacheData.Checked = Files.CacheData;
-            checkBoxNewMapSize.Checked = Map.Felucca.Width == 7168;
-            checkBoxuseDiff.Checked = Map.UseDiff;
+            checkBoxCacheData.Checked = _client.Options.CacheData;
+            checkBoxNewMapSize.Checked = _client.Maps.Felucca.Width == 7168;
+            checkBoxuseDiff.Checked = _client.Maps.UseDiff;
             checkBoxPolSoundIdOffset.Checked = Options.PolSoundIdOffset;
             numericUpDownItemSizeWidth.Value = Options.ArtItemSizeWidth;
             numericUpDownItemSizeHeight.Value = Options.ArtItemSizeHeight;
@@ -123,27 +126,27 @@ namespace UoFiddler.Forms
                 _updateSoundTabAction();
             }
 
-            Files.CacheData = checkBoxCacheData.Checked;
+            _client.Options.CacheData = checkBoxCacheData.Checked;
 
-            if (checkBoxNewMapSize.Checked != (Map.Felucca.Width == 7168))
+            if (checkBoxNewMapSize.Checked != (_client.Maps.Felucca.Width == 7168))
             {
                 if (checkBoxNewMapSize.Checked)
                 {
-                    Map.Felucca.Width = 7168;
-                    Map.Trammel.Width = 7168;
+                    _client.Maps.Felucca.Width = 7168;
+                    _client.Maps.Trammel.Width = 7168;
                 }
                 else
                 {
-                    Map.Felucca.Width = 6144;
-                    Map.Trammel.Width = 6144;
+                    _client.Maps.Felucca.Width = 6144;
+                    _client.Maps.Trammel.Width = 6144;
                 }
 
                 _updateMapTabAction();
             }
 
-            if (checkBoxuseDiff.Checked != Map.UseDiff)
+            if (checkBoxuseDiff.Checked != _client.Maps.UseDiff)
             {
-                Map.UseDiff = checkBoxuseDiff.Checked;
+                _client.Maps.UseDiff = checkBoxuseDiff.Checked;
                 ControlEvents.FireMapDiffChangeEvent();
             }
 

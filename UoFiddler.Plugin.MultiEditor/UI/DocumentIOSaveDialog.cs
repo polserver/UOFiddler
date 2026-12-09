@@ -23,6 +23,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// </summary>
     internal sealed partial class DocumentIOSaveDialog : Form
     {
+        private readonly UltimaClient _client;
         private readonly Dictionary<int, string> _names;
         private readonly bool[] _used;
 
@@ -33,8 +34,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private int _filter; // 0 all, 1 free, 2 used
         private bool _syncing;
 
-        public DocumentIOSaveDialog(Dictionary<int, string> names, int? suggestedId)
+        public DocumentIOSaveDialog(UltimaClient client, Dictionary<int, string> names, int? suggestedId)
         {
+            _client = client;
             _names = names;
             int count = Multis.MaximumMultiIndex;
             _used = new bool[count];
@@ -42,12 +44,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             // multi.mul and MultiCollection.uop do not hold the same multis, so a slot is only free
             // when neither has one there.
-            bool hasUop = Multis.HasUopFile;
+            bool hasUop = client.Multis.HasUopFile;
             int free = 0;
             for (int i = 0; i < count; i++)
             {
-                _used[i] = Multis.GetComponents(i) != MultiComponentList.Empty;
-                _uop[i] = hasUop && Multis.GetUopComponents(i) != MultiComponentList.Empty;
+                _used[i] = client.Multis.GetComponents(i) != MultiComponentList.Empty;
+                _uop[i] = hasUop && client.Multis.GetUopComponents(i) != MultiComponentList.Empty;
                 if (IsFree(i))
                 {
                     free++;
@@ -71,8 +73,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             // Preselected: the container this client keeps its multis in, unless writing it would drop
             // multis. The editable table comes from multi.mul, and a modern client's MultiCollection.uop
             // can hold more than that; then multi.mul is the safe choice and the UOP one says why.
-            bool clientUsesUop = ClientFileSaver.ClientUsesUop(FileType.MultiCollection);
-            bool uopLosesData = clientUsesUop && ClientFileSaver.Preflight(FileType.MultiCollection, ContainerFormat.Uop).Count > 0;
+            bool clientUsesUop = ClientFileSaver.ClientUsesUop(client, FileType.MultiCollection);
+            bool uopLosesData = clientUsesUop && ClientFileSaver.Preflight(client, FileType.MultiCollection, ContainerFormat.Uop).Count > 0;
             _writeUop.Checked = clientUsesUop && !uopLosesData;
             _writeMul.Checked = !_writeUop.Checked;
             if (uopLosesData)
@@ -167,13 +169,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             var item = new ListViewItem($"{id,5} (0x{id:X})");
             if (_used[id])
             {
-                MultiComponentList multi = Multis.GetComponents(id);
+                MultiComponentList multi = _client.Multis.GetComponents(id);
                 item.SubItems.Add(_names.TryGetValue(id, out string name) ? name : string.Empty);
                 item.SubItems.Add($"{multi.Width}x{multi.Height}, {multi.SortedTiles.Length} tiles");
             }
             else if (_uop[id])
             {
-                MultiComponentList multi = Multis.GetUopComponents(id);
+                MultiComponentList multi = _client.Multis.GetUopComponents(id);
                 item.SubItems.Add(_names.TryGetValue(id, out string name) ? name : string.Empty);
                 item.SubItems.Add($"UOP only: {multi.Width}x{multi.Height}");
             }
@@ -314,7 +316,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return;
             }
 
-            MultiComponentList multi = _used[id] ? Multis.GetComponents(id) : Multis.GetUopComponents(id);
+            MultiComponentList multi = _used[id] ? _client.Multis.GetComponents(id) : _client.Multis.GetUopComponents(id);
             _info.Text = _used[id]
                 ? $"Slot {id} (0x{id:X}) holds a {multi.Width}x{multi.Height} multi: saving replaces it."
                 : $"Slot {id} (0x{id:X}) is empty in multi.mul, but MultiCollection.uop has a {multi.Width}x{multi.Height} multi there.";

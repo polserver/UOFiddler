@@ -15,6 +15,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
+using Ultima;
 using Ultima.Helpers;
 using Ultima.Uop;
 using UoFiddler.Controls.Forms;
@@ -32,6 +33,7 @@ namespace UoFiddler.Controls.Classes
         /// user cancelled or the save failed, in which case the dirty flag is left alone.
         /// </summary>
         /// <param name="owner">Control the dialogs belong to.</param>
+        /// <param name="client">The client whose files are saved.</param>
         /// <param name="type">What is being saved.</param>
         /// <param name="writeMul">
         /// The domain's own save method. It is handed a directory to write its mul and idx into, which
@@ -42,17 +44,17 @@ namespace UoFiddler.Controls.Classes
         /// Optional progress dialog for the slow types. It is created before the save and disposed after,
         /// and its caption carries the pack percentage once the mul has been written.
         /// </param>
-        public static bool Run(Control owner, FileType type, Action<string> writeMul, string dirtyKey = null,
+        public static bool Run(Control owner, UltimaClient client, FileType type, Action<string> writeMul, string dirtyKey = null,
             int mapIndex = 0, Func<ProgressBarDialog> createProgress = null)
         {
             string outputDirectory = Options.OutputPath;
 
-            if (!SaveFormatResolver.TryResolve(owner, type, outputDirectory, out ContainerFormat format, mapIndex))
+            if (!SaveFormatResolver.TryResolve(owner, client, type, outputDirectory, out ContainerFormat format, mapIndex))
             {
                 return false;
             }
 
-            if (!ConfirmPreflight(owner, type, format, mapIndex))
+            if (!ConfirmPreflight(owner, client, type, format, mapIndex))
             {
                 return false;
             }
@@ -72,7 +74,7 @@ namespace UoFiddler.Controls.Classes
                             ? null
                             : new CaptionProgress(progressDialog, uopName);
 
-                        result = ClientFileSaver.Save(type, outputDirectory, format, writeMul, mapIndex, packProgress);
+                        result = ClientFileSaver.Save(client, type, outputDirectory, format, writeMul, mapIndex, packProgress);
                     }
                     finally
                     {
@@ -100,13 +102,13 @@ namespace UoFiddler.Controls.Classes
         /// Puts anything the save would quietly cost in front of the user before it runs. Answering no
         /// leaves the output folder untouched.
         /// </summary>
-        private static bool ConfirmPreflight(Control owner, FileType type, ContainerFormat format, int mapIndex)
+        private static bool ConfirmPreflight(Control owner, UltimaClient client, FileType type, ContainerFormat format, int mapIndex)
         {
             IReadOnlyList<string> concerns;
 
             try
             {
-                concerns = ClientFileSaver.Preflight(type, format, mapIndex);
+                concerns = ClientFileSaver.Preflight(client, type, format, mapIndex);
             }
             catch (Exception error)
             {

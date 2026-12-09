@@ -11,6 +11,7 @@
 
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Controls.Plugin.Interfaces;
 using UoFiddler.Controls.UserControls;
@@ -57,7 +58,7 @@ namespace UoFiddler.Plugin.Compare
 
         public override void Initialize()
         {
-            _ = Files.RootDir;
+            _ = PrimaryClient.Current.Files.RootDirectory;
         }
 
         public override void Unload()

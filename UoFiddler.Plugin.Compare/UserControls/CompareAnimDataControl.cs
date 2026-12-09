@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -13,6 +14,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
 {
     public partial class CompareAnimDataControl : UserControl
     {
+        private UltimaClient _primary;
+
+        /// <summary>
+        /// The client whose data this tab edits: the app's loaded client. The second client lives in
+        /// the tab's <c>_session</c> and is never written. Looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Primary
+        {
+            get => _primary ?? PrimaryClient.Current;
+            set => _primary = value;
+        }
+
         public CompareAnimDataControl()
         {
             InitializeComponent();
@@ -126,7 +141,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void PopulateOrgList()
         {
             _displayIndices.Clear();
-            foreach (int id in Animdata.AnimData.Keys.OrderBy(k => k))
+            foreach (int id in Primary.Animdata.AnimData.Keys.OrderBy(k => k))
             {
                 _displayIndices.Add(id);
             }
@@ -179,7 +194,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private Brush GetEntryBrush(int id)
         {
-            bool inOrg = Animdata.AnimData.ContainsKey(id);
+            bool inOrg = Primary.Animdata.AnimData.ContainsKey(id);
             bool inSec = SecLoaded && SecEntry(id) != null;
 
             if (SecLoaded)
@@ -264,7 +279,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private void UpdateDetailPanel(int id)
         {
-            var orgEntry = Animdata.GetAnimData(id);
+            var orgEntry = Primary.Animdata.GetAnimData(id);
             var secEntry = SecEntry(id);
 
             if (orgEntry != null)
@@ -331,7 +346,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            if (CompareFiles.IsLoadedClientFile(path, "animdata.mul"))
+            if (CompareFiles.IsLoadedClientFile(Primary, path, "animdata.mul"))
             {
                 MessageBox.Show(
                     "The selected file is the same as the currently loaded animdata.mul.\n\n" +
@@ -374,7 +389,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private void RefreshLists()
         {
-            var allIds = Animdata.AnimData.Keys
+            var allIds = Primary.Animdata.AnimData.Keys
                 .Union(SecKeys())
                 .OrderBy(k => k)
                 .ToList();
@@ -406,7 +421,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             using (new WaitCursorScope(this))
             {
-                var allIds = Animdata.AnimData.Keys
+                var allIds = Primary.Animdata.AnimData.Keys
                     .Union(SecKeys())
                     .OrderBy(k => k);
 
@@ -431,7 +446,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return cached;
             }
 
-            var e1 = Animdata.GetAnimData(id);
+            var e1 = Primary.Animdata.GetAnimData(id);
             var e2 = SecEntry(id);
 
             if (e1 == null && e2 == null)
@@ -535,7 +550,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             bool changed = false;
-            var allIds = Animdata.AnimData.Keys.Union(SecKeys()).ToList();
+            var allIds = Primary.Animdata.AnimData.Keys.Union(SecKeys()).ToList();
             foreach (int id in allIds)
             {
                 if (!Compare(id) && CopyEntry(id))
@@ -566,7 +581,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             bool changed = false;
             foreach (int id in SecKeys())
             {
-                if (!Animdata.AnimData.ContainsKey(id) && CopyEntry(id))
+                if (!Primary.Animdata.AnimData.ContainsKey(id) && CopyEntry(id))
                 {
                     changed = true;
                 }
@@ -585,13 +600,13 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private bool CopyEntry(int id)
         {
             var src = SecEntry(id);
-            if (src == null || id >= Animdata.SlotCount)
+            if (src == null || id >= Primary.Animdata.SlotCount)
             {
                 return false;
             }
 
             // Update in place: the AnimData tab may hold a reference to this entry.
-            if (Animdata.AnimData.TryGetValue(id, out var dst))
+            if (Primary.Animdata.AnimData.TryGetValue(id, out var dst))
             {
                 dst.FrameData = (sbyte[])src.FrameData.Clone();
                 dst.Unknown = src.Unknown;
@@ -601,7 +616,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
             else
             {
-                Animdata.AnimData[id] = new Animdata.AnimdataEntry(
+                Primary.Animdata.AnimData[id] = new Animdata.AnimdataEntry(
                     (sbyte[])src.FrameData.Clone(),
                     src.Unknown,
                     src.FrameCount,

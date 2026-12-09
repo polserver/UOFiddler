@@ -16,6 +16,31 @@ using System.Threading;
 namespace Ultima
 {
     /// <summary>
+    /// The parts of a client <see cref="UltimaClient.Reload"/> can re-read.
+    /// </summary>
+    public enum ClientData
+    {
+        Verdata,
+        Art,
+        TileData,
+        Hues,
+        AsciiFonts,
+        UnicodeFonts,
+        Animdata,
+        Light,
+        Skills,
+        Sounds,
+        Textures,
+        Gumps,
+        Animations,
+        RadarColors,
+        Maps,
+        Multis,
+        Speech,
+        AnimationEdit
+    }
+
+    /// <summary>
     /// One client install: its file paths, options and everything read from it. Several can be
     /// open at once. The static SDK classes forward to <see cref="Default"/>.
     /// </summary>
@@ -210,6 +235,113 @@ namespace Ultima
         /// </summary>
         public AnimationEditStore AnimationEdit => GetOrCreate(ref _animationEdit, client => new AnimationEditStore(client));
         // Animation stores end
+
+        /// <summary>
+        /// Reloads the requested parts from disk, each once, in the one order that works (art before
+        /// tile data, since the art index selects the tile data layout) whatever the order of
+        /// <paramref name="parts"/>. A part that was not created yet is created and loaded.
+        /// <see cref="ClientData.Art"/> and <see cref="ClientData.TileData"/> are one step: asking for
+        /// either reloads both. <paramref name="onStep"/> runs before each step; the combined art step
+        /// reports <see cref="ClientData.Art"/>.
+        /// </summary>
+        public void Reload(IEnumerable<ClientData> parts, Action<ClientData> onStep = null)
+        {
+            ArgumentNullException.ThrowIfNull(parts);
+
+            HashSet<ClientData> wanted = new HashSet<ClientData>(parts);
+            if (wanted.Contains(ClientData.TileData))
+            {
+                wanted.Add(ClientData.Art);
+            }
+
+            foreach (ClientData part in ReloadOrder)
+            {
+                if (!wanted.Contains(part))
+                {
+                    continue;
+                }
+
+                onStep?.Invoke(part);
+
+                switch (part)
+                {
+                    case ClientData.Verdata:
+                        Verdata.Reload();
+                        break;
+                    case ClientData.Art:
+                        Art.Reload();
+                        TileData.Initialize();
+                        break;
+                    case ClientData.Hues:
+                        Hues.Initialize();
+                        break;
+                    case ClientData.AsciiFonts:
+                        AsciiFonts.Initialize();
+                        break;
+                    case ClientData.UnicodeFonts:
+                        UnicodeFonts.Initialize();
+                        break;
+                    case ClientData.Animdata:
+                        Animdata.Initialize();
+                        break;
+                    case ClientData.Light:
+                        Light.Reload();
+                        break;
+                    case ClientData.Skills:
+                        Skills.Reload();
+                        break;
+                    case ClientData.Sounds:
+                        Sounds.Initialize();
+                        break;
+                    case ClientData.Textures:
+                        Textures.Reload();
+                        break;
+                    case ClientData.Gumps:
+                        Gumps.Reload();
+                        break;
+                    case ClientData.Animations:
+                        Animations.Reload();
+                        break;
+                    case ClientData.RadarColors:
+                        RadarColors.Initialize();
+                        break;
+                    case ClientData.Maps:
+                        Maps.CheckForNewMapSize();
+                        Maps.Reload();
+                        break;
+                    case ClientData.Multis:
+                        Multis.Reload();
+                        break;
+                    case ClientData.Speech:
+                        Speech.Initialize();
+                        break;
+                    case ClientData.AnimationEdit:
+                        AnimationEdit.Reload();
+                        break;
+                }
+            }
+        }
+
+        private static readonly ClientData[] ReloadOrder =
+        {
+            ClientData.Verdata,
+            ClientData.Art,
+            ClientData.Hues,
+            ClientData.AsciiFonts,
+            ClientData.UnicodeFonts,
+            ClientData.Animdata,
+            ClientData.Light,
+            ClientData.Skills,
+            ClientData.Sounds,
+            ClientData.Textures,
+            ClientData.Gumps,
+            ClientData.Animations,
+            ClientData.RadarColors,
+            ClientData.Maps,
+            ClientData.Multis,
+            ClientData.Speech,
+            ClientData.AnimationEdit
+        };
 
         /// <summary>
         /// Creates a part of this client on first use. A part that is <see cref="IDisposable"/> is

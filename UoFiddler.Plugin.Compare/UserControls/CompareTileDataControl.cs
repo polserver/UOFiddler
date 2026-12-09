@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -13,6 +14,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
 {
     public partial class CompareTileDataControl : UserControl
     {
+        private UltimaClient _primary;
+
+        /// <summary>
+        /// The client whose data this tab edits: the app's loaded client. The second client lives in
+        /// the tab's <c>_session</c> and is never written. Looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Primary
+        {
+            get => _primary ?? PrimaryClient.Current;
+            set => _primary = value;
+        }
+
         public CompareTileDataControl()
         {
             InitializeComponent();
@@ -402,7 +417,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void PopulateLandOrg()
         {
             _landDisplayIndices.Clear();
-            for (int i = 0; i < TileData.LandTable.Length; i++)
+            for (int i = 0; i < Primary.TileData.LandTable.Length; i++)
             {
                 _landDisplayIndices.Add(i);
             }
@@ -414,7 +429,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void PopulateItemOrg()
         {
             _itemDisplayIndices.Clear();
-            for (int i = 0; i < TileData.ItemTable.Length; i++)
+            for (int i = 0; i < Primary.TileData.ItemTable.Length; i++)
             {
                 _itemDisplayIndices.Add(i);
             }
@@ -454,7 +469,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            if (CompareFiles.IsLoadedClientFile(tileFile, "tiledata.mul"))
+            if (CompareFiles.IsLoadedClientFile(Primary, tileFile, "tiledata.mul"))
             {
                 MessageBox.Show(
                     "The selected file is the same as the currently loaded tiledata.mul.\n\n" +
@@ -519,13 +534,13 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return cached;
             }
 
-            if (index >= TileData.LandTable.Length || index >= _secondTileData.LandTable.Length)
+            if (index >= Primary.TileData.LandTable.Length || index >= _secondTileData.LandTable.Length)
             {
                 _compareLand[index] = false;
                 return false;
             }
 
-            var left = TileData.LandTable[index];
+            var left = Primary.TileData.LandTable[index];
             var right = _secondTileData.LandTable[index];
 
             bool same = true;
@@ -563,13 +578,13 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return cached;
             }
 
-            if (index >= TileData.ItemTable.Length || index >= _secondTileData.ItemTable.Length)
+            if (index >= Primary.TileData.ItemTable.Length || index >= _secondTileData.ItemTable.Length)
             {
                 _compareItem[index] = false;
                 return false;
             }
 
-            var left = TileData.ItemTable[index];
+            var left = Primary.TileData.ItemTable[index];
             var right = _secondTileData.ItemTable[index];
 
             bool same = true;
@@ -656,7 +671,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void RefreshLandLists()
         {
             bool diffOnly = chkShowDiff.Checked && _secondTileData != null;
-            int orgLen = TileData.LandTable.Length;
+            int orgLen = Primary.TileData.LandTable.Length;
             int secLen = _secondTileData?.LandTable.Length ?? 0;
             int total = Math.Max(orgLen, secLen);
 
@@ -676,7 +691,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void RefreshItemLists()
         {
             bool diffOnly = chkShowDiff.Checked && _secondTileData != null;
-            int orgLen = TileData.ItemTable.Length;
+            int orgLen = Primary.TileData.ItemTable.Length;
             int secLen = _secondTileData?.ItemTable.Length ?? 0;
             int total = Math.Max(orgLen, secLen);
 
@@ -777,7 +792,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private Brush GetLandBrush(int i)
         {
-            bool inOrg = i < TileData.LandTable.Length;
+            bool inOrg = i < Primary.TileData.LandTable.Length;
             bool inSec = _secondTileData != null && i < _secondTileData.LandTable.Length;
 
             if (_secondTileData != null)
@@ -803,7 +818,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private string GetLandLabel(int i, bool isSecondary)
         {
-            bool inOrg = i < TileData.LandTable.Length;
+            bool inOrg = i < Primary.TileData.LandTable.Length;
             bool inSec = _secondTileData != null && i < _secondTileData.LandTable.Length;
 
             if (isSecondary)
@@ -822,7 +837,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     return $"0x{i:X4} ({i}) <entry doesn't exist>";
                 }
 
-                return $"0x{i:X4} ({i}) {TileData.LandTable[i].Name}";
+                return $"0x{i:X4} ({i}) {Primary.TileData.LandTable[i].Name}";
             }
         }
 
@@ -861,7 +876,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private Brush GetItemBrush(int i)
         {
-            bool inOrg = i < TileData.ItemTable.Length;
+            bool inOrg = i < Primary.TileData.ItemTable.Length;
             bool inSec = _secondTileData != null && i < _secondTileData.ItemTable.Length;
 
             if (_secondTileData != null)
@@ -891,7 +906,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private string GetItemLabel(int i, bool isSecondary)
         {
-            bool inOrg = i < TileData.ItemTable.Length;
+            bool inOrg = i < Primary.TileData.ItemTable.Length;
             bool inSec = _secondTileData != null && i < _secondTileData.ItemTable.Length;
 
             if (isSecondary)
@@ -910,7 +925,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     return $"0x{i:X4} ({i}) <entry doesn't exist>";
                 }
 
-                return $"0x{i:X4} ({i}) {TileData.ItemTable[i].Name}";
+                return $"0x{i:X4} ({i}) {Primary.TileData.ItemTable[i].Name}";
             }
         }
 
@@ -1005,7 +1020,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         {
             ResetLandDetailHighlights();
 
-            bool inOrg = id < TileData.LandTable.Length;
+            bool inOrg = id < Primary.TileData.LandTable.Length;
             bool inSec = _secondTileData != null && id < _secondTileData.LandTable.Length;
 
             TileFlag orgLandFlags = default;
@@ -1013,7 +1028,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             if (inOrg)
             {
-                var d = TileData.LandTable[id];
+                var d = Primary.TileData.LandTable[id];
                 txtLandOrgName.Text = d.Name;
                 txtLandOrgTexId.Text = d.TextureId.ToString();
                 orgLandFlags = d.Flags;
@@ -1039,7 +1054,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             if (inOrg && inSec)
             {
-                var org = TileData.LandTable[id];
+                var org = Primary.TileData.LandTable[id];
                 var sec = _secondTileData.LandTable[id];
 
                 if (_options.LandCompareName && org.Name != sec.Name)
@@ -1093,7 +1108,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         {
             ResetItemDetailHighlights();
 
-            bool inOrg = id < TileData.ItemTable.Length;
+            bool inOrg = id < Primary.TileData.ItemTable.Length;
             bool inSec = _secondTileData != null && id < _secondTileData.ItemTable.Length;
 
             TileFlag orgFlags = TileFlag.None;
@@ -1101,7 +1116,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             if (inOrg)
             {
-                var d = TileData.ItemTable[id];
+                var d = Primary.TileData.ItemTable[id];
                 orgFlags = d.Flags;
                 txtItemOrgName.Text = d.Name;
                 txtItemOrgAnim.Text = d.Animation.ToString();
@@ -1172,7 +1187,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private void HighlightItemDiffs(int id)
         {
-            var org = TileData.ItemTable[id];
+            var org = Primary.TileData.ItemTable[id];
             var sec = _secondTileData.ItemTable[id];
 
             Highlight(_options.ItemCompareName && org.Name != sec.Name, txtItemOrgName, txtItemSecName);
@@ -1274,7 +1289,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             using (new WaitCursorScope(this))
             {
-                int total = Math.Max(TileData.LandTable.Length, _secondTileData.LandTable.Length);
+                int total = Math.Max(Primary.TileData.LandTable.Length, _secondTileData.LandTable.Length);
                 for (int i = 0; i < total; i++)
                 {
                     if (!CompareLand(i) && i < _secondTileData.LandTable.Length)
@@ -1295,12 +1310,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private bool CopyLandEntry(int id)
         {
-            if (id >= _secondTileData.LandTable.Length || id >= TileData.LandTable.Length)
+            if (id >= _secondTileData.LandTable.Length || id >= Primary.TileData.LandTable.Length)
             {
                 return false;
             }
 
-            TileData.LandTable[id] = _secondTileData.LandTable[id];
+            Primary.TileData.LandTable[id] = _secondTileData.LandTable[id];
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, id);
             _compareLand[id] = true;
@@ -1381,7 +1396,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             using (new WaitCursorScope(this))
             {
-                int total = Math.Max(TileData.ItemTable.Length, _secondTileData.ItemTable.Length);
+                int total = Math.Max(Primary.TileData.ItemTable.Length, _secondTileData.ItemTable.Length);
                 for (int i = 0; i < total; i++)
                 {
                     if (!CompareItem(i) && i < _secondTileData.ItemTable.Length)
@@ -1421,12 +1436,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private bool CopyItemEntry(int id)
         {
             // Never resize the original table.
-            if (id >= _secondTileData.ItemTable.Length || id >= TileData.ItemTable.Length)
+            if (id >= _secondTileData.ItemTable.Length || id >= Primary.TileData.ItemTable.Length)
             {
                 return false;
             }
 
-            TileData.ItemTable[id] = _secondTileData.ItemTable[id];
+            Primary.TileData.ItemTable[id] = _secondTileData.ItemTable[id];
             Options.ChangedUltimaClass["TileData"] = true;
             // Item ids are sent with the 0x4000 offset.
             ControlEvents.FireTileDataChangeEvent(this, id + 0x4000);

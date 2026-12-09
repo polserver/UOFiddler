@@ -456,7 +456,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            ClientFileSaveCommand.Run(this, FileType.SoundLegacyMul, Client.Sounds.Save, "Sound");
+            ClientFileSaveCommand.Run(this, Client, FileType.SoundLegacyMul, Client.Sounds.Save, "Sound");
         }
 
         private void OnClickRemove(object sender, EventArgs e)

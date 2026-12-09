@@ -24,14 +24,16 @@ namespace UoFiddler.Controls.Forms
 {
     public sealed partial class MapDiffApplyResultForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly MapDiffApplyResult _result;
 
-        public MapDiffApplyResultForm(MapDiffApplyResult result)
+        public MapDiffApplyResultForm(UltimaClient client, MapDiffApplyResult result)
         {
             InitializeComponent();
 
             Icon = Options.GetFiddlerIcon();
 
+            _client = client;
             _result = result;
 
             reportTextBox.Text = result.ToReport();
@@ -67,8 +69,8 @@ namespace UoFiddler.Controls.Forms
             MapSize size = _result.MapSize;
             string outputDirectory = Path.GetDirectoryName(_result.OutputMapPath);
 
-            var written = new TileMatrix(_result.FileIndex, _result.FileIndex, size.Width, size.Height, outputDirectory);
-            var original = new TileMatrix(_result.FileIndex, _result.FileIndex, size.Width, size.Height, null);
+            var written = new TileMatrix(_client, _result.FileIndex, _result.FileIndex, size.Width, size.Height, outputDirectory);
+            var original = new TileMatrix(_client, _result.FileIndex, _result.FileIndex, size.Width, size.Height, null);
 
             try
             {

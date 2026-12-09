@@ -154,7 +154,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return;
             }
 
-            List<ClipboardTile> tiles = DocumentIO.ExtractFromMap(this, map, location);
+            List<ClipboardTile> tiles = DocumentIO.ExtractFromMap(this, Client, map, location);
             if (tiles == null || tiles.Count == 0)
             {
                 return;
@@ -281,7 +281,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
                 foreach (UoaDesign design in designs)
                 {
-                    OpenedMulti opened = LoadDesign(() => DocumentIO.FromDesign(design));
+                    OpenedMulti opened = LoadDesign(() => DocumentIO.FromDesign(Client, design));
                     if (opened != null)
                     {
                         AddDocument(opened);
@@ -290,7 +290,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             };
             _browser.DesignPlaceRequested += design =>
             {
-                List<ClipboardTile> tiles = LoadDesign(() => DesignLibraryPanel.ToTiles(UoaDesignFile.Load(design)));
+                List<ClipboardTile> tiles = LoadDesign(() => DesignLibraryPanel.ToTiles(UoaDesignFile.Load(Client, design)));
                 if (tiles == null || tiles.Count == 0)
                 {
                     return;

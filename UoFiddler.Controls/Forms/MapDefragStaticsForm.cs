@@ -31,18 +31,20 @@ namespace UoFiddler.Controls.Forms
         /// <summary>Water, which is what the stack filter was written for.</summary>
         private const string DefaultCollapseIds = "0x1797-0x179C";
 
+        private readonly UltimaClient _client;
         private readonly Map _map;
 
         private CancellationTokenSource _cancellation;
         private bool _lastRunUsedFilters;
         private bool _truncationAvailable;
 
-        public MapDefragStaticsForm(Map map, string outputPath)
+        public MapDefragStaticsForm(UltimaClient client, Map map, string outputPath)
         {
             InitializeComponent();
 
             Icon = Options.GetFiddlerIcon();
 
+            _client = client ?? throw new ArgumentNullException(nameof(client));
             _map = map ?? throw new ArgumentNullException(nameof(map));
 
             comboBoxIdCeiling.Items.AddRange(new object[] { "tiledata", "art", "legacy 0x3FFF" });
@@ -73,8 +75,8 @@ namespace UoFiddler.Controls.Forms
         /// </summary>
         private void DescribeSource()
         {
-            string indexPath = Files.GetFilePath($"staidx{_map.FileIndex}.mul");
-            string staticsPath = Files.GetFilePath($"statics{_map.FileIndex}.mul");
+            string indexPath = _client.Files.GetFilePath($"staidx{_map.FileIndex}.mul");
+            string staticsPath = _client.Files.GetFilePath($"statics{_map.FileIndex}.mul");
 
             var sb = new StringBuilder();
 
@@ -156,6 +158,7 @@ namespace UoFiddler.Controls.Forms
             {
                 FileIndex = _map.FileIndex,
                 Map = _map,
+                Client = _client,
                 BlockWidth = _map.Width >> 3,
                 BlockHeight = _map.Height >> 3,
                 AllowGeometryTruncation = checkBoxAllowTruncation.Checked,

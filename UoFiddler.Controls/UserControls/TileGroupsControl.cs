@@ -514,7 +514,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (file != null && file.HasTidColumn && category != null && category.Tid != 0)
             {
-                string clilocText = TileGroupCliloc.Lookup(category.Tid);
+                string clilocText = TileGroupCliloc.Lookup(Client, category.Tid);
                 if (!string.IsNullOrEmpty(clilocText))
                 {
                     sb.AppendLine();

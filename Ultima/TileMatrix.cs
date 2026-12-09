@@ -127,8 +127,9 @@ namespace Ultima
         /// <summary>
         /// A matrix whose files, art and diff setting come from <paramref name="client"/>; null follows
         /// <see cref="UltimaClient.Default"/> (paths are resolved here, the rest at the time of use).
+        /// A non-null <paramref name="path"/> reads the map and statics files from that folder instead.
         /// </summary>
-        internal TileMatrix(UltimaClient client, int fileIndex, int mapId, int width, int height, string path)
+        public TileMatrix(UltimaClient client, int fileIndex, int mapId, int width, int height, string path)
         {
             _client = client;
             ClientFiles files = path == null ? Owner.Files : null;

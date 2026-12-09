@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -27,6 +28,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
 {
     public partial class CompareTextureControl : UserControl
     {
+        private UltimaClient _primary;
+
+        /// <summary>
+        /// The client whose data this tab edits: the app's loaded client. The second client lives in
+        /// the tab's <c>_session</c> and is never written. Looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Primary
+        {
+            get => _primary ?? PrimaryClient.Current;
+            set => _primary = value;
+        }
+
         public CompareTextureControl()
         {
             InitializeComponent();
@@ -190,7 +205,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             Brush fontBrush = Brushes.Gray;
-            bool valid = isSecondary ? SecValid(i) : Textures.TestTexture(i);
+            bool valid = isSecondary ? SecValid(i) : Primary.Textures.TestTexture(i);
 
             if (!valid)
             {
@@ -232,7 +247,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 finally { _syncingSelection = false; }
             }
 
-            pictureBoxOrg.BackgroundImage = Textures.TestTexture(i) ? Textures.GetTexture(i) : null;
+            pictureBoxOrg.BackgroundImage = Primary.Textures.TestTexture(i) ? Primary.Textures.GetTexture(i) : null;
             pictureBoxSec.BackgroundImage = SecGet(i);
             tileViewOrg.Invalidate();
         }
@@ -255,7 +270,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             try { tileViewOrg.FocusIndex = e.FocusedItemIndex; }
             finally { _syncingSelection = false; }
 
-            pictureBoxOrg.BackgroundImage = Textures.TestTexture(i) ? Textures.GetTexture(i) : null;
+            pictureBoxOrg.BackgroundImage = Primary.Textures.TestTexture(i) ? Primary.Textures.GetTexture(i) : null;
             pictureBoxSec.BackgroundImage = SecGet(i);
             tileViewSec.Invalidate();
         }
@@ -272,7 +287,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             string file2 = Path.Combine(path, "texidx.mul");
             if (File.Exists(file) && File.Exists(file2))
             {
-                if (CompareFiles.IsLoadedClientFile(file, "texmaps.mul") || CompareFiles.IsLoadedClientFile(file2, "texidx.mul"))
+                if (CompareFiles.IsLoadedClientFile(Primary, file, "texmaps.mul") || CompareFiles.IsLoadedClientFile(Primary, file2, "texidx.mul"))
                 {
                     MessageBox.Show(
                         "The selected files are the same as the currently loaded texture files.\n\n" +
@@ -309,7 +324,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return _compare[index];
             }
 
-            Bitmap bitorg = Textures.GetTexture(index);
+            Bitmap bitorg = Primary.Textures.GetTexture(index);
             Bitmap bitsec = SecGet(index);
             if (bitorg == null && bitsec == null) { _compare[index] = true;  return true; }
             if (bitorg == null || bitsec == null || bitorg.Size != bitsec.Size) { _compare[index] = false; return false; }
@@ -487,7 +502,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     Bitmap copy = new Bitmap(source);
-                    Textures.Replace(i, copy);
+                    Primary.Textures.Replace(i, copy);
                     ControlEvents.FireTextureChangeEvent(this, i);
                     _compare[i] = true;
                     lastCopiedId = i;
@@ -524,7 +539,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 tileViewSec.Invalidate();
                 if (lastCopiedId >= 0)
                 {
-                    pictureBoxOrg.BackgroundImage = Textures.TestTexture(lastCopiedId) ? Textures.GetTexture(lastCopiedId) : null;
+                    pictureBoxOrg.BackgroundImage = Primary.Textures.TestTexture(lastCopiedId) ? Primary.Textures.GetTexture(lastCopiedId) : null;
                 }
             }
         }
@@ -560,7 +575,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 }
 
                 Bitmap copy = new Bitmap(source);
-                Textures.Replace(i, copy);
+                Primary.Textures.Replace(i, copy);
                 ControlEvents.FireTextureChangeEvent(this, i);
                 changed = true;
             }
@@ -605,7 +620,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             bool changed = false;
             for (int i = 0; i < 0x4000; i++)
             {
-                if (!SecValid(i) || Textures.TestTexture(i))
+                if (!SecValid(i) || Primary.Textures.TestTexture(i))
                 {
                     continue;
                 }
@@ -617,7 +632,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 }
 
                 Bitmap copy = new Bitmap(source);
-                Textures.Replace(i, copy);
+                Primary.Textures.Replace(i, copy);
                 ControlEvents.FireTextureChangeEvent(this, i);
                 changed = true;
             }

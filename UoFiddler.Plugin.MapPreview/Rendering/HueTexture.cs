@@ -21,9 +21,9 @@ namespace UoFiddler.Plugin.MapPreview.Rendering
     {
         public const int ColorsPerHue = 32;
 
-        public HueTexture()
+        public HueTexture(UltimaClient client)
         {
-            Hue[] hues = Hues.List ?? Array.Empty<Hue>();
+            Hue[] hues = client.Hues.List ?? Array.Empty<Hue>();
             Count = Math.Max(1, hues.Length);
 
             byte[] rgba = new byte[ColorsPerHue * Count * 4];

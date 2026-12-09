@@ -57,14 +57,6 @@ namespace UoFiddler.Rendering
 
         private readonly UltimaClient _client;
 
-        /// <summary>
-        /// Kept for callers that have no client to give; reads from <see cref="UltimaClient.Default"/>
-        /// (Rendering cannot reference the controls' primary client).
-        /// </summary>
-        public ArtAtlas() : this(UltimaClient.Default)
-        {
-        }
-
         /// <param name="client">The client whose art and textures fill the atlas.</param>
         public ArtAtlas(UltimaClient client)
         {
