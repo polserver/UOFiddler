@@ -41,6 +41,8 @@ namespace UoFiddler.Controls.Forms
     {
         private const int _captionHeight = 16;
 
+        private readonly UltimaClient _client;
+
         private readonly HuePreviewPickKind _kind;
         private readonly int _facing;
         private readonly int _initialId;
@@ -49,11 +51,12 @@ namespace UoFiddler.Controls.Forms
         private readonly Dictionary<int, Bitmap> _thumbnails = [];
         private List<int> _shownIds = [];
 
-        public HuePreviewPickerForm(HuePreviewPickKind kind, int currentId, int facing)
+        public HuePreviewPickerForm(UltimaClient client, HuePreviewPickKind kind, int currentId, int facing)
         {
             InitializeComponent();
             Icon = Options.GetFiddlerIcon();
 
+            _client = client;
             _kind = kind;
             _facing = facing;
             _initialId = currentId;
@@ -103,13 +106,13 @@ namespace UoFiddler.Controls.Forms
 
         // ---- Lists ------------------------------------------------------------------------
 
-        private static List<int> ListItems()
+        private List<int> ListItems()
         {
             var ids = new List<int>();
-            int max = Art.GetMaxItemId();
+            int max = _client.Art.GetMaxItemId();
             for (int i = 0; i <= max; i++)
             {
-                if (Art.IsValidStatic(i))
+                if (_client.Art.IsValidStatic(i))
                 {
                     ids.Add(i);
                 }
@@ -118,13 +121,13 @@ namespace UoFiddler.Controls.Forms
             return ids;
         }
 
-        private static List<int> ListGumps()
+        private List<int> ListGumps()
         {
             var ids = new List<int>();
-            int count = Gumps.GetCount();
+            int count = _client.Gumps.GetCount();
             for (int i = 0; i < count; i++)
             {
-                if (Gumps.IsValidIndex(i))
+                if (_client.Gumps.IsValidIndex(i))
                 {
                     ids.Add(i);
                 }
@@ -137,7 +140,7 @@ namespace UoFiddler.Controls.Forms
         /// Bodies the preview can show: those with action 0, the same check the editor uses. MUL
         /// bodies are probed up to 0xFFF; UOP and mobtypes bodies are added by id.
         /// </summary>
-        private static List<int> ListBodies()
+        private List<int> ListBodies()
         {
             var candidates = new SortedSet<int>();
             for (int body = 0; body < 0x1000; body++)
@@ -145,13 +148,13 @@ namespace UoFiddler.Controls.Forms
                 candidates.Add(body);
             }
 
-            candidates.UnionWith(Animations.GetAllUopBodies());
-            candidates.UnionWith(Animations.GetAllMobTypeBodies());
+            candidates.UnionWith(_client.Animations.GetAllUopBodies());
+            candidates.UnionWith(_client.Animations.GetAllMobTypeBodies());
 
             var ids = new List<int>();
             foreach (int body in candidates)
             {
-                if (body >= 0 && body < 0x10000 && Animations.IsActionDefined(body, 0, 0))
+                if (body >= 0 && body < 0x10000 && _client.Animations.IsActionDefined(body, 0, 0))
                 {
                     ids.Add(body);
                 }
@@ -161,7 +164,7 @@ namespace UoFiddler.Controls.Forms
         }
 
         /// <summary>Body names from the Animations tab's Animationlist.xml, when there is one.</summary>
-        private static Dictionary<int, string> LoadBodyNames()
+        private Dictionary<int, string> LoadBodyNames()
         {
             var names = new Dictionary<int, string>();
             string fileName = Path.Combine(Options.AppDataPath, "Animationlist.xml");
@@ -199,7 +202,7 @@ namespace UoFiddler.Controls.Forms
         {
             if (_kind == HuePreviewPickKind.Item)
             {
-                return TileData.ItemTable != null && id < TileData.ItemTable.Length ? TileData.ItemTable[id].Name : null;
+                return _client.TileData.ItemTable != null && id < _client.TileData.ItemTable.Length ? _client.TileData.ItemTable[id].Name : null;
             }
 
             return _names != null && _names.TryGetValue(id, out string name) ? name : null;
@@ -307,7 +310,7 @@ namespace UoFiddler.Controls.Forms
         {
             if (_kind == HuePreviewPickKind.Item)
             {
-                return Art.GetStatic(id);
+                return _client.Art.GetStatic(id);
             }
 
             if (_thumbnails.TryGetValue(id, out Bitmap cached))
@@ -318,12 +321,12 @@ namespace UoFiddler.Controls.Forms
             Bitmap source;
             if (_kind == HuePreviewPickKind.Gump)
             {
-                source = Gumps.GetGump(id);
+                source = _client.Gumps.GetGump(id);
             }
             else
             {
                 int hue = 0;
-                AnimationFrame[] frames = Animations.GetAnimation(id, 0, _facing, ref hue, false, true);
+                AnimationFrame[] frames = _client.Animations.GetAnimation(id, 0, _facing, ref hue, false, true);
                 source = frames is { Length: > 0 } ? frames[0]?.Bitmap : null;
             }
 

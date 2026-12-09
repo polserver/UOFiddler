@@ -142,7 +142,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
                     continue;
                 }
 
-                if (IsEditable(tile) && _masks.Hit(tile.Id, px, py))
+                if (IsEditable(tile) && _masks.Hit(Client.Art, tile.Id, px, py))
                 {
                     hit = tile;
                 }

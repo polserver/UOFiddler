@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
+using Ultima;
 using UoFiddler.Controls.Classes;
 using static Ultima.Animdata;
 
@@ -12,9 +13,12 @@ namespace UoFiddler.Controls.Forms
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Action OnAfterImport { get; set; }
 
-        public AnimDataImportForm()
+        private readonly UltimaClient _client;
+
+        public AnimDataImportForm(UltimaClient client)
         {
             InitializeComponent();
+            _client = client;
             cboConflictAction.SelectedItem = "skip";
         }
 
@@ -28,11 +32,11 @@ namespace UoFiddler.Controls.Forms
 
                 // Create a new "working copy" AnimData to update, in case there's an exception thrown while processing.
                 // Shallow clone is okay, as UpdateAnimdata does not modify existing entries' members.
-                var workingAnimData = cbErase.Checked ? [] : new Dictionary<int, AnimdataEntry>(AnimData);
+                var workingAnimData = cbErase.Checked ? [] : new Dictionary<int, AnimdataEntry>(_client.Animdata.AnimData);
                 int importCount = imported.UpdateAnimdata(workingAnimData, overwrite);
 
                 // Since everything processed, set AnimData
-                AnimData = workingAnimData;
+                _client.Animdata.AnimData = workingAnimData;
                 Options.ChangedUltimaClass["Animdata"] = true;
 
                 try

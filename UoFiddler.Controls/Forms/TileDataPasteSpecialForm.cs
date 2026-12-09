@@ -63,14 +63,15 @@ namespace UoFiddler.Controls.Forms
         private static bool _hasRememberedLandFields;
         private static FlagMode _rememberedFlagMode = FlagMode.Replace;
 
+        private readonly UltimaClient _client;
         private readonly bool _land;
         private readonly ItemData _sourceItem;
         private readonly LandData _sourceLand;
         private readonly List<int> _fieldKeys = new List<int>();
         private readonly List<TileFlag> _flagValues = new List<TileFlag>();
 
-        public TileDataPasteSpecialForm(ItemData source, int sourceGraphic, int targetCount)
-            : this(false, sourceGraphic, targetCount)
+        public TileDataPasteSpecialForm(UltimaClient client, ItemData source, int sourceGraphic, int targetCount)
+            : this(client, false, sourceGraphic, targetCount)
         {
             _sourceItem = source;
             BuildItemFields();
@@ -78,8 +79,8 @@ namespace UoFiddler.Controls.Forms
             RestoreRemembered(_rememberedItemFields, _hasRememberedItemFields);
         }
 
-        public TileDataPasteSpecialForm(LandData source, int sourceGraphic, int targetCount)
-            : this(true, sourceGraphic, targetCount)
+        public TileDataPasteSpecialForm(UltimaClient client, LandData source, int sourceGraphic, int targetCount)
+            : this(client, true, sourceGraphic, targetCount)
         {
             _sourceLand = source;
             BuildLandFields();
@@ -87,15 +88,17 @@ namespace UoFiddler.Controls.Forms
             RestoreRemembered(_rememberedLandFields, _hasRememberedLandFields);
         }
 
-        private TileDataPasteSpecialForm(bool land, int sourceGraphic, int targetCount)
+        private TileDataPasteSpecialForm(UltimaClient client, bool land, int sourceGraphic, int targetCount)
         {
             InitializeComponent();
+
+            _client = client;
 
             _land = land;
 
             string sourceName = land
-                ? TileData.LandTable[sourceGraphic].Name
-                : TileData.ItemTable[sourceGraphic].Name;
+                ? _client.TileData.LandTable[sourceGraphic].Name
+                : _client.TileData.ItemTable[sourceGraphic].Name;
 
             headerLabel.Text = targetCount == 1
                 ? $"Paste from 0x{sourceGraphic:X4} ({sourceGraphic}) \"{sourceName}\" onto 1 selected entry."
@@ -158,7 +161,7 @@ namespace UoFiddler.Controls.Forms
 
             // Same "which half of the enum is valid for this client" rule the tiledata
             // editor and the CSV export use.
-            int maxLength = Art.IsUOAHS() ? enumNames.Length : (enumNames.Length / 2) + 1;
+            int maxLength = _client.Art.IsUOAHS() ? enumNames.Length : (enumNames.Length / 2) + 1;
 
             flagsCheckedListBox.BeginUpdate();
             try

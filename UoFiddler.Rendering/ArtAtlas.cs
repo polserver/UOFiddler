@@ -10,6 +10,7 @@
 using System;
 using System.Collections.Generic;
 using OpenTK.Graphics.OpenGL4;
+using Ultima;
 
 namespace UoFiddler.Rendering
 {
@@ -54,8 +55,22 @@ namespace UoFiddler.Rendering
         private int _shelfY;
         private int _shelfHeight;
 
-        public ArtAtlas()
+        private readonly UltimaClient _client;
+
+        /// <summary>
+        /// Kept for callers that have no client to give; reads from <see cref="UltimaClient.Default"/>
+        /// (Rendering cannot reference the controls' primary client).
+        /// </summary>
+        public ArtAtlas() : this(UltimaClient.Default)
         {
+        }
+
+        /// <param name="client">The client whose art and textures fill the atlas.</param>
+        public ArtAtlas(UltimaClient client)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
             Allocate(2);
         }
 
@@ -112,7 +127,7 @@ namespace UoFiddler.Rendering
         /// Art that cannot be read (files missing or swapped by a client reload) counts as having
         /// none, so one bad entry blanks a sprite instead of failing the whole frame.
         /// </summary>
-        private static byte[] TryLoad(int key, out int width, out int height)
+        private byte[] TryLoad(int key, out int width, out int height)
         {
             try
             {
@@ -126,7 +141,7 @@ namespace UoFiddler.Rendering
             }
         }
 
-        private static byte[] Load(int key, out int width, out int height)
+        private byte[] Load(int key, out int width, out int height)
         {
             switch (key)
             {
@@ -141,12 +156,12 @@ namespace UoFiddler.Rendering
                 default:
                     if (key <= _texmapBase)
                     {
-                        return ArtPixels.LoadTexmap(_texmapBase - key, out width, out height);
+                        return ArtPixels.LoadTexmap(_client.Textures, _texmapBase - key, out width, out height);
                     }
 
                     return key <= _landBase
-                        ? ArtPixels.LoadLand(_landBase - key, out width, out height)
-                        : ArtPixels.LoadStatic((ushort)key, out width, out height);
+                        ? ArtPixels.LoadLand(_client.Art, _landBase - key, out width, out height)
+                        : ArtPixels.LoadStatic(_client.Art, (ushort)key, out width, out height);
             }
         }
 

@@ -499,7 +499,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
                     if (InBounds(x, y) && Cell(x, y).All(t => t.Layer != _layers[i] || t.Id != id || t.Z != z) &&
                         Cell(x, y).Any(t => t.Id == id && t.Z == z))
                     {
-                        GridInsert(new MultiTile(id, x, y, z, invisible) { Extra = extraField, Solver = ++_solverCounter, Layer = _layers[i] });
+                        GridInsert(new MultiTile(_client, id, x, y, z, invisible) { Extra = extraField, Solver = ++_solverCounter, Layer = _layers[i] });
                     }
                 }
             }
@@ -514,7 +514,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
 
                 foreach ((ushort id, int dx, int dy, int z, bool invisible, int extraField) in saved[i].Tiles ?? new())
                 {
-                    GridInsert(new MultiTile(id, dx + origin.X, dy + origin.Y, ClampZ(z), invisible)
+                    GridInsert(new MultiTile(_client, id, dx + origin.X, dy + origin.Y, ClampZ(z), invisible)
                     {
                         Extra = extraField,
                         Solver = ++_solverCounter,

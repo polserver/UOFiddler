@@ -191,6 +191,54 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task Lists_built_with_a_client_draw_with_that_clients_art_whatever_the_default_is()
+        {
+            using SyntheticDirectory firstDir = new SyntheticDirectory();
+            using SyntheticDirectory secondDir = new SyntheticDirectory();
+            Write(firstDir, false, 1, _house);
+            Write(secondDir, false, 2, _house);
+
+            using UltimaClient first = Open(firstDir);
+            using UltimaClient second = Open(secondDir);
+            UltimaClient previous = UltimaClient.Default;
+            try
+            {
+                UltimaClient.SetDefault(first);
+
+                MTileList[][] cells = { new[] { new MTileList(), new MTileList() } };
+                cells[0][0].Add(second.Art, _drawnItem, 0, 1, 0);
+                cells[0][1].Add(second.Art, 0x5000, 3, 1, 0);
+                MultiComponentList fromCells = new MultiComponentList(second, cells, 2, 1, 2);
+
+                MultiComponentList fromEntries = new MultiComponentList(second, new List<MultiComponentList.MultiTileEntry>
+                {
+                    new MultiComponentList.MultiTileEntry { ItemId = 0x5000, Flags = 1 },
+                    new MultiComponentList.MultiTileEntry { ItemId = _drawnItem, OffsetY = 1, Flags = 1 }
+                });
+
+                await Assert.That(fromCells.Tiles[0][0][0].Id).IsEqualTo(_drawnItem);
+                // 0x5000 is beyond the classic art of the second client, so its art makes it 0.
+                await Assert.That(fromCells.Tiles[0][1][0].Id).IsEqualTo((ushort)0);
+                await Assert.That(fromEntries.SortedTiles.Length).IsEqualTo(2);
+
+                string expected = Image(new MultiComponentList(second, new List<MultiComponentList.MultiTileEntry>
+                {
+                    new MultiComponentList.MultiTileEntry { ItemId = _drawnItem, Flags = 1 }
+                }));
+                string drawnByFirst = Image(new MultiComponentList(first, new List<MultiComponentList.MultiTileEntry>
+                {
+                    new MultiComponentList.MultiTileEntry { ItemId = _drawnItem, Flags = 1 }
+                }));
+
+                await Assert.That(expected).IsNotEqualTo(drawnByFirst);
+            }
+            finally
+            {
+                UltimaClient.SetDefault(previous);
+            }
+        }
+
+        [Test]
         public async Task A_list_built_without_a_client_follows_the_default_client()
         {
             using SyntheticDirectory oldDir = new SyntheticDirectory();

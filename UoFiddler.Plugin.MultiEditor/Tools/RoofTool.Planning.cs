@@ -215,7 +215,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
                         block = plain;
                     }
 
-                    blockHeight = TileData.ItemTable[block].Height;
+                    blockHeight = Context.Client.TileData.ItemTable[block].Height;
                 }
 
                 if (cap == 0 && blockHeight <= 0)
@@ -440,7 +440,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
         {
             return Context.HouseStyles.TryGetRole(id, out HouseStyle owner, out _)
                 ? owner.Kind == HousePartKind.Roof
-                : (TileData.ItemTable[id].Flags & TileFlag.Roof) != 0;
+                : (Context.Client.TileData.ItemTable[id].Flags & TileFlag.Roof) != 0;
         }
 
         /// <summary>
@@ -573,7 +573,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
             {
                 foreach ((ushort id, int wallZ) in planned)
                 {
-                    if (wallZ < z && wallZ > z - _storey - 5 && TileData.ItemTable[id].Height >= _storey / 2)
+                    if (wallZ < z && wallZ > z - _storey - 5 && Context.Client.TileData.ItemTable[id].Height >= _storey / 2)
                     {
                         return true;
                     }
@@ -596,7 +596,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
                 return owner.Kind is HousePartKind.Wall or HousePartKind.Door;
             }
 
-            TileFlag flags = TileData.ItemTable[tile.Id].Flags;
+            TileFlag flags = Context.Client.TileData.ItemTable[tile.Id].Flags;
             return (flags & (TileFlag.Wall | TileFlag.Window | TileFlag.Door)) != 0 && (flags & TileFlag.Roof) == 0;
         }
 
@@ -648,7 +648,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
         /// </summary>
         private ushort CapFor(ushort wall, bool alongX)
         {
-            string name = TileData.ItemTable[wall].Name;
+            string name = Context.Client.TileData.ItemTable[wall].Name;
             ushort best = 0;
             foreach (HouseStyle style in Context.HouseStyles.Styles)
             {
@@ -662,8 +662,8 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
                     ushort first = style.Get($"Piece{pair}");
                     ushort second = style.Get($"Piece{pair + 1}");
                     ushort cap = alongX ? first : second;
-                    if (first == 0 || second == 0 || TileData.ItemTable[cap].Height > 4 ||
-                        !string.Equals(TileData.ItemTable[cap].Name, name, StringComparison.OrdinalIgnoreCase))
+                    if (first == 0 || second == 0 || Context.Client.TileData.ItemTable[cap].Height > 4 ||
+                        !string.Equals(Context.Client.TileData.ItemTable[cap].Name, name, StringComparison.OrdinalIgnoreCase))
                     {
                         continue;
                     }

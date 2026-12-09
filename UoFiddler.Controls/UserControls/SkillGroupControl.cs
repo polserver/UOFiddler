@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -27,6 +28,19 @@ namespace UoFiddler.Controls.UserControls
     /// </summary>
     public partial class SkillGroupControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public SkillGroupControl()
         {
             InitializeComponent();
@@ -62,7 +76,7 @@ namespace UoFiddler.Controls.UserControls
                 Options.LoadedUltimaClass["SkillGrp"] = true;
 
                 var groupNodes = new List<TreeNode>();
-                foreach (SkillGroup group in SkillGroups.List)
+                foreach (SkillGroup group in Client.SkillGroups.List)
                 {
                     groupNodes.Add(new TreeNode(group.Name));
                 }
@@ -71,11 +85,11 @@ namespace UoFiddler.Controls.UserControls
                 groupNodes[0].ToolTipText = "Skills without a group. Misc is always the first group and can't be renamed or removed.";
 
                 // Every skill gets a node: those in the file and those only in skills.idx
-                int entryCount = Math.Max(SkillGroups.SkillList.Count, Skills.SkillEntries.Count);
+                int entryCount = Math.Max(Client.SkillGroups.SkillList.Count, Client.Skills.SkillEntries.Count);
                 _invalidGroupCount = 0;
                 for (int id = 0; id < entryCount; ++id)
                 {
-                    int group = id < SkillGroups.SkillList.Count ? SkillGroups.SkillList[id] : 0;
+                    int group = id < Client.SkillGroups.SkillList.Count ? Client.SkillGroups.SkillList[id] : 0;
                     if (group < 0 || group >= groupNodes.Count)
                     {
                         // Points at a group that doesn't exist; show it under Misc, where saving puts it
@@ -107,9 +121,9 @@ namespace UoFiddler.Controls.UserControls
             Reload();
         }
 
-        private static TreeNode CreateSkillNode(int id)
+        private TreeNode CreateSkillNode(int id)
         {
-            string name = Skills.GetSkill(id)?.Name;
+            string name = Client.Skills.GetSkill(id)?.Name;
             var node = new TreeNode(name == null ? $"{id}: (not in skills.idx)" : $"{id}: {name}")
             {
                 Tag = id
@@ -157,7 +171,7 @@ namespace UoFiddler.Controls.UserControls
             var lines = new List<string>
             {
                 $"{groups} groups including Misc (client limit {SkillGroups.ClientGroupLimit}). " +
-                $"{entries} skills, {Skills.SkillEntries.Count} in skills.idx; the client reads the first {SkillGroups.ClientSkillLimit}.",
+                $"{entries} skills, {Client.Skills.SkillEntries.Count} in skills.idx; the client reads the first {SkillGroups.ClientSkillLimit}.",
             };
 
             bool warn = false;
@@ -181,23 +195,23 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            int entryCount = Math.Max(SkillGroups.SkillList.Count,
+            int entryCount = Math.Max(Client.SkillGroups.SkillList.Count,
                 treeView1.Nodes.Cast<TreeNode>().SelectMany(group => group.Nodes.Cast<TreeNode>()).Select(skill => (int)skill.Tag + 1).DefaultIfEmpty(0).Max());
 
             var assignment = new int[entryCount];
-            SkillGroups.List.Clear();
+            Client.SkillGroups.List.Clear();
             foreach (TreeNode group in treeView1.Nodes)
             {
-                SkillGroups.List.Add(new SkillGroup(group.Text));
+                Client.SkillGroups.List.Add(new SkillGroup(group.Text));
                 foreach (TreeNode skill in group.Nodes)
                 {
                     assignment[(int)skill.Tag] = group.Index;
                 }
             }
 
-            SkillGroups.SkillList.Clear();
-            SkillGroups.SkillList.AddRange(assignment);
-            SkillGroups.Save(Options.OutputPath);
+            Client.SkillGroups.SkillList.Clear();
+            Client.SkillGroups.SkillList.AddRange(assignment);
+            Client.SkillGroups.Save(Options.OutputPath);
 
             _invalidGroupCount = 0;
             Options.ChangedUltimaClass["SkillGrp"] = false;

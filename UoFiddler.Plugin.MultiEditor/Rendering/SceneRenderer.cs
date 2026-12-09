@@ -45,6 +45,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
         private Color _marqueeFill;
         private SpriteTint _workPlane;
 
+        private readonly UltimaClient _client;
         private readonly ArtAtlas _atlas;
         private readonly SpriteBatch _sprites;
         private readonly LineBatch _lines;
@@ -52,9 +53,10 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
         private EditorSession _session;
         private RectangleF _visible;
 
-        public SceneRenderer()
+        public SceneRenderer(UltimaClient client)
         {
-            _atlas = new ArtAtlas();
+            _client = client;
+            _atlas = new ArtAtlas(client);
             _sprites = new SpriteBatch();
             _lines = new LineBatch();
         }
@@ -335,9 +337,9 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
         {
             foreach (MultiTile tile in session.CompList.RealTiles)
             {
-                ItemData data = TileData.ItemTable[tile.Id];
+                ItemData data = _client.TileData.ItemTable[tile.Id];
                 int id = tile.Id;
-                if ((data.Flags & TileFlag.Animation) != 0 && Animdata.GetAnimData(id) is { FrameCount: > 0 } animation)
+                if ((data.Flags & TileFlag.Animation) != 0 && _client.Animdata.GetAnimData(id) is { FrameCount: > 0 } animation)
                 {
                     HasAnimation = true;
                     int interval = Math.Max(1, (int)animation.FrameInterval);
@@ -345,7 +347,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
                 }
 
                 // Frames stand on the same cell as the base art: centred on it, bottoms aligned.
-                if (!_atlas.TryGet(id, out AtlasSprite sprite) || !ArtMetrics.TryGetSize(tile.Id, out int width, out int height))
+                if (!_atlas.TryGet(id, out AtlasSprite sprite) || !ArtMetrics.TryGetSize(_client.Art, tile.Id, out int width, out int height))
                 {
                     continue;
                 }
@@ -417,9 +419,9 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             }
         }
 
-        private static Color RadarColor(ushort id)
+        private Color RadarColor(ushort id)
         {
-            return Ultima.Helpers.HueHelpers.HueToColor(RadarCol.GetItemColor(id));
+            return Ultima.Helpers.HueHelpers.HueToColor(_client.RadarColors.GetItemColor(id));
         }
 
         /// <summary>Wall and door lines of a tile on the edges of its cell.</summary>
@@ -528,13 +530,13 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             _lines.Rectangle(new RectangleF(o.X + 2, o.Y + 2, cell - 4, cell - 4), _marqueeLine);
         }
 
-        private static MultiTile TopFill(EditorSession session, System.Collections.Generic.List<MultiTile> tiles, int maxHeight, bool skipCovers)
+        private MultiTile TopFill(EditorSession session, System.Collections.Generic.List<MultiTile> tiles, int maxHeight, bool skipCovers)
         {
             for (int i = tiles.Count - 1; i >= 0; --i)
             {
                 MultiTile tile = tiles[i];
                 if (tile.Z > maxHeight || !session.CompList.IsShown(tile) || session.PlanShapeOf(tile.Id) != PlanShape.Fill ||
-                    (skipCovers && (TileData.ItemTable[tile.Id].Flags & (TileFlag.Roof | TileFlag.Wall)) != 0))
+                    (skipCovers && (_client.TileData.ItemTable[tile.Id].Flags & (TileFlag.Roof | TileFlag.Wall)) != 0))
                 {
                     continue;
                 }

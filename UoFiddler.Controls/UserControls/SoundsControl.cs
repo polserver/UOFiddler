@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -25,6 +26,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class SoundsControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         private const int _soundsLength = 0xFFF;
 
         private System.Media.SoundPlayer _sp;
@@ -106,7 +120,7 @@ namespace UoFiddler.Controls.UserControls
                     var cache = new List<ListViewItem>();
                     for (int i = 0; i < _soundsLength; ++i)
                     {
-                        if (Sounds.IsValidSound(i, out string name, out bool translated))
+                        if (Client.Sounds.IsValidSound(i, out string name, out bool translated))
                         {
                             var item = new ListViewItem($"0x{i + _soundIdOffset:X3} {name}") { Tag = i };
 
@@ -239,7 +253,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            UoSound sound = Sounds.GetSound(id);
+            UoSound sound = Client.Sounds.GetSound(id);
             if (sound == null)
             {
                 return;
@@ -256,7 +270,7 @@ namespace UoFiddler.Controls.UserControls
                 stopButton.Visible = true;
                 StopSoundButton.Enabled = true;
                 _spTimerStart = DateTime.Now;
-                _spTimerMax = (int)(Sounds.GetSoundLength(id) * 1000);
+                _spTimerMax = (int)(Client.Sounds.GetSoundLength(id) * 1000);
                 _spTimer.Interval = 50;
                 _spTimer.Start();
 
@@ -286,11 +300,11 @@ namespace UoFiddler.Controls.UserControls
 
             if (selected != null)
             {
-                double length = Sounds.GetSoundLength((int)selected.Tag);
+                double length = Client.Sounds.GetSoundLength((int)selected.Tag);
                 seconds.Text = length > 0 ? $"{length:f}s" : "Empty Slot";
             }
 
-            bool isValidSound = selected != null && Sounds.IsValidSound((int)selected.Tag, out _, out _);
+            bool isValidSound = selected != null && Client.Sounds.IsValidSound((int)selected.Tag, out _, out _);
 
             playSoundToolStripMenuItem.Enabled = isValidSound;
             extractSoundToolStripMenuItem.Enabled = isValidSound;
@@ -419,7 +433,7 @@ namespace UoFiddler.Controls.UserControls
 
             int id = (int)listView.SelectedItems[0].Tag;
 
-            Sounds.IsValidSound(id, out string name, out _);
+            Client.Sounds.IsValidSound(id, out string name, out _);
 
             string fileName = Path.Combine(Options.OutputPath, $"{name}");
 
@@ -428,7 +442,7 @@ namespace UoFiddler.Controls.UserControls
                 fileName += ".wav";
             }
 
-            using (MemoryStream stream = new MemoryStream(Sounds.GetSound(id).Buffer))
+            using (MemoryStream stream = new MemoryStream(Client.Sounds.GetSound(id).Buffer))
             {
                 using (FileStream fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.Write))
                 {
@@ -442,7 +456,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            ClientFileSaveCommand.Run(this, FileType.SoundLegacyMul, Sounds.Save, "Sound");
+            ClientFileSaveCommand.Run(this, FileType.SoundLegacyMul, Client.Sounds.Save, "Sound");
         }
 
         private void OnClickRemove(object sender, EventArgs e)
@@ -463,7 +477,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Sounds.Remove(id);
+            Client.Sounds.Remove(id);
 
             if (!showFreeSlotsToolStripMenuItem.Checked)
             {
@@ -484,7 +498,7 @@ namespace UoFiddler.Controls.UserControls
         {
             string fileName = Path.Combine(Options.OutputPath, "SoundList.csv");
 
-            Sounds.SaveSoundListToCsv(fileName, _soundIdOffset);
+            Client.Sounds.SaveSoundListToCsv(fileName, _soundIdOffset);
 
             FileSavedDialog.Show(FindForm(), fileName, "SoundList saved successfully.");
         }
@@ -561,7 +575,7 @@ namespace UoFiddler.Controls.UserControls
                 name = name.Substring(0, 32);
             }
 
-            if (Sounds.IsValidSound(id, out _, out _))
+            if (Client.Sounds.IsValidSound(id, out _, out _))
             {
                 DialogResult result = MessageBox.Show($"Are you sure to replace {listView.SelectedItems[0].Text}?",
                     "Replace", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
@@ -574,7 +588,7 @@ namespace UoFiddler.Controls.UserControls
 
             try
             {
-                Sounds.Add(id, name, file);
+                Client.Sounds.Add(id, name, file);
             }
             catch (WaveFormatException waveFormatException)
             {
@@ -627,7 +641,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 ListViewItem item = listView.Items[i];
 
-                if (Sounds.IsValidSound((int)item.Tag, out _, out _))
+                if (Client.Sounds.IsValidSound((int)item.Tag, out _, out _))
                 {
                     continue;
                 }
@@ -689,7 +703,7 @@ namespace UoFiddler.Controls.UserControls
             ListViewItem item = listView.Items[e.Item];
             int id = (int)item.Tag;
 
-            UoSound sound = Sounds.GetSound(id);
+            UoSound sound = Client.Sounds.GetSound(id);
 
             if (sound != null && e.Label != null)
             {
@@ -707,7 +721,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            Sounds.IsValidSound(id, out string name, out _);
+            Client.Sounds.IsValidSound(id, out string name, out _);
 
             item.Text = nameSortToolStripMenuItem.Checked
                 ? $"{name} 0x{id + _soundIdOffset:X3}"
@@ -723,7 +737,7 @@ namespace UoFiddler.Controls.UserControls
             ListViewItem item = listView.Items[e.Item];
             int id = (int)item.Tag;
 
-            if (Sounds.IsValidSound(id, out string name, out bool translated) && !translated)
+            if (Client.Sounds.IsValidSound(id, out string name, out bool translated) && !translated)
             {
                 _isEditingLabel = true;
                 // Seed the in-place edit textbox with the bare name (not the
@@ -830,7 +844,7 @@ namespace UoFiddler.Controls.UserControls
         {
             for (int i = 0; i < _soundsLength; ++i)
             {
-                if (!Sounds.IsValidSound(i, out string name, out _))
+                if (!Client.Sounds.IsValidSound(i, out string name, out _))
                 {
                     continue;
                 }
@@ -846,7 +860,7 @@ namespace UoFiddler.Controls.UserControls
                     path += ".wav";
                 }
 
-                using (MemoryStream stream = new MemoryStream(Sounds.GetSound(i).Buffer))
+                using (MemoryStream stream = new MemoryStream(Client.Sounds.GetSound(i).Buffer))
                 {
                     using (FileStream fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Write))
                     {

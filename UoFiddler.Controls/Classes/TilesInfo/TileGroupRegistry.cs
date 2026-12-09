@@ -35,12 +35,20 @@ namespace UoFiddler.Controls.Classes.TilesInfo
         /// </summary>
         public static List<TileGroupFile> LoadAll(out List<string> errors)
         {
+            return LoadAll(PrimaryClient.Current, out errors);
+        }
+
+        /// <summary>
+        /// Same as above, reading the files of <paramref name="client"/>.
+        /// </summary>
+        public static List<TileGroupFile> LoadAll(UltimaClient client, out List<string> errors)
+        {
             var list = new List<TileGroupFile>(KnownFiles.Length);
             errors = [];
 
             foreach (var (fileName, displayName) in KnownFiles)
             {
-                string fullPath = Files.GetFilePath(fileName);
+                string fullPath = client.Files.GetFilePath(fileName);
                 if (string.IsNullOrEmpty(fullPath) || !File.Exists(fullPath))
                 {
                     continue;
@@ -48,7 +56,7 @@ namespace UoFiddler.Controls.Classes.TilesInfo
 
                 try
                 {
-                    TileGroupFile file = TileGroupParser.Parse(fullPath, displayName);
+                    TileGroupFile file = TileGroupParser.Parse(client, fullPath, displayName);
                     if (file != null)
                     {
                         list.Add(file);

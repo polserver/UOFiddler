@@ -68,7 +68,7 @@ namespace UoFiddler.Plugin.ExamplePlugin
         public override void Initialize()
         {
             // make something useful
-            _ = Files.RootDir;
+            _ = PrimaryClient.Current.Files.RootDirectory;
 
             // Subscribe here, not in the constructor: the Manage Plugins form constructs disabled plugins too.
             PluginEvents.ModifyItemsControlContextMenuEvent += EventsModifyItemsControlContextMenuEvent;
@@ -128,6 +128,8 @@ namespace UoFiddler.Plugin.ExamplePlugin
 
         private void ExportToOffsetClicked(object sender, EventArgs e)
         {
+            // The client of the Items tab, whose ids are exported.
+            UltimaClient client = Host.GetItemsControl().Client;
             List<int> itemIds = new List<int>();
             itemIds.AddRange(Host.GetItemsControl().ItemList);
 
@@ -147,12 +149,12 @@ namespace UoFiddler.Plugin.ExamplePlugin
             StringBuilder sb = new StringBuilder();
             foreach (int itemId in itemIds)
             {
-                if (itemId <= -1 || !Art.IsValidStatic(itemId))
+                if (itemId <= -1 || !client.Art.IsValidStatic(itemId))
                 {
                     continue;
                 }
 
-                Art.Measure(Art.GetStatic(itemId), out int xMin, out int yMin, out int xMax, out int yMax);
+                Art.Measure(client.Art.GetStatic(itemId), out int xMin, out int yMin, out int xMax, out int yMax);
 
                 sb.AppendFormat("Item 0x{0:X4}", itemId).AppendLine();
                 sb.AppendLine("{");
@@ -172,21 +174,22 @@ namespace UoFiddler.Plugin.ExamplePlugin
         {
             var selectedArtIds = new List<int>();
             var itemsControl = Host.GetItemsControl();
+            UltimaClient client = itemsControl.Client;
             var itemsControlTileView = Host.GetItemsControlTileView();
 
             foreach (var item in itemsControlTileView.SelectedIndices)
             {
                 var graphic = itemsControl.ItemList[item];
-                if (Art.IsValidStatic(graphic))
+                if (client.Art.IsValidStatic(graphic))
                 {
                     selectedArtIds.Add(graphic);
                 }
             }
 
-            ExportAllItems(selectedArtIds);
+            ExportAllItems(client, selectedArtIds);
         }
 
-        private static void ExportAllItems(ICollection<int> items)
+        private static void ExportAllItems(UltimaClient client, ICollection<int> items)
         {
             if (items.Count == 0)
             {
@@ -200,14 +203,14 @@ namespace UoFiddler.Plugin.ExamplePlugin
             {
                 foreach (var item in items)
                 {
-                    streamWriter.WriteLine(GetItemDescEntry(item));
+                    streamWriter.WriteLine(GetItemDescEntry(client.TileData, item));
                 }
             }
         }
 
-        private static string GetItemDescEntry(int itemId)
+        private static string GetItemDescEntry(ITileDataStore tileData, int itemId)
         {
-            ItemData itemData = TileData.ItemTable[itemId];
+            ItemData itemData = tileData.ItemTable[itemId];
 
             StringBuilder sb = new StringBuilder();
             sb.AppendFormat("Item 0x{0:X4}", itemId).AppendLine();

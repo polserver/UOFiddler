@@ -13,6 +13,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 using OpenTK.Graphics.OpenGL4;
+using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Editing;
 using UoFiddler.Rendering;
 
@@ -25,6 +27,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
     /// </summary>
     internal sealed class GlCanvas : GlHostControl
     {
+        private UltimaClient _client;
         private bool _ready;
         private bool _failed;
         private SceneRenderer _renderer;
@@ -49,6 +52,15 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
         public event Action CameraChanged;
 
         public Camera2D Camera { get; private set; } = new Camera2D();
+
+        /// <summary>The client whose art the canvas draws. Defaults to the primary client, looked up when used.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
 
         /// <summary>The session shown. Each session keeps its own camera, passed in with it.</summary>
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -231,7 +243,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             float bottom = EditorSession.CellCorner(list.Width, list.Height, 0).Y;
             foreach (var tile in list.RealTiles)
             {
-                if (!MultiEditor.Rendering.ArtMetrics.TryGetSize(tile.Id, out int width, out int height))
+                if (!MultiEditor.Rendering.ArtMetrics.TryGetSize(_session.Client.Art, tile.Id, out int width, out int height))
                 {
                     continue;
                 }
@@ -326,7 +338,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             GL.BlendFuncSeparate(BlendingFactorSrc.SrcAlpha, BlendingFactorDest.OneMinusSrcAlpha,
                 BlendingFactorSrc.One, BlendingFactorDest.OneMinusSrcAlpha);
 
-            _renderer = new SceneRenderer();
+            _renderer = new SceneRenderer(Client);
             _ready = true;
         }
 

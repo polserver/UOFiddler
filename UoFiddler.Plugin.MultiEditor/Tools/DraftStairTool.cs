@@ -54,7 +54,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
             if (!CtrlHeld && Context.HouseStyle is { Kind: HousePartKind.Stair } style)
             {
                 string column = Dragging ? StairTool.Column(EndX - StartX, EndY - StartY) : "MultiNorth";
-                foreach ((ushort id, int tx, int ty, int tz) in StairTool.Tiles(style, column, x, y, StoreyZ))
+                foreach ((ushort id, int tx, int ty, int tz) in StairTool.Tiles(Context.Client, style, column, x, y, StoreyZ))
                 {
                     overlay.Ghost(id, tx, ty, tz);
                 }

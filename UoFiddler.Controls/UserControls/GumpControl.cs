@@ -28,13 +28,26 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class GumpControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public GumpControl()
         {
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint,
                 true);
             ConfigureListView();
-            if (!Files.CacheData)
+            if (!Client.Options.CacheData)
             {
                 Preload.Visible = false;
             }
@@ -246,9 +259,9 @@ namespace UoFiddler.Controls.UserControls
             bool hasNameFilter = _activeNameFilter.Length > 0;
             bool hasTagFilter = _activeTagFilters.Count > 0;
 
-            for (int i = 0; i < Gumps.GetCount(); ++i)
+            for (int i = 0; i < Client.Gumps.GetCount(); ++i)
             {
-                if (showOnlyValid && !Gumps.IsValidIndex(i))
+                if (showOnlyValid && !Client.Gumps.IsValidIndex(i))
                 {
                     continue;
                 }
@@ -303,7 +316,7 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                int maxId = Gumps.GetCount();
+                int maxId = Client.Gumps.GetCount();
                 foreach (XmlElement elem in root.SelectNodes("Gump"))
                 {
                     string idAttr = elem.GetAttribute("id");
@@ -429,7 +442,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (Gumps.IsValidIndex(index))
+            if (Client.Gumps.IsValidIndex(index))
             {
                 InsertId(index);
 
@@ -482,9 +495,9 @@ namespace UoFiddler.Controls.UserControls
             int i = _ids[e.ItemIndex];
             bool hasEntry = _gumpEntries.TryGetValue(i, out GumpEntry entry);
 
-            if (Gumps.IsValidIndex(i))
+            if (Client.Gumps.IsValidIndex(i))
             {
-                Bitmap bmp = Gumps.GetGump(i, out bool patched);
+                Bitmap bmp = Client.Gumps.GetGump(i, out bool patched);
 
                 if (bmp != null)
                 {
@@ -502,7 +515,7 @@ namespace UoFiddler.Controls.UserControls
                     }
                     e.Graphics.DrawImage(bmp, new Rectangle(e.Bounds.X + 3, e.Bounds.Y + 3, width, height));
 
-                    if (Gumps.IsModified(i))
+                    if (Client.Gumps.IsModified(i))
                     {
                         ModifiedMarker.Draw(e.Graphics, new Rectangle(e.Bounds.X, e.Bounds.Y, 105, e.Bounds.Height));
                     }
@@ -559,9 +572,9 @@ namespace UoFiddler.Controls.UserControls
             }
 
             pictureBox.BackColor = Options.PreviewBackgroundColor;
-            if (Gumps.IsValidIndex(i))
+            if (Client.Gumps.IsValidIndex(i))
             {
-                Bitmap bmp = Gumps.GetGump(i);
+                Bitmap bmp = Client.Gumps.GetGump(i);
                 if (bmp != null)
                 {
                     pictureBox.BackgroundImage = bmp;
@@ -613,19 +626,19 @@ namespace UoFiddler.Controls.UserControls
         private void ContextMenuStrip_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
             int id = SelectedGumpId;
-            copyImageToolStripMenuItem.Enabled = id >= 0 && Gumps.IsValidIndex(id);
+            copyImageToolStripMenuItem.Enabled = id >= 0 && Client.Gumps.IsValidIndex(id);
             pasteImageToolStripMenuItem.Enabled = id >= 0 && ImageClipboard.ContainsImage();
         }
 
         private void OnClickCopyImage(object sender, EventArgs e)
         {
             int id = SelectedGumpId;
-            if (id < 0 || !Gumps.IsValidIndex(id))
+            if (id < 0 || !Client.Gumps.IsValidIndex(id))
             {
                 return;
             }
 
-            if (!ImageClipboard.TryCopy(Gumps.GetGump(id), out string error))
+            if (!ImageClipboard.TryCopy(Client.Gumps.GetGump(id), out string error))
             {
                 MessageBox.Show(error, "Copy Image", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -659,7 +672,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Gumps.ReplaceGump(id, Utils.ToUoBitmap(pasted));
+            Client.Gumps.ReplaceGump(id, Utils.ToUoBitmap(pasted));
             ControlEvents.FireGumpChangeEvent(this, id);
             listView.Invalidate();
             ListView_SelectedIndexChanged(this, EventArgs.Empty);
@@ -715,7 +728,7 @@ namespace UoFiddler.Controls.UserControls
 
                     int i = SelectedGumpId;
 
-                    Gumps.ReplaceGump(i, bitmap);
+                    Client.Gumps.ReplaceGump(i, bitmap);
 
                     ControlEvents.FireGumpChangeEvent(this, i);
 
@@ -736,8 +749,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ClientFileSaveCommand.Run(this, FileType.GumpartLegacyMul, Gumps.Save, "Gumps",
-                createProgress: () => new ProgressBarDialog(Gumps.GetCount(), "Save"));
+            ClientFileSaveCommand.Run(this, FileType.GumpartLegacyMul, path => Client.Gumps.Save(path, FileSaveEventProgress.Instance), "Gumps",
+                createProgress: () => new ProgressBarDialog(Client.Gumps.GetCount(), "Save"));
         }
 
         private void OnClickRemove(object sender, EventArgs e)
@@ -755,7 +768,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Gumps.RemoveGump(i);
+            Client.Gumps.RemoveGump(i);
             ControlEvents.FireGumpChangeEvent(this, i);
             if (!_showFreeSlots)
             {
@@ -797,7 +810,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                if (!Gumps.IsValidIndex(_ids[i]))
+                if (!Client.Gumps.IsValidIndex(_ids[i]))
                 {
                     SelectPosition(i);
                     break;
@@ -808,9 +821,9 @@ namespace UoFiddler.Controls.UserControls
         private void OnTextChanged_InsertAt(object sender, EventArgs e)
         {
             Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
-            if (Utils.ConvertStringToInt(InsertText.Text, out int index, 0, Gumps.GetCount() - 1))
+            if (Utils.ConvertStringToInt(InsertText.Text, out int index, 0, Client.Gumps.GetCount() - 1))
             {
-                InsertText.ForeColor = Gumps.IsValidIndex(index) ? invalidColor : SystemColors.ControlText;
+                InsertText.ForeColor = Client.Gumps.IsValidIndex(index) ? invalidColor : SystemColors.ControlText;
             }
             else
             {
@@ -825,12 +838,12 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!Utils.ConvertStringToInt(InsertText.Text, out int index, 0, Gumps.GetCount() - 1))
+            if (!Utils.ConvertStringToInt(InsertText.Text, out int index, 0, Client.Gumps.GetCount() - 1))
             {
                 return;
             }
 
-            if (Gumps.IsValidIndex(index))
+            if (Client.Gumps.IsValidIndex(index))
             {
                 return;
             }
@@ -856,7 +869,7 @@ namespace UoFiddler.Controls.UserControls
                         bitmap = Utils.ConvertBmpAndDispose(bitmap);
                     }
 
-                    Gumps.ReplaceGump(index, bitmap);
+                    Client.Gumps.ReplaceGump(index, bitmap);
 
                     ControlEvents.FireGumpChangeEvent(this, index);
 
@@ -891,10 +904,10 @@ namespace UoFiddler.Controls.UserControls
             ExportGumpImage(i, ImageFormat.Png);
         }
 
-        private static void ExportGumpImage(int index, ImageFormat imageFormat)
+        private void ExportGumpImage(int index, ImageFormat imageFormat)
         {
             // The menu entries reach this with the selected id, which is -1 when nothing is selected.
-            if (index < 0 || !Gumps.IsValidIndex(index))
+            if (index < 0 || !Client.Gumps.IsValidIndex(index))
             {
                 return;
             }
@@ -902,7 +915,7 @@ namespace UoFiddler.Controls.UserControls
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string fileName = Path.Combine(Options.OutputPath, $"Gump {Utils.FormatExportId(index)}.{fileExtension}");
 
-            using (Bitmap bit = new Bitmap(Gumps.GetGump(index)))
+            using (Bitmap bit = new Bitmap(Client.Gumps.GetGump(index)))
             {
                 bit.Save(fileName, imageFormat);
             }
@@ -958,7 +971,7 @@ namespace UoFiddler.Controls.UserControls
                         }
 
                         string fileName = Path.Combine(dialog.SelectedPath, $"Gump {Utils.FormatExportId(index)}.{fileExtension}");
-                        var gump = Gumps.GetGump(index);
+                        var gump = Client.Gumps.GetGump(index);
                         if (gump is null)
                         {
                             continue;
@@ -989,7 +1002,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             ProgressBar.Minimum = 1;
-            ProgressBar.Maximum = Gumps.GetCount();
+            ProgressBar.Maximum = Client.Gumps.GetCount();
             ProgressBar.Step = 1;
             ProgressBar.Value = 1;
             ProgressBar.Visible = true;
@@ -998,7 +1011,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void PreLoaderDoWork(object sender, DoWorkEventArgs e)
         {
-            Gumps.PreloadParallel(0, done => PreLoader.ReportProgress(done));
+            Client.Gumps.PreloadParallel(0, done => PreLoader.ReportProgress(done));
         }
 
         private void PreLoaderProgressChanged(object sender, ProgressChangedEventArgs e)
@@ -1100,7 +1113,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!Utils.ConvertStringToInt(InsertStartingFromTb.Text, out int index, 0, Gumps.GetCount()))
+            if (!Utils.ConvertStringToInt(InsertStartingFromTb.Text, out int index, 0, Client.Gumps.GetCount()))
             {
                 return;
             }
@@ -1140,11 +1153,11 @@ namespace UoFiddler.Controls.UserControls
         /// <param name="baseIndex">Starting Index</param>
         /// <param name="count">Number of the indexes to check.</param>
         /// <returns></returns>
-        private static bool CheckForIndexes(int baseIndex, int count)
+        private bool CheckForIndexes(int baseIndex, int count)
         {
             for (int i = baseIndex; i < baseIndex + count; i++)
             {
-                if (i >= Gumps.GetCount() || Gumps.IsValidIndex(i))
+                if (i >= Client.Gumps.GetCount() || Client.Gumps.IsValidIndex(i))
                 {
                     return false;
                 }
@@ -1168,7 +1181,7 @@ namespace UoFiddler.Controls.UserControls
                     bitmap = Utils.ConvertBmpAndDispose(bitmap);
                 }
 
-                Gumps.ReplaceGump(index, bitmap);
+                Client.Gumps.ReplaceGump(index, bitmap);
 
                 ControlEvents.FireGumpChangeEvent(this, index);
 
@@ -1178,7 +1191,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void SearchByIdToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
         {
-            var max = Gumps.GetCount();
+            var max = Client.Gumps.GetCount();
             if (!Utils.ConvertStringToInt(searchByIdToolStripTextBox.Text, out int graphic, 0, max))
             {
                 return;
@@ -1221,7 +1234,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickGenerateFromTileData(object sender, EventArgs e)
         {
-            if (TileData.ItemTable == null || TileData.ItemTable.Length == 0)
+            if (Client.TileData.ItemTable == null || Client.TileData.ItemTable.Length == 0)
             {
                 MessageBox.Show("TileData is not loaded. Please open the Items or TileData tab first.",
                     "TileData Not Loaded", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -1231,9 +1244,9 @@ namespace UoFiddler.Controls.UserControls
             // Collect the first item name and layer per animation body ID.
             // Multiple items can share the same animation body, so we keep the first found.
             var animMap = new Dictionary<short, (string Name, byte Layer)>();
-            for (int i = 0; i < TileData.ItemTable.Length; i++)
+            for (int i = 0; i < Client.TileData.ItemTable.Length; i++)
             {
-                ItemData item = TileData.ItemTable[i];
+                ItemData item = Client.TileData.ItemTable[i];
                 if (!item.Wearable || item.Animation <= 0)
                 {
                     continue;
@@ -1250,7 +1263,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            int maxGumpId = Gumps.GetCount();
+            int maxGumpId = Client.Gumps.GetCount();
             int added = 0;
 
             foreach (var kvp in animMap)
@@ -1261,7 +1274,7 @@ namespace UoFiddler.Controls.UserControls
                 string layerTag = layer < _layerTags.Length ? _layerTags[layer] : string.Empty;
 
                 int maleId = animId + 50000;
-                if (maleId < maxGumpId && Gumps.IsValidIndex(maleId) && !_gumpEntries.ContainsKey(maleId))
+                if (maleId < maxGumpId && Client.Gumps.IsValidIndex(maleId) && !_gumpEntries.ContainsKey(maleId))
                 {
                     string[] tags = BuildEquipTags(layerTag, "male");
                     _gumpEntries[maleId] = new GumpEntry($"[M] {name}", tags);
@@ -1269,7 +1282,7 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 int femaleId = animId + 60000;
-                if (femaleId < maxGumpId && Gumps.IsValidIndex(femaleId) && !_gumpEntries.ContainsKey(femaleId))
+                if (femaleId < maxGumpId && Client.Gumps.IsValidIndex(femaleId) && !_gumpEntries.ContainsKey(femaleId))
                 {
                     string[] tags = BuildEquipTags(layerTag, "female");
                     _gumpEntries[femaleId] = new GumpEntry($"[F] {name}", tags);

@@ -17,7 +17,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryItem : ImportEntry
     {
-        public override int MaxIndex => Ultima.Art.GetMaxItemId();
+        public override int MaxIndex => Client.Art.GetMaxItemId();
 
         public override string Name => "Item";
 
@@ -34,12 +34,12 @@ namespace UoFiddler.Plugin.MassImport.Imports
                         bitmap = Utils.ConvertBmpAndDispose(bitmap);
                     }
 
-                    Ultima.Art.ReplaceStatic(Index, bitmap);
+                    Client.Art.ReplaceStatic(Index, bitmap);
                 }
             }
             else
             {
-                Ultima.Art.RemoveStatic(Index);
+                Client.Art.RemoveStatic(Index);
             }
 
             if (!direct)

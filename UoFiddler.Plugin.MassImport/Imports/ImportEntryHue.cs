@@ -16,7 +16,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryHue : ImportEntry
     {
-        public override int MaxIndex => Ultima.Hues.List.Length - 1;
+        public override int MaxIndex => Client.Hues.List.Length - 1;
 
         public override string Name => "Hue";
 
@@ -37,19 +37,19 @@ namespace UoFiddler.Plugin.MassImport.Imports
         {
             if (!Remove)
             {
-                Ultima.Hues.List[Index].Import(File);
+                Client.Hues.List[Index].Import(File);
             }
             else
             {
-                Ultima.Hues.List[Index].Name = "";
+                Client.Hues.List[Index].Name = "";
 
-                for (int i = 0; i < Ultima.Hues.List[Index].Colors.Length; ++i)
+                for (int i = 0; i < Client.Hues.List[Index].Colors.Length; ++i)
                 {
-                    Ultima.Hues.List[Index].Colors[i] = 0;
+                    Client.Hues.List[Index].Colors[i] = 0;
                 }
 
-                Ultima.Hues.List[Index].TableStart = 0;
-                Ultima.Hues.List[Index].TableEnd = 0;
+                Client.Hues.List[Index].TableStart = 0;
+                Client.Hues.List[Index].TableEnd = 0;
             }
 
             if (!direct)

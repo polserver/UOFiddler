@@ -32,12 +32,12 @@ namespace UoFiddler.Plugin.MassImport.Imports
                         bitmap = Utils.ConvertBmpAndDispose(bitmap);
                     }
 
-                    Ultima.Art.ReplaceLand(Index, bitmap);
+                    Client.Art.ReplaceLand(Index, bitmap);
                 }
             }
             else
             {
-                Ultima.Art.RemoveLand(Index);
+                Client.Art.RemoveLand(Index);
             }
 
             if (!direct)

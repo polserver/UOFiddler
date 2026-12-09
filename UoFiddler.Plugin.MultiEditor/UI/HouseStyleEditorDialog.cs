@@ -51,7 +51,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private readonly HouseStyles _styles;
         private readonly Func<int> _currentTile;
-        private readonly TileBrowserThumbnails _thumbnails = new TileBrowserThumbnails();
+        private readonly TileBrowserThumbnails _thumbnails;
         private readonly Dictionary<HousePartKind, List<Row>> _rows = new Dictionary<HousePartKind, List<Row>>();
         private readonly HashSet<HousePartKind> _reordered = new HashSet<HousePartKind>();
         private bool _updating;
@@ -65,6 +65,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         {
             _styles = styles;
             _currentTile = currentTile;
+            _thumbnails = new TileBrowserThumbnails(() => _styles.Client);
             _fileHint.Text = "Your changes are kept in " + (HouseStyleConfig.UserPath ?? "(no profile folder)");
             foreach (HousePartKind kind in _kinds)
             {
@@ -196,7 +197,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                         _pieceImages.Images.Add(key, thumb);
                     }
 
-                    var item = new ListViewItem(new[] { role, "0x" + key, TileBrowserThumbnails.NameOf(id) }) { ImageKey = key, Tag = role };
+                    var item = new ListViewItem(new[] { role, "0x" + key, TileBrowserThumbnails.NameOf(_styles.Client.TileData, id) }) { ImageKey = key, Tag = role };
                     _pieces.Items.Add(item);
                     item.Selected = role == selectRole;
                 }
@@ -215,7 +216,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 g.Clear(Color.FromArgb(40, 44, 52));
                 if (row != null && row.Pieces.Count > 0)
                 {
-                    HouseStyle style = HouseStyles.Compose(Kind, row.Group, row.Name, row.Pieces, row.Layout);
+                    HouseStyle style = HouseStyles.Compose(_styles.Client, Kind, row.Group, row.Name, row.Pieces, row.Layout);
                     if (Kind == HousePartKind.Wall)
                     {
                         DrawRoom(g, style, width);
@@ -231,7 +232,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         }
 
         /// <summary>A small room in the style, with a window in each wall where the style has one.</summary>
-        private static void DrawRoom(Graphics g, HouseStyle style, int width)
+        private void DrawRoom(Graphics g, HouseStyle style, int width)
         {
             var region = new HashSet<(int X, int Y)>();
             for (int x = 1; x <= 5; ++x)
@@ -274,7 +275,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             int cx = (width / 2) - 10, cy = 70;
             foreach ((ushort id, int x, int y) in tiles.OrderBy(t => t.X + t.Y).ThenBy(t => t.X))
             {
-                Bitmap art = Ultima.Art.GetStatic(id);
+                Bitmap art = _styles.Client.Art.GetStatic(id);
                 if (art != null)
                 {
                     g.DrawImage(art, cx + ((x - y) * 22) - (art.Width / 2), cy + ((x + y) * 22) + 44 - art.Height);
@@ -406,7 +407,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return;
             }
 
-            if (!HouseStyleConfig.TryParseId(_pieceId.Text, out ushort id) || id == 0 || id >= Ultima.TileData.ItemTable.Length || !Ultima.Art.IsValidStatic(id))
+            if (!HouseStyleConfig.TryParseId(_pieceId.Text, out ushort id) || id == 0 || id >= _styles.Client.TileData.ItemTable.Length || !_styles.Client.Art.IsValidStatic(id))
             {
                 _status.Text = "That is not a tile this client has art for. Ids are written as 0x1234.";
                 return;

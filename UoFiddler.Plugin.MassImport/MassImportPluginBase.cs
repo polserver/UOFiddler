@@ -12,6 +12,7 @@
 using System;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Controls.Plugin.Interfaces;
 
@@ -46,7 +47,7 @@ namespace UoFiddler.Plugin.MassImport
 
         public override void Initialize()
         {
-            _ = Files.RootDir;
+            _ = PrimaryClient.Current.Files.RootDirectory;
         }
 
         public override void Unload() { }

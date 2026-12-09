@@ -35,12 +35,12 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         }
 
         /// <summary>The pieces a row lists, each once, in the row's order.</summary>
-        private static List<ushort> PiecesOf(TileStyle row)
+        private List<ushort> PiecesOf(TileStyle row)
         {
             var ids = new List<ushort>();
             foreach (TileSlot slot in row.Slots)
             {
-                if (!slot.IsEmpty && slot.IsValid && HouseStyle.InTileData(slot.TileId) && !ids.Contains((ushort)slot.TileId))
+                if (!slot.IsEmpty && slot.IsValid && HouseStyle.InTileData(Client.TileData, slot.TileId) && !ids.Contains((ushort)slot.TileId))
                 {
                     ids.Add((ushort)slot.TileId);
                 }
@@ -67,7 +67,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// "Corner" that is a straight wall. All the gargish sets and the gothic one are like
         /// that; in the other categories it is at most a spare window under "Corner".
         /// </summary>
-        private static bool HeadingsAreOff(TileCategory category)
+        private bool HeadingsAreOff(TileCategory category)
         {
             int pieces = 0, off = 0;
             foreach (TileStyle row in category.Styles)
@@ -80,7 +80,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                     }
 
                     ++pieces;
-                    if (ArtFacing.Placement((ushort)slot.TileId) != HeadingPlacement(slot.Label))
+                    if (Facing.Placement((ushort)slot.TileId) != HeadingPlacement(slot.Label))
                     {
                         ++off;
                     }
@@ -98,7 +98,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// second corner, a piece of another height than most of the row) stays with the style as
         /// a "More" piece, to place by hand.
         /// </summary>
-        private static void SortByArt(HouseStyle style, List<ushort> ids, HashSet<ushort> listedAsWindows)
+        private void SortByArt(HouseStyle style, List<ushort> ids, HashSet<ushort> listedAsWindows)
         {
             if (ids.Count == 0)
             {
@@ -106,7 +106,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
             }
 
             // The row's usual height: full, half or low walls.
-            static int Class(ushort id) => Ultima.TileData.ItemTable[id].Height >= 15 ? 2 : Ultima.TileData.ItemTable[id].Height >= 8 ? 1 : 0;
+            int Class(ushort id) => Client.TileData.ItemTable[id].Height >= 15 ? 2 : Client.TileData.ItemTable[id].Height >= 8 ? 1 : 0;
             int usual = ids.GroupBy(Class).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key).First().Key;
 
             int more = 0;
@@ -127,14 +127,14 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
             foreach (ushort id in ids)
             {
                 // An arch or opening the table lists under a window heading is one, flagged or not.
-                bool window = (Ultima.TileData.ItemTable[id].Flags & Ultima.TileFlag.Window) != 0 || listedAsWindows.Contains(id);
+                bool window = (Client.TileData.ItemTable[id].Flags & Ultima.TileFlag.Window) != 0 || listedAsWindows.Contains(id);
                 if (Class(id) != usual)
                 {
                     style.Add($"More{++more}", id);
                     continue;
                 }
 
-                switch (ArtFacing.Placement(id))
+                switch (Facing.Placement(id))
                 {
                     case TilePlacement.SouthEdge:
                         Put(window ? _southWindows : _southRun, id);
@@ -197,7 +197,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// is named by what it holds instead: material + Walls, Window Walls, Half Walls or
         /// Quarter Walls, by the height of its pieces. Other rows keep their comment.
         /// </summary>
-        private static (string Group, List<string> Names) WallNames(TileCategory category, HashSet<string> used, bool byArt)
+        private (string Group, List<string> Names) WallNames(TileCategory category, HashSet<string> used, bool byArt)
         {
             var raw = new List<string>();
             foreach (TileStyle row in category.Styles)
@@ -269,7 +269,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         }
 
         /// <summary>What a wall row holds, by its pieces: their usual height, and whether most are windows.</summary>
-        private static string WallKind(TileStyle row)
+        private string WallKind(TileStyle row)
         {
             var heights = new List<int>();
             int windows = 0;
@@ -280,8 +280,8 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                     continue;
                 }
 
-                heights.Add(Ultima.TileData.ItemTable[slot.TileId].Height);
-                if ((Ultima.TileData.ItemTable[slot.TileId].Flags & Ultima.TileFlag.Window) != 0)
+                heights.Add(Client.TileData.ItemTable[slot.TileId].Height);
+                if ((Client.TileData.ItemTable[slot.TileId].Flags & Ultima.TileFlag.Window) != 0)
                 {
                     ++windows;
                 }
@@ -306,7 +306,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// which has labels for what the headings have no word for: Eave + side (a slope with
         /// the roof's edge), Hip + corner (a hip line), HipEave + corner, NSEnd and EWEnd.
         /// </summary>
-        private static HouseStyle RoofStyle(TileCategory category)
+        private HouseStyle RoofStyle(TileCategory category)
         {
             string name = category.Name ?? string.Empty;
             if (name.EndsWith(" 1", System.StringComparison.Ordinal))
@@ -314,7 +314,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                 name = name.Substring(0, name.Length - 2);
             }
 
-            var style = new HouseStyle(HousePartKind.Roof, name, name);
+            var style = new HouseStyle(Client.TileData, HousePartKind.Roof, name, name);
             for (int row = 0; row < category.Styles.Count; ++row)
             {
                 foreach (TileSlot slot in category.Styles[row].Slots)
@@ -343,7 +343,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// their column labels; a tile listed twice counts once. Each part is named after its tiles'
         /// tiledata name, numbered where a row has several of the same, and grouped under the row's name.
         /// </summary>
-        private static List<HouseStyle> SplitByColour(HouseStyle style)
+        private List<HouseStyle> SplitByColour(HouseStyle style)
         {
             var clusters = new List<(System.Drawing.Color Colour, List<KeyValuePair<string, ushort>> Pieces)>();
             var seen = new HashSet<ushort>();
@@ -354,7 +354,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                     continue;
                 }
 
-                System.Drawing.Color colour = Ultima.Helpers.HueHelpers.HueToColor(Ultima.RadarCol.GetItemColor(piece.Value));
+                System.Drawing.Color colour = Ultima.Helpers.HueHelpers.HueToColor(Client.RadarColors.GetItemColor(piece.Value));
                 int index = clusters.FindIndex(c =>
                 {
                     int dr = c.Colour.R - colour.R, dg = c.Colour.G - colour.G, db = c.Colour.B - colour.B;
@@ -378,7 +378,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
             var names = new List<string>();
             foreach (var (_, pieces) in clusters)
             {
-                string name = Ultima.TileData.ItemTable[pieces[0].Value].Name?.Trim();
+                string name = Client.TileData.ItemTable[pieces[0].Value].Name?.Trim();
                 if (string.IsNullOrEmpty(name) || name.StartsWith("Missing", System.StringComparison.OrdinalIgnoreCase))
                 {
                     name = style.Name;
@@ -396,7 +396,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                     name += " " + (names.GetRange(0, i + 1).FindAll(n => n == names[i]).Count);
                 }
 
-                var part = new HouseStyle(style.Kind, style.Name, name);
+                var part = new HouseStyle(Client.TileData, style.Kind, style.Name, name);
                 foreach (KeyValuePair<string, ushort> piece in clusters[i].Pieces)
                 {
                     part.Add(piece.Key, piece.Value);

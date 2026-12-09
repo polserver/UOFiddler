@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Text;
@@ -23,6 +24,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class VerdataControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public VerdataControl()
         {
             InitializeComponent();
@@ -34,7 +48,7 @@ namespace UoFiddler.Controls.UserControls
         private bool _suppressAnimEvents;
         private Entry5D[] _customPatches;
 
-        private Entry5D[] ActivePatches => _customPatches ?? Verdata.Patches;
+        private Entry5D[] ActivePatches => _customPatches ?? Client.Verdata.Patches;
 
         // Action names by body type — mirrors AnimationListControl.GetActionNames
         // [0] Monster (body 0–199):   22 actions
@@ -324,7 +338,7 @@ namespace UoFiddler.Controls.UserControls
             int hue = 0;
             // GetAnimation returns cache-owned bitmaps; clone so the picture box
             // can own and dispose its frames without corrupting the cache.
-            var frames = Animations.GetAnimation(_currentAnimBody, action, dir, ref hue, false, false)
+            var frames = Client.Animations.GetAnimation(_currentAnimBody, action, dir, ref hue, false, false)
                 ?.Select(f => new AnimatedFrame(new Bitmap(f.Bitmap), f.Center)).ToList();
 
             bool wasAnimating = animatedPictureBox.Animate;
@@ -404,13 +418,13 @@ namespace UoFiddler.Controls.UserControls
 
             if (index < 0x4000)
             {
-                bmp = Art.GetLand(index);
+                bmp = Client.Art.GetLand(index);
                 info = $"Land Tile  ID: 0x{index:X4}";
             }
             else
             {
                 int staticIndex = index - 0x4000;
-                bmp = Art.GetStatic(staticIndex);
+                bmp = Client.Art.GetStatic(staticIndex);
                 info = $"Static Item  ID: 0x{staticIndex:X4}";
             }
 
@@ -420,14 +434,14 @@ namespace UoFiddler.Controls.UserControls
         private void ShowGumpPreview(int index)
         {
             Options.LoadedUltimaClass["Gumps"] = true;
-            var bmp = Gumps.GetGump(index);
+            var bmp = Client.Gumps.GetGump(index);
             ShowImage(bmp, $"Gump  ID: 0x{index:X4}");
         }
 
         private void ShowTexturePreview(int index)
         {
             Options.LoadedUltimaClass["Texture"] = true;
-            var bmp = Textures.GetTexture(index);
+            var bmp = Client.Textures.GetTexture(index);
             ShowImage(bmp, $"Texture  ID: 0x{index:X4}");
         }
 
@@ -435,7 +449,7 @@ namespace UoFiddler.Controls.UserControls
         {
             Options.LoadedUltimaClass["Multis"] = true;
 
-            var multi = Multis.GetComponents(index);
+            var multi = Client.Multis.GetComponents(index);
             if (multi == MultiComponentList.Empty || multi.Width == 0)
             {
                 ShowNoPreview(-1, $"Multi  ID: 0x{index:X4}  (no data)");
@@ -448,7 +462,7 @@ namespace UoFiddler.Controls.UserControls
 
             // Components tab — same format as MultisControl.ChangeComponentList
             richTextBoxMultiComponents.Clear();
-            bool isUohsa = Art.IsUOAHS();
+            bool isUohsa = Client.Art.IsUOAHS();
             for (int x = 0; x < multi.Width; ++x)
             {
                 for (int y = 0; y < multi.Height; ++y)
@@ -482,7 +496,7 @@ namespace UoFiddler.Controls.UserControls
             richTextBoxDetails.Visible = true;
 
             var sb = new StringBuilder();
-            var skill = Skills.GetSkill(index);
+            var skill = Client.Skills.GetSkill(index);
 
             if (skill != null)
             {
@@ -514,9 +528,9 @@ namespace UoFiddler.Controls.UserControls
 
             var sb = new StringBuilder();
 
-            if (index < 0x4000 && TileData.LandTable != null && index < TileData.LandTable.Length)
+            if (index < 0x4000 && Client.TileData.LandTable != null && index < Client.TileData.LandTable.Length)
             {
-                var land = TileData.LandTable[index];
+                var land = Client.TileData.LandTable[index];
                 sb.AppendLine($"=== Land Tile  ID: 0x{index:X4} ({index}) ===");
                 sb.AppendLine();
                 sb.AppendLine($"Name:      {land.Name}");
@@ -527,9 +541,9 @@ namespace UoFiddler.Controls.UserControls
             else
             {
                 int itemIndex = index - 0x4000;
-                if (TileData.ItemTable != null && itemIndex >= 0 && itemIndex < TileData.ItemTable.Length)
+                if (Client.TileData.ItemTable != null && itemIndex >= 0 && itemIndex < Client.TileData.ItemTable.Length)
                 {
-                    var item = TileData.ItemTable[itemIndex];
+                    var item = Client.TileData.ItemTable[itemIndex];
                     sb.AppendLine($"=== Item Tile  ID: 0x{index:X4}  Item Index: 0x{itemIndex:X4} ({itemIndex}) ===");
                     sb.AppendLine();
                     sb.AppendLine($"Name:      {item.Name}");
@@ -544,8 +558,8 @@ namespace UoFiddler.Controls.UserControls
                 else
                 {
                     sb.AppendLine($"Index 0x{index:X4} is out of range.");
-                    sb.AppendLine($"Land table: {TileData.LandTable?.Length ?? 0} entries");
-                    sb.AppendLine($"Item table: {TileData.ItemTable?.Length ?? 0} entries");
+                    sb.AppendLine($"Land table: {Client.TileData.LandTable?.Length ?? 0} entries");
+                    sb.AppendLine($"Item table: {Client.TileData.ItemTable?.Length ?? 0} entries");
                 }
             }
 
@@ -565,7 +579,7 @@ namespace UoFiddler.Controls.UserControls
 
             var sb = new StringBuilder();
 
-            if (Animdata.AnimData != null && Animdata.AnimData.TryGetValue(index, out var entry))
+            if (Client.Animdata.AnimData != null && Client.Animdata.AnimData.TryGetValue(index, out var entry))
             {
                 sb.AppendLine($"=== AnimData Entry  ID: 0x{index:X4} ({index}) ===");
                 sb.AppendLine();

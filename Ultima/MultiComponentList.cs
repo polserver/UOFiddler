@@ -222,7 +222,10 @@ namespace Ultima
         {
         }
 
-        internal MultiComponentList(UltimaClient client, string fileName, Multis.ImportType type)
+        /// <summary>
+        /// A list read from <paramref name="fileName"/> and bound to <paramref name="client"/>.
+        /// </summary>
+        public MultiComponentList(UltimaClient client, string fileName, Multis.ImportType type)
         {
             _client = client;
             _min = _max = Point.Empty;
@@ -995,7 +998,10 @@ namespace Ultima
         {
         }
 
-        internal MultiComponentList(UltimaClient client, List<MultiTileEntry> arr)
+        /// <summary>
+        /// A list bound to <paramref name="client"/>: it draws and measures with that client's art and tile data.
+        /// </summary>
+        public MultiComponentList(UltimaClient client, List<MultiTileEntry> arr)
         {
             _client = client;
             _min = _max = Point.Empty;
@@ -1160,7 +1166,11 @@ namespace Ultima
         {
         }
 
-        internal MultiComponentList(UltimaClient client, MTileList[][] newTiles, int count, int width, int height)
+        /// <summary>
+        /// A list built from cell tiles and bound to <paramref name="client"/>. Fill the cells with
+        /// <see cref="MTileList.Add(IArtStore, ushort, sbyte, sbyte, int)"/> of the same client.
+        /// </summary>
+        public MultiComponentList(UltimaClient client, MTileList[][] newTiles, int count, int width, int height)
         {
             _client = client;
             _min = _max = Point.Empty;

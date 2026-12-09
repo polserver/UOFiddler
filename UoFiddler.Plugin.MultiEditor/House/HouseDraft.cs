@@ -11,12 +11,21 @@
 
 using System;
 using System.Collections.Generic;
+using Ultima;
 using UoFiddler.Plugin.MultiEditor.Styles;
 
 namespace UoFiddler.Plugin.MultiEditor.House
 {
     internal sealed partial class HouseDraft
     {
+        private readonly UltimaClient _client;
+
+        /// <param name="client">The client whose tile data and multis the pieces are measured with.</param>
+        public HouseDraft(UltimaClient client)
+        {
+            _client = client;
+        }
+
         /// <summary>The door pieces the draft hangs by itself in a wall along X and in one along Y.</summary>
         public const string DoorAlongX = "Piece3";
         public const string DoorAlongY = "Piece5";
@@ -164,7 +173,7 @@ namespace UoFiddler.Plugin.MultiEditor.House
         /// <summary>A draft with the same materials and nothing changed by hand: the next house.</summary>
         public HouseDraft Fresh()
         {
-            var copy = new HouseDraft
+            var copy = new HouseDraft(_client)
             {
                 RoofStyle = RoofStyle, FlatRoofStyle = FlatRoofStyle, Foundation = Foundation,
                 FoundationStyle = FoundationStyle, FoundationTiers = FoundationTiers, FoundationHeight = FoundationHeight,

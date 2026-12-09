@@ -23,7 +23,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
     /// slope a quarter turn on. That twin is looked for among the neighbouring ids. Nothing here
     /// is a table: it is measured from the client's art, so it follows whatever art is loaded.
     /// </summary>
-    internal static class ArtFacing
+    internal sealed class ArtFacing
     {
         private const int _searchRange = 48;
         private const double _sameShape = 0.90;
@@ -43,24 +43,24 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             public ulong Hash;
         }
 
-        private static readonly Dictionary<ushort, Shape> _shapes = new Dictionary<ushort, Shape>();
-        private static readonly Dictionary<ushort, ushort> _transposed = new Dictionary<ushort, ushort>();
+        private readonly UltimaClient _client;
+        private readonly Dictionary<ushort, Shape> _shapes = new Dictionary<ushort, Shape>();
+        private readonly Dictionary<ushort, ushort> _transposed = new Dictionary<ushort, ushort>();
 
-        /// <summary>Forgets everything measured, for when the client files are loaded again.</summary>
-        public static void Clear()
+        /// <param name="client">The client whose art and tile data is measured.</param>
+        public ArtFacing(UltimaClient client)
         {
-            _shapes.Clear();
-            _transposed.Clear();
+            _client = client;
         }
 
         /// <summary>A hash of the tile's art, 0 when it has none. Equal art gives an equal hash.</summary>
-        public static ulong ArtHash(ushort id) => Load(id)?.Hash ?? 0;
+        public ulong ArtHash(ushort id) => Load(id)?.Hash ?? 0;
 
         /// <summary>
         /// The tile showing the same piece with the X and Y axes swapped, or the id itself when the
         /// art is its own mirror image or no twin is found.
         /// </summary>
-        public static ushort Transpose(ushort id)
+        public ushort Transpose(ushort id)
         {
             if (_transposed.TryGetValue(id, out ushort known))
             {
@@ -68,7 +68,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             }
 
             Shape shape = Load(id);
-            if (shape == null || shape.Opaque == 0 || (TileData.ItemTable[id].Flags & TileFlag.Animation) != 0)
+            if (shape == null || shape.Opaque == 0 || (_client.TileData.ItemTable[id].Flags & TileFlag.Animation) != 0)
             {
                 // No art, or frames of an animation: neighbouring ids are the next frames, not twins.
                 return _transposed[id] = id;
@@ -95,14 +95,14 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
         /// Where a tile sits. A wall-like tile is read from which half of its cell the art covers,
         /// a roof tile from the empty rows under its art; everything else is in the cell.
         /// </summary>
-        public static TilePlacement Placement(ushort id)
+        public TilePlacement Placement(ushort id)
         {
-            if (id >= TileData.ItemTable.Length)
+            if (id >= _client.TileData.ItemTable.Length)
             {
                 return TilePlacement.Cell;
             }
 
-            TileFlag flags = TileData.ItemTable[id].Flags;
+            TileFlag flags = _client.TileData.ItemTable[id].Flags;
             Shape shape = Load(id);
             if (shape == null || shape.Opaque == 0)
             {
@@ -144,7 +144,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
         /// possible pair is scored and the best ones are taken first, so three near-equal wall
         /// pieces and their three twins pair off the same way whichever is asked for first.
         /// </summary>
-        private static void PairUp(ushort id)
+        private void PairUp(ushort id)
         {
             var group = new List<ushort> { id };
             var seen = new HashSet<ushort> { id };
@@ -184,7 +184,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
         }
 
         /// <summary>The neighbouring tiles whose art could be the mirror image of this one, with a score.</summary>
-        private static IEnumerable<(ushort Id, double Score)> Candidates(ushort id)
+        private IEnumerable<(ushort Id, double Score)> Candidates(ushort id)
         {
             Shape shape = Load(id);
             if (shape == null || shape.Opaque == 0)
@@ -192,9 +192,9 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
                 yield break;
             }
 
-            ItemData data = TileData.ItemTable[id];
+            ItemData data = _client.TileData.ItemTable[id];
             int from = Math.Max(0, id - _searchRange);
-            int to = Math.Min(TileData.ItemTable.Length - 1, id + _searchRange);
+            int to = Math.Min(_client.TileData.ItemTable.Length - 1, id + _searchRange);
             for (int other = from; other <= to; other++)
             {
                 if (other == id)
@@ -202,7 +202,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
                     continue;
                 }
 
-                ItemData otherData = TileData.ItemTable[other];
+                ItemData otherData = _client.TileData.ItemTable[other];
                 if (otherData.Height != data.Height || !SameKind(otherData.Flags, data.Flags) || !SameSet(otherData.Name, data.Name) ||
                     (otherData.Flags & TileFlag.Animation) != 0)
                 {
@@ -230,7 +230,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
         /// For a tile whose silhouette is its own mirror image (a floor): the neighbour with the same
         /// silhouette whose picture is clearly the mirrored one, such as planks running the other way.
         /// </summary>
-        private static ushort FindPictureTwin(ushort id)
+        private ushort FindPictureTwin(ushort id)
         {
             Shape shape = Load(id);
             double own = Compare(shape, shape).Colour;
@@ -239,14 +239,14 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
                 return id;
             }
 
-            ItemData data = TileData.ItemTable[id];
+            ItemData data = _client.TileData.ItemTable[id];
             ushort best = id;
             double bestColour = own * 0.6;
             int from = Math.Max(0, id - _searchRange);
-            int to = Math.Min(TileData.ItemTable.Length - 1, id + _searchRange);
+            int to = Math.Min(_client.TileData.ItemTable.Length - 1, id + _searchRange);
             for (int other = from; other <= to; other++)
             {
-                ItemData otherData = TileData.ItemTable[other];
+                ItemData otherData = _client.TileData.ItemTable[other];
                 Shape candidate = other == id || otherData.Height != data.Height || !SameKind(otherData.Flags, data.Flags) ? null : Load((ushort)other);
                 if (candidate == null || candidate.Width != shape.Width || candidate.Height != shape.Height)
                 {
@@ -322,7 +322,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             return (union == 0 ? 0 : (double)inter / union, inter == 0 ? 255 : colour / (3.0 * inter));
         }
 
-        private static Shape Load(ushort id)
+        private Shape Load(ushort id)
         {
             if (_shapes.TryGetValue(id, out Shape shape))
             {
@@ -330,7 +330,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             }
 
             int width = 0, height = 0;
-            byte[] rgba = Art.IsValidStatic(id) ? ArtPixels.LoadStatic(id, out width, out height) : null;
+            byte[] rgba = _client.Art.IsValidStatic(id) ? ArtPixels.LoadStatic(_client.Art, id, out width, out height) : null;
             if (rgba == null)
             {
                 _shapes[id] = null;

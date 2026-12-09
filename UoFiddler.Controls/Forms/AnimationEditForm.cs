@@ -76,8 +76,11 @@ namespace UoFiddler.Controls.Forms
         private static readonly SolidBrush _whiteUnDrawOpaque = new SolidBrush(Color.FromArgb(255, 255, 255, 255));
         private static SolidBrush _whiteUnDraw = _whiteUnDrawOpaque;
 
-        public AnimationEditForm()
+        private readonly UltimaClient _client;
+
+        public AnimationEditForm(UltimaClient client)
         {
+            _client = client;
             InitializeComponent();
             Icon = Options.GetFiddlerIcon();
 
@@ -341,23 +344,23 @@ namespace UoFiddler.Controls.Forms
                 AnimationListTreeView.Nodes.Clear();
                 if (_fileType != 0)
                 {
-                    int count = Animations.GetAnimCount(_fileType);
+                    int count = _client.Animations.GetAnimCount(_fileType);
                     VirtualTreeNode[] nodes = new VirtualTreeNode[count];
                     for (int i = 0; i < count; ++i)
                     {
-                        MobType mobType = Animations.GetBodyMobType(i, _fileType);
-                        int animLength = Animations.GetAnimLength(i, _fileType);
+                        MobType mobType = _client.Animations.GetBodyMobType(i, _fileType);
+                        int animLength = _client.Animations.GetAnimLength(i, _fileType);
                         char typeTag = _typeTag[(int)mobType];
                         VirtualTreeNode node = new VirtualTreeNode
                         {
                             Tag = i,
-                            Text = $"{typeTag}: {i} ({BodyConverter.GetTrueBody(_fileType, i)})"
+                            Text = $"{typeTag}: {i} ({_client.BodyConverter.GetTrueBody(_fileType, i)})"
                         };
 
                         bool valid = false;
                         for (int j = 0; j < animLength && !valid; ++j)
                         {
-                            valid = AnimationEdit.IsActionDefined(_fileType, i, j);
+                            valid = _client.AnimationEdit.IsActionDefined(_fileType, i, j);
                         }
 
                         // Action nodes are made when the body is first expanded: a native tree item costs
@@ -454,8 +457,8 @@ namespace UoFiddler.Controls.Forms
             }
 
             int bodyId = (int)body.Tag;
-            int animLength = Animations.GetAnimLength(bodyId, _fileType);
-            string[] names = ResolveActionNames(Animations.GetBodyMobType(bodyId, _fileType));
+            int animLength = _client.Animations.GetAnimLength(bodyId, _fileType);
+            string[] names = ResolveActionNames(_client.Animations.GetBodyMobType(bodyId, _fileType));
             var actions = new VirtualTreeNode[animLength];
             for (int j = 0; j < animLength; ++j)
             {
@@ -487,22 +490,22 @@ namespace UoFiddler.Controls.Forms
         private void StyleActionNode(VirtualTreeNode actionNode, int body, int action)
         {
             actionNode.ToolTipText = string.Empty;
-            if (!AnimationEdit.IsActionDefined(_fileType, body, action))
+            if (!_client.AnimationEdit.IsActionDefined(_fileType, body, action))
             {
                 actionNode.ForeColor = _invalidColor;
                 return;
             }
 
             actionNode.ForeColor = Color.Empty;
-            if (!MobTypes.IsLoaded)
+            if (!_client.MobTypes.IsLoaded)
             {
                 return;
             }
 
             // mobtypes.txt is keyed by server body id; reverse-map for anim2..6.
-            int serverBody = _fileType == 1 ? body : BodyConverter.GetTrueBody(_fileType, body);
-            uint mobFlags = serverBody >= 0 ? MobTypes.GetFlags(serverBody) : 0u;
-            string missing = GetMissingActionFlag(Animations.GetBodyMobType(body, _fileType), mobFlags, action);
+            int serverBody = _fileType == 1 ? body : _client.BodyConverter.GetTrueBody(_fileType, body);
+            uint mobFlags = serverBody >= 0 ? _client.MobTypes.GetFlags(serverBody) : 0u;
+            string missing = GetMissingActionFlag(_client.Animations.GetBodyMobType(body, _fileType), mobFlags, action);
             if (missing != null)
             {
                 actionNode.ForeColor = Color.Gray;
@@ -541,7 +544,7 @@ namespace UoFiddler.Controls.Forms
             const int bitmapWidth = 256;
             int bitmapHeight = PalettePictureBox.Height;
 
-            AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             Bitmap bmp = new Bitmap(bitmapWidth, bitmapHeight, PixelFormat.Format16bppArgb1555);
             if (edit != null)
             {
@@ -602,7 +605,7 @@ namespace UoFiddler.Controls.Forms
                 e.Graphics.DrawImage(bmp, drawX, drawY, drawWidth, drawHeight);
             }
 
-            int serverBody = _fileType == 1 ? body : BodyConverter.GetTrueBody(_fileType, body);
+            int serverBody = _fileType == 1 ? body : _client.BodyConverter.GetTrueBody(_fileType, body);
             string label = serverBody >= 0 && serverBody != body ? $"{body} ({serverBody})" : body.ToString();
             using var stringFormat = new StringFormat();
             stringFormat.Alignment = StringAlignment.Center;
@@ -617,15 +620,15 @@ namespace UoFiddler.Controls.Forms
         {
             // Walk a few action slots — body 0 may not have action 0 defined,
             // but a later action may exist; pick the first that returns frames.
-            int animLength = Animations.GetAnimLength(body, _fileType);
+            int animLength = _client.Animations.GetAnimLength(body, _fileType);
             for (int action = 0; action < animLength; ++action)
             {
-                if (!AnimationEdit.IsActionDefined(_fileType, body, action))
+                if (!_client.AnimationEdit.IsActionDefined(_fileType, body, action))
                 {
                     continue;
                 }
 
-                AnimIdx anim = AnimationEdit.GetAnimation(_fileType, body, action, 1);
+                AnimIdx anim = _client.AnimationEdit.GetAnimation(_fileType, body, action, 1);
                 if (anim?.Frames == null || anim.Frames.Count == 0)
                 {
                     continue;
@@ -690,7 +693,7 @@ namespace UoFiddler.Controls.Forms
             try
             {
                 FramesListView.Clear();
-                AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                 if (edit != null)
                 {
                     int width = 80;
@@ -751,7 +754,7 @@ namespace UoFiddler.Controls.Forms
 
         private void DrawFrameItem(object sender, DrawListViewItemEventArgs e)
         {
-            AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             Bitmap[] currentBits = edit.GetFrames();
             Bitmap bmp = currentBits[(int)e.Item.Tag];
             var penColor = FramesListView.SelectedItems.Contains(e.Item) ? Color.Red : Color.Gray;
@@ -771,7 +774,7 @@ namespace UoFiddler.Controls.Forms
                 return;
             }
 
-            if (selected >= 1 && Files.GetFilePath($"anim{(selected == 1 ? "" : selected.ToString())}.mul") == null)
+            if (selected >= 1 && _client.Files.GetFilePath($"anim{(selected == 1 ? "" : selected.ToString())}.mul") == null)
             {
                 MessageBox.Show(
                     $"anim{(selected == 1 ? "" : selected.ToString())}.mul is not present in the client directory.",
@@ -818,7 +821,7 @@ namespace UoFiddler.Controls.Forms
                 DrawSecondAnimation(e.Graphics);
             }
 
-            AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             Bitmap[] currentBits = edit?.GetFrames();
 
             bool hasFrame = edit != null && currentBits?.Length > 0 && FramesTrackBar.Value < currentBits.Length && currentBits[FramesTrackBar.Value] != null;
@@ -933,10 +936,10 @@ namespace UoFiddler.Controls.Forms
         /// </summary>
         private int GetSecondAnimAction()
         {
-            MobType primary = Animations.GetBodyMobType(_currentBody, _fileType);
-            MobType overlay = Animations.GetBodyMobType(_secondAnimId, _secondAnimFileIndex);
+            MobType primary = _client.Animations.GetBodyMobType(_currentBody, _fileType);
+            MobType overlay = _client.Animations.GetBodyMobType(_secondAnimId, _secondAnimFileIndex);
             int action = MobActionMap.MapAction(primary, _currentAction, overlay);
-            return action >= 0 && AnimationEdit.IsActionInRange(_secondAnimFileIndex, _secondAnimId, action) ? action : -1;
+            return action >= 0 && _client.AnimationEdit.IsActionInRange(_secondAnimFileIndex, _secondAnimId, action) ? action : -1;
         }
 
         private void DrawSecondAnimation(Graphics graphics)
@@ -955,7 +958,7 @@ namespace UoFiddler.Controls.Forms
                 return;
             }
 
-            AnimIdx edit = AnimationEdit.GetAnimation(_secondAnimFileIndex, _secondAnimId, action, _currentDir);
+            AnimIdx edit = _client.AnimationEdit.GetAnimation(_secondAnimFileIndex, _secondAnimId, action, _currentDir);
             Bitmap[] frames = edit?.GetFrames();
             if (frames == null || frames.Length == 0)
             {
@@ -1045,7 +1048,7 @@ namespace UoFiddler.Controls.Forms
 
             int overlayCount = 0;
             int action = GetSecondAnimAction();
-            AnimIdx overlay = action < 0 ? null : AnimationEdit.GetAnimation(_secondAnimFileIndex, _secondAnimId, action, _currentDir);
+            AnimIdx overlay = action < 0 ? null : _client.AnimationEdit.GetAnimation(_secondAnimFileIndex, _secondAnimId, action, _currentDir);
             Bitmap[] frames = overlay?.GetFrames();
             if (frames != null)
             {
@@ -1163,7 +1166,7 @@ namespace UoFiddler.Controls.Forms
                 return null;
             }
 
-            AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             if (edit?.Frames == null || FramesTrackBar.Value >= edit.Frames.Count)
             {
                 return null;
@@ -1311,17 +1314,17 @@ namespace UoFiddler.Controls.Forms
             }
 
             int firstAction = allActions ? 0 : _currentAction;
-            int lastAction = allActions ? Animations.GetAnimLength(_currentBody, _fileType) - 1 : _currentAction;
+            int lastAction = allActions ? _client.Animations.GetAnimLength(_currentBody, _fileType) - 1 : _currentAction;
             for (int action = firstAction; action <= lastAction; ++action)
             {
-                if (!AnimationEdit.IsActionInRange(_fileType, _currentBody, action))
+                if (!_client.AnimationEdit.IsActionInRange(_fileType, _currentBody, action))
                 {
                     continue;
                 }
 
                 for (int dir = 0; dir < 5; ++dir)
                 {
-                    AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, action, dir);
+                    AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, action, dir);
                     if (edit?.Frames == null)
                     {
                         continue;
@@ -1398,11 +1401,11 @@ namespace UoFiddler.Controls.Forms
 
             if (action == -1)
             {
-                for (int a = 0; a < Animations.GetAnimLength(body, _fileType); ++a)
+                for (int a = 0; a < _client.Animations.GetAnimLength(body, _fileType); ++a)
                 {
                     for (int i = 0; i < 5; ++i)
                     {
-                        AnimIdx edit = AnimationEdit.GetAnimation(_fileType, body, a, i);
+                        AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, body, a, i);
                         Bitmap[] bits = edit?.GetFrames();
                         if (bits == null)
                         {
@@ -1426,7 +1429,7 @@ namespace UoFiddler.Controls.Forms
             {
                 for (int i = 0; i < 5; ++i)
                 {
-                    AnimIdx edit = AnimationEdit.GetAnimation(_fileType, body, action, i);
+                    AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, body, action, i);
                     Bitmap[] bits = edit?.GetFrames();
                     if (bits == null)
                     {
@@ -1495,12 +1498,12 @@ namespace UoFiddler.Controls.Forms
 
                 VirtualTreeNode bodyNode = AnimationListTreeView.SelectedNode;
                 bodyNode.ForeColor = _invalidColor;
-                int actionCount = Animations.GetAnimLength(_currentBody, _fileType);
+                int actionCount = _client.Animations.GetAnimLength(_currentBody, _fileType);
                 for (int i = 0; i < actionCount; ++i)
                 {
                     for (int d = 0; d < 5; ++d)
                     {
-                        AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, i, d);
+                        AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, i, d);
                         edit?.ClearFrames();
                     }
 
@@ -1526,7 +1529,7 @@ namespace UoFiddler.Controls.Forms
 
                 for (int i = 0; i < 5; ++i)
                 {
-                    AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, i);
+                    AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, i);
                     edit?.ClearFrames();
                 }
 
@@ -1567,7 +1570,7 @@ namespace UoFiddler.Controls.Forms
                 return;
             }
 
-            if (!TryRunAnimationWrite(() => AnimationEdit.Save(_fileType, Options.OutputPath), "Save"))
+            if (!TryRunAnimationWrite(() => _client.AnimationEdit.Save(_fileType, Options.OutputPath), "Save"))
             {
                 return;
             }
@@ -1596,7 +1599,7 @@ namespace UoFiddler.Controls.Forms
 
             foreach (var index in frameIndex)
             {
-                AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                 if (edit == null)
                 {
                     continue;
@@ -1637,7 +1640,7 @@ namespace UoFiddler.Controls.Forms
                     // Same background removal as Add, for every format
                     Bitmap bitmap = ConvertBmpAnim(bmpTemp, (int)numericUpDownRed.Value, (int)numericUpDownGreen.Value, (int)numericUpDownBlue.Value);
 
-                    AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                    AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                     if (edit == null)
                     {
                         return;
@@ -1687,7 +1690,7 @@ namespace UoFiddler.Controls.Forms
                                         //edit.GetImagePalette(bitmap);
                                     }
 
-                                    AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                                    AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                                     if (edit == null)
                                     {
                                         continue;
@@ -1834,7 +1837,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             ToolStripMenuItem menu = (ToolStripMenuItem)sender;
-            AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             if (edit == null)
             {
                 return;
@@ -1874,7 +1877,7 @@ namespace UoFiddler.Controls.Forms
                     return;
                 }
 
-                AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                 if (edit == null)
                 {
                     return;
@@ -1944,11 +1947,11 @@ namespace UoFiddler.Controls.Forms
                     return;
                 }
 
-                int animLength = Animations.GetAnimLength(_currentBody, _fileType);
+                int animLength = _client.Animations.GetAnimLength(_currentBody, _fileType);
                 // .vd file format: animType 0 = 22-action (monster), 1 = 13-action (animal),
                 // 2 = 35-action (human). Bodies with another count (9-action sea monsters)
                 // use their whole idx block, as the export writes them.
-                int vdActionCount = AnimationEdit.GetVdActionCount(_currentBody, _fileType);
+                int vdActionCount = _client.AnimationEdit.GetVdActionCount(_currentBody, _fileType);
                 int currentType = AnimationEdit.GetVdType(vdActionCount);
                 if (currentType < 0)
                 {
@@ -1986,7 +1989,7 @@ namespace UoFiddler.Controls.Forms
 
                         try
                         {
-                            AnimationEdit.LoadFromVD(_fileType, _currentBody, bin);
+                            _client.AnimationEdit.LoadFromVD(_fileType, _currentBody, bin);
                         }
                         catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is ArgumentException || ex is OverflowException)
                         {
@@ -2003,7 +2006,7 @@ namespace UoFiddler.Controls.Forms
                 {
                     for (int j = 0; j < animLength; ++j)
                     {
-                        valid |= AnimationEdit.IsActionDefined(_fileType, _currentBody, j);
+                        valid |= _client.AnimationEdit.IsActionDefined(_fileType, _currentBody, j);
                         RefreshActionNode(node, j);
                     }
                     node.ForeColor = valid ? Color.Empty : _invalidColor;
@@ -2038,7 +2041,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             string fileName = Path.Combine(Options.OutputPath, $"anim{_fileType}_{Utils.FormatExportId(_currentBody)}{ScaleSuffix(percent)}.vd");
-            if (!TryRunAnimationWrite(() => AnimationEdit.ExportToVD(_fileType, _currentBody, fileName, percent / 100.0), "Export"))
+            if (!TryRunAnimationWrite(() => _client.AnimationEdit.ExportToVD(_fileType, _currentBody, fileName, percent / 100.0), "Export"))
             {
                 return;
             }
@@ -2054,11 +2057,11 @@ namespace UoFiddler.Controls.Forms
             }
 
             int body = _currentBody;
-            MobType sourceType = Animations.GetBodyMobType(body, _fileType);
-            var hasFrames = new bool[Animations.GetAnimLength(body, _fileType)];
+            MobType sourceType = _client.Animations.GetBodyMobType(body, _fileType);
+            var hasFrames = new bool[_client.Animations.GetAnimLength(body, _fileType)];
             for (int action = 0; action < hasFrames.Length; ++action)
             {
-                hasFrames[action] = AnimationEdit.IsActionDefined(_fileType, body, action);
+                hasFrames[action] = _client.AnimationEdit.IsActionDefined(_fileType, body, action);
             }
 
             using var form = new VdRemapForm(body, sourceType, hasFrames, ResolveActionNames);
@@ -2072,7 +2075,7 @@ namespace UoFiddler.Controls.Forms
             int percent = form.ScalePercent;
             string fileName = Path.Combine(Options.OutputPath,
                 $"anim{_fileType}_{Utils.FormatExportId(body)}_as_{layout.ToString().ToLowerInvariant()}{ScaleSuffix(percent)}.vd");
-            if (!TryRunAnimationWrite(() => AnimationEdit.ExportRemappedToVD(_fileType, body, layout, sourceActions, fileName, percent / 100.0), "Export"))
+            if (!TryRunAnimationWrite(() => _client.AnimationEdit.ExportRemappedToVD(_fileType, body, layout, sourceActions, fileName, percent / 100.0), "Export"))
             {
                 return;
             }
@@ -2172,7 +2175,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             string fileName = Path.Combine(Options.OutputPath, $"anim{_fileType}_{Utils.FormatExportId(body)}_action{action}{ScaleSuffix(percent)}.vd");
-            if (!TryRunAnimationWrite(() => AnimationEdit.ExportActionToVD(_fileType, body, action, fileName, percent / 100.0), "Export"))
+            if (!TryRunAnimationWrite(() => _client.AnimationEdit.ExportActionToVD(_fileType, body, action, fileName, percent / 100.0), "Export"))
             {
                 return;
             }
@@ -2216,7 +2219,7 @@ namespace UoFiddler.Controls.Forms
                         return;
                     }
 
-                    if (AnimationEdit.IsActionDefined(_fileType, body, action) &&
+                    if (_client.AnimationEdit.IsActionDefined(_fileType, body, action) &&
                         MessageBox.Show($"Action {action} of body {body} already has frames. Replace them?", "Import",
                             MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                     {
@@ -2225,7 +2228,7 @@ namespace UoFiddler.Controls.Forms
 
                     try
                     {
-                        AnimationEdit.LoadActionFromVD(_fileType, body, action, bin);
+                        _client.AnimationEdit.LoadActionFromVD(_fileType, body, action, bin);
                     }
                     catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is ArgumentException || ex is OverflowException)
                     {
@@ -2248,14 +2251,14 @@ namespace UoFiddler.Controls.Forms
                 return;
             }
 
-            using (var form = new AnimationCopyActionForm(_fileType, body, action))
+            using (var form = new AnimationCopyActionForm(_client, _fileType, body, action))
             {
                 if (form.ShowDialog(this) != DialogResult.OK)
                 {
                     return;
                 }
 
-                AnimationEdit.CopyAction(_fileType, body, action, form.TargetBody, form.TargetAction);
+                _client.AnimationEdit.CopyAction(_fileType, body, action, form.TargetBody, form.TargetAction);
                 UpdateBodyNode(form.TargetBody);
             }
 
@@ -2277,10 +2280,10 @@ namespace UoFiddler.Controls.Forms
             }
 
             bool valid = false;
-            int animLength = Animations.GetAnimLength(body, _fileType);
+            int animLength = _client.Animations.GetAnimLength(body, _fileType);
             for (int action = 0; action < animLength; ++action)
             {
-                valid |= AnimationEdit.IsActionDefined(_fileType, body, action);
+                valid |= _client.AnimationEdit.IsActionDefined(_fileType, body, action);
                 RefreshActionNode(node, action);
             }
 
@@ -2326,7 +2329,7 @@ namespace UoFiddler.Controls.Forms
                     return;
                 }
 
-                AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                 if (edit == null || edit.Frames.Count < FramesTrackBar.Value)
                 {
                     return;
@@ -2377,7 +2380,7 @@ namespace UoFiddler.Controls.Forms
                 }
 
                 Bitmap bit = new Bitmap(dialog.FileName);
-                AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                 if (edit == null)
                 {
                     return;
@@ -2604,7 +2607,7 @@ namespace UoFiddler.Controls.Forms
 
             foreach (var direction in directions)
             {
-                AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, direction.Key);
+                AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, direction.Key);
                 if (edit == null)
                 {
                     continue;
@@ -2661,7 +2664,7 @@ namespace UoFiddler.Controls.Forms
                     continue;
                 }
 
-                AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
 
                 if (edit != null)
                 {
@@ -2915,7 +2918,7 @@ namespace UoFiddler.Controls.Forms
 
         private void AddAnimationX1(Color customConvert, Bitmap bmp)
         {
-            AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             if (edit == null)
             {
                 return;
@@ -3344,7 +3347,7 @@ namespace UoFiddler.Controls.Forms
                     return;
                 }
 
-                AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                 if (edit == null)
                 {
                     return;
@@ -3474,7 +3477,7 @@ namespace UoFiddler.Controls.Forms
                     }
 
                     string fileName = Path.Combine(dialog.SelectedPath, $"anim{_fileType}_{Utils.FormatExportId(index)}.vd");
-                    if (!TryRunAnimationWrite(() => AnimationEdit.ExportToVD(_fileType, index, fileName), "Export"))
+                    if (!TryRunAnimationWrite(() => _client.AnimationEdit.ExportToVD(_fileType, index, fileName), "Export"))
                     {
                         return;
                     }
@@ -3541,7 +3544,7 @@ namespace UoFiddler.Controls.Forms
                 {
                     if (_fileType != 0)
                     {
-                        AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                        AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                         if (edit != null && edit.Frames.Count >= FramesTrackBar.Value &&
                             edit.Frames.Any(f => !f.CanCenterAt(_animCx[i], _animCy[i])))
                         {
@@ -3629,7 +3632,7 @@ namespace UoFiddler.Controls.Forms
                             DirectionTrackBar.Enabled = false;
                             DirectionTrackBar.Value = 0;
 
-                            AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                            AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
 
                             if (edit != null)
                             {
@@ -3743,7 +3746,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             // position 1
-            edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             ConvertAndFitFrames(edit, bitBmp, 0, frameCount / 8, dimension, ConvertBmpAnimCv5);
 
             for (int index = 0; index < frameCount / 8; index++)
@@ -3790,7 +3793,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             // position 2
-            edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             ConvertAndFitFrames(edit, bitBmp, frameCount / 8 * 5, frameCount / 8 * 6, dimension, ConvertBmpAnimCv5);
 
             for (int index = frameCount / 8 * 5; index < frameCount / 8 * 6; index++)
@@ -3837,7 +3840,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             // position 3
-            edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             ConvertAndFitFrames(edit, bitBmp, frameCount / 8 * 1, frameCount / 8 * 2, dimension, ConvertBmpAnimCv5);
 
             for (int index = frameCount / 8 * 1; index < frameCount / 8 * 2; index++)
@@ -3884,7 +3887,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             // position 4
-            edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             ConvertAndFitFrames(edit, bitBmp, frameCount / 8 * 6, frameCount / 8 * 7, dimension, ConvertBmpAnimCv5);
 
             for (int index = frameCount / 8 * 6; index < frameCount / 8 * 7; index++)
@@ -4314,7 +4317,7 @@ namespace UoFiddler.Controls.Forms
                             DirectionTrackBar.Enabled = false;
                             DirectionTrackBar.Value = 0;
 
-                            AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                            AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
 
                             if (edit != null)
                             {
@@ -4428,7 +4431,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             // position 1
-            edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 1, frameCount / 5 * 2, dimension, ConvertBmpAnimKr);
 
             for (int index = frameCount / 5 * 1; index < frameCount / 5 * 2; index++)
@@ -4475,7 +4478,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             // position 2
-            edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 2, frameCount / 5 * 3, dimension, ConvertBmpAnimKr);
 
             for (int index = frameCount / 5 * 2; index < frameCount / 5 * 3; index++)
@@ -4522,7 +4525,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             // position 3
-            edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 3, frameCount / 5 * 4, dimension, ConvertBmpAnimKr);
 
             for (int index = frameCount / 5 * 3; index < frameCount / 5 * 4; index++)
@@ -4569,7 +4572,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             // position 4
-            edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+            edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
             ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 4, frameCount / 5 * 5, dimension, ConvertBmpAnimKr);
 
             for (int index = frameCount / 5 * 4; index < frameCount / 5 * 5; index++)
@@ -4951,42 +4954,42 @@ namespace UoFiddler.Controls.Forms
                 // RGB
                 if (rbRGB.Checked)
                 {
-                    AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                    AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                     PaletteConverter(1, edit);
                 }
 
                 // RBG
                 if (rbRBG.Checked)
                 {
-                    AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                    AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                     PaletteConverter(2, edit);
                 }
 
                 // GRB
                 if (rbGRB.Checked)
                 {
-                    AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                    AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                     PaletteConverter(3, edit);
                 }
 
                 // GBR
                 if (rbGBR.Checked)
                 {
-                    AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                    AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                     PaletteConverter(4, edit);
                 }
 
                 // BGR
                 if (rbBGR.Checked)
                 {
-                    AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                    AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                     PaletteConverter(5, edit);
                 }
 
                 // BRG
                 if (rbBRG.Checked)
                 {
-                    AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                    AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                     PaletteConverter(6, edit);
                 }
 
@@ -5042,7 +5045,7 @@ namespace UoFiddler.Controls.Forms
             // TODO: except calling reducer here the whole logic is the same as in ConvertAndSetPalette()
             for (int x = 0; x < 5; x++)
             {
-                AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                 PaletteReducer((int) numericUpDown6.Value, (int) numericUpDown7.Value, (int) numericUpDown8.Value, edit);
                 SetPaletteBox();
                 FramesListView.Invalidate();
@@ -5063,7 +5066,7 @@ namespace UoFiddler.Controls.Forms
         {
             for (int x = 0; x < 5; x++)
             {
-                AnimIdx edit = AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
+                AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                 PaletteConverter(selector, edit);
                 SetPaletteBox();
                 FramesListView.Invalidate();

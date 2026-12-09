@@ -446,7 +446,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _patternsShown = true;
             _foundationPicked = false;
             FloorPatterns.Reset();
-            List<FloorPattern> all = FloorPatterns.All();
+            List<FloorPattern> all = FloorPatterns.All(Client.Art);
             FloorPattern pick = select != null ? all.Find(p => p.Name == select.Name)
                 : _pattern != null ? all.Find(p => p.Name == _pattern.Name)
                 : null;
@@ -472,7 +472,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             TileBrowserQuery query = _query;
             var mine = new List<HouseGalleryItem>();
             var shipped = new List<HouseGalleryItem>();
-            foreach (FloorPattern pattern in FloorPatterns.All())
+            foreach (FloorPattern pattern in FloorPatterns.All(Client.Art))
             {
                 if (query != null && !query.Matches(pattern.Pieces(), pattern.Name))
                 {

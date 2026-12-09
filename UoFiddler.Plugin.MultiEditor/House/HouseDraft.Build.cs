@@ -45,7 +45,7 @@ namespace UoFiddler.Plugin.MultiEditor.House
                     continue;
                 }
 
-                foreach ((ushort id, int tx, int ty, int tz) in StairTool.Tiles(style, column, x, y, BaseZ + (storey * StoreyHeight)))
+                foreach ((ushort id, int tx, int ty, int tz) in StairTool.Tiles(_client, style, column, x, y, BaseZ + (storey * StoreyHeight)))
                 {
                     built.Tiles.Add((id, tx, ty, tz, StairsLayer));
                     (cut[storey + 1] ??= new HashSet<(int X, int Y)>()).Add((tx, ty));
@@ -75,7 +75,7 @@ namespace UoFiddler.Plugin.MultiEditor.House
                         string column = WallPlanner.PieceFor(ringSouth, ringEast, x, y);
                         ushort id = column != null ? foundation.Get(column) : (ushort)0;
                         // One row, or rows one on the other, each as high as the piece.
-                        int rise = id != 0 ? Math.Max(1, (int)Ultima.TileData.ItemTable[id].Height) : 0;
+                        int rise = id != 0 ? Math.Max(1, (int)_client.TileData.ItemTable[id].Height) : 0;
                         for (int tier = 0; id != 0 && tier < Math.Clamp(FoundationTiers, 1, 3); ++tier)
                         {
                             built.Tiles.Add((id, x, y, z - FoundationHeight + (tier * rise), FoundationLayer));
@@ -207,7 +207,7 @@ namespace UoFiddler.Plugin.MultiEditor.House
             }
 
             // The step's top meets the floor; on a foundation lower than the step it starts where the foundation does.
-            int z = BaseZ - Math.Min(FoundationHeight, Math.Max(1, (int)Ultima.TileData.ItemTable[step].Height));
+            int z = BaseZ - Math.Min(FoundationHeight, Math.Max(1, (int)_client.TileData.ItemTable[step].Height));
             (int X, int Y) at = south ? (door.X, door.Y + 1) : (door.X + 1, door.Y);
             built.Tiles.Add((step, at.X, at.Y, z, StairsLayer));
 
@@ -282,7 +282,7 @@ namespace UoFiddler.Plugin.MultiEditor.House
                 // The wall cells start one before the roof cells; the tower counts its merlons from there.
                 int minX = roof.Min(c => c.X) - 1, minY = roof.Min(c => c.Y) - 1;
                 int z = BaseZ + (storeys * StoreyHeight);
-                int tier = Math.Max(1, (int)Ultima.TileData.ItemTable[style.Get("South2")].Height);
+                int tier = Math.Max(1, (int)_client.TileData.ItemTable[style.Get("South2")].Height);
                 foreach ((int x, int y) in WallCells(south, east))
                 {
                     string column = WallPlanner.PieceFor(south, east, x, y);
@@ -316,7 +316,7 @@ namespace UoFiddler.Plugin.MultiEditor.House
         {
             if (!_pieces.TryGetValue(style, out ushort[] pieces))
             {
-                _pieces[style] = pieces = style.Slots.Values.Where(id => HouseStyle.InTileData(id)).Distinct().ToArray();
+                _pieces[style] = pieces = style.Slots.Values.Where(id => HouseStyle.InTileData(_client.TileData, id)).Distinct().ToArray();
             }
 
             return pieces;

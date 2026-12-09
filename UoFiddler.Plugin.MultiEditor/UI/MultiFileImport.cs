@@ -16,6 +16,7 @@ using System.Text;
 using System.Windows.Forms;
 using System.Xml;
 using Ultima;
+using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
 {
@@ -120,7 +121,10 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// The multis a file holds. Throws with a readable message when the file cannot be read or
         /// holds nothing.
         /// </summary>
-        public static List<ImportedMulti> Load(string path, Multis.ImportType type)
+        public static List<ImportedMulti> Load(string path, Multis.ImportType type) => Load(PrimaryClient.Current, path, type);
+
+        /// <inheritdoc cref="Load(string, Multis.ImportType)"/>
+        public static List<ImportedMulti> Load(UltimaClient client, string path, Multis.ImportType type)
         {
             string title = Path.GetFileNameWithoutExtension(path);
             var result = new List<ImportedMulti>();
@@ -128,7 +132,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             {
                 case Multis.ImportType.MULTICACHE:
                     {
-                        List<MultiComponentList> list = Multis.LoadFromCache(path);
+                        List<MultiComponentList> list = client.Multis.LoadFromCache(path);
                         for (int i = 0; i < list.Count; ++i)
                         {
                             if (!IsEmpty(list[i]))
@@ -168,7 +172,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                             if (count > 0)
                             {
                                 // The constructor empties the list it is given.
-                                var multi = new MultiComponentList(tiles);
+                                var multi = new MultiComponentList(client, tiles);
                                 result.Add(new ImportedMulti(entries.Count == 1 ? title : $"{title} - {name}", type, path, count, multi));
                             }
                         }
@@ -177,7 +181,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                     }
                 default:
                     {
-                        var multi = new MultiComponentList(path, type);
+                        var multi = new MultiComponentList(client, path, type);
                         if (!IsEmpty(multi))
                         {
                             result.Add(new ImportedMulti(title, type, path, multi.SortedTiles.Length, multi));

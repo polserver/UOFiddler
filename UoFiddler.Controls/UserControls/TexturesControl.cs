@@ -26,6 +26,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class TexturesControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public TexturesControl()
         {
             InitializeComponent();
@@ -126,9 +139,9 @@ namespace UoFiddler.Controls.UserControls
 
                 _textureList.Clear();
 
-                for (int i = 0; i < Textures.GetIdxLength(); ++i)
+                for (int i = 0; i < Client.Textures.GetIdxLength(); ++i)
                 {
-                    if (Textures.TestTexture(i))
+                    if (Client.Textures.TestTexture(i))
                     {
                         _textureList.Add(i);
                     }
@@ -160,7 +173,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (Textures.TestTexture(index))
+            if (Client.Textures.TestTexture(index))
             {
                 bool done = false;
 
@@ -214,7 +227,7 @@ namespace UoFiddler.Controls.UserControls
                 int i = _selectedTextureId > -1 ? _textureList.IndexOf(_selectedTextureId) + 1 : 0;
                 for (; i < _textureList.Count; ++i)
                 {
-                    if (Textures.TestTexture(_textureList[i]))
+                    if (Client.Textures.TestTexture(_textureList[i]))
                     {
                         continue;
                     }
@@ -255,7 +268,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickRemove(object sender, EventArgs e)
         {
-            var ids = GetSelectedTextureIds().Where(Textures.TestTexture).ToList();
+            var ids = GetSelectedTextureIds().Where(Client.Textures.TestTexture).ToList();
             if (ids.Count == 0)
             {
                 return;
@@ -274,7 +287,7 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (int id in ids)
             {
-                Textures.Remove(id);
+                Client.Textures.Remove(id);
                 ControlEvents.FireTextureChangeEvent(this, id);
 
                 if (!_showFreeSlots)
@@ -301,12 +314,12 @@ namespace UoFiddler.Controls.UserControls
         {
             // The clipboard holds one image, so a multi selection copies the focused texture.
             int id = _selectedTextureId;
-            if (id < 0 || !Textures.TestTexture(id))
+            if (id < 0 || !Client.Textures.TestTexture(id))
             {
                 return;
             }
 
-            if (!ImageClipboard.TryCopy(Textures.GetTexture(id), out string error))
+            if (!ImageClipboard.TryCopy(Client.Textures.GetTexture(id), out string error))
             {
                 MessageBox.Show(error, "Copy Image", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -361,7 +374,7 @@ namespace UoFiddler.Controls.UserControls
             foreach (int id in ids)
             {
                 // Each slot needs its own bitmap: the SDK keeps the instance it is handed.
-                Textures.Replace(id, ids.Count == 1 ? converted : (Bitmap)converted.Clone());
+                Client.Textures.Replace(id, ids.Count == 1 ? converted : (Bitmap)converted.Clone());
                 ControlEvents.FireTextureChangeEvent(this, id);
             }
 
@@ -428,7 +441,7 @@ namespace UoFiddler.Controls.UserControls
                         bitmap = Utils.ConvertBmpAndDispose(bitmap);
                     }
 
-                    Textures.Replace(_selectedTextureId, bitmap);
+                    Client.Textures.Replace(_selectedTextureId, bitmap);
 
                     ControlEvents.FireTextureChangeEvent(this, _selectedTextureId);
 
@@ -517,7 +530,7 @@ namespace UoFiddler.Controls.UserControls
 
                 for (int i = 0; i < ids.Count; ++i)
                 {
-                    Textures.Replace(ids[i], bitmaps[i]);
+                    Client.Textures.Replace(ids[i], bitmaps[i]);
                     ControlEvents.FireTextureChangeEvent(this, ids[i]);
                 }
 
@@ -532,7 +545,7 @@ namespace UoFiddler.Controls.UserControls
             Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
             if (Utils.ConvertStringToInt(InsertText.Text, out int index, 0, 0x3FFF))
             {
-                InsertText.ForeColor = Textures.TestTexture(index) ? invalidColor : SystemColors.ControlText;
+                InsertText.ForeColor = Client.Textures.TestTexture(index) ? invalidColor : SystemColors.ControlText;
             }
             else
             {
@@ -552,7 +565,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (Textures.TestTexture(index))
+            if (Client.Textures.TestTexture(index))
             {
                 return;
             }
@@ -581,7 +594,7 @@ namespace UoFiddler.Controls.UserControls
                             bitmap = Utils.ConvertBmpAndDispose(bitmap);
                         }
 
-                        Textures.Replace(index, bitmap);
+                        Client.Textures.Replace(index, bitmap);
 
                         ControlEvents.FireTextureChangeEvent(this, index);
 
@@ -623,7 +636,7 @@ namespace UoFiddler.Controls.UserControls
         {
             using (new WaitCursorScope(this))
             {
-                Textures.Save(Options.OutputPath);
+                Client.Textures.Save(Options.OutputPath);
             }
 
             Options.ChangedUltimaClass["Texture"] = false;
@@ -653,7 +666,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ExportSelected(ImageFormat imageFormat)
         {
-            var ids = GetSelectedTextureIds().Where(Textures.TestTexture).ToList();
+            var ids = GetSelectedTextureIds().Where(Client.Textures.TestTexture).ToList();
             if (ids.Count == 0)
             {
                 return;
@@ -674,7 +687,7 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (int index in ids)
             {
-                var texture = Textures.GetTexture(index);
+                var texture = Client.Textures.GetTexture(index);
                 if (texture is null)
                 {
                     continue;
@@ -690,9 +703,9 @@ namespace UoFiddler.Controls.UserControls
             FileSavedDialog.Show(FindForm(), Options.OutputPath, $"{ids.Count} textures saved successfully.");
         }
 
-        private static void ExportTextureImage(int index, ImageFormat imageFormat)
+        private void ExportTextureImage(int index, ImageFormat imageFormat)
         {
-            if (!Textures.TestTexture(index))
+            if (!Client.Textures.TestTexture(index))
             {
                 return;
             }
@@ -700,7 +713,7 @@ namespace UoFiddler.Controls.UserControls
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string fileName = Path.Combine(Options.OutputPath, $"Texture {Utils.FormatExportId(index)}.{fileExtension}");
 
-            using (Bitmap bit = new Bitmap(Textures.GetTexture(index)))
+            using (Bitmap bit = new Bitmap(Client.Textures.GetTexture(index)))
             {
                 bit.Save(fileName, imageFormat);
             }
@@ -745,7 +758,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void UpdateLabels(int graphic)
         {
-            var width = Textures.TestTexture(graphic) ? Textures.GetTexture(graphic).Width : 0;
+            var width = Client.Textures.TestTexture(graphic) ? Client.Textures.GetTexture(graphic).Width : 0;
 
             GraphicLabel.Text = string.Format("Graphic: 0x{0:X4} ({0}) [{1}x{1}]", graphic, width);
         }
@@ -768,7 +781,7 @@ namespace UoFiddler.Controls.UserControls
             using var clipRegion = new Region(tileRectangle);
             e.Graphics.Clip = clipRegion;
 
-            Bitmap bitmap = Textures.GetTexture(_textureList[e.Index], out bool patched);
+            Bitmap bitmap = Client.Textures.GetTexture(_textureList[e.Index], out bool patched);
 
             if (bitmap == null)
             {
@@ -798,7 +811,7 @@ namespace UoFiddler.Controls.UserControls
                 Rectangle textureRectangle = new Rectangle(itemPoint, new Size(bitmap.Width, bitmap.Height));
                 e.Graphics.DrawImage(bitmap, textureRectangle);
 
-                if (Textures.IsModified(_textureList[e.Index]))
+                if (Client.Textures.IsModified(_textureList[e.Index]))
                 {
                     ModifiedMarker.Draw(e.Graphics, tileRectangle);
                 }
@@ -844,13 +857,13 @@ namespace UoFiddler.Controls.UserControls
                 {
                     foreach (var index in _textureList)
                     {
-                        if (!Textures.TestTexture(index))
+                        if (!Client.Textures.TestTexture(index))
                         {
                             continue;
                         }
 
                         string fileName = Path.Combine(dialog.SelectedPath, $"Texture {Utils.FormatExportId(index)}.{fileExtension}");
-                        var texture = Textures.GetTexture(index);
+                        var texture = Client.Textures.GetTexture(index);
                         if (texture is null)
                         {
                             continue;
@@ -919,7 +932,7 @@ namespace UoFiddler.Controls.UserControls
         /// Check if it's valid index for texture. Textures has fixed size 0x4000.
         /// </summary>
         /// <param name="index">Starting Index</param>
-        private static bool IsIndexValid(int index)
+        private bool IsIndexValid(int index)
         {
             return index < 0x4000;
         }
@@ -942,7 +955,7 @@ namespace UoFiddler.Controls.UserControls
                         bitmap = Utils.ConvertBmpAndDispose(bitmap);
                     }
 
-                    Textures.Replace(index, bitmap);
+                    Client.Textures.Replace(index, bitmap);
 
                     ControlEvents.FireTextureChangeEvent(this, index);
 
@@ -998,7 +1011,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (_showFreeSlots)
             {
-                for (int j = 0; j < Textures.GetIdxLength(); ++j)
+                for (int j = 0; j < Client.Textures.GetIdxLength(); ++j)
                 {
                     if (_textureList.Count > j)
                     {
@@ -1073,7 +1086,7 @@ namespace UoFiddler.Controls.UserControls
         private void contextMenuStrip_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
             int selectedCount = TextureTileView.SelectedIndices.Count;
-            copyImageToolStripMenuItem.Enabled = _selectedTextureId >= 0 && Textures.TestTexture(_selectedTextureId);
+            copyImageToolStripMenuItem.Enabled = _selectedTextureId >= 0 && Client.Textures.TestTexture(_selectedTextureId);
             pasteImageToolStripMenuItem.Enabled = selectedCount > 0 && ImageClipboard.ContainsImage();
             pasteImageToolStripMenuItem.Text = selectedCount > 1 ? $"Paste Image into {selectedCount}" : "Paste Image";
             removeToolStripMenuItem.Text = selectedCount > 1 ? $"Remove {selectedCount}" : "Remove";
@@ -1082,7 +1095,7 @@ namespace UoFiddler.Controls.UserControls
 
             bool hasLandTile = _selectedTextureId >= 0
                 && _selectedTextureId < 0x4000
-                && Art.IsValidLand(_selectedTextureId);
+                && Client.Art.IsValidLand(_selectedTextureId);
             selectInLandTilesTabToolStripMenuItem.Enabled = hasLandTile;
         }
 
@@ -1093,7 +1106,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            var maximumIndex = Textures.GetIdxLength();
+            var maximumIndex = Client.Textures.GetIdxLength();
 
             if (indexValue < 0)
             {

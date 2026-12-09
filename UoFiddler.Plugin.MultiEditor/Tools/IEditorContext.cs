@@ -11,6 +11,7 @@
 
 using System.Collections.Generic;
 using System.Drawing;
+using Ultima;
 using UoFiddler.Plugin.MultiEditor.Model;
 using UoFiddler.Plugin.MultiEditor.Styles;
 
@@ -21,6 +22,9 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
     /// </summary>
     internal interface IEditorContext
     {
+        /// <summary>The client the edited multi is bound to.</summary>
+        UltimaClient Client { get; }
+
         MultiEditorComponentList CompList { get; }
 
         /// <summary>Mouse position in scrolled (and unzoomed) canvas space.</summary>

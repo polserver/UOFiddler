@@ -11,9 +11,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Editing;
 using UoFiddler.Plugin.MultiEditor.House;
 using UoFiddler.Plugin.MultiEditor.Styles;
@@ -33,13 +36,25 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private readonly Button[] _floorButtons;
         private readonly Label[] _storeyLabels;
         private readonly Font _boldFont;
-        private readonly TileBrowserThumbnails _thumbnails = new TileBrowserThumbnails();
+        private readonly TileBrowserThumbnails _thumbnails;
         private EditorSession _session;
         private bool _updating;
+
+        private UltimaClient _client;
+
+        /// <summary>The client whose art the style icons are drawn from. Defaults to the primary client, looked up when used.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
 
         public HousePanel()
         {
             InitializeComponent();
+            _thumbnails = new TileBrowserThumbnails(() => Client);
             _wallButtons = new[] { _wall1, _wall2, _wall3, _wall4 };
             _floorButtons = new[] { _floor1, _floor2, _floor3, _floor4 };
             _storeyLabels = new[] { _storey1, _storey2, _storey3, _storey4 };

@@ -12,7 +12,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Ultima;
 using UoFiddler.Plugin.MultiEditor.House;
+using UoFiddler.Plugin.MultiEditor.Rendering;
 
 namespace UoFiddler.Plugin.MultiEditor.Styles
 {
@@ -41,9 +43,17 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         // Stair corner pieces: the set of four each belongs to and its place in it. Filled on first use.
         private Dictionary<ushort, (ushort[] Corners, int Index)> _stairCorners;
 
-        private HouseStyles()
+        private HouseStyles(UltimaClient client)
         {
+            Client = client;
+            Facing = new ArtFacing(client);
         }
+
+        /// <summary>The client whose tile data and art the styles are read against.</summary>
+        public UltimaClient Client { get; }
+
+        /// <summary>What the client's art says about tile facings; measured again whenever the tables are read.</summary>
+        public ArtFacing Facing { get; private set; }
 
         public List<HouseStyle> Styles { get; } = new List<HouseStyle>();
 
@@ -120,7 +130,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                 foreach (HouseStyle other in Styles)
                 {
                     if (other != style && other.Kind == HousePartKind.Wall && other.Group == style.Group && Own(other) is var id and not 0 &&
-                        Ultima.TileData.ItemTable[id].Height == Ultima.TileData.ItemTable[wall].Height)
+                        Client.TileData.ItemTable[id].Height == Client.TileData.ItemTable[wall].Height)
                     {
                         window = id;
                         break;
@@ -170,7 +180,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                         (best, most) = (other, shared);
                     }
                 }
-                else if (low == null && Ultima.TileData.ItemTable[piece].Height < 8)
+                else if (low == null && Client.TileData.ItemTable[piece].Height < 8)
                 {
                     low = other;
                 }
@@ -218,9 +228,9 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// floor laid with a style does not mix them. The style file (<see cref="HouseStyleConfig"/>)
         /// then names, groups, orders and corrects what the tables give.
         /// </summary>
-        public static HouseStyles Load(bool splitFloorsByColour = false)
+        public static HouseStyles Load(UltimaClient client, bool splitFloorsByColour = false)
         {
-            return Load(splitFloorsByColour, HouseStyleConfig.Load());
+            return Load(client, splitFloorsByColour, HouseStyleConfig.Load());
         }
 
         private bool _splitFloors;
@@ -235,7 +245,8 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// </summary>
         public void Reload()
         {
-            HouseStyles fresh = Load(_splitFloors);
+            HouseStyles fresh = Load(Client, _splitFloors);
+            Facing = fresh.Facing;
             Styles.Clear();
             Styles.AddRange(fresh.Styles);
             Errors.Clear();
@@ -272,9 +283,9 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// A style made of the given pieces, with the empty wall columns filled as the tables'
         /// styles are: what the style editor shows before it saves.
         /// </summary>
-        public static HouseStyle Compose(HousePartKind kind, string group, string name, IEnumerable<(string Role, ushort Id)> pieces, string layout)
+        public static HouseStyle Compose(UltimaClient client, HousePartKind kind, string group, string name, IEnumerable<(string Role, ushort Id)> pieces, string layout)
         {
-            var style = new HouseStyle(kind, group ?? string.Empty, name ?? string.Empty);
+            var style = new HouseStyle(client.TileData, kind, group ?? string.Empty, name ?? string.Empty);
             foreach ((string role, ushort id) in pieces)
             {
                 style.Add(role, id);

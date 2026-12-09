@@ -32,7 +32,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
     internal sealed partial class HouseTool : WingDraftTool
     {
         private readonly RoofTool _roof;
-        private HouseDraft _draft = new HouseDraft();
+        private HouseDraft _draft;
         private int _storeys = 1;
         private int _rooms = 1;
         private RoomLayout _layout;
@@ -49,6 +49,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
         public HouseTool(IEditorContext context, RoofTool roof) : base(context)
         {
             _roof = roof;
+            _draft = new HouseDraft(context.Client);
         }
 
         /// <summary>The materials and hand-made changes of the house. Change it through this tool, so the history follows.</summary>
@@ -154,13 +155,13 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
 
             HouseStyle First(HousePartKind kind) => Context.HouseStyles.Styles.FirstOrDefault(s => s.Kind == kind && s.IconId != 0 && !s.Hidden);
             _draft.WallStyles[0] ??= Context.HouseStyles.Styles.FirstOrDefault(s =>
-                s.Kind == HousePartKind.Wall && s.Get("South2") is var id and not 0 && Ultima.TileData.ItemTable[id].Height >= 15) ?? First(HousePartKind.Wall);
+                s.Kind == HousePartKind.Wall && s.Get("South2") is var id and not 0 && Context.Client.TileData.ItemTable[id].Height >= 15) ?? First(HousePartKind.Wall);
             _draft.FloorStyles[0] ??= First(HousePartKind.Floor);
             _draft.RoofStyle ??= First(HousePartKind.Roof);
 
             // The floors table has flat roof tiles (stone roof, marble roof): a flat roof starts with those.
             _draft.FlatRoofStyle ??= Context.HouseStyles.Styles.FirstOrDefault(s => s.Kind == HousePartKind.Floor && s.Slots.Values.Any(id =>
-                HouseStyle.InTileData(id) && (Ultima.TileData.ItemTable[id].Name ?? string.Empty).Contains("roof", StringComparison.OrdinalIgnoreCase)));
+                HouseStyle.InTileData(Context.Client.TileData, id) && (Context.Client.TileData.ItemTable[id].Name ?? string.Empty).Contains("roof", StringComparison.OrdinalIgnoreCase)));
             _draft.DoorStyle ??= First(HousePartKind.Door);
             _draft.StairStyle ??= First(HousePartKind.Stair);
             for (int k = 1; k < HouseDraft.MaxStoreys; ++k)

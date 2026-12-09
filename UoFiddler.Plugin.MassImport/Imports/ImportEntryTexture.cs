@@ -17,7 +17,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryTexture : ImportEntry
     {
-        public override int MaxIndex => Ultima.Textures.GetIdxLength() - 1;
+        public override int MaxIndex => Client.Textures.GetIdxLength() - 1;
 
         public override string Name => "Texture";
 
@@ -34,12 +34,12 @@ namespace UoFiddler.Plugin.MassImport.Imports
                         bitmap = Utils.ConvertBmpAndDispose(bitmap);
                     }
 
-                    Ultima.Textures.Replace(Index, bitmap);
+                    Client.Textures.Replace(Index, bitmap);
                 }
             }
             else
             {
-                Ultima.Textures.Remove(Index);
+                Client.Textures.Remove(Index);
             }
 
             if (!direct)

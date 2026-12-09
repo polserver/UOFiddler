@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -24,6 +25,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class ClilocControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public ClilocControl()
         {
             InitializeComponent();
@@ -55,18 +69,18 @@ namespace UoFiddler.Controls.UserControls
                 switch (value)
                 {
                     case 0:
-                        _cliloc = new StringList("enu", false);
+                        _cliloc = new StringList(Client, "enu", false);
                         break;
                     case 1:
-                        _cliloc = new StringList("deu", false);
+                        _cliloc = new StringList(Client, "deu", false);
                         break;
                     case 2:
                         TestCustomLang("cliloc.custom1");
-                        _cliloc = new StringList("custom1", false);
+                        _cliloc = new StringList(Client, "custom1", false);
                         break;
                     case 3:
                         TestCustomLang("cliloc.custom2");
-                        _cliloc = new StringList("custom2", false);
+                        _cliloc = new StringList(Client, "custom2", false);
                         break;
                 }
 
@@ -117,12 +131,12 @@ namespace UoFiddler.Controls.UserControls
                     dataGridView1.Columns[2].ReadOnly = true;
                 }
                 dataGridView1.Invalidate();
-                LangComboBox.Items[2] = Files.GetFilePath("cliloc.custom1") != null
-                    ? $"Custom 1 ({Path.GetExtension(Files.GetFilePath("cliloc.custom1"))})"
+                LangComboBox.Items[2] = Client.Files.GetFilePath("cliloc.custom1") != null
+                    ? $"Custom 1 ({Path.GetExtension(Client.Files.GetFilePath("cliloc.custom1"))})"
                     : "Custom 1";
 
-                LangComboBox.Items[3] = Files.GetFilePath("cliloc.custom2") != null
-                    ? $"Custom 2 ({Path.GetExtension(Files.GetFilePath("cliloc.custom2"))})"
+                LangComboBox.Items[3] = Client.Files.GetFilePath("cliloc.custom2") != null
+                    ? $"Custom 2 ({Path.GetExtension(Client.Files.GetFilePath("cliloc.custom2"))})"
                     : "Custom 2";
 
                 if (!_loaded)
@@ -141,7 +155,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void TestCustomLang(string what)
         {
-            if (Files.GetFilePath(what) != null)
+            if (Client.Files.GetFilePath(what) != null)
             {
                 return;
             }
@@ -157,7 +171,7 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                Files.SetMulPath(dialog.FileName, what);
+                Client.Files.SetMulPath(dialog.FileName, what);
                 LangComboBox.BeginUpdate();
                 if (what == "cliloc.custom1")
                 {
@@ -332,12 +346,12 @@ namespace UoFiddler.Controls.UserControls
 
             if (_cliloc.Language == "custom1")
             {
-                fileName = Path.Combine(path, $"Cliloc{Path.GetExtension(Files.GetFilePath("cliloc.custom1"))}");
+                fileName = Path.Combine(path, $"Cliloc{Path.GetExtension(Client.Files.GetFilePath("cliloc.custom1"))}");
             }
             else
             {
                 fileName = _cliloc.Language == "custom2"
-                    ? Path.Combine(path, $"Cliloc{Path.GetExtension(Files.GetFilePath("cliloc.custom2"))}")
+                    ? Path.Combine(path, $"Cliloc{Path.GetExtension(Client.Files.GetFilePath("cliloc.custom2"))}")
                     : Path.Combine(path, $"Cliloc.{_cliloc.Language}");
             }
 
@@ -723,7 +737,7 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private static List<TileDataSyncChange> BuildTileDataSyncPlan()
+        private List<TileDataSyncChange> BuildTileDataSyncPlan()
         {
             var byId = new System.Collections.Generic.Dictionary<int, StringEntry>(_cliloc.Entries.Count);
             foreach (StringEntry entry in _cliloc.Entries)
@@ -732,9 +746,9 @@ namespace UoFiddler.Controls.UserControls
             }
 
             var changes = new List<TileDataSyncChange>();
-            for (int index = 0; index < TileData.ItemTable.Length; index++)
+            for (int index = 0; index < Client.TileData.ItemTable.Length; index++)
             {
-                ItemData itemData = TileData.ItemTable[index];
+                ItemData itemData = Client.TileData.ItemTable[index];
                 int id = index + GetCliLocBaseId(index);
                 bool exists = byId.TryGetValue(id, out StringEntry existing);
 

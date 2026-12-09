@@ -35,10 +35,10 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
         private const int _setsKept = 5;
 
         /// <summary>Where the layers of a client multi are kept.</summary>
-        public static string FilePath(int clientId)
+        public static string FilePath(ClientFiles files, int clientId)
         {
             // One folder per client install, named by a short hash of its path.
-            string root = (Files.RootDir ?? string.Empty).TrimEnd('\\', '/').ToUpperInvariant();
+            string root = (files.RootDirectory ?? string.Empty).TrimEnd('\\', '/').ToUpperInvariant();
             string key = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(root)), 0, 6);
             return Path.Combine(Options.AppDataPath ?? string.Empty, _folderName, key, $"0x{clientId:X4}.xml");
         }
@@ -48,9 +48,9 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
         /// every design starts with has nothing to keep, and an older set for the same tiles goes.
         /// </summary>
         /// <param name="houses">The houses placed with the House tool, as house drafts with cells counted from the save origin.</param>
-        public static void Save(int clientId, List<SavedLayer> layers, int activeIndex, long fingerprint, IReadOnlyList<XElement> houses = null)
+        public static void Save(ClientFiles files, int clientId, List<SavedLayer> layers, int activeIndex, long fingerprint, IReadOnlyList<XElement> houses = null)
         {
-            string path = FilePath(clientId);
+            string path = FilePath(files, clientId);
             string multi = fingerprint.ToString(CultureInfo.InvariantCulture);
             List<XElement> sets = ReadSets(path).Where(s => (string)s.Attribute("multi") != multi).ToList();
 
@@ -94,12 +94,12 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
         /// Reads the layers kept for a client multi with these tiles. Null when there are none or
         /// the file cannot be read.
         /// </summary>
-        public static (List<SavedLayer> Layers, int Active, List<XElement> Houses)? Load(int clientId, long fingerprint)
+        public static (List<SavedLayer> Layers, int Active, List<XElement> Houses)? Load(ClientFiles files, int clientId, long fingerprint)
         {
             try
             {
                 string multi = fingerprint.ToString(CultureInfo.InvariantCulture);
-                XElement set = ReadSets(FilePath(clientId)).FirstOrDefault(s => (string)s.Attribute("multi") == multi);
+                XElement set = ReadSets(FilePath(files, clientId)).FirstOrDefault(s => (string)s.Attribute("multi") == multi);
                 if (set == null)
                 {
                     return null;

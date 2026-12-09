@@ -18,14 +18,16 @@ namespace UoFiddler.Controls.Forms
 {
     public partial class TileDataFilterForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly Action<ItemData> _applyItemFilterAction;
         private readonly Action<LandData> _applyLandFilterAction;
 
-        public TileDataFilterForm(Action<ItemData> applyItemFilterAction, Action<LandData> applyLandFilterAction)
+        public TileDataFilterForm(UltimaClient client, Action<ItemData> applyItemFilterAction, Action<LandData> applyLandFilterAction)
         {
             InitializeComponent();
             Icon = Options.GetFiddlerIcon();
 
+            _client = client;
             _applyItemFilterAction = applyItemFilterAction;
             _applyLandFilterAction = applyLandFilterAction;
 
@@ -35,7 +37,7 @@ namespace UoFiddler.Controls.Forms
         private void InitFlagCheckBoxes()
         {
             string[] enumNames = Enum.GetNames(typeof(TileFlag));
-            int maxLength = Art.IsUOAHS() ? enumNames.Length : (enumNames.Length / 2) + 1;
+            int maxLength = _client.Art.IsUOAHS() ? enumNames.Length : (enumNames.Length / 2) + 1;
 
             // items
             checkedListBox1.BeginUpdate();

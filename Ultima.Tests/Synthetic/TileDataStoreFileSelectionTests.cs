@@ -20,6 +20,7 @@ namespace Ultima.Tests.Synthetic
     /// A client opened on individually picked files (the Compare plugin's second client), not on a
     /// whole directory.
     /// </summary>
+    [NotInParallel(TestClient.StaticsKey)]
     public class TileDataStoreFileSelectionTests
     {
         private static UltimaClient OpenPicked(SyntheticDirectory dir)

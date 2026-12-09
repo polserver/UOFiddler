@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -23,6 +24,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class LightControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public LightControl()
         {
             InitializeComponent();
@@ -64,9 +78,9 @@ namespace UoFiddler.Controls.UserControls
                 try
                 {
                     listViewLights.Items.Clear();
-                    for (int i = 0; i < Ultima.Light.GetCount(); ++i)
+                    for (int i = 0; i < Client.Light.GetCount(); ++i)
                     {
-                        if (!Ultima.Light.TestLight(i))
+                        if (!Client.Light.TestLight(i))
                         {
                             continue;
                         }
@@ -114,13 +128,13 @@ namespace UoFiddler.Controls.UserControls
 
             if (!iGPreviewToolStripMenuItem.Checked)
             {
-                return Ultima.Light.GetLight(selectedId);
+                return Client.Light.GetLight(selectedId);
             }
 
             var bit = new Bitmap(pictureBoxPreview.Width, pictureBoxPreview.Height);
             using (Graphics g = Graphics.FromImage(bit))
             {
-                Bitmap background = Ultima.Art.GetLand(_landTile);
+                Bitmap background = Client.Art.GetLand(_landTile);
                 if (background != null)
                 {
                     int i = 0;
@@ -135,14 +149,14 @@ namespace UoFiddler.Controls.UserControls
                     }
                 }
 
-                Bitmap lightBit = Ultima.Art.GetStatic(_lightTile);
+                Bitmap lightBit = Client.Art.GetStatic(_lightTile);
                 if (lightBit != null)
                 {
                     g.DrawImage(lightBit, (bit.Width - lightBit.Width) / 2, (bit.Height - lightBit.Height) / 2);
                 }
             }
 
-            byte[] light = Ultima.Light.GetRawLight(selectedId, out int lightWidth, out int lightHeight);
+            byte[] light = Client.Light.GetRawLight(selectedId, out int lightWidth, out int lightHeight);
 
             if (light == null)
             {
@@ -224,7 +238,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Ultima.Light.Remove(i);
+            Client.Light.Remove(i);
             listViewLights.Items.Remove(selected);
             listViewLights.Invalidate();
             Options.ChangedUltimaClass["Light"] = true;
@@ -259,7 +273,7 @@ namespace UoFiddler.Controls.UserControls
 
                     int i = (int)listViewLights.SelectedItems[0].Tag;
 
-                    Ultima.Light.Replace(i, bitmap);
+                    Client.Light.Replace(i, bitmap);
 
                     listViewLights.Invalidate();
                     AfterSelect(this, EventArgs.Empty);
@@ -274,7 +288,7 @@ namespace UoFiddler.Controls.UserControls
             Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
             if (Utils.ConvertStringToInt(InsertText.Text, out int index, 0, 99))
             {
-                InsertText.ForeColor = Ultima.Light.TestLight(index) ? invalidColor : SystemColors.ControlText;
+                InsertText.ForeColor = Client.Light.TestLight(index) ? invalidColor : SystemColors.ControlText;
             }
             else
             {
@@ -294,7 +308,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (Ultima.Light.TestLight(index))
+            if (Client.Light.TestLight(index))
             {
                 return;
             }
@@ -312,7 +326,7 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 var bmp = new Bitmap(dialog.FileName);
-                Ultima.Light.Replace(index, bmp);
+                Client.Light.Replace(index, bmp);
                 var newItem = new ListViewItem(index.ToString()) { Tag = index };
                 bool done = false;
                 foreach (ListViewItem item in listViewLights.Items)
@@ -341,7 +355,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            Light.Save(Options.OutputPath);
+            Client.Light.Save(Options.OutputPath);
             Options.ChangedUltimaClass["Light"] = false;
             FileSavedDialog.Show(FindForm(), Options.OutputPath, "Files saved successfully.");
         }
@@ -356,7 +370,7 @@ namespace UoFiddler.Controls.UserControls
 
             string path = Options.OutputPath;
             string fileName = Path.Combine(path, $"Light {Utils.FormatExportId(i)}.bmp");
-            Light.GetLight(i).Save(fileName, ImageFormat.Bmp);
+            Client.Light.GetLight(i).Save(fileName, ImageFormat.Bmp);
             FileSavedDialog.Show(FindForm(), fileName, "Light saved successfully.");
         }
 
@@ -370,7 +384,7 @@ namespace UoFiddler.Controls.UserControls
 
             string path = Options.OutputPath;
             string fileName = Path.Combine(path, $"Light {Utils.FormatExportId(i)}.tiff");
-            Ultima.Light.GetLight(i).Save(fileName, ImageFormat.Tiff);
+            Client.Light.GetLight(i).Save(fileName, ImageFormat.Tiff);
             FileSavedDialog.Show(FindForm(), fileName, "Light saved successfully.");
         }
 
@@ -384,7 +398,7 @@ namespace UoFiddler.Controls.UserControls
 
             string path = Options.OutputPath;
             string fileName = Path.Combine(path, $"Light {Utils.FormatExportId(i)}.jpg");
-            Ultima.Light.GetLight(i).Save(fileName, ImageFormat.Jpeg);
+            Client.Light.GetLight(i).Save(fileName, ImageFormat.Jpeg);
             FileSavedDialog.Show(FindForm(), fileName, "Light saved successfully.");
         }
 
@@ -409,7 +423,7 @@ namespace UoFiddler.Controls.UserControls
             Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
             if (Utils.ConvertStringToInt(LandTileText.Text, out int index, 0, 0x3FFF))
             {
-                LandTileText.ForeColor = !Ultima.Art.IsValidLand(index) ? invalidColor : SystemColors.ControlText;
+                LandTileText.ForeColor = !Client.Art.IsValidLand(index) ? invalidColor : SystemColors.ControlText;
             }
             else
             {
@@ -429,7 +443,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!Ultima.Art.IsValidLand(index))
+            if (!Client.Art.IsValidLand(index))
             {
                 return;
             }
@@ -447,9 +461,9 @@ namespace UoFiddler.Controls.UserControls
             }
 
             Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
-            if (Utils.ConvertStringToInt(LightTileText.Text, out int index, 0, Ultima.Art.GetMaxItemId()))
+            if (Utils.ConvertStringToInt(LightTileText.Text, out int index, 0, Client.Art.GetMaxItemId()))
             {
-                LightTileText.ForeColor = !Ultima.Art.IsValidStatic(index) ? invalidColor : SystemColors.ControlText;
+                LightTileText.ForeColor = !Client.Art.IsValidStatic(index) ? invalidColor : SystemColors.ControlText;
             }
             else
             {
@@ -460,8 +474,8 @@ namespace UoFiddler.Controls.UserControls
         private void LightTileKeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode != Keys.Enter ||
-                !Utils.ConvertStringToInt(LightTileText.Text, out int index, 0, Ultima.Art.GetMaxItemId()) ||
-                !Ultima.Art.IsValidStatic(index)
+                !Utils.ConvertStringToInt(LightTileText.Text, out int index, 0, Client.Art.GetMaxItemId()) ||
+                !Client.Art.IsValidStatic(index)
                 )
             {
                 return;

@@ -28,6 +28,7 @@ namespace UoFiddler.Controls.Forms
     /// </summary>
     public partial class HueEditForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly Hue _hue;
         private readonly ushort[] _colors = new ushort[HueRamp.ColorCount];
         private readonly HueEditHistory _history;
@@ -48,12 +49,13 @@ namespace UoFiddler.Controls.Forms
         private Bitmap _gumpSource;
         private List<AnimatedFrame> _animSources = [];
 
-        public HueEditForm(int index)
+        public HueEditForm(UltimaClient client, int index)
         {
             InitializeComponent();
             Icon = Options.GetFiddlerIcon();
 
-            _hue = Hues.GetHue(index);
+            _client = client;
+            _hue = _client.Hues.GetHue(index);
             _hue.Colors.CopyTo(_colors, 0);
             _savedColors = (ushort[])_colors.Clone();
             _savedName = _hue.Name;
@@ -71,7 +73,7 @@ namespace UoFiddler.Controls.Forms
             hueStrip.SetColors(_colors);
             hueStrip.SetOriginal(_colors);
 
-            _presets = HuePreviewPresets.Build();
+            _presets = HuePreviewPresets.Build(_client);
             SetupPreview();
 
             RefreshHistory();
@@ -605,7 +607,7 @@ namespace UoFiddler.Controls.Forms
                 presetComboBox.SelectedIndex = presetComboBox.Items.Count - 1;
                 ShowSubjectIds(new HuePreviewSubject(HuePreviewPresets.CustomName,
                     Options.HueEditorPreviewItemId, Options.HueEditorPreviewGumpId, Options.HueEditorPreviewBodyId));
-                onlyGreyCheckBox.Checked = HuePreviewPresets.IsPartialHue(Options.HueEditorPreviewItemId);
+                onlyGreyCheckBox.Checked = HuePreviewPresets.IsPartialHue(_client, Options.HueEditorPreviewItemId);
             }
             else
             {
@@ -624,7 +626,7 @@ namespace UoFiddler.Controls.Forms
             bodyIdTextBox.Text = subject.BodyId < 0 ? string.Empty : subject.BodyId.ToString();
             if (subject.Name != HuePreviewPresets.CustomName)
             {
-                onlyGreyCheckBox.Checked = HuePreviewPresets.IsPartialHue(subject.ItemId);
+                onlyGreyCheckBox.Checked = HuePreviewPresets.IsPartialHue(_client, subject.ItemId);
             }
 
             static string FormatId(int id) => id < 0 ? string.Empty : $"0x{id:X4}";
@@ -676,7 +678,7 @@ namespace UoFiddler.Controls.Forms
             if (item != _itemSourceId)
             {
                 _updating = true;
-                onlyGreyCheckBox.Checked = HuePreviewPresets.IsPartialHue(item);
+                onlyGreyCheckBox.Checked = HuePreviewPresets.IsPartialHue(_client, item);
                 _updating = false;
             }
 
@@ -691,7 +693,7 @@ namespace UoFiddler.Controls.Forms
 
         private void BrowsePreviewId(HuePreviewPickKind kind, TextBox box)
         {
-            using var picker = new HuePreviewPickerForm(kind, ParseId(box), Facing);
+            using var picker = new HuePreviewPickerForm(_client, kind, ParseId(box), Facing);
             if (picker.ShowDialog(this) != DialogResult.OK || picker.SelectedId < 0)
             {
                 return;
@@ -732,36 +734,36 @@ namespace UoFiddler.Controls.Forms
             Color invalid = Options.DarkMode ? Color.OrangeRed : Color.Red;
 
             int item = ParseId(itemIdTextBox);
-            bool itemOk = item >= 0 && item <= Art.GetMaxItemId() && Art.IsValidStatic(item);
+            bool itemOk = item >= 0 && item <= _client.Art.GetMaxItemId() && _client.Art.IsValidStatic(item);
             _itemSourceId = item;
             if (itemOk)
             {
-                _itemSource = CloneBitmap(Art.GetStatic(item));
+                _itemSource = CloneBitmap(_client.Art.GetStatic(item));
             }
 
-            string itemName = itemOk && TileData.ItemTable != null && item < TileData.ItemTable.Length
-                ? $" {TileData.ItemTable[item].Name}"
+            string itemName = itemOk && _client.TileData.ItemTable != null && item < _client.TileData.ItemTable.Length
+                ? $" {_client.TileData.ItemTable[item].Name}"
                 : string.Empty;
             itemIdTextBox.ForeColor = item < 0 || itemOk ? SystemColors.WindowText : invalid;
             itemCaptionLabel.Text = item < 0 ? "Item: none" : itemOk ? $"Item 0x{item:X4}{itemName}" : $"Item 0x{item:X4}: not found";
 
             int gump = ParseId(gumpIdTextBox);
-            bool gumpOk = gump >= 0 && gump <= 0xFFFE && Gumps.IsValidIndex(gump);
+            bool gumpOk = gump >= 0 && gump <= 0xFFFE && _client.Gumps.IsValidIndex(gump);
             if (gumpOk)
             {
-                _gumpSource = CloneBitmap(Gumps.GetGump(gump));
+                _gumpSource = CloneBitmap(_client.Gumps.GetGump(gump));
             }
 
             gumpIdTextBox.ForeColor = gump < 0 || gumpOk ? SystemColors.WindowText : invalid;
             gumpCaptionLabel.Text = gump < 0 ? "Gump: none" : gumpOk ? $"Gump 0x{gump:X4}" : $"Gump 0x{gump:X4}: not found";
 
             int body = ParseId(bodyIdTextBox);
-            bool bodyOk = body >= 0 && body < 0x10000 && Animations.IsActionDefined(body, 0, 0);
+            bool bodyOk = body >= 0 && body < 0x10000 && _client.Animations.IsActionDefined(body, 0, 0);
             if (bodyOk)
             {
                 int hue = 0;
                 int facing = Facing;
-                AnimationFrame[] frames = Animations.GetAnimation(body, 0, facing, ref hue, false, false);
+                AnimationFrame[] frames = _client.Animations.GetAnimation(body, 0, facing, ref hue, false, false);
                 _animSources = frames?
                     .Where(f => f?.Bitmap != null)
                     .Select(f => new AnimatedFrame(CloneBitmap(f.Bitmap), f.Center))

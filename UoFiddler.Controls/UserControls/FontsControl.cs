@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -24,6 +25,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class FontsControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public FontsControl()
         {
             InitializeComponent();
@@ -71,8 +85,8 @@ namespace UoFiddler.Controls.UserControls
             _refMarker.toolStripStatusLabel1.Text =
                 string.Format("'{0}' : {1} (0x{1:X}) XOffset: {2} YOffset: {3}",
                     (char)i, i,
-                    UnicodeFonts.Fonts[(int)_refMarker.treeView.SelectedNode.Tag].Chars[i].XOffset,
-                    UnicodeFonts.Fonts[(int)_refMarker.treeView.SelectedNode.Tag].Chars[i].YOffset);
+                    _refMarker.Client.UnicodeFonts.Fonts[(int)_refMarker.treeView.SelectedNode.Tag].Chars[i].XOffset,
+                    _refMarker.Client.UnicodeFonts.Fonts[(int)_refMarker.treeView.SelectedNode.Tag].Chars[i].YOffset);
         }
 
         private void OnLoad(object sender, EventArgs e)
@@ -100,7 +114,7 @@ namespace UoFiddler.Controls.UserControls
                     };
                     treeView.Nodes.Add(node);
 
-                    for (int i = 0; i < AsciiText.Fonts.Length; ++i)
+                    for (int i = 0; i < Client.AsciiFonts.Fonts.Length; ++i)
                     {
                         node = new TreeNode(i.ToString())
                         {
@@ -117,9 +131,9 @@ namespace UoFiddler.Controls.UserControls
                         };
                         treeView.Nodes.Add(node);
 
-                        for (int i = 0; i < UnicodeFonts.Fonts.Length; ++i)
+                        for (int i = 0; i < Client.UnicodeFonts.Fonts.Length; ++i)
                         {
-                            if (UnicodeFonts.Fonts[i] == null)
+                            if (Client.UnicodeFonts.Fonts[i] == null)
                             {
                                 continue;
                             }
@@ -178,16 +192,16 @@ namespace UoFiddler.Controls.UserControls
                 {
                     setOffsetsToolStripMenuItem.Visible = false;
 
-                    if (AsciiText.Fonts[font] == null)
+                    if (Client.AsciiFonts.Fonts[font] == null)
                     {
                         return;
                     }
 
-                    var length = AsciiText.Fonts[font].Characters.Length;
+                    var length = Client.AsciiFonts.Fonts[font].Characters.Length;
                     FontsTileView.VirtualListSize = length;
 
                     _fonts = new List<int>(length);
-                    for (int i = 0; i < AsciiText.Fonts[font].Characters.Length; ++i)
+                    for (int i = 0; i < Client.AsciiFonts.Fonts[font].Characters.Length; ++i)
                     {
                         _fonts.Add(i);
                     }
@@ -215,7 +229,7 @@ namespace UoFiddler.Controls.UserControls
 
             if ((int)treeView.SelectedNode.Parent.Tag == 1)
             {
-                Bitmap bmp = UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[FontsTileView.SelectedIndices[0]].GetImage(true)
+                Bitmap bmp = Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[FontsTileView.SelectedIndices[0]].GetImage(true)
                              ?? new Bitmap(10, 10);
 
                 bmp.Save(fileName, ImageFormat.Tiff);
@@ -223,7 +237,7 @@ namespace UoFiddler.Controls.UserControls
             else
             {
                 var font = (int)treeView.SelectedNode.Tag;
-                Bitmap bmp = AsciiText.Fonts[font].Characters[_fonts[FontsTileView.SelectedIndices[0]]]
+                Bitmap bmp = Client.AsciiFonts.Fonts[font].Characters[_fonts[FontsTileView.SelectedIndices[0]]]
                              ?? new Bitmap(10, 10);
 
                 bmp.Save(fileName, ImageFormat.Tiff);
@@ -266,12 +280,12 @@ namespace UoFiddler.Controls.UserControls
 
                 if ((int)treeView.SelectedNode.Parent.Tag == 1)
                 {
-                    UnicodeFonts.Fonts[font].Chars[FontsTileView.SelectedIndices[0]].SetBuffer(import);
+                    Client.UnicodeFonts.Fonts[font].Chars[FontsTileView.SelectedIndices[0]].SetBuffer(import);
                     Options.ChangedUltimaClass["UnicodeFont"] = true;
                 }
                 else
                 {
-                    AsciiText.Fonts[font].ReplaceCharacter(FontsTileView.SelectedIndices[0], import);
+                    Client.AsciiFonts.Fonts[font].ReplaceCharacter(FontsTileView.SelectedIndices[0], import);
                     Options.ChangedUltimaClass["ASCIIFont"] = true;
                 }
 
@@ -284,14 +298,14 @@ namespace UoFiddler.Controls.UserControls
             string path = Options.OutputPath;
             if ((int)treeView.SelectedNode.Parent.Tag == 1)
             {
-                string fileName = UnicodeFonts.Save(path, (int)treeView.SelectedNode.Tag);
+                string fileName = Client.UnicodeFonts.Save(path, (int)treeView.SelectedNode.Tag);
                 Options.ChangedUltimaClass["UnicodeFont"] = false;
                 FileSavedDialog.Show(FindForm(), fileName, "Unicode fonts saved successfully.");
             }
             else
             {
                 string fileName = Path.Combine(path, "fonts.mul");
-                AsciiText.Save(fileName);
+                Client.AsciiFonts.Save(fileName);
                 Options.ChangedUltimaClass["ASCIIFont"] = false;
                 FileSavedDialog.Show(FindForm(), fileName, "Fonts saved successfully.");
             }
@@ -318,7 +332,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _form = new FontOffsetForm(font, cha)
+            _form = new FontOffsetForm(Client, font, cha)
             {
                 TopMost = true
             };
@@ -332,7 +346,7 @@ namespace UoFiddler.Controls.UserControls
             int type = (int)treeView.SelectedNode.Parent.Tag;
             int font = (int)treeView.SelectedNode.Tag;
 
-            new FontTextForm(type, font).Show();
+            new FontTextForm(Client, type, font).Show();
         }
 
         private void FontsTileView_DrawItem(object sender, TileView.TileViewControl.DrawTileListItemEventArgs e)
@@ -360,7 +374,7 @@ namespace UoFiddler.Controls.UserControls
                 e.Graphics.DrawString(c.ToString(), DefaultFont, Brushes.DimGray, e.Bounds.X + (e.Bounds.Width / 2), e.Bounds.Y + (e.Bounds.Height / 2));
 
                 // draw using font from uo if character exists
-                var bmp = UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].GetImage();
+                var bmp = Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].GetImage();
                 if (bmp == null)
                 {
                     return;
@@ -394,7 +408,7 @@ namespace UoFiddler.Controls.UserControls
 
                 // draw using font from uo if character exists
                 var font = (int)treeView.SelectedNode.Tag;
-                e.Graphics.DrawImage(AsciiText.Fonts[font].Characters[_fonts[i]], new Point(e.Bounds.X + 2, e.Bounds.Y + 2));
+                e.Graphics.DrawImage(Client.AsciiFonts.Fonts[font].Characters[_fonts[i]], new Point(e.Bounds.X + 2, e.Bounds.Y + 2));
             }
         }
 
@@ -425,8 +439,8 @@ namespace UoFiddler.Controls.UserControls
 
             toolStripStatusLabel1.Text = (int)treeView.SelectedNode.Parent.Tag == 1
                 ? string.Format("'{0}' : {1} (0x{1:X}) XOffset: {2} YOffset: {3}", (char)i, i,
-                    UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].XOffset,
-                    UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].YOffset)
+                    Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].XOffset,
+                    Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].YOffset)
                 : string.Format("'{0}' : {1} (0x{1:X})", (char)(_fonts[i] + AsciiFontOffset), _fonts[i] + AsciiFontOffset);
         }
 

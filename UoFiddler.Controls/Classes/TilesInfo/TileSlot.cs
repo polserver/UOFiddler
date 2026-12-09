@@ -18,6 +18,7 @@ namespace UoFiddler.Controls.Classes.TilesInfo
     {
         private readonly string[] _rawRow;
         private readonly int _columnIndex;
+        private readonly UltimaClient _client;
 
         public string[] RawRow => _rawRow;
         public string Label { get; }
@@ -32,10 +33,11 @@ namespace UoFiddler.Controls.Classes.TilesInfo
 
         public bool IsEmpty => TileId == 0;
 
-        public bool IsValid => !IsEmpty && Art.IsValidStatic(TileId);
+        public bool IsValid => !IsEmpty && _client.Art.IsValidStatic(TileId);
 
-        public TileSlot(string label, string[] rawRow, int columnIndex)
+        public TileSlot(UltimaClient client, string label, string[] rawRow, int columnIndex)
         {
+            _client = client;
             Label = label;
             _rawRow = rawRow;
             _columnIndex = columnIndex;

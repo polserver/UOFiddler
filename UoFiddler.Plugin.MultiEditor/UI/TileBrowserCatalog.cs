@@ -24,11 +24,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// </summary>
     internal sealed class TileBrowserCatalog
     {
+        private readonly UltimaClient _client;
         private List<int> _allTiles;
         private Dictionary<int, TileBrowserCategory> _firstCategory;
 
-        private TileBrowserCatalog()
+        private TileBrowserCatalog(UltimaClient client)
         {
+            _client = client;
         }
 
         public static string FilePath => System.IO.Path.Combine(Options.AppDataPath ?? string.Empty, "plugins", "multieditor.xml");
@@ -45,11 +47,11 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             {
                 if (_allTiles == null)
                 {
-                    int maxItemId = Art.GetMaxItemId();
+                    int maxItemId = _client.Art.GetMaxItemId();
                     _allTiles = new List<int>(maxItemId + 1);
                     for (int i = 0; i <= maxItemId; ++i)
                     {
-                        if (Art.IsValidStatic(i))
+                        if (_client.Art.IsValidStatic(i))
                         {
                             _allTiles.Add(i);
                         }
@@ -60,9 +62,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
         }
 
-        public static TileBrowserCatalog Load()
+        public static TileBrowserCatalog Load(UltimaClient client)
         {
-            var catalog = new TileBrowserCatalog();
+            var catalog = new TileBrowserCatalog(client);
             string fileName = FilePath;
             try
             {
@@ -94,7 +96,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                         foreach (XmlElement xEntry in xSub.ChildNodes.OfType<XmlElement>())
                         {
                             if (int.TryParse(xEntry.GetAttribute("index"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) &&
-                                Art.IsValidStatic(id))
+                                client.Art.IsValidStatic(id))
                             {
                                 sub.Tiles.Add(id);
                                 if (seen.Add(id))

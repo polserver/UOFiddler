@@ -30,13 +30,13 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
         public static string FilePath => Path.Combine(Options.AppDataPath ?? string.Empty, "plugins", "MultiEditorFloorPatterns.xml");
 
         /// <summary>User patterns first (newest last), then the shipped ones this client has the art for.</summary>
-        public static List<FloorPattern> All()
+        public static List<FloorPattern> All(IArtStore art)
         {
             _user ??= LoadUser();
             var all = new List<FloorPattern>(_user);
             foreach (FloorPattern pattern in BuiltIn())
             {
-                if (pattern.Pieces().All(id => Art.IsValidStatic(id)) && all.All(p => p.Name != pattern.Name))
+                if (pattern.Pieces().All(id => art.IsValidStatic(id)) && all.All(p => p.Name != pattern.Name))
                 {
                     all.Add(pattern);
                 }

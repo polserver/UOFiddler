@@ -25,6 +25,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class HuesControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public HuesControl()
         {
             InitializeComponent();
@@ -61,7 +74,7 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                if (Hues.List.Length > 0)
+                if (Client.Hues.List.Length > 0)
                 {
                     pictureBox.Invalidate();
                 }
@@ -97,7 +110,7 @@ namespace UoFiddler.Controls.UserControls
                 pictureBox.ContextMenuStrip = new ContextMenuStrip();
             }
 
-            vScrollBar.Maximum = Hues.List.Length;
+            vScrollBar.Maximum = Client.Hues.List.Length;
             vScrollBar.Minimum = 0;
             vScrollBar.Value = 0;
             vScrollBar.SmallChange = 1;
@@ -132,7 +145,7 @@ namespace UoFiddler.Controls.UserControls
         private int GetIndex(int y)
         {
             int value = vScrollBar.Value + y;
-            return Hues.List.Length > value ? value : _noSelectionValue;
+            return Client.Hues.List.Length > value ? value : _noSelectionValue;
         }
 
         private void OnPaint(object sender, PaintEventArgs e)
@@ -156,7 +169,7 @@ namespace UoFiddler.Controls.UserControls
                 e.Graphics.FillRectangle(index == _selected ? SystemBrushes.Highlight : SystemBrushes.Window, rect);
 
                 float size = (float)(pictureBox.Width - 200) / 32;
-                Hue hue = Hues.List[index];
+                Hue hue = Client.Hues.List[index];
                 Rectangle stringRect = new Rectangle(3, y * _itemHeight, pictureBox.Width, _itemHeight);
 
                 int hueDisplayIndex = hue.Index + (IndexOffsetButton.Checked ? 1 : 0);
@@ -232,14 +245,14 @@ namespace UoFiddler.Controls.UserControls
 
             if (Selected >= 0)
             {
-                new HueEditForm(Selected).Show();
+                new HueEditForm(Client, Selected).Show();
             }
         }
 
         private void OnClickSave(object sender, EventArgs e)
         {
             string path = Options.OutputPath;
-            Hues.Save(path);
+            Client.Hues.Save(path);
             Options.ChangedUltimaClass["Hues"] = false;
 
             FileSavedDialog.Show(FindForm(), path, "Files saved successfully.");
@@ -259,7 +272,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!Utils.ConvertStringToInt(ReplaceText.Text, out int index, 0, Hues.List.Length - 1))
+            if (!Utils.ConvertStringToInt(ReplaceText.Text, out int index, 0, Client.Hues.List.Length - 1))
             {
                 return;
             }
@@ -267,8 +280,8 @@ namespace UoFiddler.Controls.UserControls
             contextMenuStrip1.Close();
 
             // Copy the values: sharing the source Hue object would tie both slots together.
-            Hue source = Hues.List[index];
-            Hue target = Hues.List[_selected];
+            Hue source = Client.Hues.List[index];
+            Hue target = Client.Hues.List[_selected];
             source.Colors.CopyTo(target.Colors, 0);
             target.Name = source.Name;
             target.TableStart = source.TableStart;
@@ -283,7 +296,7 @@ namespace UoFiddler.Controls.UserControls
         {
             string path = Options.OutputPath;
             string fileName = Path.Combine(path, $"Hue {_selected}.txt");
-            Hues.List[_selected].Export(fileName);
+            Client.Hues.List[_selected].Export(fileName);
             FileSavedDialog.Show(FindForm(), fileName, "Hue saved successfully.");
         }
 
@@ -296,7 +309,7 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                Hues.List[_selected].Import(dialog.FileName);
+                Client.Hues.List[_selected].Import(dialog.FileName);
             }
 
             Options.ChangedUltimaClass["Hues"] = true;
@@ -322,7 +335,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void HueIndexToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
         {
-            var maximumIndex = Hues.List.Length;
+            var maximumIndex = Client.Hues.List.Length;
 
             if (!Utils.ConvertStringToInt(HueIndexToolStripTextBox.Text, out int indexValue))
             {
@@ -422,9 +435,9 @@ namespace UoFiddler.Controls.UserControls
             vScrollBar.Value = searchResult.Index - 1 < 0 ? 0 : searchResult.Index;
         }
 
-        private static Hue FindByNameInternal(string search, int currentIndex)
+        private Hue FindByNameInternal(string search, int currentIndex)
         {
-            return Hues.List.FirstOrDefault(hue =>
+            return Client.Hues.List.FirstOrDefault(hue =>
                 hue.Name.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0 && hue.Index > currentIndex);
         }
 
@@ -432,7 +445,7 @@ namespace UoFiddler.Controls.UserControls
         {
             string fileName = Path.Combine(Options.OutputPath, "Hue names list.txt");
 
-            Hues.ExportHueList(fileName);
+            Client.Hues.ExportHueList(fileName);
 
             FileSavedDialog.Show(FindForm(), fileName, "Hue names list saved successfully.");
         }

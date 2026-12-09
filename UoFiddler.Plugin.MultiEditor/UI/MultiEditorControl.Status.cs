@@ -276,7 +276,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
         }
 
-        private static string TileName(ushort id) => TileBrowserThumbnails.NameOf(id);
+        private string TileName(ushort id) => TileBrowserThumbnails.NameOf(Client.TileData, id);
 
         private void UpdateTitle()
         {

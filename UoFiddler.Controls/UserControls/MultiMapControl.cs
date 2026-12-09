@@ -10,11 +10,13 @@
  ***************************************************************************/
 
 using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
+using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
@@ -23,6 +25,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class MultiMapControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public MultiMapControl()
         {
             InitializeComponent();
@@ -285,8 +300,8 @@ namespace UoFiddler.Controls.UserControls
                 strip.Checked = true;
 
                 pictureBox.Image = (int)strip.Tag == -1
-                    ? Ultima.MultiMap.GetMultiMap()
-                    : Ultima.MultiMap.GetFacetImage((int)strip.Tag);
+                    ? Client.MultiMaps.GetMultiMap()
+                    : Client.MultiMaps.GetFacetImage((int)strip.Tag);
 
                 if (pictureBox.Image != null)
                 {
@@ -380,7 +395,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             multiMapToolStripMenuItem.Checked = true;
-            pictureBox.Image = Ultima.MultiMap.GetMultiMap();
+            pictureBox.Image = Client.MultiMaps.GetMultiMap();
             if (pictureBox.Image != null)
             {
                 DisplayScrollBars();

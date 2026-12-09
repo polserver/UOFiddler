@@ -49,29 +49,29 @@ namespace UoFiddler.Controls.Classes
         /// Presets that wear an item use the item's tiledata animation for the gump and the body,
         /// so they follow whatever the loaded client has. Checked against 6.0.14 and 7.0.114 clients.
         /// </summary>
-        public static IReadOnlyList<HuePreviewSubject> Build()
+        public static IReadOnlyList<HuePreviewSubject> Build(UltimaClient client)
         {
             return
             [
-                Wearable("Cloth (robe)", 0x1F03),
-                Wearable("Cloth (cloak)", 0x1515),
-                Wearable("Cloth (shirt)", 0x1517),
-                Wearable("Metal (platemail)", 0x1415),
-                Wearable("Leather (tunic)", 0x13CC),
-                Wearable("Hair (long)", 0x203C),
+                Wearable(client, "Cloth (robe)", 0x1F03),
+                Wearable(client, "Cloth (cloak)", 0x1515),
+                Wearable(client, "Cloth (shirt)", 0x1517),
+                Wearable(client, "Metal (platemail)", 0x1415),
+                Wearable(client, "Leather (tunic)", 0x13CC),
+                Wearable(client, "Hair (long)", 0x203C),
                 new HuePreviewSubject("Skin (human)", -1, 0x000C, 400),
             ];
         }
 
         /// <summary>The paperdoll gump and body animation an item is drawn with, or -1.</summary>
-        public static (int GumpId, int BodyId) WornAppearance(int itemId)
+        public static (int GumpId, int BodyId) WornAppearance(UltimaClient client, int itemId)
         {
-            if (itemId < 0 || TileData.ItemTable == null || itemId >= TileData.ItemTable.Length)
+            if (itemId < 0 || client.TileData.ItemTable == null || itemId >= client.TileData.ItemTable.Length)
             {
                 return (-1, -1);
             }
 
-            int animation = TileData.ItemTable[itemId].Animation;
+            int animation = client.TileData.ItemTable[itemId].Animation;
             if (animation <= 0)
             {
                 return (-1, -1);
@@ -81,17 +81,17 @@ namespace UoFiddler.Controls.Classes
         }
 
         /// <summary>True when the item's tiledata says only its grey pixels take a hue.</summary>
-        public static bool IsPartialHue(int itemId)
+        public static bool IsPartialHue(UltimaClient client, int itemId)
         {
             return itemId >= 0
-                && TileData.ItemTable != null
-                && itemId < TileData.ItemTable.Length
-                && (TileData.ItemTable[itemId].Flags & TileFlag.PartialHue) != 0;
+                && client.TileData.ItemTable != null
+                && itemId < client.TileData.ItemTable.Length
+                && (client.TileData.ItemTable[itemId].Flags & TileFlag.PartialHue) != 0;
         }
 
-        private static HuePreviewSubject Wearable(string name, int itemId)
+        private static HuePreviewSubject Wearable(UltimaClient client, string name, int itemId)
         {
-            (int gumpId, int bodyId) = WornAppearance(itemId);
+            (int gumpId, int bodyId) = WornAppearance(client, itemId);
             return new HuePreviewSubject(name, itemId, gumpId, bodyId);
         }
     }

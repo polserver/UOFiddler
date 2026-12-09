@@ -18,24 +18,26 @@ namespace UoFiddler.Controls.Forms
 {
     public partial class FontOffsetForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly int _font;
         private readonly int _char;
 
-        public FontOffsetForm(int font, int ch)
+        public FontOffsetForm(UltimaClient client, int font, int ch)
         {
             InitializeComponent();
+            _client = client;
             Icon = Options.GetFiddlerIcon();
             CharLabel.Text = $"Character: '{(char)ch}' 0x{ch:X}";
-            offsetx.Value = UnicodeFonts.Fonts[font].Chars[ch].XOffset;
-            offsety.Value = UnicodeFonts.Fonts[font].Chars[ch].YOffset;
+            offsetx.Value = _client.UnicodeFonts.Fonts[font].Chars[ch].XOffset;
+            offsety.Value = _client.UnicodeFonts.Fonts[font].Chars[ch].YOffset;
             _font = font;
             _char = ch;
         }
 
         private void OnClickOK(object sender, EventArgs e)
         {
-            UnicodeFonts.Fonts[_font].Chars[_char].XOffset = (sbyte)offsetx.Value;
-            UnicodeFonts.Fonts[_font].Chars[_char].YOffset = (sbyte)offsety.Value;
+            _client.UnicodeFonts.Fonts[_font].Chars[_char].XOffset = (sbyte)offsetx.Value;
+            _client.UnicodeFonts.Fonts[_font].Chars[_char].YOffset = (sbyte)offsety.Value;
 
             Close();
         }

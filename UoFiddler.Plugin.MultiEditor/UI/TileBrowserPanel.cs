@@ -9,10 +9,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Model;
 using UoFiddler.Plugin.MultiEditor.Storage;
 using UoFiddler.Plugin.MultiEditor.Styles;
@@ -45,7 +47,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             ("Tall (height 15 or more)", d => d.Height >= 15)
         };
 
-        private readonly TileBrowserThumbnails _thumbnails = new TileBrowserThumbnails();
+        private readonly TileBrowserThumbnails _thumbnails;
         private readonly List<TileBrowserGrid> _grids = new List<TileBrowserGrid>();
 
         // Tiles page
@@ -77,6 +79,22 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private int _houseVersion = -1;
         private int _blueprintsVersion = -1;
 
+        private UltimaClient _client;
+
+        /// <summary>The client whose tiles the browser lists. Defaults to the primary client, looked up when used.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set
+            {
+                _client = value;
+                _houseGallery.Client = value;
+                _designLibrary.Client = value;
+            }
+        }
+
         /// <summary>
         /// House styles are not passed here: they arrive through <see cref="SetHouseStyles"/>,
         /// before or after the panel is first shown.
@@ -84,6 +102,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         public TileBrowserPanel()
         {
             InitializeComponent();
+            _thumbnails = new TileBrowserThumbnails(() => Client);
 
             // The type filter choices come from the table above; filled quietly, as the
             // selection is not a filter change.
@@ -207,7 +226,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             string categoryPath = _category?.Path;
             string beforeSearchPath = _categoryBeforeSearch?.Path;
-            _catalog = TileBrowserCatalog.Load();
+            _catalog = TileBrowserCatalog.Load(Client);
             _category = FindCategory(categoryPath);
             _categoryBeforeSearch = FindCategory(beforeSearchPath);
 
@@ -307,7 +326,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _loaded = true;
             EnsureRecent();
             EnsureFavorites();
-            _catalog = TileBrowserCatalog.Load();
+            _catalog = TileBrowserCatalog.Load(Client);
             PlaceSplitter();
             RefreshSelectedPage();
         }
@@ -404,8 +423,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return null;
             }
 
-            return id => (query == null || query.MatchesTile(id)) &&
-                         (type == null || (TileBrowserThumbnails.HasItemData(id) && type(TileData.ItemTable[id])));
+            return id => (query == null || query.MatchesTile(Client.TileData, id)) &&
+                         (type == null || (TileBrowserThumbnails.HasItemData(Client.TileData, id) && type(Client.TileData.ItemTable[id])));
         }
 
         // ---------------------------------------------------------------- search
@@ -615,7 +634,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 }
             }
 
-            string current = _currentTile >= 0 ? $"Current 0x{_currentTile:X4} {TileBrowserThumbnails.NameOf(_currentTile)}" : string.Empty;
+            string current = _currentTile >= 0 ? $"Current 0x{_currentTile:X4} {TileBrowserThumbnails.NameOf(Client.TileData, _currentTile)}" : string.Empty;
             _status.Text = current.Length > 0 ? list + "  |  " + current : list;
         }
 

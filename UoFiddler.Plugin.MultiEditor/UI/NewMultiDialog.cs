@@ -9,6 +9,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 using Ultima;
 
@@ -52,13 +53,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// <summary>The floor of a custom house foundation.</summary>
         private const ushort _foundationDirt = 0x31F4;
 
-        private static List<FoundationEntry> _foundations;
+        // The foundations found in each client, so a client is scanned once.
+        private static readonly ConditionalWeakTable<UltimaClient, List<FoundationEntry>> _foundations = new();
 
-        public NewMultiDialog()
+        public NewMultiDialog(UltimaClient client)
         {
             InitializeComponent();
 
-            foreach (FoundationEntry entry in Foundations())
+            foreach (FoundationEntry entry in Foundations(client))
             {
                 _foundationCombo.Items.Add(entry);
             }
@@ -150,24 +152,24 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// <summary>Forgets the foundation list, after the client files changed.</summary>
         public static void Reset()
         {
-            _foundations = null;
+            _foundations.Clear();
         }
 
         /// <summary>
         /// The client's custom house foundations: multis that are nothing but a low wall around a
         /// dirt floor at Z 7. They are recognised by that shape, not by an id range.
         /// </summary>
-        private static List<FoundationEntry> Foundations()
+        private static List<FoundationEntry> Foundations(UltimaClient client)
         {
-            if (_foundations != null)
+            if (_foundations.TryGetValue(client, out List<FoundationEntry> known))
             {
-                return _foundations;
+                return known;
             }
 
             var found = new List<FoundationEntry>();
             for (int id = 0; id < Multis.MaximumMultiIndex; id++)
             {
-                MultiComponentList list = Multis.GetComponents(id);
+                MultiComponentList list = client.Multis.GetComponents(id);
                 if (list != null && list != MultiComponentList.Empty && IsFoundation(list))
                 {
                     found.Add(new FoundationEntry(id, list));
@@ -177,7 +179,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             found.Sort((a, b) => a.Components.Width != b.Components.Width
                 ? a.Components.Width.CompareTo(b.Components.Width)
                 : a.Components.Height.CompareTo(b.Components.Height));
-            _foundations = found;
+            _foundations.AddOrUpdate(client, found);
             return found;
         }
 

@@ -17,6 +17,17 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public abstract class ImportEntry
     {
+        private Ultima.UltimaClient _client;
+
+        /// <summary>
+        /// The client the entry imports into. Defaults to the primary client, looked up when used.
+        /// </summary>
+        public Ultima.UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public virtual int MaxIndex => 0x3FFF;
 
         public abstract void Import(bool direct, ref Dictionary<string, bool> changedClasses);

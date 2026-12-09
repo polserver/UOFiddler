@@ -19,9 +19,9 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
     /// </summary>
     internal static class ArtMetrics
     {
-        public static bool TryGetSize(ushort id, out int width, out int height)
+        public static bool TryGetSize(IArtStore art, ushort id, out int width, out int height)
         {
-            Bitmap bmp = id != 0xFFFF ? Art.GetStatic(id) : null;
+            Bitmap bmp = id != 0xFFFF ? art.GetStatic(id) : null;
             if (bmp == null)
             {
                 width = 0;

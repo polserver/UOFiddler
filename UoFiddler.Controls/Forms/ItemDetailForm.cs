@@ -23,16 +23,18 @@ namespace UoFiddler.Controls.Forms
 {
     public partial class ItemDetailForm : Form
     {
-        public ItemDetailForm(int i)
+        public ItemDetailForm(UltimaClient client, int i)
         {
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
             Icon = Options.GetFiddlerIcon();
+            _client = client;
             _index = i;
             Data.AddBasicContextMenu();
         }
 
+        private readonly UltimaClient _client;
         private readonly int _index;
         private bool _partialHue;
         private bool _animate;
@@ -58,10 +60,10 @@ namespace UoFiddler.Controls.Forms
                     return;
                 }
 
-                Bitmap hueBit = new Bitmap(Art.GetStatic(_index));
+                Bitmap hueBit = new Bitmap(_client.Art.GetStatic(_index));
                 if (_hue >= 0)
                 {
-                    Hue hue = Hues.List[_hue];
+                    Hue hue = _client.Hues.List[_hue];
                     hue.ApplyTo(hueBit, _partialHue);
                 }
 
@@ -85,8 +87,8 @@ namespace UoFiddler.Controls.Forms
         private void OnLoad(object sender, EventArgs e)
         {
             animateToolStripMenuItem.Visible = false;
-            ItemData item = TileData.ItemTable[_index];
-            Bitmap bit = Art.GetStatic(_index);
+            ItemData item = _client.TileData.ItemTable[_index];
+            Bitmap bit = _client.Art.GetStatic(_index);
 
             Text = $"Item Detail 0x{_index:X} '{item.Name}'";
 
@@ -124,7 +126,7 @@ namespace UoFiddler.Controls.Forms
                 return;
             }
 
-            _info = Animdata.GetAnimData(_index);
+            _info = _client.Animdata.GetAnimData(_index);
             if (_info == null)
             {
                 return;
@@ -142,10 +144,10 @@ namespace UoFiddler.Controls.Forms
                 _frame = 0;
             }
 
-            Bitmap animBit = new Bitmap(Art.GetStatic(_index + _info.FrameData[_frame]));
+            Bitmap animBit = new Bitmap(_client.Art.GetStatic(_index + _info.FrameData[_frame]));
             if (_hue >= 0)
             {
-                Hue hue = Hues.List[_hue];
+                Hue hue = _client.Hues.List[_hue];
                 hue.ApplyTo(animBit, _partialHue);
             }
             Graphic.Tag = animBit;
@@ -194,7 +196,7 @@ namespace UoFiddler.Controls.Forms
 
                 _animationTimer.Dispose();
                 _animationTimer = null;
-                Graphic.Tag = Art.GetStatic(_index);
+                Graphic.Tag = _client.Art.GetStatic(_index);
                 Graphic.Invalidate();
             }
         }
@@ -240,7 +242,7 @@ namespace UoFiddler.Controls.Forms
 
         private void SaveImage(ImageFormat imageFormat)
         {
-            if (!Art.IsValidStatic(_index))
+            if (!_client.Art.IsValidStatic(_index))
             {
                 return;
             }
@@ -248,16 +250,16 @@ namespace UoFiddler.Controls.Forms
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string fileName = Path.Combine(Options.OutputPath, $"Item {Utils.FormatExportId(_index)}.{fileExtension}");
 
-            using (Bitmap bit = new Bitmap(Art.GetStatic(_index).Width, Art.GetStatic(_index).Height))
+            using (Bitmap bit = new Bitmap(_client.Art.GetStatic(_index).Width, _client.Art.GetStatic(_index).Height))
             {
                 using (Graphics newGraphic = Graphics.FromImage(bit))
                 {
                     newGraphic.Clear(Color.Transparent);
-                    using (Bitmap huedBitmap = new Bitmap(Art.GetStatic(_index)))
+                    using (Bitmap huedBitmap = new Bitmap(_client.Art.GetStatic(_index)))
                     {
                         if (_hue > 0)
                         {
-                            Hue hue = Hues.List[_hue];
+                            Hue hue = _client.Hues.List[_hue];
                             hue.ApplyTo(huedBitmap, _partialHue);
                         }
 

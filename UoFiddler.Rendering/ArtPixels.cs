@@ -22,21 +22,21 @@ namespace UoFiddler.Rendering
         public const int FloorSize = 44;
 
         /// <summary>Top-down RGBA8 pixels of a static, or null when it has no art.</summary>
-        public static byte[] LoadStatic(ushort id, out int width, out int height)
+        public static byte[] LoadStatic(IArtStore art, ushort id, out int width, out int height)
         {
-            return ToRgba(id != 0xFFFF ? Art.GetStatic(id) : null, out width, out height);
+            return ToRgba(id != 0xFFFF ? art.GetStatic(id) : null, out width, out height);
         }
 
         /// <summary>Top-down RGBA8 pixels of a land tile (a 44x44 diamond), or null when it has no art.</summary>
-        public static byte[] LoadLand(int id, out int width, out int height)
+        public static byte[] LoadLand(IArtStore art, int id, out int width, out int height)
         {
-            return ToRgba(Art.GetLand(id), out width, out height);
+            return ToRgba(art.GetLand(id), out width, out height);
         }
 
         /// <summary>RGBA8 pixels of a texmap (64x64 or 128x128), or null when there is none.</summary>
-        public static byte[] LoadTexmap(int id, out int width, out int height)
+        public static byte[] LoadTexmap(ITextureStore textures, int id, out int width, out int height)
         {
-            return ToRgba(Textures.GetTexture(id), out width, out height);
+            return ToRgba(textures.GetTexture(id), out width, out height);
         }
 
         private static unsafe byte[] ToRgba(Bitmap bitmap, out int width, out int height)

@@ -12,6 +12,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -27,6 +28,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class DressControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public DressControl()
         {
             InitializeComponent();
@@ -65,7 +79,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             int objType = _displayedItems[e.ItemIndex];
-            ref readonly ItemData row = ref TileData.ItemTable[objType];
+            ref readonly ItemData row = ref Client.TileData.ItemTable[objType];
             var lvi = new ListViewItem(FormatDressRow(objType, row.Quality, row.Name ?? string.Empty))
             {
                 Tag = objType
@@ -225,8 +239,8 @@ namespace UoFiddler.Controls.UserControls
             _animation = null;
             _frameIndex = 0;
 
-            EquipTable.Initialize();
-            GumpTable.Initialize();
+            EquipTable.Initialize(Client);
+            GumpTable.Initialize(Client);
 
             OnLoad(this, EventArgs.Empty);
         }
@@ -246,7 +260,7 @@ namespace UoFiddler.Controls.UserControls
                 Options.LoadedUltimaClass["Animations"] = true;
                 Options.LoadedUltimaClass["Gumps"] = true;
 
-                checkBoxGargoyle.Visible = Art.IsUOAHS();
+                checkBoxGargoyle.Visible = Client.Art.IsUOAHS();
 
                 extractAnimationToolStripMenuItem.Visible = false;
                 DressPic.Image = new Bitmap(DressPic.Width, DressPic.Height);
@@ -300,30 +314,30 @@ namespace UoFiddler.Controls.UserControls
                     {
                         if (_human)
                         {
-                            background = new Bitmap(Gumps.GetGump(0xC));
+                            background = new Bitmap(Client.Gumps.GetGump(0xC));
                         }
                         if (_elve)
                         {
-                            background = new Bitmap(Gumps.GetGump(0xE));
+                            background = new Bitmap(Client.Gumps.GetGump(0xE));
                         }
                         if (_gargoyle)
                         {
-                            background = new Bitmap(Gumps.GetGump(0x29A));
+                            background = new Bitmap(Client.Gumps.GetGump(0x29A));
                         }
                     }
                     else
                     {
                         if (_human)
                         {
-                            background = new Bitmap(Gumps.GetGump(0xD));
+                            background = new Bitmap(Client.Gumps.GetGump(0xD));
                         }
                         if (_elve)
                         {
-                            background = new Bitmap(Gumps.GetGump(0xF));
+                            background = new Bitmap(Client.Gumps.GetGump(0xF));
                         }
                         if (_gargoyle)
                         {
-                            background = new Bitmap(Gumps.GetGump(0x299));
+                            background = new Bitmap(Client.Gumps.GetGump(0x299));
                         }
                     }
 
@@ -339,7 +353,7 @@ namespace UoFiddler.Controls.UserControls
                                 hue ^= 0x8000;
                                 gray = true;
                             }
-                            Hues.List[hue].ApplyTo(b, gray);
+                            Client.Hues.List[hue].ApplyTo(b, gray);
                             background = b;
                         }
                         graphPic.DrawImage(background, _drawPoint);
@@ -357,7 +371,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    int ani = TileData.ItemTable[(int)_layers[_drawOrder[i]]].Animation;
+                    int ani = Client.TileData.ItemTable[(int)_layers[_drawOrder[i]]].Animation;
                     int gump = ani + 50000;
                     int hue = 0;
 
@@ -366,28 +380,28 @@ namespace UoFiddler.Controls.UserControls
                     if (_female)
                     {
                         gump += 10000;
-                        if (!Gumps.IsValidIndex(gump))  // female gump.def entry?
+                        if (!Client.Gumps.IsValidIndex(gump))  // female gump.def entry?
                         {
                             ConvertGump(ref gump, ref hue);
                         }
 
-                        if (!Gumps.IsValidIndex(gump)) // nope so male gump
+                        if (!Client.Gumps.IsValidIndex(gump)) // nope so male gump
                         {
                             gump -= 10000;
                         }
                     }
 
-                    if (!Gumps.IsValidIndex(gump)) // male (or invalid female)
+                    if (!Client.Gumps.IsValidIndex(gump)) // male (or invalid female)
                     {
                         ConvertGump(ref gump, ref hue);
                     }
 
-                    if (!Gumps.IsValidIndex(gump))
+                    if (!Client.Gumps.IsValidIndex(gump))
                     {
                         continue;
                     }
 
-                    Bitmap bmp = new Bitmap(Gumps.GetGump(gump));
+                    Bitmap bmp = new Bitmap(Client.Gumps.GetGump(gump));
                     if (_hues[_drawOrder[i]] > 0)
                     {
                         hue = _hues[_drawOrder[i]];
@@ -395,9 +409,9 @@ namespace UoFiddler.Controls.UserControls
 
                     bool onlyHueGrayPixels = (hue & 0x8000) != 0;
                     hue = (hue & 0x3FFF) - 1;
-                    if (hue >= 0 && hue < Hues.List.Length)
+                    if (hue >= 0 && hue < Client.Hues.List.Length)
                     {
-                        Hue hueObject = Hues.List[hue];
+                        Hue hueObject = Client.Hues.List[hue];
                         hueObject.ApplyTo(bmp, onlyHueGrayPixels);
                     }
                     graphPic.DrawImage(bmp, _drawPoint);
@@ -455,11 +469,11 @@ namespace UoFiddler.Controls.UserControls
                 if (_hues[0] > 0)
                 {
                     hue = _hues[0];
-                    background = Animations.GetAnimation(back, _action, _facing, ref hue, true, true);
+                    background = Client.Animations.GetAnimation(back, _action, _facing, ref hue, true, true);
                 }
                 else
                 {
-                    background = Animations.GetAnimation(back, _action, _facing, ref hue, false, true);
+                    background = Client.Animations.GetAnimation(back, _action, _facing, ref hue, false, true);
                 }
 
                 Point draw = new Point();
@@ -483,10 +497,10 @@ namespace UoFiddler.Controls.UserControls
                                 mountAction = 5;
                                 break;
                         }
-                        if (Animations.IsActionDefined(_mount, mountAction, _facing))
+                        if (Client.Animations.IsActionDefined(_mount, mountAction, _facing))
                         {
                             hue = 0;
-                            AnimationFrame[] mountFrame = Animations.GetAnimation(_mount, mountAction, _facing, ref hue, false, false);
+                            AnimationFrame[] mountFrame = Client.Animations.GetAnimation(_mount, mountAction, _facing, ref hue, false, false);
                             if (mountFrame.Length > 0 && mountFrame[0].Bitmap != null)
                             {
                                 draw.X = _drawPointAni.X - mountFrame[0].Center.X;
@@ -515,16 +529,16 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    if (TileData.ItemTable == null)
+                    if (Client.TileData.ItemTable == null)
                     {
                         break;
                     }
 
-                    int ani = TileData.ItemTable[(int)_layers[animOrder[i]]].Animation;
+                    int ani = Client.TileData.ItemTable[(int)_layers[animOrder[i]]].Animation;
                     int gump = ani + 50000;
                     hue = 0;
                     ConvertBody(ref ani, ref gump, ref hue);
-                    if (!Animations.IsActionDefined(ani, _action, _facing))
+                    if (!Client.Animations.IsActionDefined(ani, _action, _facing))
                     {
                         continue;
                     }
@@ -533,11 +547,11 @@ namespace UoFiddler.Controls.UserControls
                     if (_hues[animOrder[i]] > 0)
                     {
                         hue = _hues[animOrder[i]];
-                        frames = Animations.GetAnimation(ani, _action, _facing, ref hue, true, true);
+                        frames = Client.Animations.GetAnimation(ani, _action, _facing, ref hue, true, true);
                     }
                     else
                     {
-                        frames = Animations.GetAnimation(ani, _action, _facing, ref hue, false, true);
+                        frames = Client.Animations.GetAnimation(ani, _action, _facing, ref hue, false, true);
                     }
 
                     Bitmap bmp = frames[0].Bitmap;
@@ -601,11 +615,11 @@ namespace UoFiddler.Controls.UserControls
             if (_hues[0] > 0)
             {
                 hue = _hues[0];
-                mobile = Animations.GetAnimation(back, _action, _facing, ref hue, true, false);
+                mobile = Client.Animations.GetAnimation(back, _action, _facing, ref hue, true, false);
             }
             else
             {
-                mobile = Animations.GetAnimation(back, _action, _facing, ref hue, false, false);
+                mobile = Client.Animations.GetAnimation(back, _action, _facing, ref hue, false, false);
             }
 
             Point draw = new Point();
@@ -644,10 +658,10 @@ namespace UoFiddler.Controls.UserControls
                                     mountAction = 5;
                                     break;
                             }
-                            if (Animations.IsActionDefined(_mount, mountAction, _facing))
+                            if (Client.Animations.IsActionDefined(_mount, mountAction, _facing))
                             {
                                 hue = 0;
-                                AnimationFrame[] mountFrame = Animations.GetAnimation(_mount, mountAction, _facing, ref hue, false, false);
+                                AnimationFrame[] mountFrame = Client.Animations.GetAnimation(_mount, mountAction, _facing, ref hue, false, false);
                                 if (mountFrame.Length > i && mountFrame[i].Bitmap != null)
                                 {
                                     draw.X = _drawPointAni.X - mountFrame[i].Center.X;
@@ -676,11 +690,11 @@ namespace UoFiddler.Controls.UserControls
                             continue;
                         }
 
-                        int ani = TileData.ItemTable[(int)_layers[animOrder[j]]].Animation;
+                        int ani = Client.TileData.ItemTable[(int)_layers[animOrder[j]]].Animation;
                         int gump = ani + 50000;
                         hue = 0;
                         ConvertBody(ref ani, ref gump, ref hue);
-                        if (!Animations.IsActionDefined(ani, _action, _facing))
+                        if (!Client.Animations.IsActionDefined(ani, _action, _facing))
                         {
                             continue;
                         }
@@ -689,11 +703,11 @@ namespace UoFiddler.Controls.UserControls
                         if (_hues[animOrder[j]] > 0)
                         {
                             hue = _hues[animOrder[j]];
-                            frames = Animations.GetAnimation(ani, _action, _facing, ref hue, true, false);
+                            frames = Client.Animations.GetAnimation(ani, _action, _facing, ref hue, true, false);
                         }
                         else
                         {
-                            frames = Animations.GetAnimation(ani, _action, _facing, ref hue, false, false);
+                            frames = Client.Animations.GetAnimation(ani, _action, _facing, ref hue, false, false);
                         }
 
                         if (frames.Length < i || frames[i].Bitmap == null)
@@ -744,12 +758,12 @@ namespace UoFiddler.Controls.UserControls
 
         private void UpdateSelection(int objType)
         {
-            int ani = TileData.ItemTable[objType].Animation;
+            int ani = Client.TileData.ItemTable[objType].Animation;
             int gump = ani + 50000;
             int gumpOrig = gump;
             int hue = 0;
 
-            Animations.Translate(ref ani);
+            Client.Animations.Translate(ref ani);
 
             ConvertBody(ref ani, ref gump, ref hue);
 
@@ -757,18 +771,18 @@ namespace UoFiddler.Controls.UserControls
             {
                 gump += 10000;
 
-                if (!Gumps.IsValidIndex(gump))  // female gump.def entry?
+                if (!Client.Gumps.IsValidIndex(gump))  // female gump.def entry?
                 {
                     ConvertGump(ref gump, ref hue);
                 }
 
-                if (!Gumps.IsValidIndex(gump)) // nope so male gump
+                if (!Client.Gumps.IsValidIndex(gump)) // nope so male gump
                 {
                     gump -= 10000;
                 }
             }
 
-            if (!Gumps.IsValidIndex(gump)) // male (or invalid female)
+            if (!Client.Gumps.IsValidIndex(gump)) // male (or invalid female)
             {
                 ConvertGump(ref gump, ref hue);
             }
@@ -777,7 +791,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 graph.Clear(Color.Transparent);
 
-                Bitmap bmp = Gumps.GetGump(gump);
+                Bitmap bmp = Client.Gumps.GetGump(gump);
 
                 if (bmp != null)
                 {
@@ -785,9 +799,9 @@ namespace UoFiddler.Controls.UserControls
 
                     hue = (hue & 0x3FFF) - 1;
 
-                    if (hue >= 0 && hue < Hues.List.Length)
+                    if (hue >= 0 && hue < Client.Hues.List.Length)
                     {
-                        Hue hueObject = Hues.List[hue];
+                        Hue hueObject = Client.Hues.List[hue];
                         hueObject.ApplyTo(bmp, onlyHueGrayPixels);
                     }
 
@@ -799,13 +813,13 @@ namespace UoFiddler.Controls.UserControls
 
             TextBox.Clear();
             TextBox.AppendText(
-                $"Objtype: 0x{objType:X4}\nLayer: 0x{TileData.ItemTable[objType].Quality:X2}\n");
+                $"Objtype: 0x{objType:X4}\nLayer: 0x{Client.TileData.ItemTable[objType].Quality:X2}\n");
             TextBox.AppendText($"GumpID: 0x{gump:X4} (0x{gumpOrig:X4})\nHue: {hue + 1}\n");
-            TextBox.AppendText($"Animation: 0x{ani:X4} (0x{TileData.ItemTable[objType].Animation:X4})\n");
+            TextBox.AppendText($"Animation: 0x{ani:X4} (0x{Client.TileData.ItemTable[objType].Animation:X4})\n");
             TextBox.AppendText(
-                $"ValidGump: {Gumps.IsValidIndex(gump)}\nValidAnim: {Animations.IsActionDefined(ani, 0, 0)}\n");
+                $"ValidGump: {Client.Gumps.IsValidIndex(gump)}\nValidAnim: {Client.Animations.IsActionDefined(ani, 0, 0)}\n");
             TextBox.AppendText(
-                $"ValidLayer: {Array.IndexOf(_drawOrder, TileData.ItemTable[objType].Quality) != -1}");
+                $"ValidLayer: {Array.IndexOf(_drawOrder, Client.TileData.ItemTable[objType].Quality) != -1}");
         }
 
         private void OnClick_Animate(object sender, EventArgs e)
@@ -871,7 +885,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
 
-            int layer = TileData.ItemTable[objType].Quality;
+            int layer = Client.TileData.ItemTable[objType].Quality;
 
             if (Array.IndexOf(_drawOrder, layer) == -1)
             {
@@ -881,7 +895,7 @@ namespace UoFiddler.Controls.UserControls
             _layers[layer] = objType;
 
             checkedListBoxWear.BeginUpdate();
-            checkedListBoxWear.Items[layer] = $"0x{layer:X2} {TileData.ItemTable[objType].Name}";
+            checkedListBoxWear.Items[layer] = $"0x{layer:X2} {Client.TileData.ItemTable[objType].Name}";
             checkedListBoxWear.EndUpdate();
 
             RefreshDrawing();
@@ -936,12 +950,12 @@ namespace UoFiddler.Controls.UserControls
 
             int layer = checkedListBoxWear.SelectedIndex;
             int objType = (int)_layers[layer];
-            int ani = TileData.ItemTable[objType].Animation;
+            int ani = Client.TileData.ItemTable[objType].Animation;
             int gumpIdOrig = ani + 50000;
             int gumpId = gumpIdOrig;
             int hue = 0;
 
-            Animations.Translate(ref ani);
+            Client.Animations.Translate(ref ani);
 
             ConvertBody(ref ani, ref gumpId, ref hue);
 
@@ -949,18 +963,18 @@ namespace UoFiddler.Controls.UserControls
             {
                 gumpId += 10000;
 
-                if (!Gumps.IsValidIndex(gumpId))  // female gump.def entry?
+                if (!Client.Gumps.IsValidIndex(gumpId))  // female gump.def entry?
                 {
                     ConvertGump(ref gumpId, ref hue);
                 }
 
-                if (!Gumps.IsValidIndex(gumpId)) // nope so male gump
+                if (!Client.Gumps.IsValidIndex(gumpId)) // nope so male gump
                 {
                     gumpId -= 10000;
                 }
             }
 
-            if (!Gumps.IsValidIndex(gumpId)) // male (or invalid female)
+            if (!Client.Gumps.IsValidIndex(gumpId)) // male (or invalid female)
             {
                 ConvertGump(ref gumpId, ref hue);
             }
@@ -968,8 +982,8 @@ namespace UoFiddler.Controls.UserControls
             TextBox.Clear();
             TextBox.AppendText($"Objtype: 0x{objType:X4}  Layer: 0x{layer:X2}\n");
             TextBox.AppendText($"GumpID: 0x{gumpId:X4} (0x{gumpIdOrig:X4}) Hue: {hue}\n");
-            TextBox.AppendText($"Animation: 0x{ani:X4} (0x{TileData.ItemTable[objType].Animation:X4})\n");
-            TextBox.AppendText($"ValidGump: {Gumps.IsValidIndex(gumpId)} ValidAnim: {Animations.IsActionDefined(ani, 0, 0)}");
+            TextBox.AppendText($"Animation: 0x{ani:X4} (0x{Client.TileData.ItemTable[objType].Animation:X4})\n");
+            TextBox.AppendText($"ValidGump: {Client.Gumps.IsValidIndex(gumpId)} ValidAnim: {Client.Animations.IsActionDefined(ani, 0, 0)}");
         }
 
         private void OnChangeSort(object sender, EventArgs e)
@@ -1002,7 +1016,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void BuildDressList()
         {
-            if (TileData.ItemTable == null)
+            if (Client.TileData.ItemTable == null)
             {
                 _displayedItems = Array.Empty<int>();
                 _displayedColors = Array.Empty<Color>();
@@ -1013,14 +1027,14 @@ namespace UoFiddler.Controls.UserControls
 
             var items = new List<int>(2048);
             var colors = new List<Color>(2048);
-            for (int i = 0; i < TileData.ItemTable.Length; ++i)
+            for (int i = 0; i < Client.TileData.ItemTable.Length; ++i)
             {
-                if (!TileData.ItemTable[i].Wearable)
+                if (!Client.TileData.ItemTable[i].Wearable)
                 {
                     continue;
                 }
 
-                int ani = TileData.ItemTable[i].Animation;
+                int ani = Client.TileData.ItemTable[i].Animation;
                 if (ani == 0)
                 {
                     continue;
@@ -1031,16 +1045,16 @@ namespace UoFiddler.Controls.UserControls
 
                 ConvertBody(ref ani, ref gump, ref hue);
 
-                if (!Gumps.IsValidIndex(gump))
+                if (!Client.Gumps.IsValidIndex(gump))
                 {
                     ConvertGump(ref gump, ref hue);
                 }
 
-                bool hasAnimation = Animations.IsActionDefined(ani, 0, 0);
-                bool hasGump = Gumps.IsValidIndex(gump);
+                bool hasAnimation = Client.Animations.IsActionDefined(ani, 0, 0);
+                bool hasGump = Client.Gumps.IsValidIndex(gump);
 
                 Color color = Color.Empty;
-                if (Array.IndexOf(_drawOrder, TileData.ItemTable[i].Quality) == -1)
+                if (Array.IndexOf(_drawOrder, Client.TileData.ItemTable[i].Quality) == -1)
                 {
                     color = Options.DarkMode ? Color.OrangeRed : Color.DarkRed;
                 }
@@ -1068,8 +1082,8 @@ namespace UoFiddler.Controls.UserControls
                 }
                 Array.Sort(perm, (a, b) =>
                 {
-                    int qa = TileData.ItemTable[items[a]].Quality;
-                    int qb = TileData.ItemTable[items[b]].Quality;
+                    int qa = Client.TileData.ItemTable[items[a]].Quality;
+                    int qb = Client.TileData.ItemTable[items[b]].Quality;
                     if (qa != qb)
                     {
                         return qa - qb;
@@ -1307,7 +1321,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!Utils.ConvertStringToInt(toolStripTextBox1.Text, out int index, 0, Hues.List.Length))
+            if (!Utils.ConvertStringToInt(toolStripTextBox1.Text, out int index, 0, Client.Hues.List.Length))
             {
                 return;
             }
@@ -1508,12 +1522,12 @@ namespace UoFiddler.Controls.UserControls
                     int tmp = i;
                     animEntries[i].TranslateAnim[0] = new TranslateAnimEntry
                     {
-                        BodyDef = BodyTable.Entries.ContainsKey(tmp)
+                        BodyDef = Client.BodyTable.Entries.ContainsKey(tmp)
                     };
 
-                    Animations.Translate(ref tmp);
+                    Client.Animations.Translate(ref tmp);
 
-                    animEntries[i].TranslateAnim[0].FileIndex = BodyConverter.Convert(ref tmp);
+                    animEntries[i].TranslateAnim[0].FileIndex = Client.BodyConverter.Convert(ref tmp);
                     animEntries[i].TranslateAnim[0].BodyAndConf = tmp;
                 }
                 else
@@ -1524,12 +1538,12 @@ namespace UoFiddler.Controls.UserControls
 
                         animEntries[i].TranslateAnim[kv.Key] = new TranslateAnimEntry
                         {
-                            BodyDef = BodyTable.Entries.ContainsKey(tmp)
+                            BodyDef = Client.BodyTable.Entries.ContainsKey(tmp)
                         };
 
-                        Animations.Translate(ref tmp);
+                        Client.Animations.Translate(ref tmp);
 
-                        animEntries[i].TranslateAnim[kv.Key].FileIndex = BodyConverter.Convert(ref tmp);
+                        animEntries[i].TranslateAnim[kv.Key].FileIndex = Client.BodyConverter.Convert(ref tmp);
                         animEntries[i].TranslateAnim[kv.Key].BodyAndConf = tmp;
                     }
                 }
@@ -1553,7 +1567,7 @@ namespace UoFiddler.Controls.UserControls
                     tex.Write("<td>");
                     bool openFont = false;
 
-                    if (!Animations.IsActionDefined(i, 0, 0))
+                    if (!Client.Animations.IsActionDefined(i, 0, 0))
                     {
                         tex.Write("<font color=#FF0000>");
                         openFont = true;
@@ -1570,7 +1584,7 @@ namespace UoFiddler.Controls.UserControls
                     {
                         tex.Write("<td>");
                         openFont = false;
-                        if (!Gumps.IsValidIndex(animEntries[i].FirstGump))
+                        if (!Client.Gumps.IsValidIndex(animEntries[i].FirstGump))
                         {
                             tex.Write("<font color=#FF0000>");
                             openFont = true;
@@ -1583,7 +1597,7 @@ namespace UoFiddler.Controls.UserControls
 
                         tex.Write("/");
                         openFont = false;
-                        if (!Gumps.IsValidIndex(animEntries[i].FirstGumpFemale))
+                        if (!Client.Gumps.IsValidIndex(animEntries[i].FirstGumpFemale))
                         {
                             tex.Write("<font color=#FF0000>");
                             openFont = true;
@@ -1613,7 +1627,7 @@ namespace UoFiddler.Controls.UserControls
 
                         if (animEntries[i].TranslateAnim.ContainsKey(valuePair.Key))
                         {
-                            if (!Animations.IsAnimDefined(animEntries[i].TranslateAnim[valuePair.Key].BodyAndConf, 0, 0, animEntries[i].TranslateAnim[valuePair.Key].FileIndex))
+                            if (!Client.Animations.IsAnimDefined(animEntries[i].TranslateAnim[valuePair.Key].BodyAndConf, 0, 0, animEntries[i].TranslateAnim[valuePair.Key].FileIndex))
                             {
                                 tex.Write("<font color=#FF0000>");
                                 openFont = true;
@@ -1629,7 +1643,7 @@ namespace UoFiddler.Controls.UserControls
 
                         tex.Write(",");
                         openFont = false;
-                        if (!Gumps.IsValidIndex(animEntries[i].FirstGumpFemale))
+                        if (!Client.Gumps.IsValidIndex(animEntries[i].FirstGumpFemale))
                         {
                             tex.Write("<font color=#FF0000>");
                             openFont = true;
@@ -1655,7 +1669,7 @@ namespace UoFiddler.Controls.UserControls
                         }
 
                         openFont = false;
-                        if (!Gumps.IsValidIndex(valuePair.Value.NewId))
+                        if (!Client.Gumps.IsValidIndex(valuePair.Value.NewId))
                         {
                             tex.Write("<font color=#FF0000>");
                             openFont = true;
@@ -1692,11 +1706,11 @@ namespace UoFiddler.Controls.UserControls
                     tex.Write("<td>");
                     if (i >= 400)
                     {
-                        for (int j = 0; j < TileData.ItemTable.Length; ++j)
+                        for (int j = 0; j < Client.TileData.ItemTable.Length; ++j)
                         {
-                            if (TileData.ItemTable[j].Animation == i)
+                            if (Client.TileData.ItemTable[j].Animation == i)
                             {
-                                tex.Write("0x{0:X4} {1}<br/>", j, TileData.ItemTable[j].Name);
+                                tex.Write("0x{0:X4} {1}<br/>", j, Client.TileData.ItemTable[j].Name);
                             }
                         }
                     }
@@ -1721,7 +1735,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!Animations.IsActionDefined(index, 0, 0))
+            if (!Client.Animations.IsActionDefined(index, 0, 0))
             {
                 return;
             }
@@ -1775,7 +1789,7 @@ namespace UoFiddler.Controls.UserControls
             for (int i = 0; i < _displayedItems.Length; ++i)
             {
                 int objType = _displayedItems[i];
-                ref readonly ItemData row = ref TileData.ItemTable[objType];
+                ref readonly ItemData row = ref Client.TileData.ItemTable[objType];
                 string text = FormatDressRow(objType, row.Quality, row.Name ?? string.Empty);
                 if (text.ContainsCaseInsensitive(searchText))
                 {
@@ -1890,12 +1904,12 @@ namespace UoFiddler.Controls.UserControls
         static GumpTable()
         {
             Entries = new Dictionary<int, GumpTableEntry>();
-            Initialize();
+            Initialize(PrimaryClient.Current);
         }
 
-        public static void Initialize()
+        public static void Initialize(UltimaClient client)
         {
-            string path = Files.GetFilePath("gump.def");
+            string path = client.Files.GetFilePath("gump.def");
             if (path == null)
             {
                 return;
@@ -1969,12 +1983,12 @@ namespace UoFiddler.Controls.UserControls
             GargoyleMale = new Dictionary<int, EquipTableEntry>();
             GargoyleFemale = new Dictionary<int, EquipTableEntry>();
             Misc = new Dictionary<int, Dictionary<int, EquipTableEntry>>();
-            Initialize();
+            Initialize(PrimaryClient.Current);
         }
 
-        public static void Initialize()
+        public static void Initialize(UltimaClient client)
         {
-            string path = Files.GetFilePath("equipconv.def");
+            string path = client.Files.GetFilePath("equipconv.def");
             if (path == null)
             {
                 return;

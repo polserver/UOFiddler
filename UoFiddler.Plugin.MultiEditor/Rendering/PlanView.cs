@@ -28,11 +28,13 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
         public const int Cell = 24;
         public const int Margin = 22;
 
+        private readonly UltimaClient _client;
         private readonly MultiEditorComponentList _list;
         private readonly Func<ushort, PlanShape> _shape;
 
-        public PlanView(MultiEditorComponentList list, Func<ushort, PlanShape> shape)
+        public PlanView(UltimaClient client, MultiEditorComponentList list, Func<ushort, PlanShape> shape)
         {
+            _client = client;
             _list = list;
             _shape = shape;
         }
@@ -113,7 +115,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
                         MultiTile fill = TopFill(cell, maxHeight, skipCovers: true) ?? TopFill(cell, maxHeight, skipCovers: false);
                         if (fill != null)
                         {
-                            Color color = HueHelpers.HueToColor(RadarCol.GetItemColor(fill.Id));
+                            Color color = HueHelpers.HueToColor(_client.RadarColors.GetItemColor(fill.Id));
                             if (fill.Z < minZ)
                             {
                                 color = Color.FromArgb(color.R / 2, color.G / 2, color.B / 2);
@@ -181,7 +183,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             {
                 MultiTile tile = cell[i];
                 if (tile.Z > maxHeight || !_list.IsShown(tile) || _shape(tile.Id) != PlanShape.Fill ||
-                    (skipCovers && (TileData.ItemTable[tile.Id].Flags & (TileFlag.Roof | TileFlag.Wall)) != 0))
+                    (skipCovers && (_client.TileData.ItemTable[tile.Id].Flags & (TileFlag.Roof | TileFlag.Wall)) != 0))
                 {
                     continue;
                 }
@@ -205,7 +207,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             PlanShape shape = _shape(id);
             if (shape == PlanShape.Fill)
             {
-                Color color = HueHelpers.HueToColor(RadarCol.GetItemColor(id));
+                Color color = HueHelpers.HueToColor(_client.RadarColors.GetItemColor(id));
                 using var brush = new SolidBrush(Color.FromArgb(150, color));
                 gfx.FillRectangle(brush, o.X, o.Y, Cell, Cell);
                 return;

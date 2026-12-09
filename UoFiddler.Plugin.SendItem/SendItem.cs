@@ -71,7 +71,7 @@ namespace UoFiddler.Plugin.SendItem
 
         public override void Initialize()
         {
-            _ = Files.RootDir;
+            _ = PrimaryClient.Current.Files.RootDirectory;
 
             // Done here, not in the constructor: the Manage Plugins form constructs disabled plugins too.
             _refMarker = this;

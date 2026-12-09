@@ -14,6 +14,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Ultima;
 
 namespace UoFiddler.Controls.Classes.TilesInfo
 {
@@ -26,6 +27,7 @@ namespace UoFiddler.Controls.Classes.TilesInfo
         private readonly Dictionary<string[], string> _rowEndings;
         private readonly string _defaultEnding;
         private readonly bool _endsWithNewline;
+        private readonly UltimaClient _client;
 
         public string FilePath { get; }
         public string DisplayName { get; }
@@ -38,10 +40,11 @@ namespace UoFiddler.Controls.Classes.TilesInfo
         public int CommentColumnIndex { get; }
         public bool IsDirty { get; set; }
 
-        public TileGroupFile(string filePath, string displayName, string[] typeRow, string[] headers,
+        public TileGroupFile(UltimaClient client, string filePath, string displayName, string[] typeRow, string[] headers,
             List<string[]> rawRows, bool hasStyleColumn, bool hasTidColumn, int commentColumnIndex,
             List<TileGroupLine> preamble, Dictionary<string[], string> rowEndings, string defaultEnding, bool endsWithNewline)
         {
+            _client = client;
             _preamble = preamble;
             _rowEndings = rowEndings;
             _defaultEnding = defaultEnding;
@@ -214,7 +217,7 @@ namespace UoFiddler.Controls.Classes.TilesInfo
 
             for (int col = firstSlotColumn; col < lastSlotColumnExclusive; col++)
             {
-                style.AddSlot(new TileSlot(Headers[col], row, col));
+                style.AddSlot(new TileSlot(_client, Headers[col], row, col));
             }
         }
 

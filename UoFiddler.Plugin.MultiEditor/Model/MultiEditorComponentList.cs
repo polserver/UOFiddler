@@ -29,6 +29,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
         public const int GapXMod = 44;
         public const int GapYMod = 22;
 
+        private readonly UltimaClient _client;
         private readonly IMultiViewSettings _parent;
         private readonly List<EditCommand> _undoList = new();
         private readonly List<EditCommand> _redoList = new();
@@ -45,8 +46,9 @@ namespace UoFiddler.Plugin.MultiEditor.Model
         /// <summary>
         /// Create a blank ComponentList
         /// </summary>
-        public MultiEditorComponentList(int width, int height, IMultiViewSettings parent)
+        public MultiEditorComponentList(UltimaClient client, int width, int height, IMultiViewSettings parent)
         {
+            _client = client;
             _parent = parent;
             RebuildGrid(width, height, Array.Empty<MultiTile>());
 
@@ -56,8 +58,9 @@ namespace UoFiddler.Plugin.MultiEditor.Model
         /// <summary>
         /// Create a ComponentList from UltimaSDK
         /// </summary>
-        public MultiEditorComponentList(MultiComponentList list, IMultiViewSettings parent)
+        public MultiEditorComponentList(UltimaClient client, MultiComponentList list, IMultiViewSettings parent)
         {
+            _client = client;
             _parent = parent;
 
             var tiles = new List<MultiTile>();
@@ -67,7 +70,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
                 {
                     foreach (MTile mTile in list.Tiles[x][y])
                     {
-                        tiles.Add(new MultiTile(mTile.Id, x, y, mTile.Z, mTile.Flag)
+                        tiles.Add(new MultiTile(_client, mTile.Id, x, y, mTile.Z, mTile.Flag)
                         {
                             Extra = mTile.Unk1,
                             Solver = ++_solverCounter
@@ -133,7 +136,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
         /// </summary>
         public void AddToSdkComponentList(int id, bool includeHidden = true)
         {
-            Multis.Add(id, ConvertToSdk(includeHidden));
+            _client.Multis.Add(id, ConvertToSdk(includeHidden));
             Options.ChangedUltimaClass["Multis"] = true;
             ControlEvents.FireMultiChangeEvent(this, id);
         }
@@ -154,6 +157,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
                 }
             }
 
+            IArtStore art = _client.Art;
             int count = 0;
             var written = new HashSet<(ushort, int, int, int)>();
             foreach (MultiTile tile in RealTiles)
@@ -163,11 +167,11 @@ namespace UoFiddler.Plugin.MultiEditor.Model
                     continue;
                 }
 
-                tiles[tile.X][tile.Y].Add(tile.Id, (sbyte)tile.Z, tile.Invisible ? (sbyte)0 : (sbyte)1, tile.Extra);
+                tiles[tile.X][tile.Y].Add(art, tile.Id, (sbyte)tile.Z, tile.Invisible ? (sbyte)0 : (sbyte)1, tile.Extra);
                 ++count;
             }
 
-            return new MultiComponentList(tiles, count, Width, Height);
+            return new MultiComponentList(_client, tiles, count, Width, Height);
         }
 
         public bool InBounds(int x, int y) => x >= 0 && x < Width && y >= 0 && y < Height;
@@ -178,7 +182,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
         /// </summary>
         public bool IsShown(MultiTile tile)
         {
-            return !tile.Hidden && tile.Layer.Visible && !(_parent.HideWalls && (TileData.ItemTable[tile.Id].Flags & TileFlag.Wall) != 0);
+            return !tile.Hidden && tile.Layer.Visible && !(_parent.HideWalls && (_client.TileData.ItemTable[tile.Id].Flags & TileFlag.Wall) != 0);
         }
 
         public int HiddenCount
@@ -779,7 +783,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
             z = ClampZ(z);
             if (replace)
             {
-                bool flat = TileData.ItemTable[id].Height == 0;
+                bool flat = _client.TileData.ItemTable[id].Height == 0;
                 foreach (MultiTile other in GetTilesAt(x, y))
                 {
                     if (other.Z == z && other.Id != id && (other.Height == 0) == flat && IsShown(other))
@@ -803,7 +807,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
                 }
             }
 
-            var tile = new MultiTile(id, x, y, z, invisible) { Extra = extra, Solver = ++_solverCounter, Layer = layer };
+            var tile = new MultiTile(_client, id, x, y, z, invisible) { Extra = extra, Solver = ++_solverCounter, Layer = layer };
             GridInsert(tile);
             _current.Added.Add(tile);
             return tile;
@@ -919,7 +923,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
                 FillScratch(cell);
                 foreach (MultiTile tile in _scratch)
                 {
-                    ItemData itemData = TileData.ItemTable[tile.Id];
+                    ItemData itemData = _client.TileData.ItemTable[tile.Id];
                     if ((itemData.Flags & TileFlag.Surface) == 0)
                     {
                         continue;
@@ -941,7 +945,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
                 FillScratch(cell);
                 foreach (MultiTile tile in _scratch)
                 {
-                    if ((TileData.ItemTable[tile.Id].Flags & TileFlag.Surface) == 0)
+                    if ((_client.TileData.ItemTable[tile.Id].Flags & TileFlag.Surface) == 0)
                     {
                         continue;
                     }
@@ -975,7 +979,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
 
             foreach (MultiTile tile in RealTiles)
             {
-                if (!ArtMetrics.TryGetSize(tile.Id, out int width, out int height))
+                if (!ArtMetrics.TryGetSize(_client.Art, tile.Id, out int width, out int height))
                 {
                     continue;
                 }

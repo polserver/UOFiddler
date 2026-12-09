@@ -50,8 +50,9 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
         private bool _showGrid;
         private ushort _drawTileId;
 
-        public EditorSession(ArtMasks masks, HouseStyles houseStyles)
+        public EditorSession(UltimaClient client, ArtMasks masks, HouseStyles houseStyles)
         {
+            Client = client;
             _masks = masks;
             HouseStyles = houseStyles;
 
@@ -95,7 +96,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             _pasteTool = new PasteTool(this);
             _repeatTool = new RepeatPreviewTool(this);
 
-            CompList = new MultiEditorComponentList(0, 0, this);
+            CompList = new MultiEditorComponentList(Client, 0, 0, this);
         }
 
         /// <summary>Something on the canvas changed: repaint.</summary>
@@ -172,13 +173,13 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
 
         public void NewBlank(int width, int height, int firstFloorZ = 0)
         {
-            SetDocument(new MultiEditorComponentList(width, height, this));
+            SetDocument(new MultiEditorComponentList(Client, width, height, this));
             FirstFloorZ = firstFloorZ;
         }
 
         public void Load(MultiComponentList list)
         {
-            SetDocument(new MultiEditorComponentList(list, this));
+            SetDocument(new MultiEditorComponentList(Client, list, this));
         }
 
         public void MarkSaved()
@@ -507,6 +508,9 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
 
         public PlacementMode Placement { get; set; } = PlacementMode.Stack;
 
+        /// <summary>The client whose art, tile data and multis this document is edited against.</summary>
+        public UltimaClient Client { get; }
+
         public HouseStyles HouseStyles { get; }
 
         public HouseStyle HouseStyle { get; set; }
@@ -592,7 +596,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             var result = new List<MultiTile>();
             foreach (MultiTile tile in CompList.RealTiles)
             {
-                if (IsEditable(tile) && ArtMetrics.TryGetSize(tile.Id, out int width, out int height) &&
+                if (IsEditable(tile) && ArtMetrics.TryGetSize(Client.Art, tile.Id, out int width, out int height) &&
                     worldRect.IntersectsWith(new Rectangle(tile.XMod, tile.YMod, width, height)))
                 {
                     result.Add(tile);
