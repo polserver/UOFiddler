@@ -29,7 +29,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// status line at the bottom. The fixed layout is made in the designer; the commands, the
     /// menus and buttons made from them and the settings wait for the first show.
     /// </summary>
-    public partial class MultiEditorControl : UserControl
+    public partial class MultiEditorControl : UserControl, IClientBound
     {
         private sealed class EditorDocument
         {
@@ -55,14 +55,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private UltimaClient _client;
 
         /// <summary>
-        /// The client the editor reads from. Defaults to the primary client, looked up when used.
+        /// The client the editor reads from. Set by its owner before use.
         /// Setting one gives it to the panels and the canvas too.
         /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set
             {
                 _client = value;

@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System.Windows.Forms;
+using Microsoft.Extensions.DependencyInjection;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
@@ -56,9 +57,15 @@ namespace UoFiddler.Plugin.Compare
         /// </summary>
         public override IPluginHost Host { get; set; }
 
+        /// <summary>
+        /// The client the application has loaded, set in <see cref="Initialize"/>.
+        /// </summary>
+        private UltimaClient _client;
+
         public override void Initialize()
         {
-            _ = PrimaryClient.Current.Files.RootDirectory;
+            _client = Host.Services.GetRequiredService<ClientSessions>().Primary;
+            _ = _client.Files.RootDirectory;
         }
 
         public override void Unload()
@@ -73,16 +80,16 @@ namespace UoFiddler.Plugin.Compare
             {
                 Dock = DockStyle.Fill
             };
-            AddPage(compareTabs, "Items", new CompareItemControl());
-            AddPage(compareTabs, "Land", new CompareLandControl());
+            AddPage(compareTabs, "Items", new CompareItemControl { Primary = _client });
+            AddPage(compareTabs, "Land", new CompareLandControl { Primary = _client });
             AddPage(compareTabs, "CliLocs", new CompareCliLocControl());
-            AddPage(compareTabs, "Hues", new CompareHuesControl());
-            AddPage(compareTabs, "Gumps", new CompareGumpControl());
-            AddPage(compareTabs, "Map", new CompareMapControl());
-            AddPage(compareTabs, "Texture", new CompareTextureControl());
-            AddPage(compareTabs, "AnimData", new CompareAnimDataControl());
-            AddPage(compareTabs, "RadarCol", new CompareRadarColControl());
-            AddPage(compareTabs, "TileData", new CompareTileDataControl());
+            AddPage(compareTabs, "Hues", new CompareHuesControl { Primary = _client });
+            AddPage(compareTabs, "Gumps", new CompareGumpControl { Primary = _client });
+            AddPage(compareTabs, "Map", new CompareMapControl { Primary = _client });
+            AddPage(compareTabs, "Texture", new CompareTextureControl { Primary = _client });
+            AddPage(compareTabs, "AnimData", new CompareAnimDataControl { Primary = _client });
+            AddPage(compareTabs, "RadarCol", new CompareRadarColControl { Primary = _client });
+            AddPage(compareTabs, "TileData", new CompareTileDataControl { Primary = _client });
 
             TabPage page = new TabPage
             {

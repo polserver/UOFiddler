@@ -206,7 +206,7 @@ namespace Ultima.Tests.Golden
 
             s.Hash($"copy {name}.zsurvey", h =>
             {
-                MapRegionZSurvey survey = MapRegionZSurvey.Survey(_clientDir, fileIndex, size,
+                MapRegionZSurvey survey = MapRegionZSurvey.Survey(_client, _clientDir, fileIndex, size,
                     new BlockRectangle(x1 >> 3, y1 >> 3, x2 >> 3, y2 >> 3), true, true);
                 h.Add(survey.Land.ToString());
                 h.Add(survey.Statics.ToString());

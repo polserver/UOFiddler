@@ -32,11 +32,20 @@ namespace UoFiddler
             services.AddSingleton(GlobalPlugins.Plugins);
             services.AddSingleton<IPluginHost>(GlobalPlugins.Plugins);
 
-            // Extra client installs opened by plugins (Compare); disposed with the container.
-            services.AddSingleton<ClientSessions>();
-
             // Finds the client install folder (Path Settings' reload button probes it afresh each time).
             services.AddSingleton<IClientLocator, RegistryClientLocator>();
+
+            // The primary client, on the registered install (relative paths when none is found).
+            // Disposed with the container.
+            services.AddSingleton(sp =>
+            {
+                ClientFiles files = new ClientFiles();
+                files.LoadMulPath(sp.GetRequiredService<IClientLocator>().FindDirectory());
+                return new UltimaClient(files);
+            });
+
+            // Extra client installs opened by plugins (Compare); disposed with the container.
+            services.AddSingleton<ClientSessions>();
 
             // Transient: FiddlerAppContext owns the forms' lifetime (the profile dialog is disposed after use,
             // MainForm is disposed by the WinForms close path). The container's later Dispose is a no-op for them.

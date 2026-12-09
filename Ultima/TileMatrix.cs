@@ -22,8 +22,7 @@ namespace Ultima
         private List<StaticTile>[][] _staticTilesToAdd;
 
         /// <summary>
-        /// The client whose art and diff setting this matrix reads; null follows
-        /// <see cref="UltimaClient.Default"/> at the time of use.
+        /// The client whose art and diff setting this matrix reads.
         /// </summary>
         private readonly UltimaClient _client;
 
@@ -76,7 +75,7 @@ namespace Ultima
         /// <summary>
         /// The client this matrix reads.
         /// </summary>
-        internal UltimaClient Owner => _client ?? UltimaClient.Default;
+        internal UltimaClient Owner => _client;
 
         /// <summary>
         /// Closes the map and statics files. They are opened again by the next read.
@@ -119,12 +118,13 @@ namespace Ultima
         }
 
         /// <summary>
-        /// A matrix whose files, art and diff setting come from <paramref name="client"/>; null follows
-        /// <see cref="UltimaClient.Default"/> (paths are resolved here, the rest at the time of use).
+        /// A matrix whose files, art and diff setting come from <paramref name="client"/>.
         /// A non-null <paramref name="path"/> reads the map and statics files from that folder instead.
         /// </summary>
         public TileMatrix(UltimaClient client, int fileIndex, int mapId, int width, int height, string path)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
             _client = client;
             ClientFiles files = path == null ? Owner.Files : null;
 

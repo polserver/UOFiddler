@@ -13,6 +13,7 @@ using System;
 using System.IO;
 using System.Windows.Forms;
 using System.Xml;
+using Microsoft.Extensions.DependencyInjection;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
@@ -69,9 +70,15 @@ namespace UoFiddler.Plugin.SendItem
         /// </summary>
         public override IPluginHost Host { get; set; } = null;
 
+        /// <summary>
+        /// The client the application has loaded, set in <see cref="Initialize"/>.
+        /// </summary>
+        private UltimaClient _client;
+
         public override void Initialize()
         {
-            _ = PrimaryClient.Current.Files.RootDirectory;
+            _client = Host.Services.GetRequiredService<ClientSessions>().Primary;
+            _ = _client.Files.RootDirectory;
 
             // Done here, not in the constructor: the Manage Plugins form constructs disabled plugins too.
             _refMarker = this;

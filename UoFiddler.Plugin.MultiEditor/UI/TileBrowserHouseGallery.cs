@@ -30,7 +30,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// House styles as pictures: sections with a heading, each style a cell showing one of its
     /// pieces over its name. Only the visible cells are painted.
     /// </summary>
-    internal sealed class TileBrowserHouseGallery : Control
+    internal sealed class TileBrowserHouseGallery : Control, IClientBound
     {
         private const int _cellWidth = 84;
         private const int _imageHeight = 50;
@@ -52,12 +52,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private UltimaClient _client;
 
-        /// <summary>The client whose art the pieces are drawn from. Defaults to the primary client, looked up when used.</summary>
+        /// <summary>The client whose art the pieces are drawn from. Set by its owner before use.</summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set => _client = value;
         }
 

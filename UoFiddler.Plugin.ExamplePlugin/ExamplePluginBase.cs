@@ -55,6 +55,11 @@ namespace UoFiddler.Plugin.ExamplePlugin
         public override IPluginHost Host { get; set; }
 
         /// <summary>
+        /// The client the application has loaded, set in <see cref="Initialize"/>.
+        /// </summary>
+        private UltimaClient _client;
+
+        /// <summary>
         /// Receives the application's services. Plugins that don't need them can keep overriding Initialize() only.
         /// </summary>
         public override void Initialize(IServiceProvider services)
@@ -67,8 +72,9 @@ namespace UoFiddler.Plugin.ExamplePlugin
 
         public override void Initialize()
         {
-            // make something useful
-            _ = PrimaryClient.Current.Files.RootDirectory;
+            // The client the application has loaded; Host is set before Initialize is called.
+            _client = Host.Services.GetRequiredService<ClientSessions>().Primary;
+            _ = _client.Files.RootDirectory;
 
             // Subscribe here, not in the constructor: the Manage Plugins form constructs disabled plugins too.
             PluginEvents.ModifyItemsControlContextMenuEvent += EventsModifyItemsControlContextMenuEvent;

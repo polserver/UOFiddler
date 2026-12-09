@@ -9,7 +9,9 @@
 
 using System;
 using System.Windows.Forms;
+using Microsoft.Extensions.DependencyInjection;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Controls.Plugin.Interfaces;
 using UoFiddler.Plugin.MultiEditor.UI;
@@ -19,6 +21,11 @@ namespace UoFiddler.Plugin.MultiEditor
     public class MultiEditorPluginBase : PluginBase
     {
         private MultiEditorControl _editor;
+
+        /// <summary>
+        /// The client the application has loaded, set in <see cref="Initialize"/>.
+        /// </summary>
+        private UltimaClient _client;
 
         public override string Author { get; } = "MuadDib & Turley";
 
@@ -32,6 +39,8 @@ namespace UoFiddler.Plugin.MultiEditor
 
         public override void Initialize()
         {
+            _client = Host.Services.GetRequiredService<ClientSessions>().Primary;
+
             // The Manage Plugins form also constructs disabled plugins, so events are
             // subscribed here and not in the constructor.
             PluginEvents.ModifyItemsControlContextMenuEvent += OnItemsContextMenu;
@@ -56,7 +65,7 @@ namespace UoFiddler.Plugin.MultiEditor
                 Text = "Multi Editor"
             };
 
-            _editor = new MultiEditorControl { Dock = DockStyle.Fill };
+            _editor = new MultiEditorControl { Dock = DockStyle.Fill, Client = _client };
             page.Controls.Add(_editor);
             tabControl.TabPages.Add(page);
 

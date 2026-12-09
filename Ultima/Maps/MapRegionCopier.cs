@@ -90,8 +90,8 @@ namespace Ultima.Maps
         /// </summary>
         private static void SurveyZ(MapRegionCopyOptions options, MapRegionCopyResult result, MapSize source)
         {
-            MapRegionZSurvey survey = MapRegionZSurvey.Survey(options.SourceDirectory, options.SourceFileIndex,
-                source, result.Source, options.CopyLand, options.CopyStatics, options.Progress,
+            MapRegionZSurvey survey = MapRegionZSurvey.Survey(options.Destination.Client, options.SourceDirectory,
+                options.SourceFileIndex, source, result.Source, options.CopyLand, options.CopyStatics, options.Progress,
                 options.CancellationToken);
 
             result.SourceZ = survey;

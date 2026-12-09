@@ -15,16 +15,16 @@ using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MassImport.Imports
 {
-    public abstract class ImportEntry
+    public abstract class ImportEntry : IClientBound
     {
         private Ultima.UltimaClient _client;
 
         /// <summary>
-        /// The client the entry imports into. Defaults to the primary client, looked up when used.
+        /// The client the entry imports into. Set by its owner before use.
         /// </summary>
         public Ultima.UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set => _client = value;
         }
 

@@ -21,20 +21,26 @@ using UoFiddler.Plugin.Compare.Classes;
 
 namespace UoFiddler.Plugin.Compare.UserControls
 {
-    public partial class CompareHuesControl : UserControl
+    public partial class CompareHuesControl : UserControl, IClientBound
     {
         private UltimaClient _primary;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
-        /// the tab's <c>_session</c> and is never written. Looked up when used.
+        /// the tab's <c>_session</c> and is never written. Set by the plugin before use.
         /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Primary
         {
-            get => _primary ?? PrimaryClient.Current;
+            get => _primary ?? throw ClientBound.Missing(this);
             set => _primary = value;
+        }
+
+        UltimaClient IClientBound.Client
+        {
+            get => Primary;
+            set => Primary = value;
         }
 
         public CompareHuesControl()

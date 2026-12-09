@@ -17,7 +17,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
-using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Storage;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
@@ -69,11 +68,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private bool _bulkSelecting;
         private readonly UltimaClient _client;
         private readonly Action<string> _blueprintsSaved;
-
-        public FolderImportDialog()
-            : this(PrimaryClient.Current, null)
-        {
-        }
 
         /// <param name="blueprintsSaved">
         /// Adds a "Save as blueprints" button; after a save it gets the group to show (null for all).

@@ -33,17 +33,18 @@ namespace Ultima.Statics
 
         /// <summary>
         /// The client whose files, art and tile data the run uses. When null: the client of
-        /// <see cref="Map"/>, else <see cref="UltimaClient.Default"/>.
+        /// <see cref="Map"/>. One of the two is required.
         /// </summary>
         public UltimaClient Client { get; set; }
 
         /// <summary>
-        /// The client in force: <see cref="Client"/>, else the client of <see cref="Map"/>, else
-        /// <see cref="UltimaClient.Default"/>.
+        /// The client in force: <see cref="Client"/>, else the client of <see cref="Map"/>.
         /// </summary>
+        /// <exception cref="InvalidOperationException">Neither <see cref="Client"/> nor <see cref="Map"/> is set.</exception>
         public UltimaClient ResolveClient()
         {
-            return Client ?? Map?.Client ?? UltimaClient.Default;
+            return Client ?? Map?.Client
+                ?? throw new InvalidOperationException("The defrag options need a Client or a Map to read the client's files from.");
         }
 
         public int BlockWidth { get; set; }

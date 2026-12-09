@@ -11,6 +11,7 @@
 
 using System;
 using System.Windows.Forms;
+using Ultima;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Controls.Forms
@@ -19,9 +20,12 @@ namespace UoFiddler.Controls.Forms
     {
         private readonly Action<int> _updateSelectedHueAction;
 
-        public HuePopUpItemForm(Action<int> updateSelectedHueAction, int hue)
+        /// <param name="client">The client whose hues are listed.</param>
+        public HuePopUpItemForm(UltimaClient client, Action<int> updateSelectedHueAction, int hue)
         {
             InitializeComponent();
+
+            control.Client = client;
 
             Icon = Options.GetFiddlerIcon();
 

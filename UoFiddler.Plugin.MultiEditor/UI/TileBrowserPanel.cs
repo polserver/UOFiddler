@@ -26,7 +26,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// favorites, recently placed tiles, house part styles and blueprints. Data files are read on
     /// first show, and a missing file only leaves its page empty.
     /// </summary>
-    internal sealed partial class TileBrowserPanel : UserControl
+    internal sealed partial class TileBrowserPanel : UserControl, IClientBound
     {
         private const string _messageTitle = "Multi Editor";
 
@@ -81,12 +81,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private UltimaClient _client;
 
-        /// <summary>The client whose tiles the browser lists. Defaults to the primary client, looked up when used.</summary>
+        /// <summary>The client whose tiles the browser lists. Set by its owner before use.</summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set
             {
                 _client = value;

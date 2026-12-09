@@ -24,7 +24,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
     /// A map area drawn as the client would, with the toggles to look into it. One window is kept
     /// and pointed at each new spot; its toggles are the saved <see cref="PreviewSettings"/>.
     /// </summary>
-    public partial class MapPreviewForm : Form
+    public partial class MapPreviewForm : Form, IClientBound
     {
         /// <summary>The highest Z: a cut here or above it hides nothing.</summary>
         private const int NoCut = 127;
@@ -70,14 +70,13 @@ namespace UoFiddler.Plugin.MapPreview.UI
         private bool _showingCut;
 
         /// <summary>
-        /// The client whose facets, art and hues the preview shows. Defaults to the primary client, looked
-        /// up when used.
+        /// The client whose facets, art and hues the preview shows. Set by its owner before use.
         /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set
             {
                 _client = value;

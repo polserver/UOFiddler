@@ -53,14 +53,18 @@ namespace UoFiddler.Forms
         private ToolStripProgressBar _statusProgress;
         private readonly Dictionary<TabPage, string> _tabTitles = new();
 
-        public MainForm() : this(AppLog.For<MainForm>(), null, null) { }
-
         public MainForm(ILogger<MainForm> logger, ClientSessions sessions, IClientLocator clientLocator)
         {
+            ArgumentNullException.ThrowIfNull(sessions);
+
             _log = logger;
-            _client = sessions?.Primary ?? PrimaryClient.Current;
+            _client = sessions.Primary;
             _clientLocator = clientLocator;
             InitializeComponent();
+
+            // Every tab control is in the tree now and none has loaded yet.
+            SetClient(this, _client);
+
             InitializeStatusStrip();
             InitializeUnsavedTabMarkers();
 
@@ -124,6 +128,22 @@ namespace UoFiddler.Forms
                 {
                     ToggleView(tab);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Gives <paramref name="client"/> to every control under <paramref name="parent"/> that reads one.
+        /// </summary>
+        private static void SetClient(Control parent, UltimaClient client)
+        {
+            foreach (Control control in parent.Controls)
+            {
+                if (control is IClientBound bound)
+                {
+                    bound.Client = client;
+                }
+
+                SetClient(control, client);
             }
         }
 

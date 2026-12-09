@@ -243,6 +243,15 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task Statics_defrag_without_a_client_or_map_throws()
+        {
+            StaticsDefragOptions options = new StaticsDefragOptions { FileIndex = FacetFileIndex };
+
+            await Assert.That(() => options.ResolveClient()).Throws<InvalidOperationException>();
+            await Assert.That(() => StaticsDefragmenter.Defrag(options)).Throws<InvalidOperationException>();
+        }
+
+        [Test]
         public async Task Statics_defrag_writes_back_what_it_read()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();

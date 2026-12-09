@@ -25,7 +25,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
     /// demand. It owns the camera gestures (pan, zoom) and passes the rest of the mouse to the
     /// session in world coordinates.
     /// </summary>
-    internal sealed class GlCanvas : GlHostControl
+    internal sealed class GlCanvas : GlHostControl, IClientBound
     {
         private UltimaClient _client;
         private bool _ready;
@@ -53,12 +53,12 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
 
         public Camera2D Camera { get; private set; } = new Camera2D();
 
-        /// <summary>The client whose art the canvas draws. Defaults to the primary client, looked up when used.</summary>
+        /// <summary>The client whose art the canvas draws. Set by its owner before use.</summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set => _client = value;
         }
 

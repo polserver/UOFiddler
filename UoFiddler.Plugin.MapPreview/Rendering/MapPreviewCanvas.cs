@@ -27,7 +27,7 @@ namespace UoFiddler.Plugin.MapPreview.Rendering
     /// Draws a <see cref="MapPreviewScene"/> as the client would. Dragging pans, the wheel zooms
     /// towards the pointer and a double click fits the area.
     /// </summary>
-    internal sealed class MapPreviewCanvas : GlHostControl
+    internal sealed class MapPreviewCanvas : GlHostControl, IClientBound
     {
         /// <summary>The largest side, in pixels, of an exported image.</summary>
         public const int MaxExportSize = 16384;
@@ -79,14 +79,13 @@ namespace UoFiddler.Plugin.MapPreview.Rendering
         private UltimaClient _client;
 
         /// <summary>
-        /// The client whose art, hues and tile data the preview draws with. Defaults to the primary client,
-        /// looked up when used.
+        /// The client whose art, hues and tile data the preview draws with. Set by its owner before use.
         /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public UltimaClient Client
         {
-            get => _client ?? PrimaryClient.Current;
+            get => _client ?? throw ClientBound.Missing(this);
             set => _client = value;
         }
 
