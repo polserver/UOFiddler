@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net10.0-windows</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<UseWindowsForms>true</UseWindowsForms>
+		<IsPackable>false</IsPackable>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<EnableNETAnalyzers>true</EnableNETAnalyzers>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\Ultima\Ultima.csproj" />
+		<ProjectReference Include="..\UoFiddler.Controls\UoFiddler.Controls.csproj" />
+		<ProjectReference Include="..\UoFiddler\UoFiddler.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="TUnit" Version="1.84.0" />
+	</ItemGroup>
+	<ItemGroup>
+		<!-- The XML files the app ships beside its executable, for the startup and default profile tests. -->
+		<None Include="..\UoFiddler\Options_default.xml" Link="Bundled\Options_default.xml" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\UoFiddler\Animationlist.xml" Link="Bundled\Animationlist.xml" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\UoFiddler\Multilist.xml" Link="Bundled\Multilist.xml" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\UoFiddler\Gumplist.xml" Link="Bundled\Gumplist.xml" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\UoFiddler\DynamicItems.xml" Link="Bundled\DynamicItems.xml" CopyToOutputDirectory="PreserveNewest" />
+		<None Update="Fixtures\*.xml" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+</Project>

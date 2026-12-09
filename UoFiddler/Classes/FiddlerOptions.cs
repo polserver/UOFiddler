@@ -13,7 +13,6 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
-using System.Windows.Forms;
 using System.Xml;
 using Microsoft.Extensions.Logging;
 using Ultima;
@@ -59,35 +58,37 @@ namespace UoFiddler.Classes
             }
         }
 
-        public static void Startup()
+        public static void Startup(AppPaths paths)
         {
-            if (!Directory.Exists(Options.AppDataPath))
+            ArgumentNullException.ThrowIfNull(paths);
+
+            if (!Directory.Exists(paths.AppDataPath))
             {
-                _log.LogInformation("Creating main app data path {AppDataPath}", Options.AppDataPath);
-                Directory.CreateDirectory(Options.AppDataPath);
+                _log.LogInformation("Creating main app data path {AppDataPath}", paths.AppDataPath);
+                Directory.CreateDirectory(paths.AppDataPath);
             }
 
-            string plugInPath = Path.Combine(Options.AppDataPath, "plugins");
+            string plugInPath = Path.Combine(paths.AppDataPath, "plugins");
             if (!Directory.Exists(plugInPath))
             {
                 _log.LogInformation("Creating app data plugin {AppDataPath}", plugInPath);
                 Directory.CreateDirectory(plugInPath);
             }
 
-            DirectoryInfo di = new DirectoryInfo(Application.StartupPath);
-            MoveFiles(di.GetFiles("Options_default.xml", SearchOption.TopDirectoryOnly), Options.AppDataPath);
-            MoveFiles(di.GetFiles("Animationlist.xml", SearchOption.TopDirectoryOnly), Options.AppDataPath);
-            MoveFiles(di.GetFiles("Multilist.xml", SearchOption.TopDirectoryOnly), Options.AppDataPath);
-            MoveFiles(di.GetFiles("Gumplist.xml", SearchOption.TopDirectoryOnly), Options.AppDataPath);
-            MoveFiles(di.GetFiles("DynamicItems.xml", SearchOption.TopDirectoryOnly), Options.AppDataPath);
+            DirectoryInfo di = new DirectoryInfo(paths.StartupPath);
+            MoveFiles(di.GetFiles("Options_default.xml", SearchOption.TopDirectoryOnly), paths.AppDataPath);
+            MoveFiles(di.GetFiles("Animationlist.xml", SearchOption.TopDirectoryOnly), paths.AppDataPath);
+            MoveFiles(di.GetFiles("Multilist.xml", SearchOption.TopDirectoryOnly), paths.AppDataPath);
+            MoveFiles(di.GetFiles("Gumplist.xml", SearchOption.TopDirectoryOnly), paths.AppDataPath);
+            MoveFiles(di.GetFiles("DynamicItems.xml", SearchOption.TopDirectoryOnly), paths.AppDataPath);
 
-            di = new DirectoryInfo(Path.Combine(Application.StartupPath, "plugins"));
+            di = new DirectoryInfo(Path.Combine(paths.StartupPath, "plugins"));
             if (di.Exists)
             {
                 MoveFiles(di.GetFiles("*.xml", SearchOption.TopDirectoryOnly), plugInPath);
             }
 
-            string fileName = Path.Combine(Options.AppDataPath, "Options_default.xml");
+            string fileName = Path.Combine(paths.AppDataPath, "Options_default.xml");
             if (!File.Exists(fileName))
             {
                 _log.LogCritical("Can't find default profile file: {FileName}", fileName);
