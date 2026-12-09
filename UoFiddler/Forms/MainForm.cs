@@ -733,22 +733,54 @@ namespace UoFiddler.Forms
                            .Aggregate(string.Empty, (current, key) => current + $"- {key} \r\n");
         }
 
+        /// <summary>
+        /// Raised when the user asked to switch profile and accepted losing unsaved changes. The handler closes
+        /// this form and its session; the form only asks.
+        /// </summary>
+        public event EventHandler SwitchProfileRequested;
+
+        // Set once the user accepted losing unsaved changes for a profile switch, so closing does not ask again.
+        private bool _unsavedChangesConfirmed;
+
+        private void OnClickSwitchProfile(object sender, EventArgs e)
+        {
+            if (!ConfirmLosingUnsavedChanges("Are you sure you want to switch profile?"))
+            {
+                return;
+            }
+
+            _unsavedChangesConfirmed = true;
+            SwitchProfileRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// Asks whether to go on when files have unsaved changes. True when there are none or the user said yes.
+        /// </summary>
+        private bool ConfirmLosingUnsavedChanges(string question)
+        {
+            string files = GetUnsavedFiles();
+            if (files.Length == 0)
+            {
+                return true;
+            }
+
+            DialogResult result =
+                MessageBox.Show($"{question}\r\n\r\nThere are unsaved files:\r\n{files}",
+                    "UnSaved Changes", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2);
+            return result != DialogResult.No;
+        }
+
         private void OnClosing(object sender, FormClosingEventArgs e)
         {
             _log.LogInformation("MainForm - OnClosing - start");
-            string files = GetUnsavedFiles();
 
-            if (files.Length > 0)
+            bool confirmed = _unsavedChangesConfirmed;
+            _unsavedChangesConfirmed = false;
+            if (!confirmed && !ConfirmLosingUnsavedChanges("Are you sure you want to quit?"))
             {
-                DialogResult result =
-                    MessageBox.Show($"Are you sure you want to quit?\r\n\r\nThere are unsaved files:\r\n{files}",
-                        "UnSaved Changes", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                        MessageBoxDefaultButton.Button2);
-                if (result == DialogResult.No)
-                {
-                    e.Cancel = true;
-                    return;
-                }
+                e.Cancel = true;
+                return;
             }
 
             // RestoreBounds holds the normal size and position while the form is maximized or minimized.
