@@ -23,11 +23,14 @@ namespace UoFiddler
 {
     internal sealed class FiddlerAppContext : ApplicationContext
     {
+        private readonly IServiceProvider _services;
         private readonly ILogger<FiddlerAppContext> _logger;
 
         internal FiddlerAppContext(IServiceProvider services)
         {
             AppLog.Initialize(services.GetRequiredService<ILoggerFactory>());
+            AppServices.Initialize(services);
+            _services = services;
             _logger = services.GetRequiredService<ILogger<FiddlerAppContext>>();
 
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
@@ -46,8 +49,13 @@ namespace UoFiddler
             FiddlerOptions.Startup();
 
             _logger.LogInformation("Starting loading profile form...");
-            var profile = new LoadProfileForm(services.GetRequiredService<ILogger<LoadProfileForm>>()) { TopMost = true };
-            var profileResult = profile.ShowDialog();
+            DialogResult profileResult;
+            using (LoadProfileForm profile = _services.GetRequiredService<LoadProfileForm>())
+            {
+                profile.TopMost = true;
+                profileResult = profile.ShowDialog();
+            }
+
             if (profileResult == DialogResult.Cancel)
             {
                 _logger.LogInformation("No profile loaded... exiting");
@@ -80,10 +88,8 @@ namespace UoFiddler
             }
 
             _logger.LogInformation("Starting main form...");
-            MainForm = new MainForm(services.GetRequiredService<ILogger<MainForm>>())
-            {
-                Text = $"{Application.ProductName} (Profile: {Options.ProfileName.Replace("Options_", "").Replace(".xml", "")})"
-            };
+            MainForm = _services.GetRequiredService<MainForm>();
+            MainForm.Text = $"{Application.ProductName} (Profile: {Options.ProfileName.Replace("Options_", "").Replace(".xml", "")})";
             MainForm.Show();
         }
 

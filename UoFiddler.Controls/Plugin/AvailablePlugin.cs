@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace UoFiddler.Controls.Plugin
 {
@@ -25,6 +26,15 @@ namespace UoFiddler.Controls.Plugin
         public PluginBase Instance { get; set; }
 
         public string AssemblyPath { get; set; } = "";
+
+        /// <summary>
+        /// Creates the plugin with its constructor dependencies resolved from <paramref name="services"/>.
+        /// </summary>
+        public void CreateInstance(IServiceProvider services)
+        {
+            Instance = (PluginBase)ActivatorUtilities.CreateInstance(services, Type);
+            Loaded = true;
+        }
 
         public void CreateInstance()
         {

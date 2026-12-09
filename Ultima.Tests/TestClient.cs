@@ -9,9 +9,6 @@
  *
  ***************************************************************************/
 
-using System.Collections.Generic;
-using System.Linq;
-
 namespace Ultima.Tests
 {
     /// <summary>
@@ -25,14 +22,7 @@ namespace Ultima.Tests
 
         public static void PointAt(string directory)
         {
-            // SetMulPath keeps entries that already hold an absolute path, so clear them all first.
-            List<string> keys = Files.MulPath.Keys.ToList();
-            foreach (string key in keys)
-            {
-                Files.MulPath[key] = string.Empty;
-            }
-
-            Files.SetMulPath(directory);
+            UltimaClient.Default.Files.Repoint(directory);
             Verdata.Initialize();
         }
     }

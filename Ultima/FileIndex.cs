@@ -69,6 +69,7 @@ namespace Ultima
         }
 
         private readonly string _mulPath;
+        private readonly UltimaClient _client;
 
         /// <summary>
         /// Absolute path to the .mul or .uop file backing this index, or null
@@ -83,73 +84,52 @@ namespace Ultima
         }
 
         public FileIndex(string idxFile, string mulFile, string uopFile, int length, int file, string uopEntryExtension,
-            int idxLength, bool hasExtra)
+            int idxLength, bool hasExtra) : this(LegacyClient(), idxFile, mulFile, uopFile, length, file,
+            uopEntryExtension, idxLength, hasExtra)
         {
+        }
+
+        public FileIndex(string idxFile, string mulFile, int file) : this(LegacyClient(), idxFile, mulFile, file)
+        {
+        }
+
+        public FileIndex(UltimaClient client, string idxFile, string mulFile, int length, int file) : this(client,
+            idxFile, mulFile, null, length, file, ".dat", -1, false)
+        {
+        }
+
+        /// <summary>
+        /// Reads the index of <paramref name="client"/>'s file, preferring <paramref name="uopFile"/> when it
+        /// exists, and applies the client's verdata patches for <paramref name="file"/> (none when -1).
+        /// </summary>
+        public FileIndex(UltimaClient client, string idxFile, string mulFile, string uopFile, int length, int file,
+            string uopEntryExtension, int idxLength, bool hasExtra)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
+
             string idxPath = null;
             string uopPath = null;
 
             _mulPath = null;
 
-            if (Files.MulPath == null)
+            ClientFiles files = client.Files;
+            Dictionary<string, string> paths = files.Paths;
+
+            if (paths?.Count > 0)
             {
-                Files.LoadMulPath();
-            }
+                idxPath = files.Resolve(paths[idxFile]);
+                _mulPath = files.Resolve(paths[mulFile]);
 
-            if (Files.MulPath.Count > 0)
-            {
-                idxPath = Files.MulPath[idxFile];
-                _mulPath = Files.MulPath[mulFile];
-
-                if (!string.IsNullOrEmpty(uopFile) && Files.MulPath.ContainsKey(uopFile))
+                if (!string.IsNullOrEmpty(uopFile) && paths.TryGetValue(uopFile, out string uopEntry))
                 {
-                    uopPath = Files.MulPath[uopFile];
+                    uopPath = files.Resolve(uopEntry);
                 }
 
-                if (string.IsNullOrEmpty(idxPath))
+                if (uopPath != null)
                 {
-                    idxPath = null;
-                }
-                else
-                {
-                    if (string.IsNullOrEmpty(Path.GetDirectoryName(idxPath)))
-                    {
-                        idxPath = Path.Combine(Files.RootDir, idxPath);
-                    }
-
-                    if (!File.Exists(idxPath))
-                    {
-                        idxPath = null;
-                    }
-                }
-
-                if (string.IsNullOrEmpty(_mulPath))
-                {
-                    _mulPath = null;
-                }
-                else
-                {
-                    if (string.IsNullOrEmpty(Path.GetDirectoryName(_mulPath)))
-                    {
-                        _mulPath = Path.Combine(Files.RootDir, _mulPath);
-                    }
-
-                    if (!File.Exists(_mulPath))
-                    {
-                        _mulPath = null;
-                    }
-                }
-
-                if (!string.IsNullOrEmpty(uopPath))
-                {
-                    if (string.IsNullOrEmpty(Path.GetDirectoryName(uopPath)))
-                    {
-                        uopPath = Path.Combine(Files.RootDir, uopPath);
-                    }
-
-                    if (File.Exists(uopPath))
-                    {
-                        _mulPath = uopPath;
-                    }
+                    _mulPath = uopPath;
                 }
             }
 
@@ -178,8 +158,8 @@ namespace Ultima
                 return;
             }
 
-            Entry5D[] verdataPatches = Verdata.Patches;
-            foreach (var patch in verdataPatches)
+            Entry5D[] verdataPatches = client.Verdata.Patches;
+            foreach (Entry5D patch in verdataPatches)
             {
                 if (patch.File != file || patch.Index < 0 || patch.Index >= length)
                 {
@@ -190,53 +170,26 @@ namespace Ultima
             }
         }
 
-        public FileIndex(string idxFile, string mulFile, int file)
+        /// <summary>
+        /// Reads a whole idx/mul pair of <paramref name="client"/> and applies the client's verdata
+        /// patches for <paramref name="file"/> (none when -1).
+        /// </summary>
+        public FileIndex(UltimaClient client, string idxFile, string mulFile, int file)
         {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
+
             string idxPath = null;
             _mulPath = null;
 
-            if (Files.MulPath == null)
+            ClientFiles files = client.Files;
+            Dictionary<string, string> paths = files.Paths;
+
+            if (paths?.Count > 0)
             {
-                Files.LoadMulPath();
-            }
-
-            if (Files.MulPath.Count > 0)
-            {
-                idxPath = Files.MulPath[idxFile];
-                _mulPath = Files.MulPath[mulFile];
-                if (string.IsNullOrEmpty(idxPath))
-                {
-                    idxPath = null;
-                }
-                else
-                {
-                    if (string.IsNullOrEmpty(Path.GetDirectoryName(idxPath)))
-                    {
-                        idxPath = Path.Combine(Files.RootDir, idxPath);
-                    }
-
-                    if (!File.Exists(idxPath))
-                    {
-                        idxPath = null;
-                    }
-                }
-
-                if (string.IsNullOrEmpty(_mulPath))
-                {
-                    _mulPath = null;
-                }
-                else
-                {
-                    if (string.IsNullOrEmpty(Path.GetDirectoryName(_mulPath)))
-                    {
-                        _mulPath = Path.Combine(Files.RootDir, _mulPath);
-                    }
-
-                    if (!File.Exists(_mulPath))
-                    {
-                        _mulPath = null;
-                    }
-                }
+                idxPath = files.Resolve(paths[idxFile]);
+                _mulPath = files.Resolve(paths[mulFile]);
             }
 
             if ((idxPath != null) && (_mulPath != null))
@@ -253,7 +206,7 @@ namespace Ultima
                 return;
             }
 
-            foreach (var patch in Verdata.Patches)
+            foreach (Entry5D patch in client.Verdata.Patches)
             {
                 if (patch.File != file || patch.Index < 0 || patch.Index >= FileAccessor.IndexLength)
                 {
@@ -265,6 +218,20 @@ namespace Ultima
         }
 
         /// <summary>
+        /// The client the static constructors read from. A table someone cleared is rebuilt first, as
+        /// it always was.
+        /// </summary>
+        private static UltimaClient LegacyClient()
+        {
+            if (Files.MulPath == null)
+            {
+                Files.LoadMulPath();
+            }
+
+            return UltimaClient.Default;
+        }
+
+        /// <summary>
         /// True when the entry carries the high bit that <see cref="IFileAccessor.ApplyPatch"/> sets
         /// to mark it as coming from verdata.
         /// </summary>
@@ -272,7 +239,7 @@ namespace Ultima
         /// A length of -1 is the "unused entry" filler that real .idx files are padded with, and it
         /// has that same high bit set. Without the -1 test every unused entry looks like a verdata
         /// patch of length 0x7FFFFFFF, and the reader then tries to pull that many bytes out of
-        /// <see cref="Verdata.Stream"/> - which, with no verdata.mul present, is Stream.Null.
+        /// the verdata stream - which, with no verdata.mul present, is Stream.Null.
         /// A real patch never reaches 0x7FFFFFFF bytes, so the two cases cannot be confused.
         /// </remarks>
         private static bool IsVerdataPatched(IEntry e)
@@ -313,7 +280,7 @@ namespace Ultima
                 patched = true;
 
                 // A private copy: the verdata stream is shared by every client file and every thread.
-                return Verdata.ReadPatch(e.Lookup, length);
+                return _client.Verdata.ReadPatch(e.Lookup, length);
             }
 
             if (e.Length < 0)
@@ -380,7 +347,7 @@ namespace Ultima
                 patched = true;
 
                 // A private copy: the verdata stream is shared by every client file and every thread.
-                return Verdata.ReadPatch(e.Lookup, length);
+                return _client.Verdata.ReadPatch(e.Lookup, length);
             }
 
             if (e.Length < 0)
@@ -713,6 +680,21 @@ namespace Ultima
 
             Stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
 
+            try
+            {
+                ReadIndex(path, uopEntryExtension, length, hasextra);
+            }
+            catch
+            {
+                // A file that fails to parse must not stay locked until the finalizer runs.
+                Stream.Dispose();
+                Stream = null;
+                throw;
+            }
+        }
+
+        private void ReadIndex(string path, string uopEntryExtension, int length, bool hasextra)
+        {
             var fileInfo = new FileInfo(path);
             string uopPattern = fileInfo.Name.Replace(fileInfo.Extension, "").ToLowerInvariant();
 

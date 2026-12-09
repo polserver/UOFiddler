@@ -14,6 +14,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
@@ -51,6 +53,17 @@ namespace UoFiddler.Plugin.ExamplePlugin
         /// Host of the plugin.
         /// </summary>
         public override IPluginHost Host { get; set; }
+
+        /// <summary>
+        /// Receives the application's services. Plugins that don't need them can keep overriding Initialize() only.
+        /// </summary>
+        public override void Initialize(IServiceProvider services)
+        {
+            ILogger logger = services.GetRequiredService<ILoggerFactory>().CreateLogger<ExamplePluginBase>();
+            logger.LogInformation("{Plugin} initialized", Name);
+
+            Initialize();
+        }
 
         public override void Initialize()
         {
