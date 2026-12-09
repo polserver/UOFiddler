@@ -30,11 +30,11 @@ namespace UoFiddler.Controls.Classes
         /// Makes <paramref name="client"/>'s WSC multi imports mark the ids of DynamicItems.xml as dynamic.
         /// Leaves the client alone when the file was missing.
         /// </summary>
-        public static void ApplyTo(UltimaClient client)
+        public static void ApplyTo(UltimaClient client, AppPaths paths)
         {
             ArgumentNullException.ThrowIfNull(client);
 
-            EnsureLoaded();
+            EnsureLoaded(paths);
 
             if (_ids != null)
             {
@@ -43,17 +43,19 @@ namespace UoFiddler.Controls.Classes
         }
 
         /// <summary>
-        /// Reads DynamicItems.xml once per process.
+        /// Reads DynamicItems.xml of the AppData folder once per process.
         /// </summary>
-        public static void EnsureLoaded()
+        public static void EnsureLoaded(AppPaths paths)
         {
+            ArgumentNullException.ThrowIfNull(paths);
+
             if (_loaded)
             {
                 return;
             }
             _loaded = true;
 
-            string path = Path.Combine(Options.AppDataPath, "DynamicItems.xml");
+            string path = Path.Combine(paths.AppDataPath, "DynamicItems.xml");
             if (!File.Exists(path))
             {
                 _log.LogWarning("DynamicItems.xml not found at {Path}", path);

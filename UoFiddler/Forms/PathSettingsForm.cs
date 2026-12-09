@@ -35,7 +35,7 @@ namespace UoFiddler.Forms
             _client = client;
             _clientLocator = clientLocator;
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             pgPaths.SelectedObject = new DictionaryPropertyGridAdapter(_client.Files.Paths);
             tsTbRootPath.Text = _client.Files.RootDirectory;

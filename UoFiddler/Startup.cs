@@ -14,6 +14,7 @@ using Serilog;
 using Ultima;
 using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Controls.UserControls;
 using UoFiddler.Forms;
@@ -46,6 +47,15 @@ namespace UoFiddler
 
             services.AddSingleton(paths);
 
+            // app_settings.xml; FiddlerAppContext loads it before anything else.
+            services.AddSingleton<AppSettings>();
+
+            // Prepares the AppData folder on start.
+            services.AddSingleton<AppDataBootstrapper>();
+
+            // The profile XML files.
+            services.AddSingleton<IProfileStore, ProfileStore>();
+
             // The plugin types of the plugins folder, found and loaded once per process.
             services.AddSingleton<PluginCatalog>();
 
@@ -69,13 +79,19 @@ namespace UoFiddler
             // Opened by FiddlerAppContext with the chosen profile right after the scope is created.
             services.AddScoped<ProfileSession>();
 
+            // The profile's settings, read for the session by FiddlerAppContext.
+            services.AddScoped(sp => sp.GetRequiredService<ProfileSession>().Settings);
+
+            // Which files the session's tabs have loaded and changed.
+            services.AddScoped<FileChangeTracker>();
+
             // The primary client, built from the profile's client settings.
             services.AddScoped(sp =>
             {
                 UltimaClient client = sp.GetRequiredService<ProfileSession>().ClientSettings.CreateClient(
                     sp.GetRequiredService<IUltimaClientFactory>(),
                     sp.GetRequiredService<IClientLocator>());
-                DynamicItemsConfig.ApplyTo(client);
+                DynamicItemsConfig.ApplyTo(client, sp.GetRequiredService<AppPaths>());
                 return client;
             });
 

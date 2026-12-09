@@ -22,13 +22,15 @@ namespace UoFiddler.Forms
     public partial class ExceptionForm : Form
     {
         private readonly Exception _error;
+        private readonly AppPaths _paths;
 
-        public ExceptionForm(Exception err)
+        public ExceptionForm(Exception err, AppPaths paths)
         {
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _error = err;
+            _paths = paths;
 
             richTextBox.Text = err.InnerException != null
                 ? $"{err.InnerException.Message}\n{err.InnerException.GetType()}"
@@ -42,7 +44,7 @@ namespace UoFiddler.Forms
             Close();
         }
 
-        private string ReportText => $"UOFiddler {FiddlerOptions.AppVersion}{Environment.NewLine}{_error}";
+        private string ReportText => $"UOFiddler {AppInfo.Version}{Environment.NewLine}{_error}";
 
         private bool TryCopyReport()
         {
@@ -65,7 +67,7 @@ namespace UoFiddler.Forms
 
         private void OnClickOpenLogFolder(object sender, EventArgs e)
         {
-            string logFolder = Path.Combine(Options.AppDataPath, "log");
+            string logFolder = _paths.LogPath;
 
             try
             {
@@ -91,7 +93,7 @@ namespace UoFiddler.Forms
                 "**Steps to reproduce:**\n\n\n**Exception details:**\n" +
                 (copied ? "(paste from clipboard)\n" : "(use Copy Details in the error window)\n"));
 
-            string url = $"https://github.com/{FiddlerOptions.RepositoryOwner}/{FiddlerOptions.RepositoryName}/issues/new?title={title}&body={body}";
+            string url = $"https://github.com/{AppInfo.RepositoryOwner}/{AppInfo.RepositoryName}/issues/new?title={title}&body={body}";
 
             try
             {

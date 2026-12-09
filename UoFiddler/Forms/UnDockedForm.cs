@@ -28,7 +28,7 @@ namespace UoFiddler.Forms
 
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             // TODO: virtual member call in constructor?
             Text = oldTab.Text;

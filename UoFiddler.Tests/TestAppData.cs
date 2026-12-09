@@ -16,19 +16,16 @@ using UoFiddler.Controls.Classes;
 namespace UoFiddler.Tests
 {
     /// <summary>
-    /// A fresh temp folder standing in for <c>%APPDATA%\UoFiddler</c> and the executable's folder. While it
-    /// lives, the static <see cref="Options.AppDataPath"/> points at it; disposing restores the previous
-    /// value and deletes the folder. Tests using it touch app statics and must be
-    /// <c>[NotInParallel(TestAppData.StaticsKey)]</c>.
+    /// A fresh temp folder standing in for <c>%APPDATA%\UoFiddler</c> and the executable's folder, given to the
+    /// code under test as <see cref="Paths"/>; disposing deletes the folder.
     /// </summary>
     public sealed class TestAppData : IDisposable
     {
         /// <summary>
-        /// The <c>NotInParallel</c> key of every test that reads or writes the app's static settings.
+        /// The <c>NotInParallel</c> key of every test that opens a profile session: a session binds the static
+        /// <see cref="Options"/> bridge while it is open.
         /// </summary>
         public const string StaticsKey = "UoFiddlerStatics";
-
-        private readonly string _previousAppDataPath;
 
         public TestAppData()
         {
@@ -36,9 +33,6 @@ namespace UoFiddler.Tests
             Paths = new AppPaths(Path.Combine(Root, "appdata"), Path.Combine(Root, "startup"));
             Directory.CreateDirectory(Paths.AppDataPath);
             Directory.CreateDirectory(Paths.StartupPath);
-
-            _previousAppDataPath = Options.AppDataPath;
-            Options.AppDataPath = Paths.AppDataPath;
         }
 
         public string Root { get; }
@@ -77,7 +71,6 @@ namespace UoFiddler.Tests
 
         public void Dispose()
         {
-            Options.AppDataPath = _previousAppDataPath;
             try
             {
                 Directory.Delete(Root, true);

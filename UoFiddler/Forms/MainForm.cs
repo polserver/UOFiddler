@@ -21,6 +21,7 @@ using Ultima;
 using Ultima.Helpers;
 using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Properties;
 using UoFiddler.Controls.Plugin;
 
@@ -49,6 +50,9 @@ namespace UoFiddler.Forms
         private readonly MainFormTabs _tabs;
         private readonly PluginManager _plugins;
         private readonly IClientLocator _clientLocator;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         private StatusStrip _statusStrip;
         private ToolStripStatusLabel _statusLabel;
@@ -56,60 +60,67 @@ namespace UoFiddler.Forms
         private readonly Dictionary<TabPage, string> _tabTitles = new();
 
         public MainForm(ILogger<MainForm> logger, UltimaClient client, MainFormTabs tabs, PluginManager plugins,
-            IClientLocator clientLocator)
+            IClientLocator clientLocator, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(tabs);
             ArgumentNullException.ThrowIfNull(plugins);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _log = logger;
             _client = client;
             _tabs = tabs;
             _plugins = plugins;
             _clientLocator = clientLocator;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             DockTabs();
 
             InitializeStatusStrip();
             InitializeUnsavedTabMarkers();
 
-            darkModeMenuItem.Checked = AppSettings.DarkMode;
+            darkModeMenuItem.Checked = _appSettings.DarkModeOnNextStart;
 
-            if (AppSettings.DarkMode)
+            if (_appSettings.DarkMode)
             {
                 StartTab.BackColor = Color.FromArgb(32, 32, 32);
                 StartTab.BackgroundImage = Resources.UOFiddler_bk;
                 reloadFilesMenuItem.ForeColor = Color.OrangeRed;
             }
 
-            if (FiddlerOptions.StoreFormState)
+            if (_settings.StoreFormState)
             {
-                if (FiddlerOptions.MaximisedForm)
+                if (_settings.MaximisedForm)
                 {
                     StartPosition = FormStartPosition.Manual;
                     WindowState = FormWindowState.Maximized;
                 }
                 else
                 {
-                    if (IsOkFormStateLocation(FiddlerOptions.FormPosition, FiddlerOptions.FormSize))
+                    if (IsOkFormStateLocation(_settings.FormPosition, _settings.FormSize))
                     {
                         StartPosition = FormStartPosition.Manual;
                         WindowState = FormWindowState.Normal;
-                        Location = FiddlerOptions.FormPosition;
-                        Size = FiddlerOptions.FormSize;
+                        Location = _settings.FormPosition;
+                        Size = _settings.FormSize;
                     }
                 }
             }
 
             TabPanel.MouseWheel += TabPanel_MouseWheel;
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
-            Versionlabel.Text = $"Version {FiddlerOptions.AppVersion.Major}.{FiddlerOptions.AppVersion.Minor}.{FiddlerOptions.AppVersion.Build}";
+            Version version = AppInfo.Version;
+            Versionlabel.Text = $"Version {version.Major}.{version.Minor}.{version.Build}";
             Versionlabel.Left = StartTab.Size.Width - Versionlabel.Width - 5;
 
             LoadExternToolStripMenu();
-            _plugins.Load(Options.PluginsToLoad);
+            _plugins.Load();
 
             SetStyle(ControlStyles.OptimizedDoubleBuffer, true);
             SetStyle(ControlStyles.UserPaint, true);
@@ -119,8 +130,8 @@ namespace UoFiddler.Forms
 
             foreach (TabPage tab in TabPanel.TabPages)
             {
-                if ((int)tab.Tag >= 0 && (int)tab.Tag < Options.ChangedViewState.Count &&
-                    !Options.ChangedViewState[(int)tab.Tag])
+                if ((int)tab.Tag >= 0 && (int)tab.Tag < _settings.TabViewStates.Count &&
+                    !_settings.TabViewStates[(int)tab.Tag])
                 {
                     ToggleView(tab);
                 }
@@ -362,8 +373,8 @@ namespace UoFiddler.Forms
 
         private void OnClickDarkMode(object sender, EventArgs e)
         {
-            AppSettings.DarkMode = darkModeMenuItem.Checked;
-            AppSettings.Save();
+            _appSettings.DarkModeOnNextStart = darkModeMenuItem.Checked;
+            _appSettings.Save();
             MessageBox.Show("Dark mode setting will take effect after restarting the application.", "Restart Required", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -386,22 +397,22 @@ namespace UoFiddler.Forms
             (ClientData Part, string Label, bool Run)[] steps =
             {
                 (ClientData.Verdata, "Verdata", true),
-                (ClientData.Art, "Art and TileData", Options.LoadedUltimaClass["Art"] || Options.LoadedUltimaClass["TileData"]),
-                (ClientData.Hues, "Hues", Options.LoadedUltimaClass["Hues"]),
-                (ClientData.AsciiFonts, "ASCII fonts", Options.LoadedUltimaClass["ASCIIFont"]),
-                (ClientData.UnicodeFonts, "Unicode fonts", Options.LoadedUltimaClass["UnicodeFont"]),
-                (ClientData.Animdata, "Animdata", Options.LoadedUltimaClass["Animdata"]),
-                (ClientData.Light, "Light", Options.LoadedUltimaClass["Light"]),
-                (ClientData.Skills, "Skills", Options.LoadedUltimaClass["Skills"]),
-                (ClientData.Sounds, "Sounds", Options.LoadedUltimaClass["Sound"]),
-                (ClientData.Textures, "Textures", Options.LoadedUltimaClass["Texture"]),
-                (ClientData.Gumps, "Gumps", Options.LoadedUltimaClass["Gumps"]),
-                (ClientData.Animations, "Animations", Options.LoadedUltimaClass["Animations"]),
-                (ClientData.RadarColors, "Radar colors", Options.LoadedUltimaClass["RadarColor"]),
-                (ClientData.Maps, "Map", Options.LoadedUltimaClass["Map"]),
-                (ClientData.Multis, "Multis", Options.LoadedUltimaClass["Multis"]),
-                (ClientData.Speech, "Speech", Options.LoadedUltimaClass["Speech"]),
-                (ClientData.AnimationEdit, "Animation editor", Options.LoadedUltimaClass["AnimationEdit"]),
+                (ClientData.Art, "Art and TileData", _changes.IsLoaded(FileChangeTracker.Art) || _changes.IsLoaded(FileChangeTracker.TileData)),
+                (ClientData.Hues, "Hues", _changes.IsLoaded(FileChangeTracker.Hues)),
+                (ClientData.AsciiFonts, "ASCII fonts", _changes.IsLoaded(FileChangeTracker.AsciiFont)),
+                (ClientData.UnicodeFonts, "Unicode fonts", _changes.IsLoaded(FileChangeTracker.UnicodeFont)),
+                (ClientData.Animdata, "Animdata", _changes.IsLoaded(FileChangeTracker.AnimData)),
+                (ClientData.Light, "Light", _changes.IsLoaded(FileChangeTracker.Light)),
+                (ClientData.Skills, "Skills", _changes.IsLoaded(FileChangeTracker.Skills)),
+                (ClientData.Sounds, "Sounds", _changes.IsLoaded(FileChangeTracker.Sound)),
+                (ClientData.Textures, "Textures", _changes.IsLoaded(FileChangeTracker.Texture)),
+                (ClientData.Gumps, "Gumps", _changes.IsLoaded(FileChangeTracker.Gumps)),
+                (ClientData.Animations, "Animations", _changes.IsLoaded(FileChangeTracker.Animations)),
+                (ClientData.RadarColors, "Radar colors", _changes.IsLoaded(FileChangeTracker.RadarColor)),
+                (ClientData.Maps, "Map", _changes.IsLoaded(FileChangeTracker.Map)),
+                (ClientData.Multis, "Multis", _changes.IsLoaded(FileChangeTracker.Multis)),
+                (ClientData.Speech, "Speech", _changes.IsLoaded(FileChangeTracker.Speech)),
+                (ClientData.AnimationEdit, "Animation editor", _changes.IsLoaded(FileChangeTracker.AnimationEdit)),
             };
 
             List<ClientData> toRun = steps.Where(step => step.Run).Select(step => step.Part).ToList();
@@ -431,11 +442,7 @@ namespace UoFiddler.Forms
                 ControlEvents.FireFilePathChangeEvent();
 
                 // Every tab has re-read its data from disk, so nothing is unsaved any more.
-                foreach (string key in Options.ChangedUltimaClass.Keys.ToList())
-                {
-                    Options.ChangedUltimaClass[key] = false;
-                }
-                UpdateUnsavedTabMarkers();
+                _changes.ClearChanged();
 
                 _statusProgress.Visible = false;
                 SetStatus("Files reloaded.");
@@ -478,7 +485,7 @@ namespace UoFiddler.Forms
         }
 
         /// <summary>
-        /// Reloads the Extern Tools DropDown <see cref="FiddlerOptions.ExternTools"/>
+        /// Reloads the Extern Tools DropDown from <see cref="ProfileSettings.ExternTools"/>
         /// </summary>
         public void LoadExternToolStripMenu()
         {
@@ -493,14 +500,9 @@ namespace UoFiddler.Forms
             ExternToolsDropDown.DropDownItems.Add(item);
             ExternToolsDropDown.DropDownItems.Add(new ToolStripSeparator());
 
-            if (FiddlerOptions.ExternTools is null)
+            for (int i = 0; i < _settings.ExternTools.Count; i++)
             {
-                return;
-            }
-
-            for (int i = 0; i < FiddlerOptions.ExternTools.Count; i++)
-            {
-                ExternTool tool = FiddlerOptions.ExternTools[i];
+                ExternTool tool = _settings.ExternTools[i];
                 item = new ToolStripMenuItem
                 {
                     Text = tool.Name,
@@ -532,7 +534,7 @@ namespace UoFiddler.Forms
             }
         }
 
-        private static void ExternTool_ItemClicked(object sender, ToolStripItemClickedEventArgs e)
+        private void ExternTool_ItemClicked(object sender, ToolStripItemClickedEventArgs e)
         {
             int argInfo = (int)e.ClickedItem.Tag;
             int toolInfo = (int)e.ClickedItem.OwnerItem.Tag;
@@ -544,7 +546,7 @@ namespace UoFiddler.Forms
 
             using (Process process = new Process())
             {
-                ExternTool tool = FiddlerOptions.ExternTools[toolInfo];
+                ExternTool tool = _settings.ExternTools[toolInfo];
                 process.StartInfo.FileName = tool.FileName;
                 if (argInfo >= 0)
                 {
@@ -573,7 +575,7 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            _manageForm = new ManageToolsForm(LoadExternToolStripMenu)
+            _manageForm = new ManageToolsForm(_settings.ExternTools, LoadExternToolStripMenu)
             {
                 TopMost = true
             };
@@ -591,6 +593,8 @@ namespace UoFiddler.Forms
 
             _optionsForm = new OptionsForm(
                 _client,
+                _appSettings,
+                _settings,
                 UpdateAllTileViews,
                 UpdateItemsTab,
                 UpdateSoundTab,
@@ -649,7 +653,7 @@ namespace UoFiddler.Forms
         /// </summary>
         private void UpdateMapTab()
         {
-            if (Options.LoadedUltimaClass["Map"])
+            if (_changes.IsLoaded(FileChangeTracker.Map))
             {
                 _client.Maps.Reload();
             }
@@ -713,7 +717,7 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            _pluginsFormForm = new ManagePluginsForm(_plugins)
+            _pluginsFormForm = new ManagePluginsForm(_plugins, _settings)
             {
                 TopMost = true
             };
@@ -723,11 +727,10 @@ namespace UoFiddler.Forms
         /// <summary>
         /// Lists the files with unsaved changes, one "- name" line each, or returns an empty string.
         /// </summary>
-        private static string GetUnsavedFiles()
+        private string GetUnsavedFiles()
         {
-            return Options.ChangedUltimaClass
-                          .Where(key => key.Value)
-                          .Aggregate(string.Empty, (current, key) => current + $"- {key.Key} \r\n");
+            return _changes.ChangedKeys
+                           .Aggregate(string.Empty, (current, key) => current + $"- {key} \r\n");
         }
 
         private void OnClosing(object sender, FormClosingEventArgs e)
@@ -750,9 +753,9 @@ namespace UoFiddler.Forms
 
             // RestoreBounds holds the normal size and position while the form is maximized or minimized.
             Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-            FiddlerOptions.MaximisedForm = WindowState == FormWindowState.Maximized;
-            FiddlerOptions.FormPosition = bounds.Location;
-            FiddlerOptions.FormSize = bounds.Size;
+            _settings.MaximisedForm = WindowState == FormWindowState.Maximized;
+            _settings.FormPosition = bounds.Location;
+            _settings.FormSize = bounds.Size;
 
             _log.LogInformation("MainForm - OnClosing - unloading plugins");
             _plugins.Unload();
@@ -791,7 +794,7 @@ namespace UoFiddler.Forms
 
                 theMenuItem.Checked = false;
                 TabPanel.TabPages.Remove(thePage);
-                Options.ChangedViewState[tag] = false;
+                _settings.TabViewStates[tag] = false;
             }
             else
             {
@@ -814,7 +817,7 @@ namespace UoFiddler.Forms
                     TabPanel.TabPages.Add(thePage);
                 }
 
-                Options.ChangedViewState[tag] = true;
+                _settings.TabViewStates[tag] = true;
             }
         }
 
@@ -832,7 +835,7 @@ namespace UoFiddler.Forms
 
                 theMenuItem.Checked = false;
                 TabPanel.TabPages.Remove(thePage);
-                Options.ChangedViewState[tag] = false;
+                _settings.TabViewStates[tag] = false;
             }
             else
             {
@@ -855,7 +858,7 @@ namespace UoFiddler.Forms
                     TabPanel.TabPages.Add(thePage);
                 }
 
-                Options.ChangedViewState[tag] = true;
+                _settings.TabViewStates[tag] = true;
             }
         }
 
@@ -976,48 +979,51 @@ namespace UoFiddler.Forms
 
         private void ToolStripMenuItemAbout_Click(object sender, EventArgs e)
         {
-            using (AboutBoxForm aboutBoxForm = new AboutBoxForm())
+            using (AboutBoxForm aboutBoxForm = new AboutBoxForm(_settings))
             {
                 aboutBoxForm.ShowDialog(this);
             }
         }
 
         /// <summary>
-        /// The <see cref="Options.ChangedUltimaClass"/> keys whose unsaved changes a tab shows,
-        /// by tab tag.
+        /// The <see cref="FileChangeTracker"/> keys whose unsaved changes a tab shows, by tab tag.
         /// </summary>
         private static readonly Dictionary<int, string[]> _tabChangeKeys = new()
         {
-            { 1, new[] { "Multis" } },
-            { 2, new[] { "Animations" } },
-            { 3, new[] { "Art" } },
-            { 4, new[] { "Art" } },
-            { 5, new[] { "Texture" } },
-            { 6, new[] { "Gumps" } },
-            { 7, new[] { "Sound" } },
-            { 8, new[] { "Hues" } },
-            { 9, new[] { "ASCIIFont", "UnicodeFont" } },
-            { 10, new[] { "CliLoc" } },
-            { 11, new[] { "Map" } },
-            { 12, new[] { "Light" } },
-            { 13, new[] { "Speech" } },
-            { 14, new[] { "Skills" } },
-            { 15, new[] { "Animdata" } },
-            { 18, new[] { "TileData" } },
-            { 19, new[] { "RadarCol" } },
-            { 20, new[] { "SkillGrp" } },
-            { 22, new[] { "TileGroups" } },
+            { 1, new[] { FileChangeTracker.Multis } },
+            { 2, new[] { FileChangeTracker.Animations } },
+            { 3, new[] { FileChangeTracker.Art } },
+            { 4, new[] { FileChangeTracker.Art } },
+            { 5, new[] { FileChangeTracker.Texture } },
+            { 6, new[] { FileChangeTracker.Gumps } },
+            { 7, new[] { FileChangeTracker.Sound } },
+            { 8, new[] { FileChangeTracker.Hues } },
+            { 9, new[] { FileChangeTracker.AsciiFont, FileChangeTracker.UnicodeFont } },
+            { 10, new[] { FileChangeTracker.Cliloc } },
+            { 11, new[] { FileChangeTracker.Map } },
+            { 12, new[] { FileChangeTracker.Light } },
+            { 13, new[] { FileChangeTracker.Speech } },
+            { 14, new[] { FileChangeTracker.Skills } },
+            { 15, new[] { FileChangeTracker.AnimData } },
+            { 18, new[] { FileChangeTracker.TileData } },
+            { 19, new[] { FileChangeTracker.RadarColor } },
+            { 20, new[] { FileChangeTracker.SkillGroups } },
+            { 22, new[] { FileChangeTracker.TileGroups } },
         };
 
         /// <summary>
-        /// Prefixes a tab's title with "* " while the data it edits has unsaved changes. The change
-        /// flags are plain dictionary entries set all over the controls, so they are polled.
+        /// Prefixes a tab's title with "* " while the data it edits has unsaved changes, updated whenever a
+        /// change flag flips.
         /// </summary>
         private void InitializeUnsavedTabMarkers()
         {
-            var timer = new Timer(components) { Interval = 500 };
-            timer.Tick += (_, _) => UpdateUnsavedTabMarkers();
-            timer.Start();
+            _changes.Changed += OnFileChanged;
+            Disposed += (_, _) => _changes.Changed -= OnFileChanged;
+        }
+
+        private void OnFileChanged(object sender, FileChangedEventArgs e)
+        {
+            UpdateUnsavedTabMarkers();
         }
 
         private void UpdateUnsavedTabMarkers()
@@ -1035,7 +1041,7 @@ namespace UoFiddler.Forms
                     _tabTitles[page] = title;
                 }
 
-                bool unsaved = keys.Any(key => Options.ChangedUltimaClass.TryGetValue(key, out bool changed) && changed);
+                bool unsaved = keys.Any(_changes.IsChanged);
                 string text = unsaved ? "* " + title : title;
                 if (page.Text != text)
                 {

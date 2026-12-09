@@ -10,38 +10,40 @@
  ***************************************************************************/
 
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
-using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Forms
 {
     public partial class ManageToolsForm : Form
     {
         private readonly Action _loadExternToolStripMenuAction;
+        private readonly List<ExternTool> _tools;
 
-        public ManageToolsForm(Action loadExternToolStripMenuAction)
+        /// <param name="tools">The profile's tools, edited in place.</param>
+        /// <param name="loadExternToolStripMenuAction">Rebuilds the Extern Tools menu when the form closes.</param>
+        public ManageToolsForm(List<ExternTool> tools, Action loadExternToolStripMenuAction)
         {
+            ArgumentNullException.ThrowIfNull(tools);
+
+            _tools = tools;
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _loadExternToolStripMenuAction = loadExternToolStripMenuAction;
         }
 
         private void OnLoad(object sender, EventArgs e)
         {
-            if (FiddlerOptions.ExternTools is null)
-            {
-                return;
-            }
-
             listBoxTools.BeginUpdate();
             try
             {
-                for (int i = 0; i < FiddlerOptions.ExternTools.Count; i++)
+                for (int i = 0; i < _tools.Count; i++)
                 {
                     listBoxTools.Items.Add(i);
                 }
@@ -63,7 +65,7 @@ namespace UoFiddler.Forms
             {
                 listBoxArgs.BeginUpdate();
                 listBoxArgs.Items.Clear();
-                ExternTool tool = FiddlerOptions.ExternTools[listBoxTools.SelectedIndex];
+                ExternTool tool = _tools[listBoxTools.SelectedIndex];
                 for (int i = 0; i < tool.Args.Count; i++)
                 {
                     listBoxArgs.Items.Add(i);
@@ -96,14 +98,14 @@ namespace UoFiddler.Forms
                 e.Graphics.FillRectangle(Brushes.LightSteelBlue, e.Bounds);
             }
 
-            e.Graphics.DrawString(FiddlerOptions.ExternTools[e.Index].FormatName(), Font, fontBrush, new Point(e.Bounds.X, e.Bounds.Y));
+            e.Graphics.DrawString(_tools[e.Index].FormatName(), Font, fontBrush, new Point(e.Bounds.X, e.Bounds.Y));
         }
 
         private void OnArgIndexChanged(object sender, EventArgs e)
         {
             if (listBoxArgs.SelectedIndex >= 0)
             {
-                ExternTool tool = FiddlerOptions.ExternTools[listBoxTools.SelectedIndex];
+                ExternTool tool = _tools[listBoxTools.SelectedIndex];
                 textBoxArgName.Text = tool.ArgsName[listBoxArgs.SelectedIndex];
                 textBoxArgParam.Text = tool.Args[listBoxArgs.SelectedIndex];
             }
@@ -128,7 +130,7 @@ namespace UoFiddler.Forms
                 e.Graphics.FillRectangle(Brushes.LightSteelBlue, e.Bounds);
             }
 
-            e.Graphics.DrawString(FiddlerOptions.ExternTools[listBoxTools.SelectedIndex].FormatArg(e.Index),
+            e.Graphics.DrawString(_tools[listBoxTools.SelectedIndex].FormatArg(e.Index),
                 Font, fontBrush, new Point(e.Bounds.X, e.Bounds.Y));
         }
 
@@ -139,10 +141,10 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            FiddlerOptions.ExternTools.RemoveAt(listBoxTools.SelectedIndex);
+            _tools.RemoveAt(listBoxTools.SelectedIndex);
             listBoxTools.BeginUpdate();
             listBoxTools.Items.Clear();
-            for (int i = 0; i < FiddlerOptions.ExternTools.Count; i++)
+            for (int i = 0; i < _tools.Count; i++)
             {
                 listBoxTools.Items.Add(i);
             }
@@ -160,7 +162,7 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            ExternTool tool = FiddlerOptions.ExternTools[listBoxTools.SelectedIndex];
+            ExternTool tool = _tools[listBoxTools.SelectedIndex];
             tool.Args.RemoveAt(listBoxArgs.SelectedIndex);
             tool.ArgsName.RemoveAt(listBoxArgs.SelectedIndex);
             listBoxArgs.BeginUpdate();
@@ -182,7 +184,7 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            ExternTool tool = FiddlerOptions.ExternTools[listBoxTools.SelectedIndex];
+            ExternTool tool = _tools[listBoxTools.SelectedIndex];
             tool.Name = textBoxToolName.Text;
             tool.FileName = textBoxToolFile.Text;
             listBoxTools.Invalidate();
@@ -209,9 +211,9 @@ namespace UoFiddler.Forms
 
         private void OnAddTool(object sender, EventArgs e)
         {
-            FiddlerOptions.ExternTools.Add(new ExternTool(textBoxToolName.Text, textBoxToolFile.Text));
-            listBoxTools.Items.Add(FiddlerOptions.ExternTools.Count - 1);
-            listBoxTools.SelectedIndex = FiddlerOptions.ExternTools.Count - 1;
+            _tools.Add(new ExternTool(textBoxToolName.Text, textBoxToolFile.Text));
+            listBoxTools.Items.Add(_tools.Count - 1);
+            listBoxTools.SelectedIndex = _tools.Count - 1;
         }
 
         private void OnClickSaveArg(object sender, EventArgs e)
@@ -221,7 +223,7 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            ExternTool tool = FiddlerOptions.ExternTools[listBoxTools.SelectedIndex];
+            ExternTool tool = _tools[listBoxTools.SelectedIndex];
             if (listBoxArgs.SelectedIndex < 0)
             {
                 return;
@@ -239,7 +241,7 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            ExternTool tool = FiddlerOptions.ExternTools[listBoxTools.SelectedIndex];
+            ExternTool tool = _tools[listBoxTools.SelectedIndex];
             tool.Args.Add(textBoxArgParam.Text);
             tool.ArgsName.Add(textBoxArgName.Text);
             listBoxArgs.Items.Add(tool.Args.Count - 1);

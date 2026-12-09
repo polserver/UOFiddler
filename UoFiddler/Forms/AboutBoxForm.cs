@@ -14,28 +14,34 @@ using System.Diagnostics;
 using System.Windows.Forms;
 using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Forms
 {
     public partial class AboutBoxForm : Form
     {
-        public AboutBoxForm()
-        {
-            InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+        private readonly ProfileSettings _settings;
 
-            checkBoxCheckOnStart.Checked = FiddlerOptions.UpdateCheckOnStart;
-            checkBoxFormState.Checked = FiddlerOptions.StoreFormState;
+        public AboutBoxForm(ProfileSettings settings)
+        {
+            ArgumentNullException.ThrowIfNull(settings);
+
+            _settings = settings;
+            InitializeComponent();
+            Icon = AppIcon.Get();
+
+            checkBoxCheckOnStart.Checked = _settings.UpdateCheckOnStart;
+            checkBoxFormState.Checked = _settings.StoreFormState;
         }
 
         private void OnChangeCheck(object sender, EventArgs e)
         {
-            FiddlerOptions.UpdateCheckOnStart = checkBoxCheckOnStart.Checked;
+            _settings.UpdateCheckOnStart = checkBoxCheckOnStart.Checked;
         }
 
         private async void OnClickUpdate(object sender, EventArgs e)
         {
-            await UpdateRunner.RunAsync(FiddlerOptions.RepositoryOwner, FiddlerOptions.RepositoryName, FiddlerOptions.AppVersion).ConfigureAwait(false);
+            await UpdateRunner.RunAsync(AppInfo.RepositoryOwner, AppInfo.RepositoryName, AppInfo.Version).ConfigureAwait(false);
         }
 
         private void OnClickLink(object sender, LinkLabelLinkClickedEventArgs e)
@@ -49,7 +55,7 @@ namespace UoFiddler.Forms
 
         private void OnChangeFormState(object sender, EventArgs e)
         {
-            FiddlerOptions.StoreFormState = checkBoxFormState.Checked;
+            _settings.StoreFormState = checkBoxFormState.Checked;
         }
     }
 }
