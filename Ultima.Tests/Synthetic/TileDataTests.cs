@@ -15,30 +15,27 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class TileDataTests
     {
-        // The art index length alone picks the layout, so Art is reloaded before TileData.
-        private static void Load(SyntheticDirectory dir, bool newFormat, byte[] tileData)
+        // The art index length alone picks the layout; the client reads its art before its tile data.
+        private static UltimaClient Load(SyntheticDirectory dir, bool newFormat, byte[] tileData)
         {
             ArtFixture.WriteIndexOnly(dir, newFormat ? ArtFixture.HighSeasSlots : ArtFixture.ClassicSlots);
             dir.Write("tiledata.mul", tileData);
-            dir.Activate();
-            Art.Reload();
-            TileData.Initialize();
+            return dir.OpenClient();
         }
 
-        private static async Task AssertLand(int index, LandSpec expected)
+        private static async Task AssertLand(UltimaClient client, int index, LandSpec expected)
         {
-            LandData land = TileData.LandTable[index];
+            LandData land = client.TileData.LandTable[index];
             await Assert.That(land.Name).IsEqualTo(expected.Name);
             await Assert.That((ulong)land.Flags).IsEqualTo(expected.Flags);
             await Assert.That(land.TextureId).IsEqualTo(expected.TextureId);
         }
 
-        private static async Task AssertItem(int index, ItemSpec expected)
+        private static async Task AssertItem(UltimaClient client, int index, ItemSpec expected)
         {
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = client.TileData.ItemTable[index];
             await Assert.That(item.Name).IsEqualTo(expected.Name);
             await Assert.That((ulong)item.Flags).IsEqualTo(expected.Flags);
             await Assert.That(item.Weight).IsEqualTo(expected.Weight);
@@ -52,7 +49,7 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(item.StackingOffset).IsEqualTo(expected.StackingOffset);
             await Assert.That(item.Value).IsEqualTo(expected.Value);
             await Assert.That(item.Height).IsEqualTo(expected.Height);
-            await Assert.That(TileData.HeightTable[index]).IsEqualTo((int)expected.Height);
+            await Assert.That(client.TileData.HeightTable[index]).IsEqualTo((int)expected.Height);
         }
 
         [Test]
@@ -61,22 +58,22 @@ namespace Ultima.Tests.Synthetic
         public async Task Land_and_item_tables_are_read_in_the_layout_the_art_index_selects(bool newFormat)
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir, newFormat, TileDataFixture.Build(newFormat, 3));
+            using UltimaClient client = Load(dir, newFormat, TileDataFixture.Build(newFormat, 3));
 
-            await Assert.That(Art.IsUOAHS()).IsEqualTo(newFormat);
-            await Assert.That(TileData.LandTable.Length).IsEqualTo(0x4000);
+            await Assert.That(client.Art.IsUOAHS()).IsEqualTo(newFormat);
+            await Assert.That(client.TileData.LandTable.Length).IsEqualTo(0x4000);
             // item blocks are counted from what is left of the file
-            await Assert.That(TileData.ItemTable.Length).IsEqualTo(96);
-            await Assert.That(TileData.HeightTable.Length).IsEqualTo(96);
+            await Assert.That(client.TileData.ItemTable.Length).IsEqualTo(96);
+            await Assert.That(client.TileData.HeightTable.Length).IsEqualTo(96);
 
             foreach (int index in new[] { 0, 1, 3, 7, 0x1234, 0x3FFF })
             {
-                await AssertLand(index, TileDataFixture.DefaultLand(index, newFormat));
+                await AssertLand(client, index, TileDataFixture.DefaultLand(index, newFormat));
             }
 
             foreach (int index in new[] { 0, 1, 3, 31, 32, 95 })
             {
-                await AssertItem(index, TileDataFixture.DefaultItem(index, newFormat));
+                await AssertItem(client, index, TileDataFixture.DefaultItem(index, newFormat));
             }
         }
 
@@ -84,12 +81,12 @@ namespace Ultima.Tests.Synthetic
         public async Task High_seas_layout_keeps_the_flags_above_bit_31()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir, true, TileDataFixture.Build(true, 1));
+            using UltimaClient client = Load(dir, true, TileDataFixture.Build(true, 1));
 
             // DefaultItem(3) and DefaultLand(3) set bit 36 and bit 39
-            await Assert.That(((ulong)TileData.ItemTable[3].Flags & (1UL << 36)) != 0).IsTrue();
-            await Assert.That(((ulong)TileData.LandTable[3].Flags & (1UL << 39)) != 0).IsTrue();
-            await Assert.That(((ulong)TileData.ItemTable[1].Flags & (1UL << 36)) != 0).IsFalse();
+            await Assert.That(((ulong)client.TileData.ItemTable[3].Flags & (1UL << 36)) != 0).IsTrue();
+            await Assert.That(((ulong)client.TileData.LandTable[3].Flags & (1UL << 39)) != 0).IsTrue();
+            await Assert.That(((ulong)client.TileData.ItemTable[1].Flags & (1UL << 36)) != 0).IsFalse();
         }
 
         [Test]
@@ -99,10 +96,10 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
             byte[] file = TileDataFixture.Build(newFormat, 2);
-            Load(dir, newFormat, file);
+            using UltimaClient client = Load(dir, newFormat, file);
 
             string output = Path.Combine(dir.Output, "tiledata.mul");
-            TileData.SaveTileData(output);
+            client.TileData.SaveTileData(output);
 
             await Assert.That(Pixels.Diff(File.ReadAllBytes(output), file)).IsEqualTo("identical");
         }
@@ -113,20 +110,20 @@ namespace Ultima.Tests.Synthetic
         public async Task Edited_entries_are_saved_and_the_rest_is_untouched(bool newFormat)
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir, newFormat, TileDataFixture.Build(newFormat, 2));
+            using UltimaClient client = Load(dir, newFormat, TileDataFixture.Build(newFormat, 2));
 
-            TileData.ItemTable[2].Name = "renamed item";
-            TileData.ItemTable[2].Flags |= TileFlag.Impassable;
-            TileData.ItemTable[2].Height = 99;
-            TileData.LandTable[1].TextureId = 0x1234;
-            TileData.LandTable[1].Name = "renamed land";
+            client.TileData.ItemTable[2].Name = "renamed item";
+            client.TileData.ItemTable[2].Flags |= TileFlag.Impassable;
+            client.TileData.ItemTable[2].Height = 99;
+            client.TileData.LandTable[1].TextureId = 0x1234;
+            client.TileData.LandTable[1].Name = "renamed land";
 
             string output = Path.Combine(dir.Output, "tiledata.mul");
-            TileData.SaveTileData(output);
+            client.TileData.SaveTileData(output);
 
             // The SDK read the whole file when it loaded, so the file can be replaced.
             File.Copy(output, dir.FilePath("tiledata.mul"), true);
-            TileData.Initialize();
+            client.TileData.Initialize();
 
             ItemSpec item = TileDataFixture.DefaultItem(2, newFormat);
             item.Name = "renamed item";
@@ -135,10 +132,10 @@ namespace Ultima.Tests.Synthetic
             LandSpec land = TileDataFixture.DefaultLand(1, newFormat);
             land.TextureId = 0x1234;
             land.Name = "renamed land";
-            await AssertItem(2, item);
-            await AssertLand(1, land);
-            await AssertItem(3, TileDataFixture.DefaultItem(3, newFormat));
-            await AssertLand(2, TileDataFixture.DefaultLand(2, newFormat));
+            await AssertItem(client, 2, item);
+            await AssertLand(client, 1, land);
+            await AssertItem(client, 3, TileDataFixture.DefaultItem(3, newFormat));
+            await AssertLand(client, 2, TileDataFixture.DefaultLand(2, newFormat));
         }
 
         [Test]
@@ -166,13 +163,13 @@ namespace Ultima.Tests.Synthetic
             file[latinName + 1] = (byte)'a';
             file[latinName + 2] = (byte)'f';
             file[latinName + 3] = 0xE9;
-            Load(dir, true, file);
+            using UltimaClient client = Load(dir, true, file);
 
-            await Assert.That(TileData.ItemTable[0].Name).IsEqualTo("lion’s_mane_jelly");
-            await Assert.That(TileData.ItemTable[1].Name).IsEqualTo("café");
+            await Assert.That(client.TileData.ItemTable[0].Name).IsEqualTo("lion’s_mane_jelly");
+            await Assert.That(client.TileData.ItemTable[1].Name).IsEqualTo("café");
 
             string output = Path.Combine(dir.Output, "tiledata.mul");
-            TileData.SaveTileData(output);
+            client.TileData.SaveTileData(output);
             await Assert.That(Pixels.Diff(File.ReadAllBytes(output), file)).IsEqualTo("identical");
         }
 
@@ -181,32 +178,30 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
             ArtFixture.WriteIndexOnly(dir, ArtFixture.ClassicSlots);
-            dir.Activate();
-            Art.Reload();
-            TileData.Initialize();
+            using UltimaClient client = dir.OpenClient();
 
-            await Assert.That(TileData.LandTable.Length).IsEqualTo(0x4000);
-            await Assert.That(TileData.ItemTable.Length).IsEqualTo(0x4000);
-            await Assert.That(TileData.LandTable[5].Name).IsEqualTo(string.Empty);
-            await Assert.That(TileData.ItemTable[5].Name).IsEqualTo(string.Empty);
-            await Assert.That((ulong)TileData.ItemTable[5].Flags).IsEqualTo(0UL);
+            await Assert.That(client.TileData.LandTable.Length).IsEqualTo(0x4000);
+            await Assert.That(client.TileData.ItemTable.Length).IsEqualTo(0x4000);
+            await Assert.That(client.TileData.LandTable[5].Name).IsEqualTo(string.Empty);
+            await Assert.That(client.TileData.ItemTable[5].Name).IsEqualTo(string.Empty);
+            await Assert.That((ulong)client.TileData.ItemTable[5].Flags).IsEqualTo(0UL);
         }
 
         [Test]
         public async Task Item_flag_helpers_follow_the_flag_bits()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir, false, TileDataFixture.Build(false, 1, null, index => new ItemSpec
+            using UltimaClient client = Load(dir, false, TileDataFixture.Build(false, 1, null, index => new ItemSpec
             {
                 Flags = index == 0 ? (ulong)(TileFlag.Surface | TileFlag.Bridge) : (ulong)TileFlag.Impassable,
                 Name = "flags"
             }));
 
-            await Assert.That(TileData.ItemTable[0].Surface).IsTrue();
-            await Assert.That(TileData.ItemTable[0].Bridge).IsTrue();
-            await Assert.That(TileData.ItemTable[0].Impassable).IsFalse();
-            await Assert.That(TileData.ItemTable[1].Impassable).IsTrue();
-            await Assert.That(TileData.ItemTable[1].Surface).IsFalse();
+            await Assert.That(client.TileData.ItemTable[0].Surface).IsTrue();
+            await Assert.That(client.TileData.ItemTable[0].Bridge).IsTrue();
+            await Assert.That(client.TileData.ItemTable[0].Impassable).IsFalse();
+            await Assert.That(client.TileData.ItemTable[1].Impassable).IsTrue();
+            await Assert.That(client.TileData.ItemTable[1].Surface).IsFalse();
         }
     }
 }

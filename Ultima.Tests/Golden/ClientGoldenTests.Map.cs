@@ -26,26 +26,26 @@ namespace Ultima.Tests.Golden
         [Test]
         public Task MapGolden() => Run("map", s =>
         {
-            Art.Reload();
-            Map.Reload();
+            _client.Art.Reload();
+            _client.Maps.Reload();
 
             s.Add("newMapSize", _mapWidth);
 
             (string Name, Map Map)[] facets =
             {
-                ("felucca", Map.Felucca),
-                ("trammel", Map.Trammel),
-                ("ilshenar", Map.Ilshenar),
-                ("malas", Map.Malas),
-                ("tokuno", Map.Tokuno),
-                ("termur", Map.TerMur),
+                ("felucca", _client.Maps.Felucca),
+                ("trammel", _client.Maps.Trammel),
+                ("ilshenar", _client.Maps.Ilshenar),
+                ("malas", _client.Maps.Malas),
+                ("tokuno", _client.Maps.Tokuno),
+                ("termur", _client.Maps.TerMur),
             };
 
             foreach ((string name, Map map) in facets)
             {
                 int fileIndex = map.FileIndex;
-                bool present = Files.GetFilePath($"map{fileIndex}.mul") != null
-                    || Files.GetFilePath($"map{fileIndex}LegacyMUL.uop") != null;
+                bool present = _client.Files.GetFilePath($"map{fileIndex}.mul") != null
+                    || _client.Files.GetFilePath($"map{fileIndex}LegacyMUL.uop") != null;
 
                 s.Add($"{name}.size", $"{map.Width}x{map.Height} file {fileIndex}");
                 s.Add($"{name}.present", present);

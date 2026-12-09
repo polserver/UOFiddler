@@ -18,14 +18,12 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class HuesTests
     {
-        private static void Write(SyntheticDirectory dir, byte[] hues)
+        private static UltimaClient Write(SyntheticDirectory dir, byte[] hues)
         {
             dir.Write("hues.mul", hues);
-            dir.Activate();
-            Hues.Initialize();
+            return dir.OpenClient();
         }
 
         // transparent, gray 10, red, opaque black, white, green
@@ -49,11 +47,11 @@ namespace Ultima.Tests.Synthetic
         public async Task Hues_are_read_with_colors_table_range_and_name()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Write(dir, HueFixture.Build(2));
+            using UltimaClient client = Write(dir, HueFixture.Build(2));
 
-            await Assert.That(Hues.List.Length).IsEqualTo(3000);
+            await Assert.That(client.Hues.List.Length).IsEqualTo(3000);
             HueSpec expected = HueFixture.Default(11);
-            Hue hue = Hues.List[11];
+            Hue hue = client.Hues.List[11];
             await Assert.That(hue.Index).IsEqualTo(11);
             await Assert.That(hue.Name).IsEqualTo("Hue 11");
             await Assert.That(hue.TableStart).IsEqualTo(expected.TableStart);
@@ -61,27 +59,26 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(string.Join(",", hue.Colors)).IsEqualTo(string.Join(",", expected.Colors));
 
             // past the end of the file the slots are placeholders
-            await Assert.That(Hues.List[16].Name).IsEqualTo("Null");
-            await Assert.That(Hues.List[16].Colors[5]).IsEqualTo((ushort)0);
-            await Assert.That(Hues.List[2999].Name).IsEqualTo("Null");
+            await Assert.That(client.Hues.List[16].Name).IsEqualTo("Null");
+            await Assert.That(client.Hues.List[16].Colors[5]).IsEqualTo((ushort)0);
+            await Assert.That(client.Hues.List[2999].Name).IsEqualTo("Null");
         }
 
         [Test]
         public async Task Missing_file_leaves_only_placeholders()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            dir.Activate();
-            Hues.Initialize();
+            using UltimaClient client = dir.OpenClient();
 
-            await Assert.That(Hues.List.Length).IsEqualTo(3000);
-            await Assert.That(Hues.List[0].Name).IsEqualTo("Null");
+            await Assert.That(client.Hues.List.Length).IsEqualTo(3000);
+            await Assert.That(client.Hues.List[0].Name).IsEqualTo("Null");
         }
 
         [Test]
         public async Task Colors_outside_the_valid_range_are_clamped_to_one_and_names_are_cleaned()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Write(dir, HueFixture.Build(1, index =>
+            using UltimaClient client = Write(dir, HueFixture.Build(1, index =>
             {
                 HueSpec spec = HueFixture.Default(index);
                 if (index == 0)
@@ -103,31 +100,31 @@ namespace Ultima.Tests.Synthetic
             }));
 
             // Pins current behaviour: the loader treats 0 and anything with bit 15 set as the color 1.
-            await Assert.That(Hues.List[0].Colors[0]).IsEqualTo((ushort)1);
-            await Assert.That(Hues.List[0].Colors[1]).IsEqualTo((ushort)1);
-            await Assert.That(Hues.List[0].Name).IsEqualTo("line break");
-            await Assert.That(Hues.List[1].Name).IsEqualTo("exactly twenty chars");
-            await Assert.That(Hues.List[2].Name).IsEqualTo("cut");
+            await Assert.That(client.Hues.List[0].Colors[0]).IsEqualTo((ushort)1);
+            await Assert.That(client.Hues.List[0].Colors[1]).IsEqualTo((ushort)1);
+            await Assert.That(client.Hues.List[0].Name).IsEqualTo("line break");
+            await Assert.That(client.Hues.List[1].Name).IsEqualTo("exactly twenty chars");
+            await Assert.That(client.Hues.List[2].Name).IsEqualTo("cut");
         }
 
         [Test]
         public async Task GetHue_masks_the_id_and_falls_back_to_hue_zero()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Write(dir, HueFixture.Build(2));
+            using UltimaClient client = Write(dir, HueFixture.Build(2));
 
-            await Assert.That(Hues.GetHue(3).Index).IsEqualTo(3);
+            await Assert.That(client.Hues.GetHue(3).Index).IsEqualTo(3);
             // the client sets 0x8000 on an item hue to mean "partial hue"; the mask drops it
-            await Assert.That(Hues.GetHue(0x4000 | 3).Index).IsEqualTo(3);
-            await Assert.That(Hues.GetHue(3000).Index).IsEqualTo(0);
-            await Assert.That(Hues.GetHue(-1).Index).IsEqualTo(0);
+            await Assert.That(client.Hues.GetHue(0x4000 | 3).Index).IsEqualTo(3);
+            await Assert.That(client.Hues.GetHue(3000).Index).IsEqualTo(0);
+            await Assert.That(client.Hues.GetHue(-1).Index).IsEqualTo(0);
         }
 
         [Test]
         public async Task Hue_color_expands_five_bit_channels()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Write(dir, HueFixture.Build(1, index =>
+            using UltimaClient client = Write(dir, HueFixture.Build(1, index =>
             {
                 HueSpec spec = HueFixture.Default(index);
                 spec.Colors[0] = 0x7C00;
@@ -136,7 +133,7 @@ namespace Ultima.Tests.Synthetic
                 return spec;
             }));
 
-            Hue hue = Hues.List[0];
+            Hue hue = client.Hues.List[0];
             await Assert.That(hue.GetColor(0)).IsEqualTo(Color.FromArgb(248, 0, 0));
             await Assert.That(hue.GetColor(1)).IsEqualTo(Color.FromArgb(0, 248, 0));
             await Assert.That(hue.GetColor(2)).IsEqualTo(Color.FromArgb(0, 0, 248));
@@ -188,9 +185,9 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
             byte[] file = HueFixture.Build(3);
-            Write(dir, file);
+            using UltimaClient client = Write(dir, file);
 
-            Hues.Save(dir.Output);
+            client.Hues.Save(dir.Output);
 
             await Assert.That(Pixels.Diff(dir.ReadOutput("hues.mul"), file)).IsEqualTo("identical");
         }
@@ -199,36 +196,35 @@ namespace Ultima.Tests.Synthetic
         public async Task Edited_hue_is_saved_and_read_back()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Write(dir, HueFixture.Build(2));
+            using UltimaClient client = Write(dir, HueFixture.Build(2));
 
-            Hues.List[5].Name = "Renamed";
-            Hues.List[5].Colors[3] = 0x1234;
-            Hues.List[5].TableStart = 7;
-            Hues.Save(dir.Output);
+            client.Hues.List[5].Name = "Renamed";
+            client.Hues.List[5].Colors[3] = 0x1234;
+            client.Hues.List[5].TableStart = 7;
+            client.Hues.Save(dir.Output);
 
-            TestClient.PointAt(dir.Output);
-            Hues.Initialize();
-            await Assert.That(Hues.List[5].Name).IsEqualTo("Renamed");
-            await Assert.That(Hues.List[5].Colors[3]).IsEqualTo((ushort)0x1234);
-            await Assert.That(Hues.List[5].TableStart).IsEqualTo((ushort)7);
-            await Assert.That(Hues.List[6].Name).IsEqualTo("Hue 6");
+            using UltimaClient saved = dir.OpenOutputClient();
+            await Assert.That(saved.Hues.List[5].Name).IsEqualTo("Renamed");
+            await Assert.That(saved.Hues.List[5].Colors[3]).IsEqualTo((ushort)0x1234);
+            await Assert.That(saved.Hues.List[5].TableStart).IsEqualTo((ushort)7);
+            await Assert.That(saved.Hues.List[6].Name).IsEqualTo("Hue 6");
         }
 
         [Test]
         public async Task Hue_survives_an_export_and_import()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Write(dir, HueFixture.Build(1));
+            using UltimaClient client = Write(dir, HueFixture.Build(1));
             string file = dir.FilePath("hue.txt");
 
-            Hues.List[4].Export(file);
+            client.Hues.List[4].Export(file);
             Hue copy = new Hue(0);
             copy.Import(file);
 
             await Assert.That(copy.Name).IsEqualTo("Hue 4");
-            await Assert.That(copy.TableStart).IsEqualTo(Hues.List[4].TableStart);
-            await Assert.That(copy.TableEnd).IsEqualTo(Hues.List[4].TableEnd);
-            await Assert.That(string.Join(",", copy.Colors)).IsEqualTo(string.Join(",", Hues.List[4].Colors));
+            await Assert.That(copy.TableStart).IsEqualTo(client.Hues.List[4].TableStart);
+            await Assert.That(copy.TableEnd).IsEqualTo(client.Hues.List[4].TableEnd);
+            await Assert.That(string.Join(",", copy.Colors)).IsEqualTo(string.Join(",", client.Hues.List[4].Colors));
             await Assert.That(File.Exists(file)).IsTrue();
         }
     }

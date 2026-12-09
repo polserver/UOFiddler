@@ -17,32 +17,30 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class GumpsTests
     {
         private const string UopPattern = "gumpartlegacymul";
 
-        private static void WriteMul(SyntheticDirectory dir, int slotCount, params (int Slot, ushort[] Pixels)[] gumps)
+        private static UltimaClient WriteMul(SyntheticDirectory dir, int slotCount, params (int Slot, ushort[] Pixels)[] gumps)
         {
             (byte[] index, byte[] data) = GumpFixture.Build(slotCount, gumps);
             dir.Write("gumpidx.mul", index);
             dir.Write("gumpart.mul", data);
-            dir.Activate();
-            Gumps.Reload();
+            return dir.OpenClient();
         }
 
         [Test]
         public async Task Gump_decodes_runs_and_transparent_pixels()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteMul(dir, 0x10000, (1, GumpFixture.Pixels6x3(0)), (5, GumpFixture.Pixels6x3(2)));
+            using UltimaClient client = WriteMul(dir, 0x10000, (1, GumpFixture.Pixels6x3(0)), (5, GumpFixture.Pixels6x3(2)));
 
-            Bitmap bmp = Gumps.GetGump(5);
+            Bitmap bmp = client.Gumps.GetGump(5);
             await Assert.That(bmp.Width).IsEqualTo(GumpFixture.Width);
             await Assert.That(bmp.Height).IsEqualTo(GumpFixture.Height);
             await Assert.That(Pixels.Format(Pixels.Read(bmp))).IsEqualTo(Pixels.Format(GumpFixture.Pixels6x3(2)));
-            await Assert.That(Gumps.IsValidIndex(5)).IsTrue();
-            await Assert.That(Gumps.IsValidIndex(1)).IsTrue();
+            await Assert.That(client.Gumps.IsValidIndex(5)).IsTrue();
+            await Assert.That(client.Gumps.IsValidIndex(1)).IsTrue();
         }
 
         [Test]
@@ -61,10 +59,9 @@ namespace Ultima.Tests.Synthetic
                 new[] { new MulEntry(payload, GumpFixture.Extra(2, 2)) }, -1, 0, 0);
             dir.Write("gumpidx.mul", index);
             dir.Write("gumpart.mul", data);
-            dir.Activate();
-            Gumps.Reload();
+            using UltimaClient client = dir.OpenClient();
 
-            Bitmap bmp = Gumps.GetGump(0);
+            Bitmap bmp = client.Gumps.GetGump(0);
             await Assert.That(Pixels.Format(Pixels.Read(bmp)))
                 .IsEqualTo(Pixels.Format(new ushort[] { 0xFC00, 0x0000, 0x0000, 0x83E0 }));
         }
@@ -81,21 +78,20 @@ namespace Ultima.Tests.Synthetic
             }, -1, 0, 0);
             dir.Write("gumpidx.mul", index);
             dir.Write("gumpart.mul", data);
-            dir.Activate();
-            Gumps.Reload();
+            using UltimaClient client = dir.OpenClient();
 
             // Gumps.GetCount is the id space (0x12000), not the number of idx rows.
-            await Assert.That(Gumps.GetCount()).IsEqualTo(0x12000);
-            await Assert.That(Gumps.IsValidIndex(0)).IsFalse();
-            await Assert.That(Gumps.GetGump(0)).IsNull();
+            await Assert.That(client.Gumps.GetCount()).IsEqualTo(0x12000);
+            await Assert.That(client.Gumps.IsValidIndex(0)).IsFalse();
+            await Assert.That(client.Gumps.GetGump(0)).IsNull();
             // width 0 in the idx extra
-            await Assert.That(Gumps.IsValidIndex(1)).IsFalse();
+            await Assert.That(client.Gumps.IsValidIndex(1)).IsFalse();
             // an idx row whose row offsets cannot be read
-            await Assert.That(Gumps.GetGump(2)).IsNull();
+            await Assert.That(client.Gumps.GetGump(2)).IsNull();
             foreach (int id in new[] { -1, 0x12000, int.MaxValue })
             {
-                await Assert.That(Gumps.IsValidIndex(id)).IsFalse();
-                await Assert.That(Gumps.GetGump(id)).IsNull();
+                await Assert.That(client.Gumps.IsValidIndex(id)).IsFalse();
+                await Assert.That(client.Gumps.GetGump(id)).IsNull();
             }
         }
 
@@ -103,9 +99,9 @@ namespace Ultima.Tests.Synthetic
         public async Task Raw_gump_returns_the_payload_and_its_size()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteMul(dir, 0x10000, (3, GumpFixture.Pixels6x3(1)));
+            using UltimaClient client = WriteMul(dir, 0x10000, (3, GumpFixture.Pixels6x3(1)));
 
-            byte[] raw = Gumps.GetRawGump(3, out int width, out int height);
+            byte[] raw = client.Gumps.GetRawGump(3, out int width, out int height);
 
             await Assert.That(width).IsEqualTo(6);
             await Assert.That(height).IsEqualTo(3);
@@ -117,7 +113,7 @@ namespace Ultima.Tests.Synthetic
         public async Task Hue_is_applied_to_a_copy_and_not_to_the_cached_gump()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteMul(dir, 0x10000, (3, GumpFixture.Pixels6x3(0)));
+            using UltimaClient client = WriteMul(dir, 0x10000, (3, GumpFixture.Pixels6x3(0)));
 
             Hue hue = new Hue(1);
             for (int i = 0; i < 32; ++i)
@@ -125,7 +121,7 @@ namespace Ultima.Tests.Synthetic
                 hue.Colors[i] = (ushort)(0x0100 + i);
             }
 
-            Bitmap hued = Gumps.GetGump(3, hue, false, out bool _);
+            Bitmap hued = client.Gumps.GetGump(3, hue, false, out bool _);
             ushort[] expected = GumpFixture.Pixels6x3(0);
             for (int i = 0; i < expected.Length; ++i)
             {
@@ -136,7 +132,7 @@ namespace Ultima.Tests.Synthetic
             }
 
             await Assert.That(Pixels.Format(Pixels.Read(hued))).IsEqualTo(Pixels.Format(expected));
-            await Assert.That(Pixels.Format(Pixels.Read(Gumps.GetGump(3))))
+            await Assert.That(Pixels.Format(Pixels.Read(client.Gumps.GetGump(3))))
                 .IsEqualTo(Pixels.Format(GumpFixture.Pixels6x3(0)));
         }
 
@@ -144,9 +140,9 @@ namespace Ultima.Tests.Synthetic
         public async Task Unmodified_gumps_save_back_to_the_same_bytes()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteMul(dir, 0x10000, (1, GumpFixture.Pixels6x3(0)), (5, GumpFixture.Pixels6x3(2)), (0xFFFF, GumpFixture.Pixels6x3(4)));
+            using UltimaClient client = WriteMul(dir, 0x10000, (1, GumpFixture.Pixels6x3(0)), (5, GumpFixture.Pixels6x3(2)), (0xFFFF, GumpFixture.Pixels6x3(4)));
 
-            Gumps.Save(dir.Output);
+            client.Gumps.Save(dir.Output);
 
             (byte[] index, byte[] data) = GumpFixture.Build(
                 0x10000, (1, GumpFixture.Pixels6x3(0)), (5, GumpFixture.Pixels6x3(2)), (0xFFFF, GumpFixture.Pixels6x3(4)));
@@ -158,9 +154,9 @@ namespace Ultima.Tests.Synthetic
         public async Task Save_keeps_index_rows_up_to_a_gump_above_the_usual_count()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteMul(dir, 0x11001, (0x11000, GumpFixture.Pixels6x3(1)));
+            using UltimaClient client = WriteMul(dir, 0x11001, (0x11000, GumpFixture.Pixels6x3(1)));
 
-            Gumps.Save(dir.Output);
+            client.Gumps.Save(dir.Output);
 
             (byte[] index, byte[] data) = GumpFixture.Build(0x11001, (0x11000, GumpFixture.Pixels6x3(1)));
             await Assert.That(Pixels.Diff(dir.ReadOutput("gumpidx.mul"), index)).IsEqualTo("identical");
@@ -171,20 +167,19 @@ namespace Ultima.Tests.Synthetic
         public async Task Replaced_and_removed_gumps_are_what_a_save_writes()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteMul(dir, 0x10000, (1, GumpFixture.Pixels6x3(0)), (2, GumpFixture.Pixels6x3(1)));
+            using UltimaClient client = WriteMul(dir, 0x10000, (1, GumpFixture.Pixels6x3(0)), (2, GumpFixture.Pixels6x3(1)));
 
             ushort[] replacement = GumpFixture.Pixels6x3(7);
-            Gumps.ReplaceGump(1, Pixels.Create(6, 3, replacement));
-            Gumps.RemoveGump(2);
-            await Assert.That(Gumps.IsModified(1)).IsTrue();
-            await Assert.That(Gumps.IsModified(2)).IsTrue();
-            await Assert.That(Gumps.IsModified(3)).IsFalse();
-            Gumps.Save(dir.Output);
+            client.Gumps.ReplaceGump(1, Pixels.Create(6, 3, replacement));
+            client.Gumps.RemoveGump(2);
+            await Assert.That(client.Gumps.IsModified(1)).IsTrue();
+            await Assert.That(client.Gumps.IsModified(2)).IsTrue();
+            await Assert.That(client.Gumps.IsModified(3)).IsFalse();
+            client.Gumps.Save(dir.Output);
 
-            TestClient.PointAt(dir.Output);
-            Gumps.Reload();
-            await Assert.That(Gumps.IsValidIndex(2)).IsFalse();
-            await Assert.That(Pixels.Format(Pixels.Read(Gumps.GetGump(1)))).IsEqualTo(Pixels.Format(replacement));
+            using UltimaClient saved = dir.OpenOutputClient();
+            await Assert.That(saved.Gumps.IsValidIndex(2)).IsFalse();
+            await Assert.That(Pixels.Format(Pixels.Read(saved.Gumps.GetGump(1)))).IsEqualTo(Pixels.Format(replacement));
         }
 
         [Test]
@@ -201,23 +196,22 @@ namespace Ultima.Tests.Synthetic
                 // a 0x0 placeholder like the ones the shipped files have
                 UopEntry.Zlib(UopPattern, ".tga", 11, UopFixture.WithExtra(0, 0, Array.Empty<byte>()))
             }));
-            dir.Activate();
-            Gumps.Reload();
+            using UltimaClient client = dir.OpenClient();
 
-            await Assert.That(Gumps.IsValidIndex(5)).IsTrue();
-            await Assert.That(Gumps.IsValidIndex(9)).IsTrue();
-            await Assert.That(Gumps.IsValidIndex(11)).IsFalse();
-            await Assert.That(Gumps.IsValidIndex(6)).IsFalse();
-            await Assert.That(Gumps.GetGump(11)).IsNull();
-            await Assert.That(Pixels.Format(Pixels.Read(Gumps.GetGump(5)))).IsEqualTo(Pixels.Format(GumpFixture.Pixels6x3(1)));
-            await Assert.That(Pixels.Format(Pixels.Read(Gumps.GetGump(9)))).IsEqualTo(Pixels.Format(GumpFixture.Pixels6x3(2)));
+            await Assert.That(client.Gumps.IsValidIndex(5)).IsTrue();
+            await Assert.That(client.Gumps.IsValidIndex(9)).IsTrue();
+            await Assert.That(client.Gumps.IsValidIndex(11)).IsFalse();
+            await Assert.That(client.Gumps.IsValidIndex(6)).IsFalse();
+            await Assert.That(client.Gumps.GetGump(11)).IsNull();
+            await Assert.That(Pixels.Format(Pixels.Read(client.Gumps.GetGump(5)))).IsEqualTo(Pixels.Format(GumpFixture.Pixels6x3(1)));
+            await Assert.That(Pixels.Format(Pixels.Read(client.Gumps.GetGump(9)))).IsEqualTo(Pixels.Format(GumpFixture.Pixels6x3(2)));
 
-            byte[] raw = Gumps.GetRawGump(9, out int width, out int height);
+            byte[] raw = client.Gumps.GetRawGump(9, out int width, out int height);
             await Assert.That(width).IsEqualTo(6);
             await Assert.That(height).IsEqualTo(3);
             await Assert.That(Convert.ToHexString(raw)).IsEqualTo(Convert.ToHexString(zlib));
 
-            Gumps.Save(dir.Output);
+            client.Gumps.Save(dir.Output);
 
             (byte[] index, byte[] data) = GumpFixture.Build(
                 0x10000, (5, GumpFixture.Pixels6x3(1)), (9, GumpFixture.Pixels6x3(2)));
@@ -235,13 +229,12 @@ namespace Ultima.Tests.Synthetic
                 UopEntry.Stored(UopPattern, ".tga", 2,
                     UopFixture.WithExtra(6, 3, GumpFixture.Encode(6, 3, GumpFixture.Pixels6x3(0))))
             }));
-            dir.Activate();
-            Gumps.Reload();
+            using UltimaClient client = dir.OpenClient();
 
-            Bitmap bmp = Gumps.GetGump(2);
+            Bitmap bmp = client.Gumps.GetGump(2);
             await Assert.That(bmp.Width).IsEqualTo(6);
             await Assert.That(bmp.Height).IsEqualTo(3);
-            Gumps.TryGetGumpDimensions(2, out int width, out int height);
+            client.Gumps.TryGetGumpDimensions(2, out int width, out int height);
             await Assert.That(width).IsEqualTo(6);
             await Assert.That(height).IsEqualTo(3);
         }
@@ -251,13 +244,13 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
             dir.Write("gumpartlegacymul.uop", new byte[64]);
-            dir.Activate();
+            using UltimaClient client = dir.OpenClient();
 
             // Unlike Art.Reload, an unreadable file is swallowed and every gump reads as missing.
-            Gumps.Reload();
+            client.Gumps.Reload();
 
-            await Assert.That(Gumps.IsValidIndex(0)).IsFalse();
-            await Assert.That(Gumps.GetGump(0)).IsNull();
+            await Assert.That(client.Gumps.IsValidIndex(0)).IsFalse();
+            await Assert.That(client.Gumps.GetGump(0)).IsNull();
         }
     }
 }

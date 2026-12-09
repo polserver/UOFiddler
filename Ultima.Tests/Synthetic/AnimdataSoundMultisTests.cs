@@ -19,7 +19,6 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class AnimdataTests
     {
         private static readonly int[] _headers = { 0x11111111, 0x22222222 };
@@ -43,24 +42,23 @@ namespace Ultima.Tests.Synthetic
             return AnimdataFixture.Build(records, _headers, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 });
         }
 
-        private static void Load(SyntheticDirectory dir, byte[] file)
+        private static UltimaClient Load(SyntheticDirectory dir, byte[] file)
         {
             dir.Write("animdata.mul", file);
-            dir.Activate();
-            Animdata.Initialize();
+            return dir.OpenClient();
         }
 
         [Test]
         public async Task Records_with_frames_are_entries_and_empty_ones_are_not()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir, BuildFile());
+            using UltimaClient client = Load(dir, BuildFile());
 
-            await Assert.That(string.Join(",", Animdata.AnimData.Keys.OrderBy(k => k))).IsEqualTo("0,2,4,8,10");
-            await Assert.That(Animdata.SlotCount).IsEqualTo(11);
+            await Assert.That(string.Join(",", client.Animdata.AnimData.Keys.OrderBy(k => k))).IsEqualTo("0,2,4,8,10");
+            await Assert.That(client.Animdata.SlotCount).IsEqualTo(11);
 
             byte[] expected = AnimdataFixture.Record(2, 3);
-            AnimdataEntry entry = Animdata.GetAnimData(2);
+            AnimdataEntry entry = client.Animdata.GetAnimData(2);
             await Assert.That(entry.FrameCount).IsEqualTo((byte)3);
             await Assert.That(entry.Unknown).IsEqualTo(expected[64]);
             await Assert.That(entry.FrameInterval).IsEqualTo(expected[66]);
@@ -69,20 +67,19 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(entry.FrameData[0]).IsEqualTo((sbyte)expected[0]);
             await Assert.That(entry.FrameData[63]).IsEqualTo((sbyte)expected[63]);
 
-            await Assert.That(Animdata.GetAnimData(1)).IsNull();
-            await Assert.That(Animdata.GetAnimData(3)).IsNull();
-            await Assert.That(Animdata.GetAnimData(500)).IsNull();
+            await Assert.That(client.Animdata.GetAnimData(1)).IsNull();
+            await Assert.That(client.Animdata.GetAnimData(3)).IsNull();
+            await Assert.That(client.Animdata.GetAnimData(500)).IsNull();
         }
 
         [Test]
         public async Task Missing_file_gives_no_entries()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            dir.Activate();
-            Animdata.Initialize();
+            using UltimaClient client = dir.OpenClient();
 
-            await Assert.That(Animdata.AnimData.Count).IsEqualTo(0);
-            await Assert.That(Animdata.SlotCount).IsEqualTo(0);
+            await Assert.That(client.Animdata.AnimData.Count).IsEqualTo(0);
+            await Assert.That(client.Animdata.SlotCount).IsEqualTo(0);
         }
 
         [Test]
@@ -90,9 +87,9 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
             byte[] file = BuildFile();
-            Load(dir, file);
+            using UltimaClient client = Load(dir, file);
 
-            Animdata.Save(dir.Output);
+            client.Animdata.Save(dir.Output);
 
             await Assert.That(Pixels.Diff(dir.ReadOutput("animdata.mul"), file)).IsEqualTo("identical");
         }
@@ -101,10 +98,10 @@ namespace Ultima.Tests.Synthetic
         public async Task Entry_past_the_last_slot_grows_the_file_by_whole_chunks()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir, BuildFile());
+            using UltimaClient client = Load(dir, BuildFile());
 
-            Animdata.AnimData[40] = new AnimdataEntry(new sbyte[64], 1, 5, 2, 0);
-            Animdata.Save(dir.Output);
+            client.Animdata.AnimData[40] = new AnimdataEntry(new sbyte[64], 1, 5, 2, 0);
+            client.Animdata.Save(dir.Output);
 
             byte[] saved = dir.ReadOutput("animdata.mul");
             // slots 0..47 in 6 chunks of 4 + 8 * 68 bytes, the trailing 10 bytes are dropped
@@ -112,20 +109,18 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(BitConverter.ToInt32(saved, 0)).IsEqualTo(_headers[0]);
             await Assert.That(BitConverter.ToInt32(saved, 4 + (8 * AnimdataFixture.RecordSize))).IsEqualTo(_headers[1]);
 
-            TestClient.PointAt(dir.Output);
-            Animdata.Initialize();
-            await Assert.That(Animdata.GetAnimData(40).FrameCount).IsEqualTo((byte)5);
-            await Assert.That(Animdata.GetAnimData(10).FrameCount).IsEqualTo((byte)2);
+            using UltimaClient savedClient = dir.OpenOutputClient();
+            await Assert.That(savedClient.Animdata.GetAnimData(40).FrameCount).IsEqualTo((byte)5);
+            await Assert.That(savedClient.Animdata.GetAnimData(10).FrameCount).IsEqualTo((byte)2);
         }
     }
 
-    [NotInParallel(TestClient.StaticsKey)]
     public class SoundTests
     {
         private static readonly byte[] _bark = SoundFixture.Pcm(20, 1);
         private static readonly byte[] _meow = SoundFixture.Pcm(10, 2);
 
-        private static void Load(SyntheticDirectory dir, string soundDef = null)
+        private static UltimaClient Load(SyntheticDirectory dir, string soundDef = null)
         {
             (byte[] index, byte[] data) = SoundFixture.Build((1, "bark", _bark), (4, "meow", _meow));
             dir.Write("soundidx.mul", index);
@@ -135,17 +130,16 @@ namespace Ultima.Tests.Synthetic
                 dir.Write("sound.def", Encoding.ASCII.GetBytes(soundDef));
             }
 
-            dir.Activate();
-            Sounds.Initialize();
+            return dir.OpenClient();
         }
 
         [Test]
         public async Task Sound_is_the_name_block_plus_samples_behind_a_wave_header()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir);
+            using UltimaClient client = Load(dir);
 
-            UoSound sound = Sounds.GetSound(1);
+            UoSound sound = client.Sounds.GetSound(1);
 
             await Assert.That(sound.Name).IsEqualTo("bark");
             await Assert.That(sound.Id).IsEqualTo(1);
@@ -162,16 +156,16 @@ namespace Ultima.Tests.Synthetic
         public async Task Unused_and_out_of_range_sounds_are_invalid()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir);
+            using UltimaClient client = Load(dir);
 
-            await Assert.That(Sounds.IsValidSound(1, out string name, out bool translated)).IsTrue();
+            await Assert.That(client.Sounds.IsValidSound(1, out string name, out bool translated)).IsTrue();
             await Assert.That(name).IsEqualTo("bark");
             await Assert.That(translated).IsFalse();
 
             foreach (int id in new[] { 0, 2, 5, -1, 0xFFF, int.MaxValue })
             {
-                await Assert.That(Sounds.IsValidSound(id, out string _, out bool _)).IsFalse();
-                await Assert.That(Sounds.GetSound(id)).IsNull();
+                await Assert.That(client.Sounds.IsValidSound(id, out string _, out bool _)).IsFalse();
+                await Assert.That(client.Sounds.GetSound(id)).IsNull();
             }
         }
 
@@ -179,18 +173,18 @@ namespace Ultima.Tests.Synthetic
         public async Task Sound_def_redirects_an_unused_id_to_another_sound()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir, "# comment\n2 {4} 0\n");
+            using UltimaClient client = Load(dir, "# comment\n2 {4} 0\n");
 
-            UoSound sound = Sounds.GetSound(2, out bool translated);
+            UoSound sound = client.Sounds.GetSound(2, out bool translated);
 
             await Assert.That(translated).IsTrue();
             await Assert.That(sound.Name).IsEqualTo("meow");
             await Assert.That(sound.Id).IsEqualTo(4);
-            await Assert.That(Sounds.IsValidSound(2, out string name, out bool validTranslated)).IsTrue();
+            await Assert.That(client.Sounds.IsValidSound(2, out string name, out bool validTranslated)).IsTrue();
             await Assert.That(name).IsEqualTo("meow");
             await Assert.That(validTranslated).IsTrue();
             // an id that has its own entry is not redirected
-            await Assert.That(Sounds.GetSound(1, out bool own).Name).IsEqualTo("bark");
+            await Assert.That(client.Sounds.GetSound(1, out bool own).Name).IsEqualTo("bark");
             await Assert.That(own).IsFalse();
         }
 
@@ -198,9 +192,9 @@ namespace Ultima.Tests.Synthetic
         public async Task Unmodified_sounds_save_back_to_the_same_bytes()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir);
+            using UltimaClient client = Load(dir);
 
-            Sounds.Save(dir.Output);
+            client.Sounds.Save(dir.Output);
 
             (byte[] index, byte[] data) = SoundFixture.Build((1, "bark", _bark), (4, "meow", _meow));
             await Assert.That(Pixels.Diff(dir.ReadOutput("soundidx.mul"), index)).IsEqualTo("identical");
@@ -211,11 +205,11 @@ namespace Ultima.Tests.Synthetic
         public async Task Removed_sound_is_saved_as_unused()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir);
+            using UltimaClient client = Load(dir);
 
-            Sounds.Remove(1);
-            await Assert.That(Sounds.IsRemovedSound(1)).IsTrue();
-            Sounds.Save(dir.Output);
+            client.Sounds.Remove(1);
+            await Assert.That(client.Sounds.IsRemovedSound(1)).IsTrue();
+            client.Sounds.Save(dir.Output);
 
             (byte[] index, byte[] data) = SoundFixture.Build((4, "meow", _meow));
             await Assert.That(Pixels.Diff(dir.ReadOutput("soundidx.mul"), index)).IsEqualTo("identical");
@@ -223,7 +217,6 @@ namespace Ultima.Tests.Synthetic
         }
     }
 
-    [NotInParallel(TestClient.StaticsKey)]
     public class MultisTests
     {
         private static IReadOnlyList<MulEntry> Slots(bool newFormat)
@@ -239,16 +232,14 @@ namespace Ultima.Tests.Synthetic
             };
         }
 
-        // Multis follow the art index for their layout, so it is written and reloaded first.
-        private static void Load(SyntheticDirectory dir, bool newFormat)
+        // Multis follow the art index for their layout, so it is written with them.
+        private static UltimaClient Load(SyntheticDirectory dir, bool newFormat)
         {
             ArtFixture.WriteIndexOnly(dir, newFormat ? ArtFixture.HighSeasSlots : ArtFixture.ClassicSlots);
             (byte[] index, byte[] data) = MultiFixture.Build(Slots(newFormat));
             dir.Write("multi.idx", index);
             dir.Write("multi.mul", data);
-            dir.Activate();
-            Art.Reload();
-            Multis.Reload();
+            return dir.OpenClient();
         }
 
         [Test]
@@ -257,9 +248,9 @@ namespace Ultima.Tests.Synthetic
         public async Task Multi_tiles_are_read_in_the_layout_the_art_index_selects(bool newFormat)
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir, newFormat);
+            using UltimaClient client = Load(dir, newFormat);
 
-            MultiComponentList multi = Multis.GetComponents(0);
+            MultiComponentList multi = client.Multis.GetComponents(0);
 
             await Assert.That(multi.SortedTiles.Length).IsEqualTo(3);
             await Assert.That(multi.SortedTiles[1].ItemId).IsEqualTo((ushort)0x64);
@@ -271,19 +262,19 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(multi.Min.X).IsEqualTo(-1);
             await Assert.That(multi.Max.X).IsEqualTo(1);
             await Assert.That(multi.Max.Y).IsEqualTo(2);
-            await Assert.That(Multis.GetComponents(2).SortedTiles.Length).IsEqualTo(1);
+            await Assert.That(client.Multis.GetComponents(2).SortedTiles.Length).IsEqualTo(1);
         }
 
         [Test]
         public async Task Unused_and_out_of_range_multis_are_empty()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir, false);
+            using UltimaClient client = Load(dir, false);
 
-            await Assert.That(Multis.GetComponents(1)).IsEqualTo(MultiComponentList.Empty);
-            await Assert.That(Multis.GetComponents(3)).IsEqualTo(MultiComponentList.Empty);
-            await Assert.That(Multis.GetComponents(-1)).IsEqualTo(MultiComponentList.Empty);
-            await Assert.That(Multis.GetComponents(MultiStore.MaximumMultiIndex)).IsEqualTo(MultiComponentList.Empty);
+            await Assert.That(client.Multis.GetComponents(1)).IsEqualTo(MultiComponentList.Empty);
+            await Assert.That(client.Multis.GetComponents(3)).IsEqualTo(MultiComponentList.Empty);
+            await Assert.That(client.Multis.GetComponents(-1)).IsEqualTo(MultiComponentList.Empty);
+            await Assert.That(client.Multis.GetComponents(MultiStore.MaximumMultiIndex)).IsEqualTo(MultiComponentList.Empty);
         }
 
         [Test]
@@ -292,9 +283,9 @@ namespace Ultima.Tests.Synthetic
         public async Task Unmodified_multis_save_back_to_the_same_bytes(bool newFormat)
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            Load(dir, newFormat);
+            using UltimaClient client = Load(dir, newFormat);
 
-            Multis.Save(dir.Output);
+            client.Multis.Save(dir.Output);
 
             (byte[] index, byte[] data) = MultiFixture.Build(Slots(newFormat));
             await Assert.That(Pixels.Diff(dir.ReadOutput("multi.idx"), index)).IsEqualTo("identical");

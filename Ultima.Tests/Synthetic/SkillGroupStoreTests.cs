@@ -14,10 +14,9 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class SkillGroupStoreTests
     {
-        private static void WriteGroups(SyntheticDirectory dir, string name, bool unicode = false)
+        internal static void WriteGroups(SyntheticDirectory dir, string name, bool unicode = false)
         {
             dir.Write("skillgrp.mul", SkillGroupFixture.Build(new[] { name, "Crafting" }, new[] { 0, 1, 2 }, unicode));
         }
@@ -93,29 +92,6 @@ namespace Ultima.Tests.Synthetic
             client.SkillGroups.Initialize();
 
             await Assert.That(client.SkillGroups.List[1].Name).IsEqualTo("Changed");
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteGroups(dir, "Combat", unicode: true);
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            UltimaClient.SetDefault(client);
-            try
-            {
-                await Assert.That(SkillGroups.List).IsSameReferenceAs(client.SkillGroups.List);
-                await Assert.That(SkillGroups.List[1].Name).IsEqualTo("Combat");
-                await Assert.That(SkillGroups.SkillList.Count).IsEqualTo(3);
-                await Assert.That(SkillGroups.Unicode).IsTrue();
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(SkillGroups.List).IsSameReferenceAs(previous.SkillGroups.List);
         }
 
         [Test]

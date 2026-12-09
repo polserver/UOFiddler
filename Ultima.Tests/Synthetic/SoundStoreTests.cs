@@ -16,10 +16,9 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    [NotInParallel(TestClient.StaticsKey)]
     public class SoundStoreTests
     {
-        private static void WriteSounds(SyntheticDirectory dir, string name, int seed, string soundDef = null)
+        internal static void WriteSounds(SyntheticDirectory dir, string name, int seed, string soundDef = null)
         {
             (byte[] index, byte[] data) = SoundFixture.Build((1, name, SoundFixture.Pcm(20, seed)),
                 (4, name + "2", SoundFixture.Pcm(10, seed + 1)));
@@ -97,29 +96,6 @@ namespace Ultima.Tests.Synthetic
 
             await Assert.That(first.Sounds.IsRemovedSound(1)).IsFalse();
             await Assert.That(second.Sounds.IsRemovedSound(1)).IsTrue();
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteSounds(dir, "oink", 9);
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            UltimaClient.SetDefault(client);
-            try
-            {
-                await Assert.That(Sounds.GetSound(1).Name).IsEqualTo("oink");
-                Sounds.Remove(1);
-                await Assert.That(client.Sounds.IsRemovedSound(1)).IsTrue();
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(client.Sounds.IsRemovedSound(1)).IsTrue();
-            await Assert.That(Sounds.IsRemovedSound(1)).IsEqualTo(previous.Sounds.IsRemovedSound(1));
         }
 
         [Test]

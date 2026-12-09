@@ -12,18 +12,12 @@
 namespace Ultima.Tests
 {
     /// <summary>
-    /// Points the SDK's process-wide state at one directory. Every test that touches the static SDK
-    /// classes must be marked <c>[NotInParallel(TestClient.StaticsKey)]</c> and call
-    /// <see cref="PointAt"/> itself, then reload the classes it reads.
+    /// Shared test settings. Tests that touch process-wide SDK state (the default client and
+    /// the static classes that follow it), and the golden tests, which share one client between
+    /// their sections, are marked <c>[NotInParallel(TestClient.StaticsKey)]</c>.
     /// </summary>
     public static class TestClient
     {
         public const string StaticsKey = "UltimaStatics";
-
-        public static void PointAt(string directory)
-        {
-            UltimaClient.Default.Files.Repoint(directory);
-            Verdata.Initialize();
-        }
     }
 }

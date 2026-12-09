@@ -5,8 +5,6 @@
 		<IsPackable>false</IsPackable>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<EnableNETAnalyzers>true</EnableNETAnalyzers>
-		<!-- The tests pin the behaviour of the [Obsolete] default-client static API on purpose. -->
-		<NoWarn>$(NoWarn);CS0618</NoWarn>
 	</PropertyGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Ultima\Ultima.csproj" />

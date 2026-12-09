@@ -16,8 +16,6 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // Instance only, but SyntheticDirectory.Dispose re-points the statics.
-    [NotInParallel(TestClient.StaticsKey)]
     public class RadarColorStoreTests
     {
         [Test]
@@ -71,38 +69,6 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(BitConverter.ToUInt16(written, 0x4002 * 2)).IsEqualTo((ushort)0x2222);
             await Assert.That(BitConverter.ToUInt16(written, 0x4005 * 2)).IsEqualTo((ushort)0x3333);
             await Assert.That(Convert.ToHexString(secondDir.Read("radarcol.mul"))).IsEqualTo(Convert.ToHexString(secondBytes));
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_radar_col_returns_without_a_reload()
-        {
-            using SyntheticDirectory firstDir = new SyntheticDirectory();
-            using SyntheticDirectory secondDir = new SyntheticDirectory();
-            firstDir.Write("radarcol.mul", RadarColFixture.Build(0x4010));
-            secondDir.Write("radarcol.mul", RadarColFixture.Build(0x4004));
-
-            using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
-            using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
-
-            UltimaClient previous = UltimaClient.Default;
-            try
-            {
-                UltimaClient.SetDefault(first);
-                await Assert.That(RadarCol.Colors).IsSameReferenceAs(first.RadarColors.Colors);
-                await Assert.That(RadarCol.GetItemColor(8)).IsEqualTo(RadarColFixture.Color(0x4008));
-
-                UltimaClient.SetDefault(second);
-                await Assert.That(RadarCol.Colors).IsSameReferenceAs(second.RadarColors.Colors);
-                await Assert.That(RadarCol.GetItemColor(8)).IsEqualTo((ushort)0);
-
-                RadarCol.SetLandColor(0, 0x7777);
-                await Assert.That(second.RadarColors.GetLandColor(0)).IsEqualTo((ushort)0x7777);
-                await Assert.That(first.RadarColors.GetLandColor(0)).IsEqualTo(RadarColFixture.Color(0));
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
         }
 
         [Test]

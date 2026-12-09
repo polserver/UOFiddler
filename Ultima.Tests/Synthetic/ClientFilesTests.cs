@@ -14,8 +14,6 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // SyntheticDirectory re-points the statics when it is disposed.
-    [NotInParallel(TestClient.StaticsKey)]
     public class ClientFilesTests
     {
         [Test]

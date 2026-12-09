@@ -17,8 +17,6 @@ using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
-    // Instance only, but SyntheticDirectory.Dispose re-points the statics.
-    [NotInParallel(TestClient.StaticsKey)]
     public class AnimationStoreTests
     {
         private const int _uopBody = 500;
@@ -27,7 +25,7 @@ namespace Ultima.Tests.Synthetic
         /// anim.mul: body 1 action 0 with two frames facing 0 and one each facing 1 and 3, body 1 action 1
         /// facing 0, body 2 action 0 facing 0. Body 3 facing 0 in anim2.mul.
         /// </summary>
-        private sealed class MulSet
+        internal sealed class MulSet
         {
             public MulSet(int seed)
             {
@@ -97,7 +95,7 @@ namespace Ultima.Tests.Synthetic
             }
         }
 
-        private static void WriteDefs(SyntheticDirectory dir)
+        internal static void WriteDefs(SyntheticDirectory dir)
         {
             BodyDefFixture.WriteBodyConv(dir, BodyDefFixture.BodyConvLine(10, anim2: 3));
             BodyDefFixture.WriteBody(dir, BodyDefFixture.BodyLine(20, 1, 33));
@@ -106,7 +104,7 @@ namespace Ultima.Tests.Synthetic
         /// <summary>
         /// Frames of a server body with no hue, so repeated calls hit the same cache key.
         /// </summary>
-        private static AnimationFrame[] Get(AnimationStore animations, int body, int action, int direction)
+        internal static AnimationFrame[] Get(AnimationStore animations, int body, int action, int direction)
         {
             int hue = 0;
             return animations.GetAnimation(body, action, direction, ref hue, true, false);
@@ -306,35 +304,6 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(Get(second.Animations, 1, 0, 0)).IsSameReferenceAs(secondFrames);
             AnimationFrame[] uncached = Get(first.Animations, 1, 0, 0);
             await Assert.That(Get(first.Animations, 1, 0, 0)).IsNotSameReferenceAs(uncached);
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_class_sees()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            MulSet set = new MulSet(5);
-            set.Write(dir);
-            WriteDefs(dir);
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            AnimationFrame[] loaded = Get(client.Animations, 1, 0, 0);
-            int hue = 0;
-
-            UltimaClient.SetDefault(client);
-            try
-            {
-                // no reload: the static class reads the store as it is, cache included
-                await Assert.That(Animations.GetAnimation(1, 0, 0, ref hue, true, false)).IsSameReferenceAs(loaded);
-                await Assert.That(Animations.GetFileName(10)).IsEqualTo("anim2.mul");
-                await Assert.That(Animations.IsActionDefined(1, 1, 0)).IsTrue();
-                await Assert.That(Animations.GetAnimLength(1, 1)).IsEqualTo(22);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(client.Animations.GetFileName(10)).IsEqualTo("anim2.mul");
         }
 
         [Test]

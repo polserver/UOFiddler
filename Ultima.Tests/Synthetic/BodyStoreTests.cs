@@ -18,7 +18,6 @@ namespace Ultima.Tests.Synthetic
     /// <summary>
     /// <see cref="BodyConverterStore"/>, <see cref="BodyTableStore"/> and <see cref="MobTypeStore"/>.
     /// </summary>
-    [NotInParallel(TestClient.StaticsKey)]
     public class BodyStoreTests
     {
         private static void WriteFirst(SyntheticDirectory dir)
@@ -39,7 +38,7 @@ namespace Ultima.Tests.Synthetic
                 "bad line");
         }
 
-        private static void WriteSecond(SyntheticDirectory dir)
+        internal static void WriteSecond(SyntheticDirectory dir)
         {
             BodyDefFixture.WriteBodyConv(dir, BodyDefFixture.BodyConvLine(10, anim3: 8));
             BodyDefFixture.WriteBody(dir, BodyDefFixture.BodyLine(21, 5, 7));
@@ -165,35 +164,6 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(second.BodyConverter.Contains(11)).IsTrue();
             await Assert.That(first.BodyTable.Entries.ContainsKey(21)).IsTrue();
             await Assert.That(second.BodyTable.Entries.ContainsKey(21)).IsFalse();
-        }
-
-        [Test]
-        public async Task Set_default_switches_what_the_static_classes_see()
-        {
-            using SyntheticDirectory dir = new SyntheticDirectory();
-            WriteSecond(dir);
-            UltimaClient previous = UltimaClient.Default;
-            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            await Assert.That(client.MobTypes.IsLoaded).IsTrue();
-
-            UltimaClient.SetDefault(client);
-            try
-            {
-                int body = 10;
-                await Assert.That(BodyConverter.Convert(ref body)).IsEqualTo(3);
-                await Assert.That(BodyConverter.Table2).IsSameReferenceAs(client.BodyConverter.Table2);
-                await Assert.That(BodyConverter.GetTrueBody(3, 8)).IsEqualTo(10);
-                await Assert.That(BodyTable.Entries).IsSameReferenceAs(client.BodyTable.Entries);
-                await Assert.That(MobTypes.GetTypeOrDefault(1)).IsEqualTo(MobType.Sea);
-                await Assert.That(MobTypes.TryGet(1, out MobType _, out uint flags)).IsTrue();
-                await Assert.That(flags).IsEqualTo(0x4u);
-            }
-            finally
-            {
-                UltimaClient.SetDefault(previous);
-            }
-
-            await Assert.That(BodyTable.Entries).IsSameReferenceAs(previous.BodyTable.Entries);
         }
 
         [Test]
