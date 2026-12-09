@@ -19,19 +19,25 @@ using System.Windows.Forms;
 using Ultima;
 using Ultima.Maps;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Forms
 {
     public sealed partial class MapDiffApplyResultForm : Form
     {
         private readonly UltimaClient _client;
+        private readonly ProfileSettings _settings;
         private readonly MapDiffApplyResult _result;
 
-        public MapDiffApplyResultForm(UltimaClient client, MapDiffApplyResult result)
+        public MapDiffApplyResultForm(UltimaClient client, MapDiffApplyResult result, ProfileSettings settings)
         {
+            ArgumentNullException.ThrowIfNull(settings);
+
+            _settings = settings;
+
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _client = client;
             _result = result;
@@ -159,7 +165,7 @@ namespace UoFiddler.Controls.Forms
                 Title = "Save the insert report",
                 Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*",
                 FileName = "map-diff-insert.txt",
-                InitialDirectory = Options.OutputPath
+                InitialDirectory = _settings.OutputPath
             })
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)

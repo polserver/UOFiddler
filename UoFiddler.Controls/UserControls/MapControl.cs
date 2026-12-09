@@ -19,6 +19,7 @@ using System.Windows.Forms;
 using System.Xml;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -26,13 +27,22 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class MapControl : UserControl
     {
-        public MapControl(UltimaClient client, IGameClientProcess gameClient)
+        public MapControl(UltimaClient client, IGameClientProcess gameClient, AppPaths paths, AppSettings appSettings,
+            ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(gameClient);
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
             _gameClient = gameClient;
+            _paths = paths;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -113,6 +123,10 @@ namespace UoFiddler.Controls.UserControls
         public Map CurrentMap { get; private set; }
 
         private readonly UltimaClient _client;
+        private readonly AppPaths _paths;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
@@ -158,8 +172,8 @@ namespace UoFiddler.Controls.UserControls
             using (new WaitCursorScope(this))
             {
                 LoadMapOverlays();
-                Options.LoadedUltimaClass["Map"] = true;
-                Options.LoadedUltimaClass["RadarColor"] = true;
+                _changes.SetLoaded(FileChangeTracker.Map, true);
+                _changes.SetLoaded(FileChangeTracker.RadarColor, true);
 
                 CurrentMap = Client.Maps.Felucca;
                 feluccaToolStripMenuItem.Checked = true;
@@ -221,24 +235,24 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            feluccaToolStripMenuItem.Text = Options.MapNames[0];
-            trammelToolStripMenuItem.Text = Options.MapNames[1];
-            ilshenarToolStripMenuItem.Text = Options.MapNames[2];
-            malasToolStripMenuItem.Text = Options.MapNames[3];
-            tokunoToolStripMenuItem.Text = Options.MapNames[4];
-            terMurToolStripMenuItem.Text = Options.MapNames[5];
+            feluccaToolStripMenuItem.Text = _settings.MapNames[0];
+            trammelToolStripMenuItem.Text = _settings.MapNames[1];
+            ilshenarToolStripMenuItem.Text = _settings.MapNames[2];
+            malasToolStripMenuItem.Text = _settings.MapNames[3];
+            tokunoToolStripMenuItem.Text = _settings.MapNames[4];
+            terMurToolStripMenuItem.Text = _settings.MapNames[5];
 
             if (OverlayObjectTree.Nodes.Count <= 0)
             {
                 return;
             }
 
-            OverlayObjectTree.Nodes[0].Text = Options.MapNames[0];
-            OverlayObjectTree.Nodes[1].Text = Options.MapNames[1];
-            OverlayObjectTree.Nodes[2].Text = Options.MapNames[2];
-            OverlayObjectTree.Nodes[3].Text = Options.MapNames[3];
-            OverlayObjectTree.Nodes[4].Text = Options.MapNames[4];
-            OverlayObjectTree.Nodes[5].Text = Options.MapNames[5];
+            OverlayObjectTree.Nodes[0].Text = _settings.MapNames[0];
+            OverlayObjectTree.Nodes[1].Text = _settings.MapNames[1];
+            OverlayObjectTree.Nodes[2].Text = _settings.MapNames[2];
+            OverlayObjectTree.Nodes[3].Text = _settings.MapNames[3];
+            OverlayObjectTree.Nodes[4].Text = _settings.MapNames[4];
+            OverlayObjectTree.Nodes[5].Text = _settings.MapNames[5];
             OverlayObjectTree.Invalidate();
         }
 
@@ -619,7 +633,7 @@ namespace UoFiddler.Controls.UserControls
             hScrollBar.Value = (int)Math.Max(0, x - (pictureBox.Right / Zoom / 2));
             vScrollBar.Value = (int)Math.Max(0, y - (pictureBox.Bottom / Zoom / 2));
             pictureBox.Invalidate();
-            ClientLocLabel.Text = $"ClientLoc: {x},{y},{z},{Options.MapNames[mapClient]}";
+            ClientLocLabel.Text = $"ClientLoc: {x},{y},{z},{_settings.MapNames[mapClient]}";
         }
 
         private void SwitchMap(int mapId)
@@ -679,7 +693,7 @@ namespace UoFiddler.Controls.UserControls
                     _clientY = y;
                     _clientZ = z;
                     _clientMap = mapClient;
-                    mapName = Options.MapNames[mapClient];
+                    mapName = _settings.MapNames[mapClient];
                 }
             }
 
@@ -994,9 +1008,9 @@ namespace UoFiddler.Controls.UserControls
 
         private void SendCharTo(int x, int y)
         {
-            string format = "{0} " + Options.MapArgs;
+            string format = "{0} " + _settings.MapArgs;
             int z = CurrentMap.Tiles.GetLandTile(x, y).Z;
-            GameClient.SendText(string.Format(format, Options.MapCmd, x, y, z, _currentMapId, Options.MapNames[_currentMapId]));
+            GameClient.SendText(string.Format(format, _settings.MapCmd, x, y, z, _currentMapId, _settings.MapNames[_currentMapId]));
         }
 
         private void ExtractMapBmp(object sender, EventArgs e)
@@ -1022,7 +1036,7 @@ namespace UoFiddler.Controls.UserControls
         private void ExtractMapImage(ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
-            string fileName = Path.Combine(Options.OutputPath, $"{Options.MapNames[_currentMapId]}.{fileExtension}");
+            string fileName = Path.Combine(_settings.OutputPath, $"{_settings.MapNames[_currentMapId]}.{fileExtension}");
 
             using (new WaitCursorScope(this))
             {
@@ -1062,7 +1076,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _mapMarkerForm = new MapMarkerForm(AddOverlay, _currentPoint.X, _currentPoint.Y, _currentMapId)
+            _mapMarkerForm = new MapMarkerForm(AddOverlay, _currentPoint.X, _currentPoint.Y, _currentMapId, _settings)
             {
                 TopMost = true
             };
@@ -1090,7 +1104,7 @@ namespace UoFiddler.Controls.UserControls
 
                 AddOverlayGroups();
 
-                string fileName = Path.Combine(Options.AppDataPath, "MapOverlays.xml");
+                string fileName = Path.Combine(_paths.AppDataPath, "MapOverlays.xml");
                 if (!File.Exists(fileName))
                 {
                     return;
@@ -1125,51 +1139,56 @@ namespace UoFiddler.Controls.UserControls
 
         private void AddOverlayGroups()
         {
-            TreeNode node = new TreeNode(Options.MapNames[0])
+            TreeNode node = new TreeNode(_settings.MapNames[0])
             {
                 Tag = 0
             };
             OverlayObjectTree.Nodes.Add(node);
 
-            node = new TreeNode(Options.MapNames[1])
+            node = new TreeNode(_settings.MapNames[1])
             {
                 Tag = 1
             };
             OverlayObjectTree.Nodes.Add(node);
 
-            node = new TreeNode(Options.MapNames[2])
+            node = new TreeNode(_settings.MapNames[2])
             {
                 Tag = 2
             };
             OverlayObjectTree.Nodes.Add(node);
 
-            node = new TreeNode(Options.MapNames[3])
+            node = new TreeNode(_settings.MapNames[3])
             {
                 Tag = 3
             };
             OverlayObjectTree.Nodes.Add(node);
 
-            node = new TreeNode(Options.MapNames[4])
+            node = new TreeNode(_settings.MapNames[4])
             {
                 Tag = 4
             };
             OverlayObjectTree.Nodes.Add(node);
 
-            node = new TreeNode(Options.MapNames[5])
+            node = new TreeNode(_settings.MapNames[5])
             {
                 Tag = 5
             };
             OverlayObjectTree.Nodes.Add(node);
         }
 
-        public static void SaveMapOverlays()
+        /// <summary>
+        /// Writes the map tab's overlays to MapOverlays.xml in <paramref name="paths"/>' AppData folder.
+        /// </summary>
+        public static void SaveMapOverlays(AppPaths paths)
         {
+            ArgumentNullException.ThrowIfNull(paths);
+
             if (!_loaded)
             {
                 return;
             }
 
-            string filepath = Options.AppDataPath;
+            string filepath = paths.AppDataPath;
 
             string fileName = Path.Combine(filepath, "MapOverlays.xml");
 
@@ -1304,7 +1323,7 @@ namespace UoFiddler.Controls.UserControls
             OverlayObject o = (OverlayObject)OverlayObjectTree.SelectedNode.Tag;
             o.Visible = !o.Visible;
             OverlayObjectTree.SelectedNode.ForeColor = !o.Visible
-                ? (Options.DarkMode ? Color.OrangeRed : Color.Red)
+                ? (_appSettings.DarkMode ? Color.OrangeRed : Color.Red)
                 : SystemColors.ControlText;
 
             OverlayObjectTree.Invalidate();
@@ -1319,7 +1338,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickDefragStatics(object sender, EventArgs e)
         {
-            using (var form = new MapDefragStaticsForm(Client, CurrentMap, Options.OutputPath))
+            using (var form = new MapDefragStaticsForm(Client, CurrentMap, _settings.OutputPath, _appSettings, _settings))
             {
                 form.ShowDialog(FindForm());
             }
@@ -1345,28 +1364,28 @@ namespace UoFiddler.Controls.UserControls
         {
             using (new WaitCursorScope(this))
             {
-                Client.Maps.RewriteMap(Options.OutputPath,
+                Client.Maps.RewriteMap(_settings.OutputPath,
                     _currentMapId, CurrentMap.Width, CurrentMap.Height);
             }
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, "Files saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Files saved successfully.");
         }
 
         private void OnClickReportInvisStatics(object sender, EventArgs e)
         {
             using (new WaitCursorScope(this))
             {
-                CurrentMap.ReportInvisibleStatics(Options.OutputPath);
+                CurrentMap.ReportInvisibleStatics(_settings.OutputPath);
             }
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, "Report saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Report saved successfully.");
         }
 
         private void OnClickReportInvalidMapIDs(object sender, EventArgs e)
         {
             using (new WaitCursorScope(this))
             {
-                CurrentMap.ReportInvalidMapIDs(Options.OutputPath);
+                CurrentMap.ReportInvalidMapIDs(_settings.OutputPath);
             }
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, "Report saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Report saved successfully.");
         }
 
         private MapReplaceForm _showForm;
@@ -1378,7 +1397,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showForm = new MapReplaceForm(Client, CurrentMap)
+            _showForm = new MapReplaceForm(Client, CurrentMap, _appSettings, _settings)
             {
                 TopMost = true
             };
@@ -1394,7 +1413,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showFormMapDiff = new MapDiffInsertForm(Client, CurrentMap)
+            _showFormMapDiff = new MapDiffInsertForm(Client, CurrentMap, _appSettings, _settings)
             {
                 TopMost = true
             };
@@ -1558,7 +1577,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showMapReplaceTilesForm = new MapReplaceTilesForm(Client, CurrentMap)
+            _showMapReplaceTilesForm = new MapReplaceTilesForm(Client, CurrentMap, _settings)
             {
                 TopMost = true
             };

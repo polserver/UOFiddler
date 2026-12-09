@@ -12,14 +12,22 @@
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
+using System;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Forms
 {
     public partial class TileDataHelpForm : Form
     {
-        public TileDataHelpForm()
+        private readonly AppSettings _appSettings;
+
+        public TileDataHelpForm(AppSettings appSettings)
         {
+            ArgumentNullException.ThrowIfNull(appSettings);
+
+            _appSettings = appSettings;
+
             InitializeComponent();
             PopulateFields();
         }
@@ -187,7 +195,7 @@ namespace UoFiddler.Controls.Forms
             var item = new ListViewItem(text)
             {
                 Font = new Font(_listView.Font, FontStyle.Bold),
-                ForeColor = Options.DarkMode ? Color.OrangeRed : Color.MediumBlue,
+                ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.MediumBlue,
             };
             _listView.Items.Add(item);
         }

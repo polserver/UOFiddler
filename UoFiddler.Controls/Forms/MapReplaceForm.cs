@@ -24,6 +24,7 @@ using Ultima.Helpers;
 using Ultima.Maps;
 using Ultima.Statics;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls;
 
 namespace UoFiddler.Controls.Forms
@@ -31,6 +32,8 @@ namespace UoFiddler.Controls.Forms
     public partial class MapReplaceForm : Form
     {
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
         private readonly Map _workingMap;
 
         private CancellationTokenSource _cancellation;
@@ -59,11 +62,21 @@ namespace UoFiddler.Controls.Forms
         private ZSurveyRequest _zPending;
         private CancellationTokenSource _zCancellation;
 
-        public MapReplaceForm(UltimaClient client, Map currentMap)
+        public MapReplaceForm(UltimaClient client, Map currentMap, AppSettings appSettings, ProfileSettings settings)
         {
-            InitializeComponent();
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
 
-            Icon = Options.GetFiddlerIcon();
+            _appSettings = appSettings;
+            _settings = settings;
+
+            InitializeComponent();
+            previewSource.BackColor = _settings.PreviewBackgroundColor;
+            previewSource.DarkMode = _appSettings.DarkMode;
+            previewTarget.BackColor = _settings.PreviewBackgroundColor;
+            previewTarget.DarkMode = _appSettings.DarkMode;
+
+            Icon = AppIcon.Get();
 
             _client = client ?? throw new ArgumentNullException(nameof(client));
             _workingMap = currentMap ?? throw new ArgumentNullException(nameof(currentMap));
@@ -71,14 +84,14 @@ namespace UoFiddler.Controls.Forms
             Text = $"Map and Statics Copy - into map {_workingMap.FileIndex}";
 
             comboBoxMapID.BeginUpdate();
-            comboBoxMapID.Items.Add(new SupportedMap(0, Options.MapNames[0] + " (old)", 6144, 4096));
-            comboBoxMapID.Items.Add(new SupportedMap(0, Options.MapNames[0], 7168, 4096));
-            comboBoxMapID.Items.Add(new SupportedMap(1, Options.MapNames[1] + " (old)", 6144, 4096));
-            comboBoxMapID.Items.Add(new SupportedMap(1, Options.MapNames[1], 7168, 4096));
-            comboBoxMapID.Items.Add(new SupportedMap(2, Options.MapNames[2], 2304, 1600));
-            comboBoxMapID.Items.Add(new SupportedMap(3, Options.MapNames[3], 2560, 2048));
-            comboBoxMapID.Items.Add(new SupportedMap(4, Options.MapNames[4], 1448, 1448));
-            comboBoxMapID.Items.Add(new SupportedMap(5, Options.MapNames[5], 1280, 4096));
+            comboBoxMapID.Items.Add(new SupportedMap(0, _settings.MapNames[0] + " (old)", 6144, 4096));
+            comboBoxMapID.Items.Add(new SupportedMap(0, _settings.MapNames[0], 7168, 4096));
+            comboBoxMapID.Items.Add(new SupportedMap(1, _settings.MapNames[1] + " (old)", 6144, 4096));
+            comboBoxMapID.Items.Add(new SupportedMap(1, _settings.MapNames[1], 7168, 4096));
+            comboBoxMapID.Items.Add(new SupportedMap(2, _settings.MapNames[2], 2304, 1600));
+            comboBoxMapID.Items.Add(new SupportedMap(3, _settings.MapNames[3], 2560, 2048));
+            comboBoxMapID.Items.Add(new SupportedMap(4, _settings.MapNames[4], 1448, 1448));
+            comboBoxMapID.Items.Add(new SupportedMap(5, _settings.MapNames[5], 1280, 4096));
             comboBoxMapID.EndUpdate();
             comboBoxMapID.SelectedIndex = 0;
 
@@ -89,7 +102,7 @@ namespace UoFiddler.Controls.Forms
                 : "the same format as this client (.mul)");
             comboBoxMapFormat.Items.Add($"map{_workingMap.FileIndex}.mul");
             comboBoxMapFormat.Items.Add($"map{_workingMap.FileIndex}LegacyMUL.uop");
-            comboBoxMapFormat.SelectedIndex = ClientFileSaveFormats.DefaultIndex(Options.SaveFormat);
+            comboBoxMapFormat.SelectedIndex = ClientFileSaveFormats.DefaultIndex(_settings.SaveFormat);
 
             checkBoxMap.Checked = true;
             checkBoxStatics.Checked = true;
@@ -259,7 +272,7 @@ namespace UoFiddler.Controls.Forms
             }
             else
             {
-                labelSizeWarning.ForeColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+                labelSizeWarning.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
                 labelSizeWarning.Text = _detectionKnown
                     ? $"This folder holds {_detectedSize} for map {map.Id}, not the {map.Width}x{map.Height} selected.{Environment.NewLine}Pick the entry that matches."
                     : _detectionEvidence;
@@ -588,7 +601,7 @@ namespace UoFiddler.Controls.Forms
 
             if (e.Error != null)
             {
-                labelZRange.ForeColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+                labelZRange.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
                 labelZRange.Text = "the heights in this region could not be read: " + e.Error.Message;
 
                 return;
@@ -647,7 +660,7 @@ namespace UoFiddler.Controls.Forms
             sb.Append(CultureInfo.InvariantCulture,
                 $"   -   {past:N0} past the limit, {(checkBoxZClamp.Checked ? "held there" : "refused")}");
 
-            labelZRange.ForeColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+            labelZRange.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
             labelZRange.Text = sb.ToString();
         }
 
@@ -750,7 +763,7 @@ namespace UoFiddler.Controls.Forms
                 MapFormat = ResolveFormat(),
                 ZAdjust = ZAdjust,
                 ZOverflow = checkBoxZClamp.Checked ? ZOverflowAction.Clamp : ZOverflowAction.Refuse,
-                OutputDirectory = Options.OutputPath
+                OutputDirectory = _settings.OutputPath
             };
 
             if (checkBoxStatics.Checked)
@@ -824,7 +837,7 @@ namespace UoFiddler.Controls.Forms
             progressBar1.Value = 100;
             labelStatus.Text = "Done.";
 
-            using (var form = new MapRegionCopyResultForm(_client, result))
+            using (var form = new MapRegionCopyResultForm(_client, result, _settings))
             {
                 form.ShowDialog(this);
             }

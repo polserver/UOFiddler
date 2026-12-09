@@ -29,7 +29,7 @@ namespace UoFiddler.Controls.Forms
         {
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
             _maxId = maxId;
 
             if (initialStart >= 0 && initialEnd >= initialStart)

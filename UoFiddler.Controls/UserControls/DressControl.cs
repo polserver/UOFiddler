@@ -21,6 +21,7 @@ using System.Windows.Forms;
 using AnimatedGif;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -29,17 +30,30 @@ namespace UoFiddler.Controls.UserControls
     public partial class DressControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppPaths _paths;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public DressControl(UltimaClient client)
+        public DressControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
+            FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _paths = paths;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -251,11 +265,11 @@ namespace UoFiddler.Controls.UserControls
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["TileData"] = true;
-                Options.LoadedUltimaClass["Art"] = true;
-                Options.LoadedUltimaClass["Hues"] = true;
-                Options.LoadedUltimaClass["Animations"] = true;
-                Options.LoadedUltimaClass["Gumps"] = true;
+                _changes.SetLoaded(FileChangeTracker.TileData, true);
+                _changes.SetLoaded(FileChangeTracker.Art, true);
+                _changes.SetLoaded(FileChangeTracker.Hues, true);
+                _changes.SetLoaded(FileChangeTracker.Animations, true);
+                _changes.SetLoaded(FileChangeTracker.Gumps, true);
 
                 // The conversion tables are read once, from this control's client.
                 EquipTable.EnsureInitialized(Client);
@@ -1057,15 +1071,15 @@ namespace UoFiddler.Controls.UserControls
                 Color color = Color.Empty;
                 if (Array.IndexOf(_drawOrder, Client.TileData.ItemTable[i].Quality) == -1)
                 {
-                    color = Options.DarkMode ? Color.OrangeRed : Color.DarkRed;
+                    color = _appSettings.DarkMode ? Color.OrangeRed : Color.DarkRed;
                 }
                 else if (!hasAnimation)
                 {
-                    color = !hasGump ? (Options.DarkMode ? Color.OrangeRed : Color.Red) : Color.Orange;
+                    color = !hasGump ? (_appSettings.DarkMode ? Color.OrangeRed : Color.Red) : Color.Orange;
                 }
                 else if (!hasGump)
                 {
-                    color = Options.DarkMode ? Color.CornflowerBlue : Color.Blue;
+                    color = _appSettings.DarkMode ? Color.CornflowerBlue : Color.Blue;
                 }
 
                 items.Add(i);
@@ -1297,7 +1311,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showForm = new HuePopUpDress(Client, ChangeHue, _hues[checkedListBoxWear.SelectedIndex])
+            _showForm = new HuePopUpDress(Client, ChangeHue, _hues[checkedListBoxWear.SelectedIndex], _paths, _appSettings, _settings, _changes)
             {
                 TopMost = true
             };
@@ -1353,7 +1367,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ExportImage(ImageFormat imageFormat)
         {
-            string outputPath = Options.OutputPath;
+            string outputPath = _settings.OutputPath;
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
             if (_showPd)
@@ -1404,7 +1418,7 @@ namespace UoFiddler.Controls.UserControls
         {
             const string fileName = "Dress Anim";
 
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
             for (int i = 0; i < _animation.Length; ++i)
@@ -1417,7 +1431,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ExportAnimatedGif(bool looping)
         {
-            var outputFile = Path.Combine(Options.OutputPath, "Dress Anim.gif");
+            var outputFile = Path.Combine(_settings.OutputPath, "Dress Anim.gif");
 
             {
                 using var gif = AnimatedGif.AnimatedGif.Create(outputFile, delay: 150);
@@ -1550,7 +1564,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            string fileName = Path.Combine(Options.OutputPath, "animationlist.html");
+            string fileName = Path.Combine(_settings.OutputPath, "animationlist.html");
             using (StreamWriter tex = new StreamWriter(new FileStream(fileName, FileMode.Create, FileAccess.Write), System.Text.Encoding.GetEncoding(1252)))
             {
                 tex.WriteLine("<html> <body> <table border='1' rules='all' cellpadding='2'>");

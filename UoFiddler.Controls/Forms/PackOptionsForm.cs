@@ -41,7 +41,7 @@ namespace UoFiddler.Controls.Forms
         {
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             for (int i = 0; i < DirectionNames.Length; ++i)
             {

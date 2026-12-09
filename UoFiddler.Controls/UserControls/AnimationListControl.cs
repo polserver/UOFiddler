@@ -23,6 +23,7 @@ using System.Windows.Forms;
 using System.Xml;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 using UoFiddler.Controls.UserControls.TileView;
@@ -32,17 +33,30 @@ namespace UoFiddler.Controls.UserControls
     public partial class AnimationListControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppPaths _paths;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public AnimationListControl(UltimaClient client)
+        public AnimationListControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
+            FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _paths = paths;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -198,8 +212,8 @@ namespace UoFiddler.Controls.UserControls
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["Animations"] = true;
-                Options.LoadedUltimaClass["Hues"] = true;
+                _changes.SetLoaded(FileChangeTracker.Animations, true);
+                _changes.SetLoaded(FileChangeTracker.Hues, true);
                 // Keep the sorter detached while populating - assigning it up front makes every
                 // node insertion re-sort its siblings (O(n^2) over hundreds of bodies). The body
                 // lists are pre-sorted by graphic in-memory before they are attached, so the native
@@ -440,7 +454,7 @@ namespace UoFiddler.Controls.UserControls
 
         private bool LoadXml()
         {
-            string fileName = Path.Combine(Options.AppDataPath, "Animationlist.xml");
+            string fileName = Path.Combine(_paths.AppDataPath, "Animationlist.xml");
             if (!File.Exists(fileName))
             {
                 return false;
@@ -870,8 +884,8 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _showForm = _customHue == 0
-                ? new HuePopUpForm(Client, ChangeHue, _defHue + 1)
-                : new HuePopUpForm(Client, ChangeHue, _customHue - 1);
+                ? new HuePopUpForm(Client, ChangeHue, _defHue + 1, _paths, _appSettings, _settings, _changes)
+                : new HuePopUpForm(Client, ChangeHue, _customHue - 1, _paths, _appSettings, _settings, _changes);
 
             _showForm.TopMost = true;
             _showForm.Show();
@@ -990,7 +1004,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _animEditFormEntry = new AnimationEditForm(Client);
+            _animEditFormEntry = new AnimationEditForm(Client, _appSettings, _settings, _changes);
             //animEditEntry.TopMost = true; // TODO: should it be topMost?
             _animEditFormEntry.Show();
         }
@@ -1013,7 +1027,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void RewriteXml(object sender, EventArgs e)
         {
-            string fileName = Path.Combine(Options.AppDataPath, "Animationlist.xml");
+            string fileName = Path.Combine(_paths.AppDataPath, "Animationlist.xml");
 
             using (new WaitCursorScope(this))
             {
@@ -1133,7 +1147,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
-            string fileName = Path.Combine(Options.OutputPath, $"{what} {Utils.FormatExportId(_currentSelect)}.{fileExtension}");
+            string fileName = Path.Combine(_settings.OutputPath, $"{what} {Utils.FormatExportId(_currentSelect, _appSettings)}.{fileExtension}");
 
             Bitmap sourceBitmap = MainPictureBox.CurrentFrame?.Bitmap;
 
@@ -1187,7 +1201,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
-            string fileName = Path.Combine(Options.OutputPath, $"{what} {Utils.FormatExportId(_currentSelect)}");
+            string fileName = Path.Combine(_settings.OutputPath, $"{what} {Utils.FormatExportId(_currentSelect, _appSettings)}");
 
             var frames = MainPictureBox.Frames;
             if (frames == null || frames.Count == 0)
@@ -1229,7 +1243,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             string aligned = align ? $", aligned on a {canvasSize.Width}x{canvasSize.Height} canvas," : string.Empty;
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, $"Files with following format {fileName}-X.{fileExtension}{aligned} saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, $"Files with following format {fileName}-X.{fileExtension}{aligned} saved successfully.");
         }
 
         private void OnClickExportFrameBmp(object sender, EventArgs e)
@@ -1266,7 +1280,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
-            string fileName = Path.Combine(Options.OutputPath, $"{what} {Utils.FormatExportId(_currentSelect)}");
+            string fileName = Path.Combine(_settings.OutputPath, $"{what} {Utils.FormatExportId(_currentSelect, _appSettings)}");
 
             Bitmap bit = MainPictureBox.Frames[(int)listView1.SelectedItems[0].Tag].Bitmap;
             using (Bitmap newBitmap = new Bitmap(bit.Width, bit.Height))
@@ -1309,7 +1323,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            string thumbnailPath = Path.Combine(Options.AppDataPath, "thumbnails");
+            string thumbnailPath = Path.Combine(_paths.AppDataPath, "thumbnails");
             if (!Directory.Exists(thumbnailPath))
             {
                 Directory.CreateDirectory(thumbnailPath);
@@ -1341,7 +1355,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    string fileName = Path.Combine(thumbnailPath, $"{what} {Utils.FormatExportId(graphic)}.{fileExtension}");
+                    string fileName = Path.Combine(thumbnailPath, $"{what} {Utils.FormatExportId(graphic, _appSettings)}.{fileExtension}");
 
                     if (imageFormat == ImageFormat.Png)
                     {
@@ -1378,7 +1392,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            var outputFile = Path.Combine(Options.OutputPath, $"{(_displayType == 1 ? "Equipment" : "Mob")} {_currentSelect}.gif");
+            var outputFile = Path.Combine(_settings.OutputPath, $"{(_displayType == 1 ? "Equipment" : "Mob")} {_currentSelect}.gif");
             MainPictureBox.Frames.ToGif(outputFile, looping: looping, delay: 150, showFrameBounds: MainPictureBox.ShowFrameBounds);
 
             FileSavedDialog.Show(FindForm(), outputFile, "InGame Anim saved successfully.");
@@ -1468,14 +1482,14 @@ namespace UoFiddler.Controls.UserControls
             {
                 Description = "Select the folder to save the packed sheets in",
                 ShowNewFolderButton = true,
-                SelectedPath = SpriteSheetPacker.LastFolder
+                SelectedPath = SpriteSheetPacker.GetLastFolder(_settings.OutputPath)
             };
             if (folderDialog.ShowDialog(this) != DialogResult.OK)
             {
                 return;
             }
 
-            SpriteSheetPacker.LastFolder = folderDialog.SelectedPath;
+            SpriteSheetPacker.SetLastFolder(folderDialog.SelectedPath);
 
             string outDir = folderDialog.SelectedPath;
             int body = _currentSelect;
@@ -1718,7 +1732,7 @@ namespace UoFiddler.Controls.UserControls
 
             using var fileDialog = new OpenFileDialog
             {
-                InitialDirectory = SpriteSheetPacker.LastFolder,
+                InitialDirectory = SpriteSheetPacker.GetLastFolder(_settings.OutputPath),
                 Filter = "Packed frames (*.json, *.xml)|*.json;*.xml|Packed sheet (*.json)|*.json|Frames XML (*.xml)|*.xml|All files (*.*)|*.*",
                 Title = "Select the Json file of a packed sheet or a frames XML file"
             };
@@ -1727,7 +1741,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            SpriteSheetPacker.LastFolder = Path.GetDirectoryName(fileDialog.FileName);
+            SpriteSheetPacker.SetLastFolder(Path.GetDirectoryName(fileDialog.FileName));
 
             string what = $"Import {Path.GetFileName(fileDialog.FileName)} into body {body}, action {action}?";
             if (TryParsePackedAnimationName(fileDialog.FileName, out int packedBody, out int packedAction) &&
@@ -1756,7 +1770,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Options.ChangedUltimaClass["Animations"] = true;
+            _changes.SetChanged(FileChangeTracker.Animations, true);
 
             MessageBox.Show($"Imported {result.Frames} frames in {result.Directions} direction(s) into body {body}, action {action}.{result.Info}{result.Notes}\n\n{SaveAnimationsHint}",
                 title, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -1776,14 +1790,14 @@ namespace UoFiddler.Controls.UserControls
             {
                 Description = $"Select the folder holding the packed sheets anim_{body}_<action>.json or frames XML files anim_{body}_<action>.xml",
                 ShowNewFolderButton = false,
-                SelectedPath = SpriteSheetPacker.LastFolder
+                SelectedPath = SpriteSheetPacker.GetLastFolder(_settings.OutputPath)
             };
             if (folderDialog.ShowDialog(this) != DialogResult.OK)
             {
                 return;
             }
 
-            SpriteSheetPacker.LastFolder = folderDialog.SelectedPath;
+            SpriteSheetPacker.SetLastFolder(folderDialog.SelectedPath);
 
             // Only files of the selected body are imported; their actions come from the file names.
             // A sheet wins over a frames XML file of the same action.
@@ -1848,7 +1862,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (imported > 0)
             {
-                Options.ChangedUltimaClass["Animations"] = true;
+                _changes.SetChanged(FileChangeTracker.Animations, true);
             }
 
             string message = $"Imported {imported} of {sheets.Count} sheet(s), {frames} frames, into body {body}.";

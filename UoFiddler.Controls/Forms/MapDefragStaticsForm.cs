@@ -21,6 +21,7 @@ using System.Windows.Forms;
 using Ultima;
 using Ultima.Statics;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Forms
 {
@@ -32,17 +33,26 @@ namespace UoFiddler.Controls.Forms
         private const string DefaultCollapseIds = "0x1797-0x179C";
 
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
         private readonly Map _map;
 
         private CancellationTokenSource _cancellation;
         private bool _lastRunUsedFilters;
         private bool _truncationAvailable;
 
-        public MapDefragStaticsForm(UltimaClient client, Map map, string outputPath)
+        public MapDefragStaticsForm(UltimaClient client, Map map, string outputPath, AppSettings appSettings,
+            ProfileSettings settings)
         {
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+
+            _appSettings = appSettings;
+            _settings = settings;
+
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _client = client ?? throw new ArgumentNullException(nameof(client));
             _map = map ?? throw new ArgumentNullException(nameof(map));
@@ -111,7 +121,7 @@ namespace UoFiddler.Controls.Forms
 
             if (indexBlocks > configuredBlocks)
             {
-                labelGeometry.ForeColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+                labelGeometry.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
                 labelGeometry.Text = string.Format(CultureInfo.InvariantCulture,
                     "staidx holds {0:N0} blocks but the configured map size covers only {1:N0}." + Environment.NewLine +
                     "The statics in the surplus blocks would be discarded.",
@@ -269,7 +279,7 @@ namespace UoFiddler.Controls.Forms
             using (var dialog = new FolderBrowserDialog
             {
                 Description = "Choose where the rewritten statics files go",
-                SelectedPath = Directory.Exists(textBoxOutput.Text) ? textBoxOutput.Text : Options.OutputPath
+                SelectedPath = Directory.Exists(textBoxOutput.Text) ? textBoxOutput.Text : _settings.OutputPath
             })
             {
                 if (dialog.ShowDialog(this) == DialogResult.OK)
@@ -389,7 +399,7 @@ namespace UoFiddler.Controls.Forms
                 ? "Analyzed. Nothing was written."
                 : $"Done. {result.TilesWritten:N0} statics written.";
 
-            using (var form = new MapDefragStaticsResultForm(result, _lastRunUsedFilters))
+            using (var form = new MapDefragStaticsResultForm(result, _lastRunUsedFilters, _settings))
             {
                 form.ShowDialog(this);
             }

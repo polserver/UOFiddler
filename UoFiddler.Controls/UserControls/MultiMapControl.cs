@@ -18,6 +18,7 @@ using System.Text;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -26,17 +27,20 @@ namespace UoFiddler.Controls.UserControls
     public partial class MultiMapControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly ProfileSettings _settings;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public MultiMapControl(UltimaClient client)
+        public MultiMapControl(UltimaClient client, ProfileSettings settings)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(settings);
 
             _client = client;
+            _settings = settings;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -230,7 +234,7 @@ namespace UoFiddler.Controls.UserControls
         private void ExportMultiMapImage(ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
-            string fileName = Path.Combine(Options.OutputPath, $"{CheckedToString()}.{fileExtension}");
+            string fileName = Path.Combine(_settings.OutputPath, $"{CheckedToString()}.{fileExtension}");
 
             pictureBox.Image.Save(fileName, imageFormat);
 
@@ -330,7 +334,7 @@ namespace UoFiddler.Controls.UserControls
                             return;
                         }
 
-                        string path = Options.OutputPath;
+                        string path = _settings.OutputPath;
                         string fileName = Path.Combine(path, "MultiMap.rle");
                         using (FileStream fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.Write))
                         {
@@ -364,7 +368,7 @@ namespace UoFiddler.Controls.UserControls
                     using (new WaitCursorScope(this))
                     {
                         Bitmap image = new Bitmap(dialog.FileName);
-                        string path = Options.OutputPath;
+                        string path = _settings.OutputPath;
                         string fileName = Path.Combine(path, "facet.mul");
                         MultiMapCodec.SaveFacetImage(fileName, image);
 

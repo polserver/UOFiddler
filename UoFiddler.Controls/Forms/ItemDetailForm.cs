@@ -17,24 +17,40 @@ using System.IO;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.Forms
 {
     public partial class ItemDetailForm : Form
     {
-        public ItemDetailForm(UltimaClient client, int i)
+        public ItemDetailForm(UltimaClient client, int i, AppPaths paths, AppSettings appSettings,
+            ProfileSettings settings, FileChangeTracker changes)
         {
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
+
+            _paths = paths;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
+
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
             _client = client;
             _index = i;
             Data.AddBasicContextMenu();
         }
 
         private readonly UltimaClient _client;
+        private readonly AppPaths _paths;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
         private readonly int _index;
         private bool _partialHue;
         private bool _animate;
@@ -160,7 +176,7 @@ namespace UoFiddler.Controls.Forms
         {
             if (_showForm?.IsDisposed != false)
             {
-                _showForm = new HuePopUpItemForm(_client, UpdateSelectedHue, Hue);
+                _showForm = new HuePopUpItemForm(_client, UpdateSelectedHue, Hue, _paths, _appSettings, _settings, _changes);
             }
             else
             {
@@ -248,7 +264,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
-            string fileName = Path.Combine(Options.OutputPath, $"Item {Utils.FormatExportId(_index)}.{fileExtension}");
+            string fileName = Path.Combine(_settings.OutputPath, $"Item {Utils.FormatExportId(_index, _appSettings)}.{fileExtension}");
 
             using (Bitmap bit = new Bitmap(_client.Art.GetStatic(_index).Width, _client.Art.GetStatic(_index).Height))
             {

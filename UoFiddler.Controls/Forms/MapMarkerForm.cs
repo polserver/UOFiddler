@@ -13,6 +13,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Forms
 {
@@ -21,17 +22,24 @@ namespace UoFiddler.Controls.Forms
         private readonly Action<int, int, int, Color, string> _addOverlayAction;
         private static Color _lastColor = Color.FromArgb(180, Color.Yellow);
 
-        public MapMarkerForm(Action<int, int, int, Color, string> addOverlayAction, int x, int y, int map)
+        private readonly ProfileSettings _settings;
+
+        public MapMarkerForm(Action<int, int, int, Color, string> addOverlayAction, int x, int y, int map,
+            ProfileSettings settings)
         {
+            ArgumentNullException.ThrowIfNull(settings);
+
+            _settings = settings;
+
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _addOverlayAction = addOverlayAction;
 
             numericUpDown1.Value = x;
             numericUpDown2.Value = y;
 
-            comboBox1.Items.AddRange(Options.MapNames);
+            comboBox1.Items.AddRange(_settings.MapNames);
             comboBox1.SelectedIndex = map;
 
             pictureBox1.BackColor = _lastColor;

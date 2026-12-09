@@ -41,7 +41,7 @@ namespace UoFiddler.Controls.Forms
             _client = client;
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _actionNames = actionNames;
             _addGraphicAction = addGraphicAction;

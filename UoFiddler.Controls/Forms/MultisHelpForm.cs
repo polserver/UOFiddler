@@ -11,14 +11,22 @@
 
 using System.Drawing;
 using System.Windows.Forms;
+using System;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Forms
 {
     public partial class MultisHelpForm : Form
     {
-        public MultisHelpForm()
+        private readonly AppSettings _appSettings;
+
+        public MultisHelpForm(AppSettings appSettings)
         {
+            ArgumentNullException.ThrowIfNull(appSettings);
+
+            _appSettings = appSettings;
+
             InitializeComponent();
             PopulateShortcuts();
         }
@@ -45,7 +53,7 @@ namespace UoFiddler.Controls.Forms
             var item = new ListViewItem(text)
             {
                 Font = new Font(_listView.Font, FontStyle.Bold),
-                ForeColor = Options.DarkMode ? Color.OrangeRed : Color.MediumBlue,
+                ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.MediumBlue,
             };
             item.SubItems.Add(string.Empty);
             _listView.Items.Add(item);

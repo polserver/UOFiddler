@@ -19,6 +19,7 @@ using System.Text;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TilesInfo;
 using UoFiddler.Controls.Forms;
 
@@ -27,6 +28,8 @@ namespace UoFiddler.Controls.UserControls
     public partial class TileGroupsControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
@@ -37,11 +40,15 @@ namespace UoFiddler.Controls.UserControls
         private readonly HashSet<string> _hiddenFileNames = new(StringComparer.OrdinalIgnoreCase);
         private TileSlot _currentSlot;
 
-        public TileGroupsControl(UltimaClient client)
+        public TileGroupsControl(UltimaClient client, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
         }
 
@@ -66,7 +73,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ApplyPreviewBackgroundColor()
         {
-            DetailPictureBox.BackColor = Options.PreviewBackgroundColor;
+            DetailPictureBox.BackColor = _settings.PreviewBackgroundColor;
             if (_currentSlot != null)
             {
                 DrawPreview(_currentSlot.TileId);
@@ -96,7 +103,7 @@ namespace UoFiddler.Controls.UserControls
             foreach (var file in _files)
             {
                 if (!file.IsDirty) continue;
-                string target = Path.Combine(Options.OutputPath, Path.GetFileName(file.FilePath));
+                string target = Path.Combine(_settings.OutputPath, Path.GetFileName(file.FilePath));
                 try
                 {
                     file.Save(target);
@@ -550,7 +557,7 @@ namespace UoFiddler.Controls.UserControls
             Bitmap newBit = new Bitmap(size.Width, size.Height);
             using (Graphics g = Graphics.FromImage(newBit))
             {
-                g.Clear(Options.PreviewBackgroundColor);
+                g.Clear(_settings.PreviewBackgroundColor);
 
                 Bitmap art = (tileId == 0 || !Client.Art.IsValidStatic(tileId)) ? null : Client.Art.GetStatic(tileId);
                 if (art != null)
@@ -665,7 +672,7 @@ namespace UoFiddler.Controls.UserControls
         {
             bool dirty = AnyDirty();
             SaveButton.Enabled = dirty;
-            Options.ChangedUltimaClass["TileGroups"] = dirty;
+            _changes.SetChanged(FileChangeTracker.TileGroups, dirty);
         }
     }
 }

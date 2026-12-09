@@ -24,7 +24,7 @@ namespace UoFiddler.Controls.Forms
         {
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
             Text = title;
             PromptLabel.Text = nameLabel;
             NameTextBox.Text = initialName ?? string.Empty;

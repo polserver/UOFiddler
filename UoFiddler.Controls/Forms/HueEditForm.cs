@@ -17,6 +17,7 @@ using System.Windows.Forms;
 using Ultima;
 using Ultima.Helpers;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls;
 
 namespace UoFiddler.Controls.Forms
@@ -29,6 +30,10 @@ namespace UoFiddler.Controls.Forms
     public partial class HueEditForm : Form
     {
         private readonly UltimaClient _client;
+        private readonly AppPaths _paths;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
         private readonly Hue _hue;
         private readonly ushort[] _colors = new ushort[HueRamp.ColorCount];
         private readonly HueEditHistory _history;
@@ -49,10 +54,22 @@ namespace UoFiddler.Controls.Forms
         private Bitmap _gumpSource;
         private List<AnimatedFrame> _animSources = [];
 
-        public HueEditForm(UltimaClient client, int index)
+        public HueEditForm(UltimaClient client, int index, AppPaths paths, AppSettings appSettings,
+            ProfileSettings settings, FileChangeTracker changes)
         {
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
+
+            _paths = paths;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
+
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+            colorPicker.DarkMode = _appSettings.DarkMode;
+            Icon = AppIcon.Get();
 
             _client = client;
             _hue = _client.Hues.GetHue(index);
@@ -262,7 +279,7 @@ namespace UoFiddler.Controls.Forms
 
         private void OnClickGradientStartSwatch(object sender, EventArgs e)
         {
-            HueColorPicker.ShowDropDown(gradientStartSwatch, _gradientFrom, color =>
+            HueColorPicker.ShowDropDown(gradientStartSwatch, _gradientFrom, _appSettings.DarkMode, color =>
             {
                 _gradientFrom = color;
                 _gradientFromCustom = true;
@@ -272,7 +289,7 @@ namespace UoFiddler.Controls.Forms
 
         private void OnClickGradientEndSwatch(object sender, EventArgs e)
         {
-            HueColorPicker.ShowDropDown(gradientEndSwatch, _gradientTo, color =>
+            HueColorPicker.ShowDropDown(gradientEndSwatch, _gradientTo, _appSettings.DarkMode, color =>
             {
                 _gradientTo = color;
                 _gradientToCustom = true;
@@ -282,7 +299,7 @@ namespace UoFiddler.Controls.Forms
 
         private void OnClickRampSwatch(object sender, EventArgs e)
         {
-            HueColorPicker.ShowDropDown(rampSwatch, _rampBase, color =>
+            HueColorPicker.ShowDropDown(rampSwatch, _rampBase, _appSettings.DarkMode, color =>
             {
                 _rampBase = color;
                 _rampBaseCustom = true;
@@ -505,7 +522,7 @@ namespace UoFiddler.Controls.Forms
             _hue.TableStart = _colors[0];
             _hue.TableEnd = (ushort)(_colors[_hue.Colors.Length - 1] + 1057);
             ControlEvents.FireHueChangeEvent();
-            Options.ChangedUltimaClass["Hues"] = true;
+            _changes.SetChanged(FileChangeTracker.Hues, true);
 
             _savedColors = (ushort[])_colors.Clone();
             _savedName = _hue.Name;
@@ -585,29 +602,29 @@ namespace UoFiddler.Controls.Forms
         {
             foreach (Control pane in new Control[] { itemPictureBox, gumpPictureBox, animPictureBox })
             {
-                pane.BackColor = Options.PreviewBackgroundColor;
+                pane.BackColor = _settings.PreviewBackgroundColor;
             }
 
             _updating = true;
             // Same mapping as the Animations tab's facing bar.
-            facingBar.Value = (Math.Clamp(Options.HueEditorPreviewFacing, 0, 7) + 3) & 7;
+            facingBar.Value = (Math.Clamp(_settings.HueEditorPreviewFacing, 0, 7) + 3) & 7;
             _updating = false;
             presetComboBox.Items.AddRange(_presets.Cast<object>().ToArray());
             presetComboBox.Items.Add(HuePreviewPresets.CustomName);
 
-            int presetIndex = _presets.ToList().FindIndex(p => p.Name == Options.HueEditorPreviewPreset);
+            int presetIndex = _presets.ToList().FindIndex(p => p.Name == _settings.HueEditorPreviewPreset);
             _updating = true;
             if (presetIndex >= 0)
             {
                 presetComboBox.SelectedIndex = presetIndex;
                 ShowSubjectIds(_presets[presetIndex]);
             }
-            else if (Options.HueEditorPreviewPreset == HuePreviewPresets.CustomName)
+            else if (_settings.HueEditorPreviewPreset == HuePreviewPresets.CustomName)
             {
                 presetComboBox.SelectedIndex = presetComboBox.Items.Count - 1;
                 ShowSubjectIds(new HuePreviewSubject(HuePreviewPresets.CustomName,
-                    Options.HueEditorPreviewItemId, Options.HueEditorPreviewGumpId, Options.HueEditorPreviewBodyId));
-                onlyGreyCheckBox.Checked = HuePreviewPresets.IsPartialHue(_client, Options.HueEditorPreviewItemId);
+                    _settings.HueEditorPreviewItemId, _settings.HueEditorPreviewGumpId, _settings.HueEditorPreviewBodyId));
+                onlyGreyCheckBox.Checked = HuePreviewPresets.IsPartialHue(_client, _settings.HueEditorPreviewItemId);
             }
             else
             {
@@ -693,7 +710,7 @@ namespace UoFiddler.Controls.Forms
 
         private void BrowsePreviewId(HuePreviewPickKind kind, TextBox box)
         {
-            using var picker = new HuePreviewPickerForm(_client, kind, ParseId(box), Facing);
+            using var picker = new HuePreviewPickerForm(_client, kind, ParseId(box), Facing, _paths, _settings);
             if (picker.ShowDialog(this) != DialogResult.OK || picker.SelectedId < 0)
             {
                 return;
@@ -731,7 +748,7 @@ namespace UoFiddler.Controls.Forms
         private void LoadPreviewSources()
         {
             DisposePreviewSources();
-            Color invalid = Options.DarkMode ? Color.OrangeRed : Color.Red;
+            Color invalid = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
 
             int item = ParseId(itemIdTextBox);
             bool itemOk = item >= 0 && item <= _client.Art.GetMaxItemId() && _client.Art.IsValidStatic(item);
@@ -866,11 +883,11 @@ namespace UoFiddler.Controls.Forms
 
         private void RememberPreview()
         {
-            Options.HueEditorPreviewPreset = presetComboBox.SelectedItem?.ToString() ?? string.Empty;
-            Options.HueEditorPreviewItemId = ParseId(itemIdTextBox);
-            Options.HueEditorPreviewGumpId = ParseId(gumpIdTextBox);
-            Options.HueEditorPreviewBodyId = ParseId(bodyIdTextBox);
-            Options.HueEditorPreviewFacing = Facing;
+            _settings.HueEditorPreviewPreset = presetComboBox.SelectedItem?.ToString() ?? string.Empty;
+            _settings.HueEditorPreviewItemId = ParseId(itemIdTextBox);
+            _settings.HueEditorPreviewGumpId = ParseId(gumpIdTextBox);
+            _settings.HueEditorPreviewBodyId = ParseId(bodyIdTextBox);
+            _settings.HueEditorPreviewFacing = Facing;
         }
     }
 }

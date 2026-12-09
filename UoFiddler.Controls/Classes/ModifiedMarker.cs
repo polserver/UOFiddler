@@ -24,7 +24,7 @@ namespace UoFiddler.Controls.Classes
         private const int MinSize = 4;
 
         // Kept as statics: Draw runs once per visible tile on every paint, so nothing may allocate.
-        // The outline matters because Options.PreviewBackgroundColor is user configurable and the
+        // The outline matters because ProfileSettings.PreviewBackgroundColor is user configurable and the
         // wedge would otherwise vanish against an orange background.
         private static readonly Brush _fill = new SolidBrush(Color.FromArgb(255, 120, 0));
         private static readonly Pen _outline = new Pen(Color.FromArgb(40, 40, 40));

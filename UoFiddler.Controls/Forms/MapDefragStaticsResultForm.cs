@@ -15,6 +15,7 @@ using System.IO;
 using System.Windows.Forms;
 using Ultima.Statics;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Forms
 {
@@ -23,11 +24,17 @@ namespace UoFiddler.Controls.Forms
         private readonly StaticsDefragResult _result;
         private readonly bool _filtered;
 
-        public MapDefragStaticsResultForm(StaticsDefragResult result, bool filtered)
+        private readonly ProfileSettings _settings;
+
+        public MapDefragStaticsResultForm(StaticsDefragResult result, bool filtered, ProfileSettings settings)
         {
+            ArgumentNullException.ThrowIfNull(settings);
+
+            _settings = settings;
+
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _result = result;
             _filtered = filtered;
@@ -87,7 +94,7 @@ namespace UoFiddler.Controls.Forms
                 Title = "Save the defrag report",
                 Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*",
                 FileName = $"defrag-statics{_result.FileIndex}.txt",
-                InitialDirectory = Options.OutputPath
+                InitialDirectory = _settings.OutputPath
             })
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)

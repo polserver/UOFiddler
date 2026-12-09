@@ -10,6 +10,7 @@
 using System;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Plugin.MultiEditor.UI;
 
@@ -29,6 +30,11 @@ namespace UoFiddler.Plugin.MultiEditor
         /// </summary>
         private readonly IItemsSelection _items;
 
+        /// <summary>
+        /// The app's settings: dark mode.
+        /// </summary>
+        private readonly AppSettings _appSettings;
+
         public override string Author { get; } = "MuadDib & Turley";
 
         public override string Description { get; } = "Plugin to Edit Multis\r\n(Adds 1 new Tab)";
@@ -37,13 +43,15 @@ namespace UoFiddler.Plugin.MultiEditor
 
         public override string Version { get; } = "3.0.0";
 
-        public MultiEditorPluginBase(UltimaClient client, IItemsSelection items)
+        public MultiEditorPluginBase(UltimaClient client, IItemsSelection items, AppSettings appSettings)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(items);
+            ArgumentNullException.ThrowIfNull(appSettings);
 
             _client = client;
             _items = items;
+            _appSettings = appSettings;
         }
 
         public override void Initialize()
@@ -72,7 +80,7 @@ namespace UoFiddler.Plugin.MultiEditor
                 Text = "Multi Editor"
             };
 
-            _editor = new MultiEditorControl(_client) { Dock = DockStyle.Fill };
+            _editor = new MultiEditorControl(_client, _appSettings) { Dock = DockStyle.Fill };
             page.Controls.Add(_editor);
             tabControl.TabPages.Add(page);
 

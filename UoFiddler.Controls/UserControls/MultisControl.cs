@@ -21,6 +21,7 @@ using System.Xml;
 using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -29,21 +30,33 @@ namespace UoFiddler.Controls.UserControls
     public partial class MultisControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        private readonly string _multiXmlFileName = Path.Combine(Options.AppDataPath, "Multilist.xml");
+        private readonly string _multiXmlFileName;
         private readonly XmlDocument _xmlDocument;
         private readonly XmlElement _xmlElementMultis;
 
-        public MultisControl(UltimaClient client)
+        public MultisControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
+            FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
+            _multiXmlFileName = Path.Combine(paths.AppDataPath, "Multilist.xml");
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             _refMarker = this;
@@ -225,7 +238,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ApplyDarkModeIfNeeded()
         {
-            if (Options.DarkMode)
+            if (_appSettings.DarkMode)
             {
                 Color tabBg = Color.FromArgb(32, 32, 32);
                 TabPage[] tabPages = { tabPage5, tabPage6, tabPageMul, tabPageUop, tabPageUopPreview, tabPageUopComponents };
@@ -247,8 +260,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void ApplyPreviewBackgroundColor()
         {
-            MultiPictureBox.BackColor = Options.PreviewBackgroundColor;
-            UopPictureBox.BackColor = Options.PreviewBackgroundColor;
+            MultiPictureBox.BackColor = _settings.PreviewBackgroundColor;
+            UopPictureBox.BackColor = _settings.PreviewBackgroundColor;
         }
 
         private void OnLoad(object sender, EventArgs e)
@@ -265,10 +278,10 @@ namespace UoFiddler.Controls.UserControls
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["TileData"] = true;
-                Options.LoadedUltimaClass["Art"] = true;
-                Options.LoadedUltimaClass["Multis"] = true;
-                Options.LoadedUltimaClass["Hues"] = true;
+                _changes.SetLoaded(FileChangeTracker.TileData, true);
+                _changes.SetLoaded(FileChangeTracker.Art, true);
+                _changes.SetLoaded(FileChangeTracker.Multis, true);
+                _changes.SetLoaded(FileChangeTracker.Hues, true);
 
                 RebuildMulIds(includeEmpty: false);
 
@@ -298,8 +311,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnPreviewBackgroundColorChanged()
         {
-            MultiPictureBox.BackColor = Options.PreviewBackgroundColor;
-            UopPictureBox.BackColor = Options.PreviewBackgroundColor;
+            MultiPictureBox.BackColor = _settings.PreviewBackgroundColor;
+            UopPictureBox.BackColor = _settings.PreviewBackgroundColor;
         }
 
         private void OnMultiChangeEvent(object sender, int id)
@@ -590,22 +603,22 @@ namespace UoFiddler.Controls.UserControls
 
         private void Extract_Image_ClickBmp(object sender, EventArgs e)
         {
-            ExtractMultiImage(ImageFormat.Bmp, Options.PreviewBackgroundColor);
+            ExtractMultiImage(ImageFormat.Bmp, _settings.PreviewBackgroundColor);
         }
 
         private void Extract_Image_ClickTiff(object sender, EventArgs e)
         {
-            ExtractMultiImage(ImageFormat.Tiff, Options.PreviewBackgroundColor);
+            ExtractMultiImage(ImageFormat.Tiff, _settings.PreviewBackgroundColor);
         }
 
         private void Extract_Image_ClickJpg(object sender, EventArgs e)
         {
-            ExtractMultiImage(ImageFormat.Jpeg, Options.PreviewBackgroundColor);
+            ExtractMultiImage(ImageFormat.Jpeg, _settings.PreviewBackgroundColor);
         }
 
         private void Extract_Image_ClickPng(object sender, EventArgs e)
         {
-            ExtractMultiImage(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : Options.PreviewBackgroundColor);
+            ExtractMultiImage(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : _settings.PreviewBackgroundColor);
         }
 
         private void ExtractMultiImage(ImageFormat imageFormat, Color backgroundColor)
@@ -617,7 +630,7 @@ namespace UoFiddler.Controls.UserControls
 
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string floorSuffix = HeightChangeMulti.Value > 0 ? $"_Z{HeightChangeMulti.Value:000}" : string.Empty;
-            string fileName = Path.Combine(Options.OutputPath, $"Multi {Utils.FormatExportId(GetSelectedMulId())}{floorSuffix}.{fileExtension}");
+            string fileName = Path.Combine(_settings.OutputPath, $"Multi {Utils.FormatExportId(GetSelectedMulId(), _appSettings)}{floorSuffix}.{fileExtension}");
             SaveImage(_mulBitmap, fileName, imageFormat, backgroundColor);
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
         }
@@ -655,8 +668,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            string path = Options.OutputPath;
-            string fileName = Path.Combine(path, $"Multi {Utils.FormatExportId(id)}.txt");
+            string path = _settings.OutputPath;
+            string fileName = Path.Combine(path, $"Multi {Utils.FormatExportId(id, _appSettings)}.txt");
             multi.ExportToTextFile(fileName);
 
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
@@ -676,8 +689,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            string path = Options.OutputPath;
-            string fileName = Path.Combine(path, $"Multi {Utils.FormatExportId(id)}.wsc");
+            string path = _settings.OutputPath;
+            string fileName = Path.Combine(path, $"Multi {Utils.FormatExportId(id, _appSettings)}.wsc");
             multi.ExportToWscFile(fileName);
 
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
@@ -697,8 +710,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            string path = Options.OutputPath;
-            string fileName = Path.Combine(path, $"Multi {Utils.FormatExportId(id)}.uoa");
+            string path = _settings.OutputPath;
+            string fileName = Path.Combine(path, $"Multi {Utils.FormatExportId(id, _appSettings)}.uoa");
             multi.ExportToUOAFile(fileName);
 
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
@@ -706,7 +719,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            ClientFileSaveCommand.Run(this, Client, FileType.MultiCollection, Client.Multis.Save, "Multis");
+            ClientFileSaveCommand.Run(this, Client, _settings, _changes, FileType.MultiCollection, Client.Multis.Save, FileChangeTracker.Multis);
         }
 
         private void OnClickRemove(object sender, EventArgs e)
@@ -740,7 +753,7 @@ namespace UoFiddler.Controls.UserControls
                 listViewMulti.VirtualListSize = _mulIds.Length;
                 listViewMulti.Invalidate();
             }
-            Options.ChangedUltimaClass["Multis"] = true;
+            _changes.SetChanged(FileChangeTracker.Multis, true);
             ControlEvents.FireMultiChangeEvent(this, id);
         }
 
@@ -762,7 +775,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            using (var dialog = new MultiImportForm(Client, id, ChangeMulti))
+            using (var dialog = new MultiImportForm(Client, id, ChangeMulti, _changes))
             {
                 dialog.TopMost = true;
                 dialog.ShowDialog();
@@ -771,22 +784,22 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClick_SaveAllBmp(object sender, EventArgs e)
         {
-            ExportAllMultis(ImageFormat.Bmp, Options.PreviewBackgroundColor);
+            ExportAllMultis(ImageFormat.Bmp, _settings.PreviewBackgroundColor);
         }
 
         private void OnClick_SaveAllTiff(object sender, EventArgs e)
         {
-            ExportAllMultis(ImageFormat.Tiff, Options.PreviewBackgroundColor);
+            ExportAllMultis(ImageFormat.Tiff, _settings.PreviewBackgroundColor);
         }
 
         private void OnClick_SaveAllJpg(object sender, EventArgs e)
         {
-            ExportAllMultis(ImageFormat.Jpeg, Options.PreviewBackgroundColor);
+            ExportAllMultis(ImageFormat.Jpeg, _settings.PreviewBackgroundColor);
         }
 
         private void OnClick_SaveAllPng(object sender, EventArgs e)
         {
-            ExportAllMultis(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : Options.PreviewBackgroundColor);
+            ExportAllMultis(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : _settings.PreviewBackgroundColor);
         }
 
         private void ExportAllMultis(ImageFormat imageFormat, Color backgroundColor)
@@ -811,7 +824,7 @@ namespace UoFiddler.Controls.UserControls
                     }
 
                     const int maximumMultiHeight = 127;
-                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index)}.{fileExtension}");
+                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
                     using (Bitmap multiBitmap = Client.Multis.GetComponents(index)?.GetImage(maximumMultiHeight))
                     {
@@ -851,7 +864,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index)}.txt");
+                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index, _appSettings)}.txt");
                     multi.ExportToTextFile(fileName);
                 }
 
@@ -884,7 +897,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index)}.uoa");
+                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index, _appSettings)}.uoa");
                     multi.ExportToUOAFile(fileName);
                 }
 
@@ -917,7 +930,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index)}.wsc");
+                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index, _appSettings)}.wsc");
                     multi.ExportToWscFile(fileName);
                 }
 
@@ -983,7 +996,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index)}.uox3");
+                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index, _appSettings)}.uox3");
                     multi.ExportToUox3File(fileName);
                 }
 
@@ -1005,7 +1018,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             string fileName = Path.Combine(path, $"{id:D4}.csv");
             multi.ExportToCsvFile(fileName);
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
@@ -1025,8 +1038,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            string path = Options.OutputPath;
-            string fileName = Path.Combine(path, $"Multi {Utils.FormatExportId(id)}.uox3");
+            string path = _settings.OutputPath;
+            string fileName = Path.Combine(path, $"Multi {Utils.FormatExportId(id, _appSettings)}.uox3");
             multi.ExportToUox3File(fileName);
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
         }
@@ -1038,7 +1051,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Options.PreviewBackgroundColor = colorDialog.Color;
+            _settings.PreviewBackgroundColor = colorDialog.Color;
             ControlEvents.FirePreviewBackgroundColorChangeEvent();
         }
 
@@ -1404,21 +1417,21 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickHelp(object sender, EventArgs e)
         {
-            using var form = new MultisHelpForm();
+            using var form = new MultisHelpForm(_appSettings);
             form.ShowDialog(this);
         }
 
         private void UopExtract_Image_ClickBmp(object sender, EventArgs e) =>
-            ExtractUopMultiImage(ImageFormat.Bmp, Options.PreviewBackgroundColor);
+            ExtractUopMultiImage(ImageFormat.Bmp, _settings.PreviewBackgroundColor);
 
         private void UopExtract_Image_ClickTiff(object sender, EventArgs e) =>
-            ExtractUopMultiImage(ImageFormat.Tiff, Options.PreviewBackgroundColor);
+            ExtractUopMultiImage(ImageFormat.Tiff, _settings.PreviewBackgroundColor);
 
         private void UopExtract_Image_ClickJpg(object sender, EventArgs e) =>
-            ExtractUopMultiImage(ImageFormat.Jpeg, Options.PreviewBackgroundColor);
+            ExtractUopMultiImage(ImageFormat.Jpeg, _settings.PreviewBackgroundColor);
 
         private void UopExtract_Image_ClickPng(object sender, EventArgs e) =>
-            ExtractUopMultiImage(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : Options.PreviewBackgroundColor);
+            ExtractUopMultiImage(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : _settings.PreviewBackgroundColor);
 
         private void ExtractUopMultiImage(ImageFormat imageFormat, Color backgroundColor)
         {
@@ -1430,7 +1443,7 @@ namespace UoFiddler.Controls.UserControls
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string floorSuffix = HeightChangeUop.Value > 0 ? $"_Z{HeightChangeUop.Value:000}" : string.Empty;
             int id = GetSelectedUopId();
-            string fileName = Path.Combine(Options.OutputPath, $"UopMulti {Utils.FormatExportId(id)}{floorSuffix}.{fileExtension}");
+            string fileName = Path.Combine(_settings.OutputPath, $"UopMulti {Utils.FormatExportId(id, _appSettings)}{floorSuffix}.{fileExtension}");
             SaveImage(_uopBitmap, fileName, imageFormat, backgroundColor);
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
         }
@@ -1447,7 +1460,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 return;
             }
-            string fileName = Path.Combine(Options.OutputPath, $"UopMulti {Utils.FormatExportId(id)}.txt");
+            string fileName = Path.Combine(_settings.OutputPath, $"UopMulti {Utils.FormatExportId(id, _appSettings)}.txt");
             multi.ExportToTextFile(fileName);
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
         }
@@ -1464,7 +1477,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 return;
             }
-            string fileName = Path.Combine(Options.OutputPath, $"UopMulti {Utils.FormatExportId(id)}.uoa");
+            string fileName = Path.Combine(_settings.OutputPath, $"UopMulti {Utils.FormatExportId(id, _appSettings)}.uoa");
             multi.ExportToUOAFile(fileName);
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
         }
@@ -1481,7 +1494,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 return;
             }
-            string fileName = Path.Combine(Options.OutputPath, $"UopMulti {Utils.FormatExportId(id)}.wsc");
+            string fileName = Path.Combine(_settings.OutputPath, $"UopMulti {Utils.FormatExportId(id, _appSettings)}.wsc");
             multi.ExportToWscFile(fileName);
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
         }
@@ -1498,22 +1511,22 @@ namespace UoFiddler.Controls.UserControls
             {
                 return;
             }
-            string fileName = Path.Combine(Options.OutputPath, $"{id:D4}_uop.csv");
+            string fileName = Path.Combine(_settings.OutputPath, $"{id:D4}_uop.csv");
             multi.ExportToCsvFile(fileName);
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
         }
 
         private void OnUopClick_SaveAllBmp(object sender, EventArgs e) =>
-            ExportAllUopMultis(ImageFormat.Bmp, Options.PreviewBackgroundColor);
+            ExportAllUopMultis(ImageFormat.Bmp, _settings.PreviewBackgroundColor);
 
         private void OnUopClick_SaveAllTiff(object sender, EventArgs e) =>
-            ExportAllUopMultis(ImageFormat.Tiff, Options.PreviewBackgroundColor);
+            ExportAllUopMultis(ImageFormat.Tiff, _settings.PreviewBackgroundColor);
 
         private void OnUopClick_SaveAllJpg(object sender, EventArgs e) =>
-            ExportAllUopMultis(ImageFormat.Jpeg, Options.PreviewBackgroundColor);
+            ExportAllUopMultis(ImageFormat.Jpeg, _settings.PreviewBackgroundColor);
 
         private void OnUopClick_SaveAllPng(object sender, EventArgs e) =>
-            ExportAllUopMultis(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : Options.PreviewBackgroundColor);
+            ExportAllUopMultis(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : _settings.PreviewBackgroundColor);
 
         private void ExportAllUopMultis(ImageFormat imageFormat, Color backgroundColor)
         {
@@ -1539,7 +1552,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                string fileName = Path.Combine(dialog.SelectedPath, $"UopMulti {Utils.FormatExportId(index)}.{fileExtension}");
+                string fileName = Path.Combine(dialog.SelectedPath, $"UopMulti {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
                 using Bitmap bitmap = multi.GetImage(maxHeight);
                 if (bitmap != null)
                 {
@@ -1572,7 +1585,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                multi.ExportToTextFile(Path.Combine(dialog.SelectedPath, $"UopMulti {Utils.FormatExportId(index)}.txt"));
+                multi.ExportToTextFile(Path.Combine(dialog.SelectedPath, $"UopMulti {Utils.FormatExportId(index, _appSettings)}.txt"));
             }
 
             FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All UOP Multis saved successfully.");
@@ -1600,7 +1613,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                multi.ExportToUOAFile(Path.Combine(dialog.SelectedPath, $"UopMulti {Utils.FormatExportId(index)}.uoa"));
+                multi.ExportToUOAFile(Path.Combine(dialog.SelectedPath, $"UopMulti {Utils.FormatExportId(index, _appSettings)}.uoa"));
             }
 
             FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All UOP Multis saved successfully.");
@@ -1628,7 +1641,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                multi.ExportToWscFile(Path.Combine(dialog.SelectedPath, $"UopMulti {Utils.FormatExportId(index)}.wsc"));
+                multi.ExportToWscFile(Path.Combine(dialog.SelectedPath, $"UopMulti {Utils.FormatExportId(index, _appSettings)}.wsc"));
             }
 
             FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All UOP Multis saved successfully.");
@@ -1664,7 +1677,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClick_SaveAllToXML(object sender, EventArgs e)
         {
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             string fileName = Path.Combine(path, "TilesEntry.xml");
             string groupFileName = Path.Combine(path, "TilesGroup-Multis.xml");
 

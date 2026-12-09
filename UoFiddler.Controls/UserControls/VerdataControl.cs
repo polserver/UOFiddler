@@ -18,6 +18,7 @@ using System.Text;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
@@ -25,17 +26,23 @@ namespace UoFiddler.Controls.UserControls
     public partial class VerdataControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public VerdataControl(UltimaClient client)
+        public VerdataControl(UltimaClient client, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
         }
@@ -113,8 +120,8 @@ namespace UoFiddler.Controls.UserControls
                 ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
                 ControlEvents.PreviewBackgroundColorChangeEvent += OnPreviewBackgroundColorChanged;
 
-                pictureBoxPreview.BackColor = Options.PreviewBackgroundColor;
-                panelMultiScroll.BackColor = Options.PreviewBackgroundColor;
+                pictureBoxPreview.BackColor = _settings.PreviewBackgroundColor;
+                panelMultiScroll.BackColor = _settings.PreviewBackgroundColor;
             }
 
             _loaded = true;
@@ -135,14 +142,14 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Options.PreviewBackgroundColor = colorDialog.Color;
+            _settings.PreviewBackgroundColor = colorDialog.Color;
             ControlEvents.FirePreviewBackgroundColorChangeEvent();
         }
 
         private void OnPreviewBackgroundColorChanged()
         {
-            pictureBoxPreview.BackColor = Options.PreviewBackgroundColor;
-            panelMultiScroll.BackColor = Options.PreviewBackgroundColor;
+            pictureBoxPreview.BackColor = _settings.PreviewBackgroundColor;
+            panelMultiScroll.BackColor = _settings.PreviewBackgroundColor;
         }
 
         private void Populate()
@@ -274,7 +281,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ShowAnimationPreview(int index)
         {
-            Options.LoadedUltimaClass["Animations"] = true;
+            _changes.SetLoaded(FileChangeTracker.Animations, true);
 
             var (body, action, direction) = DecodeAnimIndex(index);
             labelDecoded.Text = $"Body: {body}  Action: {action}  Dir: {direction}";
@@ -408,7 +415,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ShowArtPreview(int index)
         {
-            Options.LoadedUltimaClass["Art"] = true;
+            _changes.SetLoaded(FileChangeTracker.Art, true);
 
             Bitmap bmp;
             string info;
@@ -430,21 +437,21 @@ namespace UoFiddler.Controls.UserControls
 
         private void ShowGumpPreview(int index)
         {
-            Options.LoadedUltimaClass["Gumps"] = true;
+            _changes.SetLoaded(FileChangeTracker.Gumps, true);
             var bmp = Client.Gumps.GetGump(index);
             ShowImage(bmp, $"Gump  ID: 0x{index:X4}");
         }
 
         private void ShowTexturePreview(int index)
         {
-            Options.LoadedUltimaClass["Texture"] = true;
+            _changes.SetLoaded(FileChangeTracker.Texture, true);
             var bmp = Client.Textures.GetTexture(index);
             ShowImage(bmp, $"Texture  ID: 0x{index:X4}");
         }
 
         private void ShowMultiPreview(int index)
         {
-            Options.LoadedUltimaClass["Multis"] = true;
+            _changes.SetLoaded(FileChangeTracker.Multis, true);
 
             var multi = Client.Multis.GetComponents(index);
             if (multi == MultiComponentList.Empty || multi.Width == 0)
@@ -483,7 +490,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ShowSkillDetails(int index)
         {
-            Options.LoadedUltimaClass["Skills"] = true;
+            _changes.SetLoaded(FileChangeTracker.Skills, true);
 
             labelDecoded.Text = string.Empty;
             panelAnimation.Visible = false;
@@ -513,8 +520,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void ShowTileDataDetails(int index)
         {
-            Options.LoadedUltimaClass["TileData"] = true;
-            Options.LoadedUltimaClass["Art"] = true;
+            _changes.SetLoaded(FileChangeTracker.TileData, true);
+            _changes.SetLoaded(FileChangeTracker.Art, true);
 
             labelDecoded.Text = string.Empty;
             panelAnimation.Visible = false;
@@ -565,7 +572,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ShowAnimDataDetails(int index)
         {
-            Options.LoadedUltimaClass["Animdata"] = true;
+            _changes.SetLoaded(FileChangeTracker.AnimData, true);
 
             labelDecoded.Text = string.Empty;
             panelAnimation.Visible = false;
@@ -617,7 +624,7 @@ namespace UoFiddler.Controls.UserControls
                 richTextBoxDetails.Visible = false;
                 pictureBoxPreview.Visible = true;
                 pictureBoxPreview.Image = bmp;
-                pictureBoxPreview.BackColor = Options.PreviewBackgroundColor;
+                pictureBoxPreview.BackColor = _settings.PreviewBackgroundColor;
             }
         }
 

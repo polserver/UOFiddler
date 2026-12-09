@@ -14,6 +14,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls;
 
 namespace UoFiddler.Controls.Forms
@@ -24,12 +25,13 @@ namespace UoFiddler.Controls.Forms
         private readonly Action<int> _changeHueAction;
 
         /// <param name="client">The client whose hues are listed.</param>
-        public HuePopUpDress(UltimaClient client, Action<int> changeHueAction, int hue)
+        public HuePopUpDress(UltimaClient client, Action<int> changeHueAction, int hue, AppPaths paths,
+            AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
         {
             InitializeComponent();
 
             // Created here rather than in the designer: it needs the client.
-            _control = new HuesControl(client)
+            _control = new HuesControl(client, paths, appSettings, settings, changes)
             {
                 Dock = DockStyle.Fill,
                 ForeColor = SystemColors.ControlText,
@@ -45,7 +47,7 @@ namespace UoFiddler.Controls.Forms
             _control.BringToFront();
             ResumeLayout(true);
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _control.HuesEditable = false;
 

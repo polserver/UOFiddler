@@ -22,6 +22,7 @@ using Ultima.Helpers;
 using Ultima.Maps;
 using Ultima.Statics;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls;
 
 namespace UoFiddler.Controls.Forms
@@ -29,6 +30,8 @@ namespace UoFiddler.Controls.Forms
     public partial class MapDiffInsertForm : Form
     {
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
         private readonly Map _workingMap;
 
         private CancellationTokenSource _cancellation;
@@ -36,11 +39,19 @@ namespace UoFiddler.Controls.Forms
         /// <summary>Guards the round trip between a drag on the panel and the spinners it writes to.</summary>
         private bool _syncingPreview;
 
-        public MapDiffInsertForm(UltimaClient client, Map currentMap)
+        public MapDiffInsertForm(UltimaClient client, Map currentMap, AppSettings appSettings, ProfileSettings settings)
         {
-            InitializeComponent();
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
 
-            Icon = Options.GetFiddlerIcon();
+            _appSettings = appSettings;
+            _settings = settings;
+
+            InitializeComponent();
+            preview.BackColor = _settings.PreviewBackgroundColor;
+            preview.DarkMode = _appSettings.DarkMode;
+
+            Icon = AppIcon.Get();
 
             _client = client ?? throw new ArgumentNullException(nameof(client));
             _workingMap = currentMap ?? throw new ArgumentNullException(nameof(currentMap));
@@ -54,7 +65,7 @@ namespace UoFiddler.Controls.Forms
                 : "the same format as this client (.mul)");
             comboBoxMapFormat.Items.Add($"map{_workingMap.FileIndex}.mul");
             comboBoxMapFormat.Items.Add($"map{_workingMap.FileIndex}LegacyMUL.uop");
-            comboBoxMapFormat.SelectedIndex = ClientFileSaveFormats.DefaultIndex(Options.SaveFormat);
+            comboBoxMapFormat.SelectedIndex = ClientFileSaveFormats.DefaultIndex(_settings.SaveFormat);
 
             checkBoxMap.Text = "Map";
             checkBoxStatics.Text = "Statics";
@@ -228,7 +239,7 @@ namespace UoFiddler.Controls.Forms
                 ApplyLand = checkBoxMap.Checked,
                 ApplyStatics = checkBoxStatics.Checked,
                 MapFormat = ResolveFormat(),
-                OutputDirectory = Options.OutputPath
+                OutputDirectory = _settings.OutputPath
             };
 
             if (checkBoxStatics.Checked)
@@ -312,7 +323,7 @@ namespace UoFiddler.Controls.Forms
             progressBar1.Value = 100;
             labelStatus.Text = "Done.";
 
-            using (var form = new MapDiffApplyResultForm(_client, result))
+            using (var form = new MapDiffApplyResultForm(_client, result, _settings))
             {
                 form.ShowDialog(this);
             }

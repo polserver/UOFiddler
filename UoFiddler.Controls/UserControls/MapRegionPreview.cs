@@ -103,8 +103,6 @@ namespace UoFiddler.Controls.UserControls
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
-            BackColor = Options.PreviewBackgroundColor;
-
             _debounce.Tick += OnDebounceTick;
             _worker.DoWork += OnWorkerDoWork;
             _worker.RunWorkerCompleted += OnWorkerCompleted;
@@ -158,6 +156,15 @@ namespace UoFiddler.Controls.UserControls
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public MapPreviewMode Mode { get; set; } = MapPreviewMode.ReadOnly;
+
+        /// <summary>
+        /// Draws the selection in the colour meant for a dark background. Off by default; the owner sets it
+        /// from the app's dark mode setting, and <see cref="Control.BackColor"/> from the profile's preview
+        /// background colour, right after creating the control.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool DarkMode { get; set; }
 
         /// <summary>The block rectangle outlined on top of the map.</summary>
         [Browsable(false)]
@@ -601,7 +608,7 @@ namespace UoFiddler.Controls.UserControls
             RectangleF rectangle = BlockRect(origin, window, scale, _selection);
 
             using (var shadow = new Pen(Color.FromArgb(160, Color.Black), 3f))
-            using (var pen = new Pen(Options.DarkMode ? Color.OrangeRed : Color.Red, 1.5f))
+            using (var pen = new Pen(DarkMode ? Color.OrangeRed : Color.Red, 1.5f))
             {
                 g.DrawRectangle(shadow, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);
                 g.DrawRectangle(pen, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);

@@ -25,7 +25,7 @@ namespace UoFiddler.Controls.Forms
         public TileDataFilterForm(UltimaClient client, Action<ItemData> applyItemFilterAction, Action<LandData> applyLandFilterAction)
         {
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _client = client;
             _applyItemFilterAction = applyItemFilterAction;

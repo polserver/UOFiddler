@@ -20,13 +20,19 @@ namespace UoFiddler.Controls.Forms
     public partial class MultiImportForm : Form
     {
         private readonly UltimaClient _client;
+        private readonly FileChangeTracker _changes;
         private readonly int _id;
         private readonly Action<int, MultiComponentList> _changeMultiAction;
 
-        public MultiImportForm(UltimaClient client, int id, Action<int, MultiComponentList> changeMultiAction)
+        public MultiImportForm(UltimaClient client, int id, Action<int, MultiComponentList> changeMultiAction,
+            FileChangeTracker changes)
         {
+            ArgumentNullException.ThrowIfNull(changes);
+
+            _changes = changes;
+
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _client = client;
             _id = id;
@@ -83,7 +89,7 @@ namespace UoFiddler.Controls.Forms
 
             _changeMultiAction(_id, multi);
 
-            Options.ChangedUltimaClass["Multis"] = true;
+            _changes.SetChanged(FileChangeTracker.Multis, true);
 
             Close();
         }

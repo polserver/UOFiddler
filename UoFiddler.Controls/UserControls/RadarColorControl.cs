@@ -20,6 +20,7 @@ using System.Windows.Forms;
 using Ultima;
 using Ultima.Helpers;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 using UoFiddler.Controls.UserControls.TileView;
@@ -29,17 +30,27 @@ namespace UoFiddler.Controls.UserControls
     public partial class RadarColorControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public RadarColorControl(UltimaClient client)
+        public RadarColorControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings,
+            FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -114,7 +125,7 @@ namespace UoFiddler.Controls.UserControls
         // TileViewControl strips TileSize/Margin/Padding/BorderWidth in the
         // Designer (DesignerSerializationVisibility.Hidden), so we apply them
         // here. Matches the compare plugin's ConfigureTileView.
-        private static void ConfigureTileView(TileView.TileViewControl tv)
+        private void ConfigureTileView(TileView.TileViewControl tv)
         {
             tv.TileSize = new Size(tv.TileSize.Width, 20);
             tv.TileMargin = new Padding(0);
@@ -126,7 +137,7 @@ namespace UoFiddler.Controls.UserControls
             tv.TileFocusColor = Color.Transparent;
             // Mark checked (multi-selected) rows with the configured selection color, matching
             // the Items/LandTiles tabs.
-            tv.TileHighlightColor = Options.TileSelectionColor;
+            tv.TileHighlightColor = _settings.TileSelectionColor;
             tv.TileHighLightOpacity = 0.4;
         }
 
@@ -181,11 +192,11 @@ namespace UoFiddler.Controls.UserControls
         // Perceived-luminance test so focused-row text/border stays readable on any selection color.
         private static bool IsDarkColor(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) < 128;
 
-        private static void DrawRow(TileView.TileViewControl.DrawTileListItemEventArgs e, int graphic, string name, bool modified, ushort radarHue)
+        private void DrawRow(TileView.TileViewControl.DrawTileListItemEventArgs e, int graphic, string name, bool modified, ushort radarHue)
         {
             bool focused = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
 
-            Color highlightColor = Options.TileSelectionColor;
+            Color highlightColor = _settings.TileSelectionColor;
             Color highlightTextColor = IsDarkColor(highlightColor) ? Color.White : Color.Black;
 
             // Row background.
@@ -222,11 +233,11 @@ namespace UoFiddler.Controls.UserControls
             }
             else if (modified)
             {
-                textColor = Options.DarkMode ? Color.CornflowerBlue : Color.Blue;
+                textColor = _appSettings.DarkMode ? Color.CornflowerBlue : Color.Blue;
             }
             else
             {
-                textColor = Options.DarkMode ? Color.White : SystemColors.WindowText;
+                textColor = _appSettings.DarkMode ? Color.White : SystemColors.WindowText;
             }
 
             string text = $"0x{graphic:X4} ({graphic}) {name}";
@@ -510,9 +521,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Options.LoadedUltimaClass["TileData"] = true;
-            Options.LoadedUltimaClass["Art"] = true;
-            Options.LoadedUltimaClass["RadarColor"] = true;
+            _changes.SetLoaded(FileChangeTracker.TileData, true);
+            _changes.SetLoaded(FileChangeTracker.Art, true);
+            _changes.SetLoaded(FileChangeTracker.RadarColor, true);
 
             // Fresh data from disk — nothing is checked or dirty until the
             // user edits it again.
@@ -531,7 +542,7 @@ namespace UoFiddler.Controls.UserControls
                 ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
                 ControlEvents.PreviewBackgroundColorChangeEvent += OnPreviewBackgroundColorChanged;
 
-                pictureBoxArt.BackColor = Options.PreviewBackgroundColor;
+                pictureBoxArt.BackColor = _settings.PreviewBackgroundColor;
 
                 PopulateMeanStrategyCombo();
             }
@@ -554,7 +565,7 @@ namespace UoFiddler.Controls.UserControls
             // Select the persisted/runtime strategy.
             for (int i = 0; i < comboMeanStrategy.Items.Count; ++i)
             {
-                if (((MeanStrategyItem)comboMeanStrategy.Items[i]).Strategy == Options.RadarColorStrategy)
+                if (((MeanStrategyItem)comboMeanStrategy.Items[i]).Strategy == _settings.RadarColorStrategy)
                 {
                     comboMeanStrategy.SelectedIndex = i;
                     break;
@@ -575,13 +586,13 @@ namespace UoFiddler.Controls.UserControls
         }
 
         private RadarAveragingStrategy CurrentStrategy =>
-            comboMeanStrategy.SelectedItem is MeanStrategyItem item ? item.Strategy : Options.RadarColorStrategy;
+            comboMeanStrategy.SelectedItem is MeanStrategyItem item ? item.Strategy : _settings.RadarColorStrategy;
 
         private void OnSelectedMeanStrategyChanged(object sender, EventArgs e)
         {
             if (comboMeanStrategy.SelectedItem is MeanStrategyItem item)
             {
-                Options.RadarColorStrategy = item.Strategy;
+                _settings.RadarColorStrategy = item.Strategy;
             }
         }
 
@@ -763,13 +774,13 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Options.PreviewBackgroundColor = colorDialog.Color;
+            _settings.PreviewBackgroundColor = colorDialog.Color;
             ControlEvents.FirePreviewBackgroundColorChangeEvent();
         }
 
         private void OnPreviewBackgroundColorChanged()
         {
-            pictureBoxArt.BackColor = Options.PreviewBackgroundColor;
+            pictureBoxArt.BackColor = _settings.PreviewBackgroundColor;
 
             if (_selectedIndex < 0)
             {
@@ -799,7 +810,7 @@ namespace UoFiddler.Controls.UserControls
                 Bitmap newBitmap = new Bitmap(pictureBoxArt.Size.Width, pictureBoxArt.Size.Height);
                 using (Graphics newGraphic = Graphics.FromImage(newBitmap))
                 {
-                    newGraphic.Clear(Options.PreviewBackgroundColor);
+                    newGraphic.Clear(_settings.PreviewBackgroundColor);
                     newGraphic.DrawImage(bitmap, (pictureBoxArt.Size.Width - bitmap.Width) / 2, 1);
                 }
 
@@ -829,7 +840,7 @@ namespace UoFiddler.Controls.UserControls
                 Bitmap newBitmap = new Bitmap(pictureBoxArt.Size.Width, pictureBoxArt.Size.Height);
                 using (Graphics newGraphic = Graphics.FromImage(newBitmap))
                 {
-                    newGraphic.Clear(Options.PreviewBackgroundColor);
+                    newGraphic.Clear(_settings.PreviewBackgroundColor);
                     newGraphic.DrawImage(bitmap, (pictureBoxArt.Size.Width - bitmap.Width) / 2, 1);
                 }
 
@@ -859,7 +870,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSaveFile(object sender, EventArgs e)
         {
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             string fileName = Path.Combine(path, "radarcol.mul");
             Client.RadarColors.Save(fileName);
 
@@ -868,7 +879,7 @@ namespace UoFiddler.Controls.UserControls
             tileViewItem.Invalidate();
             tileViewLand.Invalidate();
 
-            Options.ChangedUltimaClass["RadarCol"] = false;
+            _changes.SetChanged(FileChangeTracker.RadarColor, false);
 
             FileSavedDialog.Show(FindForm(), fileName, "RadarCol saved successfully.");
         }
@@ -939,7 +950,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            Options.ChangedUltimaClass["RadarCol"] = false;
+            _changes.SetChanged(FileChangeTracker.RadarColor, false);
             buttonRevertAll.Enabled = false;
             buttonRevert.Enabled = false;
 
@@ -976,7 +987,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (_originalItemColors.Count == 0 && _originalLandColors.Count == 0)
             {
-                Options.ChangedUltimaClass["RadarCol"] = false;
+                _changes.SetChanged(FileChangeTracker.RadarColor, false);
                 buttonRevertAll.Enabled = false;
             }
         }
@@ -990,14 +1001,14 @@ namespace UoFiddler.Controls.UserControls
                 {
                     buttonRevert.Enabled = true;
                     buttonRevertAll.Enabled = true;
-                    Options.ChangedUltimaClass["RadarCol"] = true;
+                    _changes.SetChanged(FileChangeTracker.RadarColor, true);
                 }
             }
             else if (_originalLandColors.ContainsKey(_selectedIndex))
             {
                 buttonRevert.Enabled = true;
                 buttonRevertAll.Enabled = true;
-                Options.ChangedUltimaClass["RadarCol"] = true;
+                _changes.SetChanged(FileChangeTracker.RadarColor, true);
             }
         }
 
@@ -1147,7 +1158,10 @@ namespace UoFiddler.Controls.UserControls
 
             buttonRevert.Enabled = enableRevert;
             buttonRevertAll.Enabled |= enableRevert;
-            Options.ChangedUltimaClass["RadarCol"] |= enableRevert;
+            if (enableRevert)
+            {
+                _changes.SetChanged(FileChangeTracker.RadarColor, true);
+            }
         }
 
         private void OnClickRangeToRangeAverage(object sender, EventArgs e)
@@ -1181,7 +1195,7 @@ namespace UoFiddler.Controls.UserControls
             if (enableRevertAll)
             {
                 buttonRevertAll.Enabled = true;
-                Options.ChangedUltimaClass["RadarCol"] = true;
+                _changes.SetChanged(FileChangeTracker.RadarColor, true);
             }
         }
 
@@ -1223,7 +1237,7 @@ namespace UoFiddler.Controls.UserControls
             if (enableRevertAll)
             {
                 buttonRevertAll.Enabled = true;
-                Options.ChangedUltimaClass["RadarCol"] = true;
+                _changes.SetChanged(FileChangeTracker.RadarColor, true);
             }
         }
 
@@ -1291,7 +1305,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (dialog.ShowDialog() == DialogResult.OK)
             {
-                Options.ChangedUltimaClass["RadarCol"] = true;
+                _changes.SetChanged(FileChangeTracker.RadarColor, true);
                 Client.RadarColors.ImportFromCSV(dialog.FileName);
                 if (tabControl2.SelectedTab == tabControl2.TabPages[0])
                 {
@@ -1315,7 +1329,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickExport(object sender, EventArgs e)
         {
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             string fileName = Path.Combine(path, "RadarColor.csv");
             Client.RadarColors.ExportToCSV(fileName);
 
@@ -1361,7 +1375,7 @@ namespace UoFiddler.Controls.UserControls
 
                     var currentColor = RadarColorAveraging.Compute(Client.RadarColors, image, CurrentStrategy);
                     Client.RadarColors.SetItemColor(i, currentColor);
-                    Options.ChangedUltimaClass["RadarCol"] = true;
+                    _changes.SetChanged(FileChangeTracker.RadarColor, true);
                 }
             }
 
@@ -1390,7 +1404,7 @@ namespace UoFiddler.Controls.UserControls
 
                     var currentColor = RadarColorAveraging.Compute(Client.RadarColors, image, CurrentStrategy);
                     Client.RadarColors.SetLandColor(i, currentColor);
-                    Options.ChangedUltimaClass["RadarCol"] = true;
+                    _changes.SetChanged(FileChangeTracker.RadarColor, true);
                 }
             }
 
@@ -1556,8 +1570,8 @@ namespace UoFiddler.Controls.UserControls
             // every tile in the currently-loaded radarcol.mul, runs each candidate
             // averaging strategy against the tile graphic, and writes a CSV of
             // exact-match rates plus per-channel error stats. Output goes to
-            // Options.OutputPath. Not shipped in Release.
-            string outDir = Options.OutputPath ?? Path.GetTempPath();
+            // _settings.OutputPath. Not shipped in Release.
+            string outDir = _settings.OutputPath ?? Path.GetTempPath();
             string outPath = Path.Combine(outDir, "radarcol_eval.csv");
 
             var strategies = RadarColorAveraging.All;

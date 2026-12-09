@@ -13,6 +13,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Classes
 {
@@ -71,17 +72,19 @@ namespace UoFiddler.Controls.Classes
 
         /// <summary>
         /// Formats an ID for inclusion in an exported filename, honoring the user's
-        /// hex/decimal preference in <see cref="Options.ExportFilenameInHex"/> and
-        /// <see cref="Options.ExportFilenameDecimalPadded"/>.
+        /// hex/decimal preference in <see cref="AppSettings.ExportFilenameInHex"/> and
+        /// <see cref="AppSettings.ExportFilenameDecimalPadded"/>.
         /// </summary>
-        public static string FormatExportId(int id)
+        public static string FormatExportId(int id, AppSettings appSettings)
         {
-            if (Options.ExportFilenameInHex)
+            ArgumentNullException.ThrowIfNull(appSettings);
+
+            if (appSettings.ExportFilenameInHex)
             {
                 return $"0x{id:X4}";
             }
 
-            return Options.ExportFilenameDecimalPadded
+            return appSettings.ExportFilenameDecimalPadded
                 ? id.ToString("D5")
                 : id.ToString();
         }

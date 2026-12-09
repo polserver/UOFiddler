@@ -52,7 +52,7 @@ namespace UoFiddler.Controls.Forms
         {
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             var items = new ListViewItem[changes.Count];
             for (int i = 0; i < changes.Count; i++)

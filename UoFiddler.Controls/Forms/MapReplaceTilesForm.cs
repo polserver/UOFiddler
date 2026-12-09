@@ -16,17 +16,23 @@ using System.Windows.Forms;
 using System.Xml;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Forms
 {
     public partial class MapReplaceTilesForm : Form
     {
         private readonly UltimaClient _client;
+        private readonly ProfileSettings _settings;
         private readonly Map _map;
         private List<ModArea> _toReplace;
 
-        public MapReplaceTilesForm(UltimaClient client, Map map)
+        public MapReplaceTilesForm(UltimaClient client, Map map, ProfileSettings settings)
         {
+            ArgumentNullException.ThrowIfNull(settings);
+
+            _settings = settings;
+
             InitializeComponent();
 
             _client = client;
@@ -63,7 +69,7 @@ namespace UoFiddler.Controls.Forms
                         return;
                     }
 
-                    string path = Options.OutputPath;
+                    string path = _settings.OutputPath;
 
                     richTextBox1.AppendText("Replacing map tiles...\r\n");
                     ReplaceMap(path, _map.FileIndex, _map.Width, _map.Height);
@@ -73,7 +79,7 @@ namespace UoFiddler.Controls.Forms
 
                     richTextBox1.AppendText("Done.");
 
-                    FileSavedDialog.Show(FindForm(), Options.OutputPath, "Files saved successfully.");
+                    FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Files saved successfully.");
                 }
                 finally
                 {

@@ -18,6 +18,7 @@ using System.Xml;
 using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Plugin.MassImport.Imports;
 
@@ -26,12 +27,16 @@ namespace UoFiddler.Plugin.MassImport.Forms
     public partial class MassImportForm : Form
     {
         private readonly UltimaClient _client;
+        private readonly ProfileSettings _settings;
 
-        public MassImportForm(UltimaClient client)
+        public MassImportForm(UltimaClient client, ProfileSettings settings)
         {
+            ArgumentNullException.ThrowIfNull(settings);
+
             InitializeComponent();
 
             _client = client;
+            _settings = settings;
 
             Icon = Options.GetFiddlerIcon();
             _importList = new List<ImportEntry>();
@@ -376,7 +381,7 @@ namespace UoFiddler.Plugin.MassImport.Forms
         /// </summary>
         private void SaveInChosenFormat(FileType type, Action<string> writeMul)
         {
-            ContainerFormat format = SaveFormatResolver.Resolve(_client, type);
+            ContainerFormat format = SaveFormatResolver.Resolve(_client, _settings.SaveFormat, type);
 
             try
             {

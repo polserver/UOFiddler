@@ -18,6 +18,7 @@ using Microsoft.Extensions.Logging;
 using Ultima;
 using Ultima.Helpers;
 using Ultima.Uop;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 
 namespace UoFiddler.Controls.Classes
@@ -34,33 +35,38 @@ namespace UoFiddler.Controls.Classes
         /// </summary>
         /// <param name="owner">Control the dialogs belong to.</param>
         /// <param name="client">The client whose files are saved.</param>
+        /// <param name="settings">The profile's settings: the output path and the save format option.</param>
+        /// <param name="changes">The session's change tracker, whose <paramref name="dirtyKey"/> is cleared on success.</param>
         /// <param name="type">What is being saved.</param>
         /// <param name="writeMul">
         /// The domain's own save method. It is handed a directory to write its mul and idx into, which
         /// is not necessarily the output directory - a uop save writes the mul somewhere temporary.
         /// </param>
-        /// <param name="dirtyKey">Key in <see cref="Options.ChangedUltimaClass"/> to clear on success.</param>
+        /// <param name="dirtyKey">A <see cref="FileChangeTracker"/> key to clear on success.</param>
         /// <param name="createProgress">
         /// Optional progress dialog for the slow types. It is created before the save and disposed after,
         /// and its caption carries the pack percentage once the mul has been written.
         /// </param>
-        public static bool Run(Control owner, UltimaClient client, FileType type, Action<string> writeMul, string dirtyKey = null,
-            int mapIndex = 0, Func<ProgressBarDialog> createProgress = null)
+        public static bool Run(Control owner, UltimaClient client, ProfileSettings settings, FileChangeTracker changes, FileType type,
+            Action<string> writeMul, string dirtyKey = null, int mapIndex = 0, Func<ProgressBarDialog> createProgress = null)
         {
-            return Run(owner, client, type, (path, _) => writeMul(path), dirtyKey, mapIndex, createProgress);
+            return Run(owner, client, settings, changes, type, (path, _) => writeMul(path), dirtyKey, mapIndex, createProgress);
         }
 
         /// <summary>
-        /// As <see cref="Run(Control, UltimaClient, FileType, Action{string}, string, int, Func{ProgressBarDialog})"/>,
+        /// As <see cref="Run(Control, UltimaClient, ProfileSettings, FileChangeTracker, FileType, Action{string}, string, int, Func{ProgressBarDialog})"/>,
         /// with the progress dialog handed to the save method as its per-entry progress sink (null when
         /// there is no dialog).
         /// </summary>
-        public static bool Run(Control owner, UltimaClient client, FileType type, Action<string, IProgress<int>> writeMul,
-            string dirtyKey = null, int mapIndex = 0, Func<ProgressBarDialog> createProgress = null)
+        public static bool Run(Control owner, UltimaClient client, ProfileSettings settings, FileChangeTracker changes, FileType type,
+            Action<string, IProgress<int>> writeMul, string dirtyKey = null, int mapIndex = 0, Func<ProgressBarDialog> createProgress = null)
         {
-            string outputDirectory = Options.OutputPath;
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
-            if (!SaveFormatResolver.TryResolve(owner, client, type, outputDirectory, out ContainerFormat format, mapIndex))
+            string outputDirectory = settings.OutputPath;
+
+            if (!SaveFormatResolver.TryResolve(owner, client, settings.SaveFormat, type, outputDirectory, out ContainerFormat format, mapIndex))
             {
                 return false;
             }
@@ -101,7 +107,7 @@ namespace UoFiddler.Controls.Classes
 
             if (!string.IsNullOrEmpty(dirtyKey))
             {
-                Options.ChangedUltimaClass[dirtyKey] = false;
+                changes.SetChanged(dirtyKey, false);
             }
 
             FileSavedDialog.Show(owner?.FindForm(), outputDirectory, BuildMessage(result));

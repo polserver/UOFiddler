@@ -18,6 +18,7 @@ using System.IO;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -26,17 +27,26 @@ namespace UoFiddler.Controls.UserControls
     public partial class FontsControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public FontsControl(UltimaClient client)
+        public FontsControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -93,12 +103,12 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            FontsTileView.BackColor = Options.DarkMode ? Color.LightGray : Color.White;
+            FontsTileView.BackColor = _appSettings.DarkMode ? Color.LightGray : Color.White;
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["ASCIIFont"] = true;
-                Options.LoadedUltimaClass["UnicodeFont"] = true;
+                _changes.SetLoaded(FileChangeTracker.AsciiFont, true);
+                _changes.SetLoaded(FileChangeTracker.UnicodeFont, true);
 
                 treeView.BeginUpdate();
                 try
@@ -218,11 +228,11 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             string fileType = (int)treeView.SelectedNode.Parent.Tag == 1 ? "Unicode" : "ASCII";
             string fileName = (int)treeView.SelectedNode.Parent.Tag == 1
-                ? Path.Combine(path, $"{fileType} {(int)treeView.SelectedNode.Tag} {Utils.FormatExportId(FontsTileView.SelectedIndices[0])}.tiff")
-                : Path.Combine(path, $"{fileType} {(int)treeView.SelectedNode.Tag} {Utils.FormatExportId(_fonts[FontsTileView.SelectedIndices[0]] + AsciiFontOffset)}.tiff");
+                ? Path.Combine(path, $"{fileType} {(int)treeView.SelectedNode.Tag} {Utils.FormatExportId(FontsTileView.SelectedIndices[0], _appSettings)}.tiff")
+                : Path.Combine(path, $"{fileType} {(int)treeView.SelectedNode.Tag} {Utils.FormatExportId(_fonts[FontsTileView.SelectedIndices[0]] + AsciiFontOffset, _appSettings)}.tiff");
 
             if ((int)treeView.SelectedNode.Parent.Tag == 1)
             {
@@ -278,12 +288,12 @@ namespace UoFiddler.Controls.UserControls
                 if ((int)treeView.SelectedNode.Parent.Tag == 1)
                 {
                     Client.UnicodeFonts.Fonts[font].Chars[FontsTileView.SelectedIndices[0]].SetBuffer(import);
-                    Options.ChangedUltimaClass["UnicodeFont"] = true;
+                    _changes.SetChanged(FileChangeTracker.UnicodeFont, true);
                 }
                 else
                 {
                     Client.AsciiFonts.Fonts[font].ReplaceCharacter(FontsTileView.SelectedIndices[0], import);
-                    Options.ChangedUltimaClass["ASCIIFont"] = true;
+                    _changes.SetChanged(FileChangeTracker.AsciiFont, true);
                 }
 
                 FontsTileView.Invalidate();
@@ -292,18 +302,18 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             if ((int)treeView.SelectedNode.Parent.Tag == 1)
             {
                 string fileName = Client.UnicodeFonts.Save(path, (int)treeView.SelectedNode.Tag);
-                Options.ChangedUltimaClass["UnicodeFont"] = false;
+                _changes.SetChanged(FileChangeTracker.UnicodeFont, false);
                 FileSavedDialog.Show(FindForm(), fileName, "Unicode fonts saved successfully.");
             }
             else
             {
                 string fileName = Path.Combine(path, "fonts.mul");
                 Client.AsciiFonts.Save(fileName);
-                Options.ChangedUltimaClass["ASCIIFont"] = false;
+                _changes.SetChanged(FileChangeTracker.AsciiFont, false);
                 FileSavedDialog.Show(FindForm(), fileName, "Fonts saved successfully.");
             }
         }
@@ -343,7 +353,7 @@ namespace UoFiddler.Controls.UserControls
             int type = (int)treeView.SelectedNode.Parent.Tag;
             int font = (int)treeView.SelectedNode.Tag;
 
-            new FontTextForm(Client, type, font).Show();
+            new FontTextForm(Client, type, font, _appSettings).Show();
         }
 
         private void FontsTileView_DrawItem(object sender, TileView.TileViewControl.DrawTileListItemEventArgs e)
@@ -465,19 +475,19 @@ namespace UoFiddler.Controls.UserControls
 
         public void UpdateTileView()
         {
-            FontsTileView.TileBorderColor = Options.RemoveTileBorder
+            FontsTileView.TileBorderColor = _settings.RemoveTileBorder
                 ? Color.Transparent
                 : Color.Gray;
 
-            var sameFocusColor = FontsTileView.TileFocusColor == Options.TileFocusColor;
-            var sameSelectionColor = FontsTileView.TileHighlightColor == Options.TileSelectionColor;
+            var sameFocusColor = FontsTileView.TileFocusColor == _settings.TileFocusColor;
+            var sameSelectionColor = FontsTileView.TileHighlightColor == _settings.TileSelectionColor;
             if (sameFocusColor && sameSelectionColor)
             {
                 return;
             }
 
-            FontsTileView.TileFocusColor = Options.TileFocusColor;
-            FontsTileView.TileHighlightColor = Options.TileSelectionColor;
+            FontsTileView.TileFocusColor = _settings.TileFocusColor;
+            FontsTileView.TileHighlightColor = _settings.TileSelectionColor;
 
             FontsTileView.Invalidate();
         }

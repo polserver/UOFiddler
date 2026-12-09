@@ -1,0 +1,1222 @@
+/***************************************************************************
+ *
+ * $Author: Turley
+ *
+ * "THE BEER-WARE LICENSE"
+ * As long as you retain this notice you can do whatever you want with
+ * this stuff. If we meet some day, and you think this stuff is worth it,
+ * you can buy me a beer in return.
+ *
+ ***************************************************************************/
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
+using Ultima;
+using Ultima.Helpers;
+using UoFiddler.Classes;
+using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Plugin;
+using UoFiddler.Forms;
+
+namespace UoFiddler.Tests
+{
+    /// <summary>
+    /// Opt-in UI smoke test: with <see cref="ClientVariable"/> set to a client install folder, builds the app's real
+    /// container and session on that install (temp AppData, every plugin enabled), shows <see cref="MainForm"/>
+    /// on the non-primary monitor and selects every tab page, plugin tabs and nested tab pages included, so each
+    /// control's load and first paint run. Also undocks and re-docks one tab and hides and shows one tab through
+    /// the View menu. Fails on any exception (UI thread, unhandled, unobserved task), any Warning+ log event, any
+    /// modal dialog, a tab control that is not visible or does not fill its page, unsaved-change flags after
+    /// browsing, or any change in the client folder. The window goes away whatever happens; a hung tab is reported
+    /// by name. Screenshots and a report go to a folder under %TEMP%\UOFiddler.UiSmoke.
+    /// </summary>
+    [NotInParallel(TestAppData.StaticsKey)]
+    [SkipWithoutUiClient]
+    public class MainFormSmokeTests
+    {
+        public const string ClientVariable = "UOFIDDLER_UI_CLIENT";
+
+        private const string ProfileName = "Options_uismoke.xml";
+
+        private static readonly TimeSpan _stepTimeout = TimeSpan.FromSeconds(90);
+        private static readonly TimeSpan _overallTimeout = TimeSpan.FromMinutes(6);
+
+        /// <summary>
+        /// Warning+ log messages that are legitimate for a given install, by exact rendered message. Empty: none
+        /// have been found legitimate so far.
+        /// </summary>
+        private static readonly HashSet<string> _allowedWarnings = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The menu items the solution's plugins add to the Plugins drop-down.
+        /// </summary>
+        private static readonly string[] _pluginMenuItems = { "PluginTest", "In-game preview settings...", "Mass Import" };
+
+        private static string AppOutputDirectory
+        {
+            get
+            {
+                DirectoryInfo testOutput = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+                string configuration = testOutput.Parent!.Name;
+                DirectoryInfo repository = testOutput.Parent.Parent!.Parent!.Parent!;
+                return Path.Combine(repository.FullName, "UoFiddler", "bin", configuration);
+            }
+        }
+
+        [Test]
+        public async Task Main_form_shows_every_tab_on_a_real_client()
+        {
+            string clientDirectory = Path.GetFullPath(Environment.GetEnvironmentVariable(ClientVariable)!.Trim().Trim('"'));
+            await Assert.That(Directory.Exists(clientDirectory)).IsTrue();
+
+            string outputDirectory = Path.Combine(Path.GetTempPath(), "UOFiddler.UiSmoke",
+                $"{new DirectoryInfo(clientDirectory).Name}-{DateTime.Now:yyyyMMdd-HHmmss}");
+            Directory.CreateDirectory(outputDirectory);
+            Console.WriteLine($"UI smoke output: {outputDirectory}");
+
+            Dictionary<string, (long Length, DateTime Written)> before = SnapshotFolder(clientDirectory);
+
+            using TestAppData appData = new TestAppData();
+            AppPaths paths = new AppPaths(appData.Paths.AppDataPath, AppOutputDirectory);
+
+            SmokeRun run = new SmokeRun(paths, clientDirectory, outputDirectory);
+            Thread thread = new Thread(run.Execute)
+            {
+                IsBackground = true,
+                Name = "UI smoke STA"
+            };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+
+            // Watchdog: dismisses modal dialogs (recording them) and gives up on a hung step.
+            Stopwatch overall = Stopwatch.StartNew();
+            string hung = null;
+            while (!thread.Join(250))
+            {
+                run.DismissDialogs();
+
+                (string step, TimeSpan elapsed) = run.CurrentStep;
+                if (elapsed > _stepTimeout)
+                {
+                    hung = $"step '{step}' did not finish within {_stepTimeout.TotalSeconds:0} s";
+                    break;
+                }
+
+                if (overall.Elapsed > _overallTimeout)
+                {
+                    hung = $"the run did not finish within {_overallTimeout.TotalMinutes:0} min (at step '{step}')";
+                    break;
+                }
+            }
+
+            if (hung != null)
+            {
+                // The thread is a background thread: its window dies with the test process.
+                run.RequestClose();
+                thread.Join(TimeSpan.FromSeconds(10));
+            }
+
+            Dictionary<string, (long Length, DateTime Written)> after = SnapshotFolder(clientDirectory);
+
+            List<string> failures = new List<string>();
+            if (hung != null)
+            {
+                failures.Add($"HUNG: {hung}");
+            }
+
+            failures.AddRange(run.Failures);
+            failures.AddRange(run.Problems().Where(p => !_allowedWarnings.Contains(p.Message)).Select(p => $"LOG [{p.Step}] {p.Text}"));
+            failures.AddRange(CompareSnapshots(before, after));
+
+            string report = run.Report(failures);
+            File.WriteAllText(Path.Combine(outputDirectory, "report.txt"), report);
+            Console.WriteLine(report);
+
+            if (failures.Count > 0)
+            {
+                Assert.Fail($"{failures.Count} UI smoke failure(s), report in {outputDirectory}:{Environment.NewLine}"
+                    + string.Join(Environment.NewLine, failures));
+            }
+        }
+
+        private static Dictionary<string, (long Length, DateTime Written)> SnapshotFolder(string directory)
+        {
+            Dictionary<string, (long, DateTime)> files = new Dictionary<string, (long, DateTime)>(StringComparer.OrdinalIgnoreCase);
+            foreach (string file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+            {
+                FileInfo info = new FileInfo(file);
+                files[Path.GetRelativePath(directory, file)] = (info.Length, info.LastWriteTimeUtc);
+            }
+
+            return files;
+        }
+
+        private static IEnumerable<string> CompareSnapshots(Dictionary<string, (long Length, DateTime Written)> before,
+            Dictionary<string, (long Length, DateTime Written)> after)
+        {
+            foreach (KeyValuePair<string, (long Length, DateTime Written)> file in before)
+            {
+                if (!after.TryGetValue(file.Key, out (long Length, DateTime Written) now))
+                {
+                    yield return $"CLIENT FOLDER: {file.Key} was deleted";
+                }
+                else if (now != file.Value)
+                {
+                    yield return $"CLIENT FOLDER: {file.Key} changed ({file.Value.Length} -> {now.Length} bytes, {file.Value.Written:O} -> {now.Written:O})";
+                }
+            }
+
+            foreach (string file in after.Keys.Where(f => !before.ContainsKey(f)))
+            {
+                yield return $"CLIENT FOLDER: {file} was created";
+            }
+        }
+
+        /// <summary>
+        /// One tab page visited: what it holds, how long selecting it took and what went wrong.
+        /// </summary>
+        private sealed class TabRow
+        {
+            public string Name { get; set; }
+            public string ControlType { get; set; }
+            public long Milliseconds { get; set; }
+            public bool Nested { get; set; }
+            public string Layout { get; set; } = "";
+            public List<string> Errors { get; } = new List<string>();
+            public string Screenshot { get; set; }
+        }
+
+        private sealed record ErrorRecord(string Step, string Route, Exception Exception);
+
+        private sealed record LogRecord(string Step, LogEvent Event);
+
+        /// <summary>
+        /// Everything the STA thread does, plus the watchdog's view of it.
+        /// </summary>
+        private sealed class SmokeRun : ILogEventSink
+        {
+            private const int WM_CLOSE = 0x0010;
+            private const int WM_COMMAND = 0x0111;
+            private const int IDNO = 7;
+
+            private readonly AppPaths _paths;
+            private readonly string _clientDirectory;
+            private readonly string _outputDirectory;
+            private readonly Lock _lock = new();
+            private readonly List<ErrorRecord> _errors = new List<ErrorRecord>();
+            private readonly List<LogRecord> _logs = new List<LogRecord>();
+            private readonly List<string> _failures = new List<string>();
+            private readonly List<TabRow> _rows = new List<TabRow>();
+            private readonly List<string> _notes = new List<string>();
+            private readonly HashSet<IntPtr> _dismissAttempts = new HashSet<IntPtr>();
+            private string _step = "starting";
+            private long _stepStarted = Stopwatch.GetTimestamp();
+            private uint _nativeThreadId;
+            private volatile bool _closeRequested;
+
+            public SmokeRun(AppPaths paths, string clientDirectory, string outputDirectory)
+            {
+                _paths = paths;
+                _clientDirectory = clientDirectory;
+                _outputDirectory = outputDirectory;
+            }
+
+            public (string Step, TimeSpan Elapsed) CurrentStep
+            {
+                get
+                {
+                    lock (_lock)
+                    {
+                        return (_step, Stopwatch.GetElapsedTime(_stepStarted));
+                    }
+                }
+            }
+
+            public List<string> Failures
+            {
+                get
+                {
+                    lock (_lock)
+                    {
+                        List<string> failures = new List<string>();
+                        foreach (TabRow row in _rows)
+                        {
+                            failures.AddRange(row.Errors.Select(e => $"TAB [{row.Name}] {e}"));
+                        }
+
+                        failures.AddRange(_errors.Select(e => $"EXCEPTION [{e.Step}] {e.Route}: {Describe(e.Exception)}"));
+                        failures.AddRange(_failures);
+                        return failures;
+                    }
+                }
+            }
+
+            public void Emit(LogEvent logEvent)
+            {
+                lock (_lock)
+                {
+                    _logs.Add(new LogRecord(_step, logEvent));
+                }
+            }
+
+            public List<(string Step, string Message, string Text)> Problems()
+            {
+                lock (_lock)
+                {
+                    return _logs.Where(l => l.Event.Level >= LogEventLevel.Warning)
+                        .Select(l => (l.Step, l.Event.RenderMessage(CultureInfo.InvariantCulture),
+                            $"{l.Event.Level}: {l.Event.RenderMessage(CultureInfo.InvariantCulture)}"
+                            + (l.Event.Exception == null ? "" : Environment.NewLine + "    " + Describe(l.Event.Exception))))
+                        .ToList();
+                }
+            }
+
+            public void RequestClose()
+            {
+                _closeRequested = true;
+            }
+
+            private void SetStep(string step)
+            {
+                lock (_lock)
+                {
+                    _step = step;
+                    _stepStarted = Stopwatch.GetTimestamp();
+                }
+            }
+
+            private void Fail(string message)
+            {
+                lock (_lock)
+                {
+                    _failures.Add($"[{_step}] {message}");
+                }
+            }
+
+            private void RecordError(string route, Exception exception)
+            {
+                lock (_lock)
+                {
+                    _errors.Add(new ErrorRecord(_step, route, exception));
+                }
+            }
+
+            private List<ErrorRecord> ErrorsSince(int count)
+            {
+                lock (_lock)
+                {
+                    return _errors.Skip(count).ToList();
+                }
+            }
+
+            private int ErrorCount
+            {
+                get
+                {
+                    lock (_lock)
+                    {
+                        return _errors.Count;
+                    }
+                }
+            }
+
+            /// <summary>
+            /// Runs on the STA thread.
+            /// </summary>
+            public void Execute()
+            {
+                _nativeThreadId = GetCurrentThreadId();
+                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+                try
+                {
+                    Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException, true);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    // Another test of this process created a window first; the default mode also raises ThreadException
+                    // when a handler is attached.
+                    _notes.Add($"SetUnhandledExceptionMode not applied: {ex.Message}");
+                }
+
+                ThreadExceptionEventHandler onThread = (_, e) => RecordError("Application.ThreadException", e.Exception);
+                UnhandledExceptionEventHandler onUnhandled = (_, e) => RecordError("AppDomain.UnhandledException", e.ExceptionObject as Exception);
+                EventHandler<UnobservedTaskExceptionEventArgs> onUnobserved = (_, e) =>
+                {
+                    RecordError("TaskScheduler.UnobservedTaskException", e.Exception);
+                    e.SetObserved();
+                };
+                Application.ThreadException += onThread;
+                AppDomain.CurrentDomain.UnhandledException += onUnhandled;
+                TaskScheduler.UnobservedTaskException += onUnobserved;
+
+                try
+                {
+                    try
+                    {
+                        Application.SetHighDpiMode(HighDpiMode.SystemAware);
+                        Application.EnableVisualStyles();
+                        Application.SetCompatibleTextRenderingDefault(false);
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        _notes.Add($"App-wide WinForms defaults not applied: {ex.Message}");
+                    }
+
+                    RunSession();
+                }
+                catch (Exception ex)
+                {
+                    RecordError("run", ex);
+                }
+                finally
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+
+                    Application.ThreadException -= onThread;
+                    AppDomain.CurrentDomain.UnhandledException -= onUnhandled;
+                    TaskScheduler.UnobservedTaskException -= onUnobserved;
+                    AppLog.Initialize(null);
+                    SetStep("done");
+                }
+            }
+
+            private void RunSession()
+            {
+                SetStep("container");
+                Serilog.Core.Logger serilog = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Sink(this).CreateLogger();
+                ServiceCollection services = new ServiceCollection();
+                Startup.ConfigureServices(services, serilog, _paths);
+                using ServiceProvider provider = Startup.BuildServiceProvider(services);
+
+                // As FiddlerAppContext does before the profile dialog.
+                AppLog.Initialize(provider.GetRequiredService<ILoggerFactory>());
+                AppSettings appSettings = provider.GetRequiredService<AppSettings>();
+                appSettings.Load();
+                provider.GetRequiredService<AppDataBootstrapper>().Run();
+
+                List<string> available = provider.GetRequiredService<PluginCatalog>().Plugins.Select(p => p.TypeName).ToList();
+                WriteProfile(available);
+                ProfileData data = provider.GetRequiredService<IProfileStore>().Load(ProfileName);
+                data.Settings.ApplyThemeDefaults(appSettings.DarkMode);
+
+                SetStep("session");
+                IServiceScope scope = provider.CreateScope();
+                MainForm form = null;
+                UltimaClient client = null;
+                try
+                {
+                    scope.ServiceProvider.GetRequiredService<ProfileSession>().Open(ProfileName, data);
+                    client = scope.ServiceProvider.GetRequiredService<UltimaClient>();
+
+                    SetStep("MainForm constructor");
+                    form = scope.ServiceProvider.GetRequiredService<MainForm>();
+                    form.Text = "UOFiddler UI smoke test";
+                    AllowGlfwOffMainThread();
+
+                    PluginManager plugins = scope.ServiceProvider.GetRequiredService<PluginManager>();
+                    List<string> notLoaded = plugins.Available.Where(p => plugins.GetLoaded(p) == null).Select(p => p.TypeName).ToList();
+                    if (notLoaded.Count > 0)
+                    {
+                        Fail($"plugins not loaded: {string.Join(", ", notLoaded)}");
+                    }
+
+                    SetStep("show");
+                    PlaceOnSecondScreen(form);
+                    form.Show();
+                    Pump(1000);
+                    if (!form.Visible)
+                    {
+                        Fail("the main form is not visible after Show()");
+                    }
+
+                    MainFormTabs tabs = scope.ServiceProvider.GetRequiredService<MainFormTabs>();
+                    TabControl tabPanel = form.Controls.OfType<TabControl>().Single();
+                    VisitTabs(form, tabPanel, tabs);
+
+                    if (!_closeRequested)
+                    {
+                        UndockAndRedock(form, tabPanel, tabs.Items);
+                        ToggleView(form, tabPanel);
+                        CheckPluginMenu(form);
+                    }
+
+                    SetStep("close");
+                    CheckNoStrayForms(form);
+                    FileChangeTracker changes = scope.ServiceProvider.GetRequiredService<FileChangeTracker>();
+                    if (changes.AnyChanged)
+                    {
+                        Fail($"unsaved-change flags set by browsing alone: {string.Join(", ", changes.ChangedKeys)}");
+
+                        // Otherwise closing asks whether to quit.
+                        changes.ClearChanged();
+                    }
+
+                    // MainForm's own close path (plugin unload); the app context's profile save is not run.
+                    form.Close();
+                    Pump(300);
+                    if (!form.IsDisposed)
+                    {
+                        Fail("the main form was not disposed by Close()");
+                    }
+                }
+                finally
+                {
+                    SetStep("dispose session");
+                    if (form != null && !form.IsDisposed)
+                    {
+                        form.Dispose();
+                    }
+
+                    scope.Dispose();
+                    Pump(100);
+                }
+
+                if (client != null)
+                {
+                    // A part created before the client was disposed is still returned, so the flag is read directly.
+                    object disposed = typeof(UltimaClient).GetField("_disposed", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(client);
+                    if (disposed is not true)
+                    {
+                        Fail($"the client was not disposed with the session (_disposed = {disposed ?? "not found"})");
+                    }
+                }
+
+                CheckNoOpenClientFiles();
+            }
+
+            /// <summary>
+            /// After the session is gone, every client file can be opened exclusively (read-only): nothing of the
+            /// session still holds it.
+            /// </summary>
+            private void CheckNoOpenClientFiles()
+            {
+                SetStep("open client files");
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+
+                List<string> open = new List<string>();
+                foreach (string file in Directory.EnumerateFiles(_clientDirectory, "*", SearchOption.AllDirectories))
+                {
+                    try
+                    {
+                        using FileStream stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None);
+                    }
+                    catch (IOException)
+                    {
+                        open.Add(Path.GetRelativePath(_clientDirectory, file));
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        // Not readable at all: not a file the session could hold.
+                    }
+                }
+
+                if (open.Count > 0)
+                {
+                    Fail($"client files still open after the session was disposed: {string.Join(", ", open)}");
+                }
+            }
+
+            /// <summary>
+            /// OpenTK's GLControl (Multi Editor, Map Preview) refuses to start GLFW off the process's main thread,
+            /// which the app's UI thread is and this test's STA thread is not. The check is switched off for the
+            /// test only, through OpenTK's own <c>GLFWProvider.CheckForMainThread</c> switch.
+            /// </summary>
+            private void AllowGlfwOffMainThread()
+            {
+                Type provider = AppDomain.CurrentDomain.GetAssemblies()
+                    .Where(a => a.GetName().Name == "OpenTK.Windowing.Desktop")
+                    .Select(a => a.GetType("OpenTK.Windowing.Desktop.GLFWProvider"))
+                    .FirstOrDefault(t => t != null);
+                PropertyInfo check = provider?.GetProperty("CheckForMainThread", BindingFlags.Public | BindingFlags.Static);
+                if (check == null)
+                {
+                    _notes.Add("GLFWProvider.CheckForMainThread not found: GL tabs will fail off the main thread");
+                    return;
+                }
+
+                check.SetValue(null, false);
+                _notes.Add("GLFWProvider.CheckForMainThread set to false (test runs the UI off the process main thread)");
+            }
+
+            private void WriteProfile(IEnumerable<string> plugins)
+            {
+                // The bundled default profile, with this install as its root and every plugin found enabled.
+                string xml = File.ReadAllText(Path.Combine(TestAppData.BundledDirectory, "Options_default.xml"));
+                StringBuilder extra = new StringBuilder();
+                foreach (string plugin in plugins)
+                {
+                    extra.AppendLine($"  <Plugin name=\"{SecurityElement.Escape(plugin)}\" />");
+                }
+                extra.AppendLine($"  <RootPath path=\"{SecurityElement.Escape(_clientDirectory)}\" />");
+                xml = xml.Replace("</Options>", extra + "</Options>", StringComparison.Ordinal);
+                File.WriteAllText(Path.Combine(_paths.AppDataPath, ProfileName), xml);
+            }
+
+            private static void PlaceOnSecondScreen(Form form)
+            {
+                Screen screen = Screen.AllScreens.FirstOrDefault(s => !s.Primary) ?? Screen.PrimaryScreen!;
+                Rectangle area = screen.WorkingArea;
+                form.StartPosition = FormStartPosition.Manual;
+                form.WindowState = FormWindowState.Normal;
+                form.Bounds = new Rectangle(area.Left + 20, area.Top + 20,
+                    Math.Min(1400, area.Width - 40), Math.Min(950, area.Height - 40));
+            }
+
+            private void VisitTabs(MainForm form, TabControl tabPanel, MainFormTabs tabs)
+            {
+                Dictionary<int, Control> designerControls = new Dictionary<int, Control>
+                {
+                    { 1, tabs.Multis }, { 2, tabs.Animations }, { 3, tabs.Items }, { 4, tabs.LandTiles }, { 5, tabs.Textures },
+                    { 6, tabs.Gumps }, { 7, tabs.Sounds }, { 8, tabs.Hues }, { 9, tabs.Fonts }, { 10, tabs.Cliloc },
+                    { 11, tabs.Map }, { 12, tabs.Light }, { 13, tabs.Speech }, { 14, tabs.Skills }, { 15, tabs.AnimData },
+                    { 16, tabs.MultiMap }, { 17, tabs.Dress }, { 18, tabs.TileData }, { 19, tabs.RadarColor },
+                    { 20, tabs.SkillGroups }, { 21, tabs.Verdata }, { 22, tabs.TileGroups }
+                };
+                HashSet<Control> designerSet = new HashSet<Control>(designerControls.Values);
+
+                List<TabPage> pages = tabPanel.TabPages.Cast<TabPage>().ToList();
+                for (int index = 0; index < pages.Count && !_closeRequested; index++)
+                {
+                    TabPage page = pages[index];
+                    Control content;
+                    if (page.Tag is int tag && designerControls.TryGetValue(tag, out Control designer))
+                    {
+                        content = designer;
+                    }
+                    else if (page.Name == "StartTab")
+                    {
+                        content = null;
+                    }
+                    else
+                    {
+                        content = page.Controls.Count == 1 ? page.Controls[0] : null;
+                    }
+
+                    string name = $"{index:00} {page.Text}";
+                    TabRow row = VisitPage(form, name, () => tabPanel.SelectedTab = page, page, content, nested: false,
+                        designerTab: page.Tag is int t && t <= 22);
+
+                    if (index == 0 || ReferenceEquals(content, tabs.Items))
+                    {
+                        row.Screenshot = SaveScreenshots(form, $"{index:00}-{page.Text}");
+                    }
+
+                    // The tab pages inside this one (inner tab controls), each selected once.
+                    if (content != null)
+                    {
+                        foreach (TabControl inner in new[] { content }.Concat(Descendants(content)).OfType<TabControl>().ToList())
+                        {
+                            if (designerSet.Contains(inner))
+                            {
+                                continue;
+                            }
+
+                            foreach (TabPage innerPage in inner.TabPages.Cast<TabPage>().ToList())
+                            {
+                                if (_closeRequested)
+                                {
+                                    return;
+                                }
+
+                                // The inner pages holding this one, outermost first, are selected too.
+                                List<TabPage> chain = new List<TabPage>();
+                                for (Control c = innerPage; c != null && !ReferenceEquals(c, content); c = c.Parent)
+                                {
+                                    if (c is TabPage p && p.Parent is TabControl)
+                                    {
+                                        chain.Insert(0, p);
+                                    }
+                                }
+
+                                string innerName = $"{index:00} {page.Text} / {string.Join(" / ", chain.Select(p => p.Text))}";
+                                VisitPage(form, innerName, () =>
+                                {
+                                    tabPanel.SelectedTab = page;
+                                    foreach (TabPage p in chain)
+                                    {
+                                        ((TabControl)p.Parent).SelectedTab = p;
+                                    }
+                                }, innerPage, null, nested: true, designerTab: false, () => HiddenContainer(innerPage, content));
+                            }
+                        }
+                    }
+                }
+            }
+
+            /// <summary>
+            /// The control between <paramref name="page"/> and <paramref name="content"/>, other than a tab page,
+            /// that is hidden by itself (not just because a parent is), e.g. a panel shown only once something is
+            /// selected; null when there is none.
+            /// </summary>
+            private static Control HiddenContainer(TabPage page, Control content)
+            {
+                for (Control c = page.Parent; c != null && !ReferenceEquals(c, content); c = c.Parent)
+                {
+                    if (c is not TabPage && !c.Visible && (c.Parent == null || c.Parent.Visible))
+                    {
+                        return c;
+                    }
+                }
+
+                return null;
+            }
+
+            private TabRow VisitPage(MainForm form, string name, Action select, TabPage page, Control content, bool nested,
+                bool designerTab, Func<Control> hiddenBy = null)
+            {
+                TabRow row = new TabRow
+                {
+                    Name = name,
+                    Nested = nested,
+                    ControlType = content?.GetType().Name ?? (nested ? "(inner page)" : "(start page)")
+                };
+                lock (_lock)
+                {
+                    _rows.Add(row);
+                }
+
+                SetStep(name);
+                int errorsBefore = ErrorCount;
+                Stopwatch watch = Stopwatch.StartNew();
+                try
+                {
+                    select();
+                    Pump(nested ? 250 : 600);
+                    PumpUntil(() => (page.Visible && (content == null || (content.IsHandleCreated && content.Visible)))
+                        || hiddenBy?.Invoke() != null, 5000);
+                }
+                catch (Exception ex)
+                {
+                    RecordError("select", ex);
+                }
+
+                row.Milliseconds = watch.ElapsedMilliseconds;
+
+                try
+                {
+                    Control hidden = hiddenBy?.Invoke();
+                    if (hidden != null)
+                    {
+                        row.Layout = $"not checked: inside hidden {hidden.GetType().Name} '{hidden.Name}'";
+                    }
+                    else
+                    {
+                        CheckLayout(row, page, content, designerTab);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    row.Errors.Add($"layout check threw {Describe(ex)}");
+                }
+
+                List<ErrorRecord> errors = ErrorsSince(errorsBefore);
+                if (errors.Count > 0 || row.Errors.Count > 0)
+                {
+                    row.Screenshot = SaveScreenshots(form, "error-" + name);
+                }
+
+                return row;
+            }
+
+            private static void CheckLayout(TabRow row, TabPage page, Control content, bool designerTab)
+            {
+                if (!page.Visible || page.ClientSize.Width <= 0 || page.ClientSize.Height <= 0)
+                {
+                    row.Errors.Add($"page not shown (visible {page.Visible}, client {page.ClientSize})");
+                }
+
+                if (content == null)
+                {
+                    row.Layout = $"page {page.ClientSize.Width}x{page.ClientSize.Height}";
+                    if (!row.Nested && page.Name != "StartTab")
+                    {
+                        row.Errors.Add($"page holds {page.Controls.Count} controls, expected one");
+                    }
+
+                    return;
+                }
+
+                Rectangle display = page.DisplayRectangle;
+                bool fills = content.Bounds == display;
+                row.Layout = $"{(fills ? "fills" : "DOES NOT FILL")} {content.Bounds.Width}x{content.Bounds.Height}@{content.Left},{content.Top}"
+                    + $" in {display.Width}x{display.Height}@{display.Left},{display.Top}";
+
+                if (!ReferenceEquals(content.Parent, page))
+                {
+                    row.Errors.Add($"control is in {content.Parent?.GetType().Name ?? "nothing"}, not its tab page");
+                }
+
+                if (!content.Visible || content.ClientSize.Width <= 0 || content.ClientSize.Height <= 0)
+                {
+                    row.Errors.Add($"control not shown (visible {content.Visible}, client {content.ClientSize})");
+                }
+
+                if (designerTab && content.Dock != DockStyle.Fill)
+                {
+                    row.Errors.Add($"control docked {content.Dock}");
+                }
+
+                // MainForm docks the designer tabs; a plugin lays out its own page (the example plugin's control
+                // never filled it), so there it is only reported.
+                if (!fills && designerTab)
+                {
+                    row.Errors.Add($"control does not fill its page: {row.Layout}");
+                }
+
+                // Anything else in the page covers or is covered by the tab control.
+                List<string> others = page.Controls.Cast<Control>().Where(c => !ReferenceEquals(c, content) && c.Visible)
+                    .Select(c => c.GetType().Name).ToList();
+                if (others.Count > 0)
+                {
+                    row.Errors.Add($"page also holds {string.Join(", ", others)}");
+                }
+            }
+
+            private void UndockAndRedock(MainForm form, TabControl tabPanel, Control items)
+            {
+                SetStep("undock Items");
+                TabPage itemsPage = (TabPage)items.Parent;
+                int index = tabPanel.TabPages.IndexOf(itemsPage);
+                int errorsBefore = ErrorCount;
+                try
+                {
+                    tabPanel.SelectedTab = itemsPage;
+                    Pump(200);
+
+                    ToolStripItem undock = tabPanel.ContextMenuStrip?.Items.Find("unDockToolStripMenuItem", true).SingleOrDefault();
+                    if (undock == null)
+                    {
+                        Fail("no UnDock item in the tab panel's context menu");
+                        return;
+                    }
+
+                    undock.PerformClick();
+                    Pump(300);
+
+                    UnDockedForm undocked = Application.OpenForms.OfType<UnDockedForm>().SingleOrDefault();
+                    if (undocked == null)
+                    {
+                        Fail("UnDock opened no UnDockedForm");
+                        return;
+                    }
+
+                    Rectangle area = Screen.FromControl(form).WorkingArea;
+                    undocked.Location = new Point(area.Left + 60, area.Top + 60);
+                    PumpUntil(() => items.Visible, 3000);
+
+                    if (!ReferenceEquals(items.Parent, undocked) || !items.Visible || items.ClientSize.IsEmpty)
+                    {
+                        Fail($"undocked Items control: parent {items.Parent?.GetType().Name}, visible {items.Visible}, client {items.ClientSize}");
+                    }
+
+                    if (tabPanel.TabPages.Contains(itemsPage))
+                    {
+                        Fail("the Items page stayed in the tab panel while undocked");
+                    }
+
+                    SetStep("redock Items");
+                    undocked.Close();
+                    Pump(300);
+                    PumpUntil(() => items.Visible, 3000);
+
+                    if (!undocked.IsDisposed)
+                    {
+                        Fail("the undocked form was not disposed by Close()");
+                    }
+
+                    if (tabPanel.TabPages.IndexOf(itemsPage) != index)
+                    {
+                        Fail($"the Items page came back at index {tabPanel.TabPages.IndexOf(itemsPage)}, was {index}");
+                    }
+
+                    if (!ReferenceEquals(tabPanel.SelectedTab, itemsPage))
+                    {
+                        Fail("the re-docked Items page is not selected");
+                    }
+
+                    if (!ReferenceEquals(items.Parent, itemsPage) || !items.Visible || items.Bounds != itemsPage.DisplayRectangle)
+                    {
+                        Fail($"re-docked Items control: parent {items.Parent?.GetType().Name}, visible {items.Visible}, bounds {items.Bounds} in {itemsPage.DisplayRectangle}");
+                    }
+
+                    _notes.Add($"Undocked and re-docked Items (page index {index})");
+                }
+                catch (Exception ex)
+                {
+                    RecordError("undock/redock", ex);
+                }
+                finally
+                {
+                    if (ErrorCount > errorsBefore)
+                    {
+                        SaveScreenshots(form, "error-undock");
+                    }
+                }
+            }
+
+            private void ToggleView(MainForm form, TabControl tabPanel)
+            {
+                SetStep("toggle Textures view");
+                try
+                {
+                    ToolStripDropDownItem view = FindToolStripItem(form, "toolStripDropDownButtonView") as ToolStripDropDownItem;
+                    ToolStripMenuItem toggle = view?.DropDownItems.OfType<ToolStripMenuItem>().SingleOrDefault(i => i.Tag is 5);
+                    if (toggle == null)
+                    {
+                        Fail("no View menu item with tag 5 (Textures)");
+                        return;
+                    }
+
+                    TabPage page = tabPanel.TabPages.Cast<TabPage>().Single(p => p.Tag is 5);
+                    int index = tabPanel.TabPages.IndexOf(page);
+
+                    toggle.PerformClick();
+                    Pump(200);
+                    if (tabPanel.TabPages.Contains(page) || toggle.Checked)
+                    {
+                        Fail($"hiding Textures: page still shown {tabPanel.TabPages.Contains(page)}, item checked {toggle.Checked}");
+                    }
+
+                    toggle.PerformClick();
+                    Pump(200);
+                    if (tabPanel.TabPages.IndexOf(page) != index || !toggle.Checked)
+                    {
+                        Fail($"showing Textures: page index {tabPanel.TabPages.IndexOf(page)} (was {index}), item checked {toggle.Checked}");
+                    }
+
+                    tabPanel.SelectedTab = page;
+                    Pump(300);
+                    Control content = page.Controls.Count == 1 ? page.Controls[0] : null;
+                    if (content == null || !content.Visible || content.Bounds != page.DisplayRectangle)
+                    {
+                        Fail($"Textures after hide/show: content {content?.GetType().Name}, visible {content?.Visible}, bounds {content?.Bounds} in {page.DisplayRectangle}");
+                    }
+
+                    _notes.Add($"Hid and showed Textures through the View menu (page index {index})");
+                }
+                catch (Exception ex)
+                {
+                    RecordError("toggle view", ex);
+                }
+            }
+
+            private void CheckPluginMenu(MainForm form)
+            {
+                SetStep("plugin menu");
+                ToolStripDropDownItem plugins = FindToolStripItem(form, "toolStripDropDownButtonPlugins") as ToolStripDropDownItem;
+                if (plugins == null)
+                {
+                    Fail("no Plugins drop-down");
+                    return;
+                }
+
+                List<string> texts = plugins.DropDownItems.Cast<ToolStripItem>().Select(i => i.Text).ToList();
+                _notes.Add($"Plugins menu: {string.Join(" | ", texts)}");
+                foreach (string expected in _pluginMenuItems.Where(e => !texts.Contains(e)))
+                {
+                    Fail($"the Plugins menu has no '{expected}' item");
+                }
+            }
+
+            private void CheckNoStrayForms(MainForm form)
+            {
+                List<string> stray = Application.OpenForms.Cast<Form>().Where(f => !ReferenceEquals(f, form))
+                    .Select(f => $"{f.GetType().FullName} '{f.Text}'").ToList();
+                if (stray.Count > 0)
+                {
+                    Fail($"forms left open besides the main form: {string.Join(", ", stray)}");
+                }
+            }
+
+            private static ToolStripItem FindToolStripItem(Form form, string name)
+            {
+                return form.Controls.OfType<ToolStrip>().SelectMany(s => s.Items.Find(name, true)).FirstOrDefault();
+            }
+
+            private string SaveScreenshots(Form form, string name)
+            {
+                if (form.IsDisposed || form.Width <= 0 || form.Height <= 0)
+                {
+                    return null;
+                }
+
+                string safe = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == ' ' ? '_' : c));
+                string drawn = Path.Combine(_outputDirectory, safe + "-draw.png");
+                string screen = Path.Combine(_outputDirectory, safe + "-screen.png");
+                try
+                {
+                    using (Bitmap bitmap = new Bitmap(form.Width, form.Height))
+                    {
+                        form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.Size));
+                        bitmap.Save(drawn, ImageFormat.Png);
+                    }
+
+                    // What is on screen, so overlapping windows and native-only drawing (GL) show up too.
+                    bool topMost = form.TopMost;
+                    form.TopMost = true;
+                    Pump(150);
+                    using (Bitmap bitmap = new Bitmap(form.Width, form.Height))
+                    {
+                        using (Graphics graphics = Graphics.FromImage(bitmap))
+                        {
+                            graphics.CopyFromScreen(form.Location, Point.Empty, form.Size);
+                        }
+
+                        bitmap.Save(screen, ImageFormat.Png);
+                    }
+
+                    form.TopMost = topMost;
+                }
+                catch (Exception ex)
+                {
+                    _notes.Add($"screenshot {name} failed: {Describe(ex)}");
+                }
+
+                return drawn;
+            }
+
+            private void Pump(int milliseconds)
+            {
+                Stopwatch watch = Stopwatch.StartNew();
+                do
+                {
+                    Application.DoEvents();
+                    Thread.Sleep(10);
+                }
+                while (watch.ElapsedMilliseconds < milliseconds && !_closeRequested);
+            }
+
+            private void PumpUntil(Func<bool> condition, int timeoutMilliseconds)
+            {
+                Stopwatch watch = Stopwatch.StartNew();
+                while (!condition() && watch.ElapsedMilliseconds < timeoutMilliseconds && !_closeRequested)
+                {
+                    Application.DoEvents();
+                    Thread.Sleep(10);
+                }
+            }
+
+            /// <summary>
+            /// Called by the watchdog thread: records and closes any message box or other dialog the STA thread shows,
+            /// so a modal dialog fails the step instead of hanging the run.
+            /// </summary>
+            public void DismissDialogs()
+            {
+                uint threadId = _nativeThreadId;
+                if (threadId == 0)
+                {
+                    return;
+                }
+
+                List<IntPtr> dialogs = new List<IntPtr>();
+                EnumThreadWindows(threadId, (hWnd, _) =>
+                {
+                    if (IsWindowVisible(hWnd) && ClassName(hWnd) == "#32770")
+                    {
+                        dialogs.Add(hWnd);
+                    }
+
+                    return true;
+                }, IntPtr.Zero);
+
+                foreach (IntPtr dialog in dialogs)
+                {
+                    bool first;
+                    lock (_lock)
+                    {
+                        first = _dismissAttempts.Add(dialog);
+                    }
+
+                    if (first)
+                    {
+                        List<string> texts = new List<string>();
+                        EnumChildWindows(dialog, (child, _) =>
+                        {
+                            if (ClassName(child) == "Static")
+                            {
+                                string text = WindowText(child);
+                                if (!string.IsNullOrWhiteSpace(text))
+                                {
+                                    texts.Add(text.Trim());
+                                }
+                            }
+
+                            return true;
+                        }, IntPtr.Zero);
+
+                        Fail($"modal dialog '{WindowText(dialog)}': {string.Join(" / ", texts).Replace(Environment.NewLine, " ", StringComparison.Ordinal)}");
+                        PostMessage(dialog, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                    }
+                    else
+                    {
+                        // Yes/No boxes ignore WM_CLOSE: answer No, never Yes (which could save).
+                        PostMessage(dialog, WM_COMMAND, new IntPtr(IDNO), IntPtr.Zero);
+                    }
+                }
+            }
+
+            public string Report(List<string> failures)
+            {
+                StringBuilder text = new StringBuilder();
+                text.AppendLine($"UI smoke run on {_clientDirectory}");
+                text.AppendLine($"Output: {_outputDirectory}");
+                text.AppendLine();
+                text.AppendLine($"{"Tab",-44} {"Control",-26} {"ms",6}  Result");
+                lock (_lock)
+                {
+                    foreach (TabRow row in _rows)
+                    {
+                        List<string> errors = row.Errors
+                            .Concat(_errors.Where(e => e.Step == row.Name).Select(e => $"{e.Route}: {e.Exception?.GetType().Name}: {e.Exception?.Message}"))
+                            .ToList();
+                        string result = errors.Count == 0 ? "OK" : "FAIL: " + string.Join("; ", errors);
+                        text.AppendLine($"{Truncate(row.Name, 44),-44} {Truncate(row.ControlType, 26),-26} {row.Milliseconds,6}  {result}  [{row.Layout}]");
+                    }
+
+                    text.AppendLine();
+                    foreach (string note in _notes)
+                    {
+                        text.AppendLine("Note: " + note);
+                    }
+
+                    text.AppendLine();
+                    text.AppendLine($"Failures ({failures.Count}):");
+                    foreach (string failure in failures)
+                    {
+                        text.AppendLine("- " + failure);
+                    }
+
+                    text.AppendLine();
+                    text.AppendLine("Exceptions in full:");
+                    foreach (ErrorRecord error in _errors)
+                    {
+                        text.AppendLine($"[{error.Step}] {error.Route}:");
+                        text.AppendLine(error.Exception?.ToString());
+                        text.AppendLine();
+                    }
+
+                    foreach (LogRecord log in _logs.Where(l => l.Event.Level >= LogEventLevel.Warning && l.Event.Exception != null))
+                    {
+                        text.AppendLine($"[{log.Step}] log {log.Event.Level}: {log.Event.RenderMessage(CultureInfo.InvariantCulture)}");
+                        text.AppendLine(log.Event.Exception.ToString());
+                        text.AppendLine();
+                    }
+                }
+
+                return text.ToString();
+            }
+
+            private static string Truncate(string value, int length)
+            {
+                return value.Length <= length ? value : value.Substring(0, length - 1) + "~";
+            }
+
+            private static string Describe(Exception exception)
+            {
+                if (exception == null)
+                {
+                    return "(no exception object)";
+                }
+
+                string frames = string.Join(" <- ", (exception.StackTrace ?? "")
+                    .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+                    .Take(4)
+                    .Select(f => f.Trim()));
+                string inner = exception.InnerException == null ? "" : $" [inner: {Describe(exception.InnerException)}]";
+                return $"{exception.GetType().FullName}: {exception.Message} at {frames}{inner}";
+            }
+
+            private static IEnumerable<Control> Descendants(Control parent)
+            {
+                foreach (Control child in parent.Controls)
+                {
+                    yield return child;
+                    foreach (Control descendant in Descendants(child))
+                    {
+                        yield return descendant;
+                    }
+                }
+            }
+
+            private static string ClassName(IntPtr hWnd)
+            {
+                StringBuilder name = new StringBuilder(256);
+                GetClassName(hWnd, name, name.Capacity);
+                return name.ToString();
+            }
+
+            private static string WindowText(IntPtr hWnd)
+            {
+                StringBuilder text = new StringBuilder(1024);
+                GetWindowText(hWnd, text, text.Capacity);
+                return text.ToString();
+            }
+
+            private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+            [DllImport("kernel32.dll")]
+            private static extern uint GetCurrentThreadId();
+
+            [DllImport("user32.dll")]
+            [return: MarshalAs(UnmanagedType.Bool)]
+            private static extern bool EnumThreadWindows(uint threadId, EnumWindowsProc callback, IntPtr lParam);
+
+            [DllImport("user32.dll")]
+            [return: MarshalAs(UnmanagedType.Bool)]
+            private static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc callback, IntPtr lParam);
+
+            [DllImport("user32.dll")]
+            [return: MarshalAs(UnmanagedType.Bool)]
+            private static extern bool IsWindowVisible(IntPtr hWnd);
+
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+            private static extern int GetClassName(IntPtr hWnd, StringBuilder className, int maxCount);
+
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+            private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int maxCount);
+
+            [DllImport("user32.dll")]
+            [return: MarshalAs(UnmanagedType.Bool)]
+            private static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        }
+    }
+
+    /// <summary>
+    /// Skips the UI smoke test unless <see cref="MainFormSmokeTests.ClientVariable"/> names a client folder.
+    /// </summary>
+    public sealed class SkipWithoutUiClientAttribute : SkipAttribute
+    {
+        public SkipWithoutUiClientAttribute()
+            : base($"Set {MainFormSmokeTests.ClientVariable} to a client install folder to run the UI smoke test.")
+        {
+        }
+
+        public override Task<bool> ShouldSkip(TestRegisteredContext context)
+        {
+            return Task.FromResult(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(MainFormSmokeTests.ClientVariable)));
+        }
+    }
+}

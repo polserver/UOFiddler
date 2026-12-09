@@ -17,6 +17,7 @@ using System.IO;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -25,17 +26,26 @@ namespace UoFiddler.Controls.UserControls
     public partial class LightControl : UserControl
     {
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public LightControl(UltimaClient client)
+        public LightControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -65,11 +75,11 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            pictureBoxPreview.BackColor = Options.DarkMode ? Color.LightGray : Color.White;
+            pictureBoxPreview.BackColor = _appSettings.DarkMode ? Color.LightGray : Color.White;
 
             using (new WaitCursorScope(this))
             {
-                Options.LoadedUltimaClass["Light"] = true;
+                _changes.SetLoaded(FileChangeTracker.Light, true);
 
                 listViewLights.BeginUpdate();
                 try
@@ -238,7 +248,7 @@ namespace UoFiddler.Controls.UserControls
             Client.Light.Remove(i);
             listViewLights.Items.Remove(selected);
             listViewLights.Invalidate();
-            Options.ChangedUltimaClass["Light"] = true;
+            _changes.SetChanged(FileChangeTracker.Light, true);
         }
 
         private void OnClickReplace(object sender, EventArgs e)
@@ -275,14 +285,14 @@ namespace UoFiddler.Controls.UserControls
                     listViewLights.Invalidate();
                     AfterSelect(this, EventArgs.Empty);
 
-                    Options.ChangedUltimaClass["Light"] = true;
+                    _changes.SetChanged(FileChangeTracker.Light, true);
                 }
             }
         }
 
         private void OnTextChangedInsert(object sender, EventArgs e)
         {
-            Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+            Color invalidColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
             if (Utils.ConvertStringToInt(InsertText.Text, out int index, 0, 99))
             {
                 InsertText.ForeColor = Client.Light.TestLight(index) ? invalidColor : SystemColors.ControlText;
@@ -346,15 +356,15 @@ namespace UoFiddler.Controls.UserControls
                 listViewLights.SelectedItems.Clear();
                 newItem.Selected = true;
                 newItem.EnsureVisible();
-                Options.ChangedUltimaClass["Light"] = true;
+                _changes.SetChanged(FileChangeTracker.Light, true);
             }
         }
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            Client.Light.Save(Options.OutputPath);
-            Options.ChangedUltimaClass["Light"] = false;
-            FileSavedDialog.Show(FindForm(), Options.OutputPath, "Files saved successfully.");
+            Client.Light.Save(_settings.OutputPath);
+            _changes.SetChanged(FileChangeTracker.Light, false);
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Files saved successfully.");
         }
 
         private void OnClickExportBmp(object sender, EventArgs e)
@@ -365,8 +375,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            string path = Options.OutputPath;
-            string fileName = Path.Combine(path, $"Light {Utils.FormatExportId(i)}.bmp");
+            string path = _settings.OutputPath;
+            string fileName = Path.Combine(path, $"Light {Utils.FormatExportId(i, _appSettings)}.bmp");
             Client.Light.GetLight(i).Save(fileName, ImageFormat.Bmp);
             FileSavedDialog.Show(FindForm(), fileName, "Light saved successfully.");
         }
@@ -379,8 +389,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            string path = Options.OutputPath;
-            string fileName = Path.Combine(path, $"Light {Utils.FormatExportId(i)}.tiff");
+            string path = _settings.OutputPath;
+            string fileName = Path.Combine(path, $"Light {Utils.FormatExportId(i, _appSettings)}.tiff");
             Client.Light.GetLight(i).Save(fileName, ImageFormat.Tiff);
             FileSavedDialog.Show(FindForm(), fileName, "Light saved successfully.");
         }
@@ -393,8 +403,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            string path = Options.OutputPath;
-            string fileName = Path.Combine(path, $"Light {Utils.FormatExportId(i)}.jpg");
+            string path = _settings.OutputPath;
+            string fileName = Path.Combine(path, $"Light {Utils.FormatExportId(i, _appSettings)}.jpg");
             Client.Light.GetLight(i).Save(fileName, ImageFormat.Jpeg);
             FileSavedDialog.Show(FindForm(), fileName, "Light saved successfully.");
         }
@@ -417,7 +427,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+            Color invalidColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
             if (Utils.ConvertStringToInt(LandTileText.Text, out int index, 0, 0x3FFF))
             {
                 LandTileText.ForeColor = !Client.Art.IsValidLand(index) ? invalidColor : SystemColors.ControlText;
@@ -457,7 +467,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
+            Color invalidColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
             if (Utils.ConvertStringToInt(LightTileText.Text, out int index, 0, Client.Art.GetMaxItemId()))
             {
                 LightTileText.ForeColor = !Client.Art.IsValidStatic(index) ? invalidColor : SystemColors.ControlText;

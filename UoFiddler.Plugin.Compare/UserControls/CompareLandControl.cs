@@ -20,6 +20,7 @@ using System.Security.Cryptography;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.UserControls.TileView;
 using UoFiddler.Plugin.Compare.Classes;
@@ -29,6 +30,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
     public partial class CompareLandControl : UserControl
     {
         private readonly UltimaClient _primary;
+        private readonly AppSettings _appSettings;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
@@ -38,12 +40,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         /// <param name="primary">The app's loaded client.</param>
         /// <param name="sessions">Opens the tab's second client.</param>
-        public CompareLandControl(UltimaClient primary, ClientSessions sessions)
+        public CompareLandControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings)
         {
             ArgumentNullException.ThrowIfNull(primary);
             ArgumentNullException.ThrowIfNull(sessions);
+            ArgumentNullException.ThrowIfNull(appSettings);
 
             _primary = primary;
+            _appSettings = appSettings;
             _session = new CompareSession(sessions, "compare:land");
             InitializeComponent();
 
@@ -395,7 +399,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            string fileName = Path.Combine(Options.OutputPath, $"Landtile(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i)}.bmp");
+            string fileName = Path.Combine(Options.OutputPath, $"Landtile(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.bmp");
             bmp.Save(fileName, ImageFormat.Bmp);
 
             FileSavedDialog.Show(FindForm(), fileName, "Landtile saved successfully.");
@@ -416,7 +420,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            string fileName = Path.Combine(Options.OutputPath, $"Landtile(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i)}.tiff");
+            string fileName = Path.Combine(Options.OutputPath, $"Landtile(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.tiff");
             bmp.Save(fileName, ImageFormat.Tiff);
             FileSavedDialog.Show(FindForm(), fileName, "Landtile saved successfully.");
         }
@@ -436,7 +440,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            string fileName = Path.Combine(Options.OutputPath, $"Landtile(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i)}.jpg");
+            string fileName = Path.Combine(Options.OutputPath, $"Landtile(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.jpg");
             bmp.Save(fileName, ImageFormat.Jpeg);
             FileSavedDialog.Show(FindForm(), fileName, "Landtile saved successfully.");
         }
@@ -456,7 +460,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            string fileName = Path.Combine(Options.OutputPath, $"Landtile(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i)}.png");
+            string fileName = Path.Combine(Options.OutputPath, $"Landtile(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.png");
             bmp.Save(fileName, ImageFormat.Png);
             FileSavedDialog.Show(FindForm(), fileName, "Landtile saved successfully.");
         }
