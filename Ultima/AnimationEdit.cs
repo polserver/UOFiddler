@@ -6,253 +6,28 @@ using System.IO;
 
 namespace Ultima
 {
+    /// <summary>
+    /// The editable animations of <see cref="UltimaClient.Default"/> (see <see cref="AnimationEditStore"/>),
+    /// plus the .vd type helpers, which need no client.
+    /// </summary>
     public sealed class AnimationEdit
     {
-        private static FileIndex _fileIndex = new FileIndex("Anim.idx", "Anim.mul", 6);
-        private static FileIndex _fileIndex2 = new FileIndex("Anim2.idx", "Anim2.mul", -1);
-        private static FileIndex _fileIndex3 = new FileIndex("Anim3.idx", "Anim3.mul", -1);
-        private static FileIndex _fileIndex4 = new FileIndex("Anim4.idx", "Anim4.mul", -1);
-        private static FileIndex _fileIndex5 = new FileIndex("Anim5.idx", "Anim5.mul", -1);
-        private static FileIndex _fileIndex6 = new FileIndex("Anim6.idx", "Anim6.mul", -1);
-
-        private static AnimIdx[] _animCache;
-        private static AnimIdx[] _animCache2;
-        private static AnimIdx[] _animCache3;
-        private static AnimIdx[] _animCache4;
-        private static AnimIdx[] _animCache5;
-        private static AnimIdx[] _animCache6;
-
-        static AnimationEdit()
-        {
-            InitializeCache();
-        }
-
-        private static void InitializeCache()
-        {
-            if (_fileIndex.IdxLength > 0)
-            {
-                _animCache = new AnimIdx[_fileIndex.IdxLength / 12];
-            }
-
-            if (_fileIndex2.IdxLength > 0)
-            {
-                _animCache2 = new AnimIdx[_fileIndex2.IdxLength / 12];
-            }
-
-            if (_fileIndex3.IdxLength > 0)
-            {
-                _animCache3 = new AnimIdx[_fileIndex3.IdxLength / 12];
-            }
-
-            if (_fileIndex4.IdxLength > 0)
-            {
-                _animCache4 = new AnimIdx[_fileIndex4.IdxLength / 12];
-            }
-
-            if (_fileIndex5.IdxLength > 0)
-            {
-                _animCache5 = new AnimIdx[_fileIndex5.IdxLength / 12];
-            }
-
-            if (_fileIndex6.IdxLength > 0)
-            {
-                _animCache6 = new AnimIdx[_fileIndex6.IdxLength / 12];
-            }
-        }
-
         /// <summary>
         /// Rereads AnimX files
         /// </summary>
         public static void Reload()
         {
-            _fileIndex?.Dispose();
-            _fileIndex2?.Dispose();
-            _fileIndex3?.Dispose();
-            _fileIndex4?.Dispose();
-            _fileIndex5?.Dispose();
-            _fileIndex6?.Dispose();
-
-            _fileIndex = new FileIndex("Anim.idx", "Anim.mul", 6);
-            _fileIndex2 = new FileIndex("Anim2.idx", "Anim2.mul", -1);
-            _fileIndex3 = new FileIndex("Anim3.idx", "Anim3.mul", -1);
-            _fileIndex4 = new FileIndex("Anim4.idx", "Anim4.mul", -1);
-            _fileIndex5 = new FileIndex("Anim5.idx", "Anim5.mul", -1);
-            _fileIndex6 = new FileIndex("Anim6.idx", "Anim6.mul", -1);
-
-            InitializeCache();
-        }
-
-        private static void GetFileIndex(
-                int body, int fileType, int action, int direction, out FileIndex fileIndex, out int index)
-        {
-            switch (fileType)
-            {
-                case 1:
-                default:
-                    fileIndex = _fileIndex;
-                    if (body < 200)
-                    {
-                        index = body * 110;
-                    }
-                    else if (body < 400)
-                    {
-                        index = 22000 + ((body - 200) * 65);
-                    }
-                    else
-                    {
-                        index = 35000 + ((body - 400) * 175);
-                    }
-
-                    break;
-                case 2:
-                    fileIndex = _fileIndex2;
-                    if (body < 200)
-                    {
-                        index = body * 110;
-                    }
-                    else
-                    {
-                        index = 22000 + ((body - 200) * 65);
-                    }
-
-                    break;
-                case 3:
-                    fileIndex = _fileIndex3;
-                    if (body < 300)
-                    {
-                        index = body * 65;
-                    }
-                    else if (body < 400)
-                    {
-                        index = 33000 + ((body - 300) * 110);
-                    }
-                    else
-                    {
-                        index = 35000 + ((body - 400) * 175);
-                    }
-
-                    break;
-                case 4:
-                    fileIndex = _fileIndex4;
-                    if (body < 200)
-                    {
-                        index = body * 110;
-                    }
-                    else if (body < 400)
-                    {
-                        index = 22000 + ((body - 200) * 65);
-                    }
-                    else
-                    {
-                        index = 35000 + ((body - 400) * 175);
-                    }
-
-                    break;
-                case 5:
-                    fileIndex = _fileIndex5;
-                    if ((body < 200) && (body != 34)) // looks strange, though it works.
-                    {
-                        index = body * 110;
-                    }
-                    else if (body < 400)
-                    {
-                        index = 22000 + ((body - 200) * 65);
-                    }
-                    else
-                    {
-                        index = 35000 + ((body - 400) * 175);
-                    }
-
-                    break;
-                case 6:
-                    fileIndex = _fileIndex6;
-                    if (body < 200)
-                    {
-                        index = body * 110;
-                    }
-                    else if (body < 400)
-                    {
-                        index = 22000 + ((body - 200) * 65);
-                    }
-                    else
-                    {
-                        index = 35000 + ((body - 400) * 175);
-                    }
-
-                    break;
-            }
-
-            index += action * 5;
-
-            if (direction <= 4)
-            {
-                index += direction;
-            }
-            else
-            {
-                index += direction - ((direction - 4) * 2);
-            }
-        }
-
-        private static AnimIdx[] GetCache(int fileType)
-        {
-            switch (fileType)
-            {
-                case 1:
-                    return _animCache;
-                case 2:
-                    return _animCache2;
-                case 3:
-                    return _animCache3;
-                case 4:
-                    return _animCache4;
-                case 5:
-                    return _animCache5;
-                case 6:
-                    return _animCache6;
-                default:
-                    return _animCache;
-            }
+            UltimaClient.Default.AnimationEdit.Reload();
         }
 
         public static AnimIdx GetAnimation(int fileType, int body, int action, int dir)
         {
-            AnimIdx[] cache = GetCache(fileType);
-
-            GetFileIndex(body, fileType, action, dir, out FileIndex fileIndex, out int index);
-
-            if (cache?[index] != null)
-            {
-                return cache[index];
-            }
-
-            return cache[index] = new AnimIdx(index, fileIndex);
+            return UltimaClient.Default.AnimationEdit.GetAnimation(fileType, body, action, dir);
         }
 
         public static bool IsActionDefined(int fileType, int body, int action)
         {
-            // Reject actions beyond the body's physical idx block before computing
-            // the index; otherwise index = base + action*5 crosses into the next
-            // body's records. Replaces a prior off-by-one GetAnimLength check
-            // (animCount < action) that both missed the boundary and used the
-            // now-clamped category count.
-            if (action < 0 || action >= Animations.GetActionCapacity(body, fileType))
-            {
-                return false;
-            }
-
-            AnimIdx[] cache = GetCache(fileType);
-
-            GetFileIndex(body, fileType, action, 0, out FileIndex fileIndex, out int index);
-
-            if (cache?[index] != null)
-            {
-                return cache[index].Frames?.Count > 0;
-            }
-
-            bool valid = fileIndex.Valid(index, out int length, out int _, out bool _);
-
-            return valid && length >= 1;
+            return UltimaClient.Default.AnimationEdit.IsActionDefined(fileType, body, action);
         }
 
         /// <summary>
@@ -262,8 +37,7 @@ namespace Ultima
         /// </summary>
         public static int GetVdActionCount(int body, int fileType)
         {
-            int animLength = Animations.GetAnimLength(body, fileType);
-            return GetVdType(animLength) >= 0 ? animLength : Animations.GetActionCapacity(body, fileType);
+            return UltimaClient.Default.AnimationEdit.GetVdActionCount(body, fileType);
         }
 
         /// <summary>
@@ -282,91 +56,13 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Reads the <paramref name="count"/> index entries that follow the .vd header and checks that the
-        /// file really holds that many: every entry with data must point past the index.
-        /// </summary>
-        /// <exception cref="InvalidDataException">The file holds fewer entries than expected.</exception>
-        private static Entry3D[] ReadVdEntries(BinaryReader bin, int count)
-        {
-            long dataStart = bin.BaseStream.Position + (12L * count);
-            long fileLength = bin.BaseStream.Length;
-            if (dataStart > fileLength)
-            {
-                throw new InvalidDataException(
-                    $"The file is too short for {count / 5} actions. It was made for a body with fewer actions. Nothing was imported.");
-            }
-
-            var entries = new Entry3D[count];
-            for (int i = 0; i < count; ++i)
-            {
-                entries[i].Lookup = bin.ReadInt32();
-                entries[i].Length = bin.ReadInt32();
-                entries[i].Extra = bin.ReadInt32();
-            }
-
-            for (int i = 0; i < count; ++i)
-            {
-                Entry3D entry = entries[i];
-                if (entry.Lookup > 0 && entry.Length > 0 && (entry.Lookup < dataStart || entry.Lookup >= fileLength))
-                {
-                    throw new InvalidDataException(
-                        $"The file does not hold {count / 5} actions: action {i / 5}, direction {i % 5} points into the index. " +
-                        "It was made for a body with fewer actions. Nothing was imported.");
-                }
-            }
-
-            return entries;
-        }
-
-        /// <summary>
         /// Reads a body .vd, positioned after its 4-byte header, into <paramref name="body"/>. The file must
         /// hold <see cref="GetVdActionCount"/> actions. Nothing changes if it can't be read.
         /// </summary>
         /// <exception cref="InvalidDataException">The file holds fewer entries than the body needs.</exception>
         public static void LoadFromVD(int fileType, int body, BinaryReader bin)
         {
-            AnimIdx[] cache = GetCache(fileType);
-            GetFileIndex(body, fileType, 0, 0, out FileIndex _, out int index);
-            Entry3D[] entries = ReadVdEntries(bin, GetVdActionCount(body, fileType) * 5);
-
-            var loaded = new AnimIdx[entries.Length];
-            for (int i = 0; i < entries.Length; ++i)
-            {
-                Entry3D entry = entries[i];
-                if ((entry.Lookup > 0) && (entry.Length > 0))
-                {
-                    bin.BaseStream.Seek(entry.Lookup, SeekOrigin.Begin);
-                    loaded[i] = new AnimIdx(bin, entry.Extra);
-                }
-            }
-
-            for (int i = 0; i < entries.Length; ++i, ++index)
-            {
-                if (loaded[i] != null)
-                {
-                    cache[index] = loaded[i];
-                }
-                else
-                {
-                    // Empty in the .vd: drop what the body had there, as LoadActionFromVD does.
-                    GetAnimation(fileType, body, i / 5, i % 5).ClearFrames();
-                }
-            }
-        }
-
-        /// <summary>
-        /// Throws before anything is written when a frame of <paramref name="anim"/> can't be stored.
-        /// </summary>
-        /// <exception cref="InvalidOperationException">A frame does not fit its run headers.</exception>
-        private static void EnsureFramesFit(AnimIdx anim, string where)
-        {
-            int frame = anim?.FindFrameOutsideRunHeaders() ?? -1;
-            if (frame >= 0)
-            {
-                throw new InvalidOperationException(
-                    $"{where}, frame {frame}: pixels lie more than {FrameEdit.MaxCenterDistance} pixels from the frame center, " +
-                    "which the animation format can't store. Move the center closer or crop the frame. Nothing was written.");
-            }
+            UltimaClient.Default.AnimationEdit.LoadFromVD(fileType, body, bin);
         }
 
         /// <summary>
@@ -376,20 +72,7 @@ namespace Ultima
         /// <exception cref="InvalidOperationException">A frame does not fit its run headers. Nothing is written.</exception>
         public static void ExportToVD(int fileType, int body, string file, double scale = 1.0)
         {
-            AnimIdx[] cache = GetCache(fileType);
-            GetFileIndex(body, fileType, 0, 0, out FileIndex fileIndex, out int index);
-
-            int animLength = GetVdActionCount(body, fileType);
-            var anims = new AnimIdx[animLength * 5];
-            for (int i = 0; i < anims.Length; ++i)
-            {
-                int slot = index + i;
-                AnimIdx anim = cache[slot] ?? (cache[slot] = new AnimIdx(slot, fileIndex));
-                anims[i] = ScaleForExport(anim, scale);
-                EnsureFramesFit(anims[i], $"Body {body}, action {i / 5}, direction {i % 5}");
-            }
-
-            WriteBodyVD(file, GetVdType(animLength), anims);
+            UltimaClient.Default.AnimationEdit.ExportToVD(fileType, body, file, scale);
         }
 
         /// <summary>
@@ -401,58 +84,7 @@ namespace Ultima
         /// <exception cref="InvalidOperationException">A frame does not fit its run headers. Nothing is written.</exception>
         public static void ExportRemappedToVD(int fileType, int body, MobType layout, IReadOnlyList<int> sourceActions, string file, double scale = 1.0)
         {
-            int layoutActions = MobTypes.GetActionCount(layout == MobType.Equipment ? MobType.Human : layout);
-            int vdActions = GetVdType(layoutActions) >= 0 ? layoutActions : 22;
-
-            var anims = new AnimIdx[vdActions * 5];
-            for (int target = 0; target < layoutActions && target < sourceActions.Count; ++target)
-            {
-                int source = sourceActions[target];
-                if (source < 0 || !IsActionInRange(fileType, body, source))
-                {
-                    continue;
-                }
-
-                for (int dir = 0; dir < 5; ++dir)
-                {
-                    AnimIdx anim = ScaleForExport(GetAnimation(fileType, body, source, dir), scale);
-                    EnsureFramesFit(anim, $"Body {body}, action {source}, direction {dir}");
-                    anims[(target * 5) + dir] = anim;
-                }
-            }
-
-            WriteBodyVD(file, GetVdType(vdActions), anims);
-        }
-
-        /// <summary>
-        /// Writes a body .vd: the header, one index entry per action and direction, then each animation.
-        /// A null animation gets an empty entry.
-        /// </summary>
-        private static void WriteBodyVD(string file, short vdType, AnimIdx[] anims)
-        {
-            using (var fs = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var bin = new BinaryWriter(fs))
-            {
-                bin.Write((short)6);
-                bin.Write(vdType);
-                long indexPos = bin.BaseStream.Position;
-                long animPos = bin.BaseStream.Position + (12 * anims.Length);
-                foreach (AnimIdx anim in anims)
-                {
-                    if (anim == null)
-                    {
-                        bin.BaseStream.Seek(indexPos, SeekOrigin.Begin);
-                        bin.Write(-1);
-                        bin.Write(-1);
-                        bin.Write(-1);
-                        indexPos = bin.BaseStream.Position;
-                    }
-                    else
-                    {
-                        anim.ExportToVD(bin, ref indexPos, ref animPos);
-                    }
-                }
-            }
+            UltimaClient.Default.AnimationEdit.ExportRemappedToVD(fileType, body, layout, sourceActions, file, scale);
         }
 
         /// <summary>
@@ -465,20 +97,7 @@ namespace Ultima
         /// </summary>
         public static bool IsActionInRange(int fileType, int body, int action)
         {
-            if (body < 0 || action < 0 || action >= Animations.GetActionCapacity(body, fileType))
-            {
-                return false;
-            }
-
-            AnimIdx[] cache = GetCache(fileType);
-            if (cache == null)
-            {
-                return false;
-            }
-
-            GetFileIndex(body, fileType, action, 4, out FileIndex _, out int index);
-
-            return index < cache.Length;
+            return UltimaClient.Default.AnimationEdit.IsActionInRange(fileType, body, action);
         }
 
         /// <summary>
@@ -487,35 +106,7 @@ namespace Ultima
         /// <exception cref="InvalidOperationException">A frame does not fit its run headers. Nothing is written.</exception>
         public static void ExportActionToVD(int fileType, int body, int action, string file, double scale = 1.0)
         {
-            var anims = new AnimIdx[5];
-            for (int dir = 0; dir < 5; ++dir)
-            {
-                anims[dir] = ScaleForExport(GetAnimation(fileType, body, action, dir), scale);
-                EnsureFramesFit(anims[dir], $"Body {body}, action {action}, direction {dir}");
-            }
-
-            using (var fs = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var bin = new BinaryWriter(fs))
-            {
-                bin.Write((short)6);
-                bin.Write(ActionVdType);
-                long indexPos = bin.BaseStream.Position;
-                long animPos = bin.BaseStream.Position + (12 * 5);
-                for (int dir = 0; dir < 5; ++dir)
-                {
-                    anims[dir].ExportToVD(bin, ref indexPos, ref animPos);
-                }
-            }
-        }
-
-        private static AnimIdx ScaleForExport(AnimIdx anim, double scale)
-        {
-            if (anim == null || scale == 1.0)
-            {
-                return anim;
-            }
-
-            return anim.ScaledCopy(scale);
+            UltimaClient.Default.AnimationEdit.ExportActionToVD(fileType, body, action, file, scale);
         }
 
         /// <summary>
@@ -524,31 +115,7 @@ namespace Ultima
         /// </summary>
         public static void LoadActionFromVD(int fileType, int body, int action, BinaryReader bin)
         {
-            Entry3D[] entries = ReadVdEntries(bin, 5);
-
-            var loaded = new AnimIdx[5];
-            for (int dir = 0; dir < 5; ++dir)
-            {
-                Entry3D entry = entries[dir];
-                if ((entry.Lookup > 0) && (entry.Length > 0))
-                {
-                    bin.BaseStream.Seek(entry.Lookup, SeekOrigin.Begin);
-                    loaded[dir] = new AnimIdx(bin, entry.Extra);
-                }
-            }
-
-            for (int dir = 0; dir < 5; ++dir)
-            {
-                AnimIdx target = GetAnimation(fileType, body, action, dir);
-                if (loaded[dir] != null)
-                {
-                    target.CopyFrom(loaded[dir]);
-                }
-                else
-                {
-                    target.ClearFrames();
-                }
-            }
+            UltimaClient.Default.AnimationEdit.LoadActionFromVD(fileType, body, action, bin);
         }
 
         /// <summary>
@@ -556,96 +123,12 @@ namespace Ultima
         /// </summary>
         public static void CopyAction(int fileType, int sourceBody, int sourceAction, int targetBody, int targetAction)
         {
-            if (sourceBody == targetBody && sourceAction == targetAction)
-            {
-                return;
-            }
-
-            for (int dir = 0; dir < 5; ++dir)
-            {
-                AnimIdx source = GetAnimation(fileType, sourceBody, sourceAction, dir);
-                GetAnimation(fileType, targetBody, targetAction, dir).CopyFrom(source);
-            }
+            UltimaClient.Default.AnimationEdit.CopyAction(fileType, sourceBody, sourceAction, targetBody, targetAction);
         }
 
         public static void Save(int fileType, string path)
         {
-            string filename;
-            AnimIdx[] cache;
-            FileIndex fileIndex;
-            switch (fileType)
-            {
-                default:
-                case 1:
-                    filename = "anim";
-                    cache = _animCache;
-                    fileIndex = _fileIndex;
-                    break;
-                case 2:
-                    filename = "anim2";
-                    cache = _animCache2;
-                    fileIndex = _fileIndex2;
-                    break;
-                case 3:
-                    filename = "anim3";
-                    cache = _animCache3;
-                    fileIndex = _fileIndex3;
-                    break;
-                case 4:
-                    filename = "anim4";
-                    cache = _animCache4;
-                    fileIndex = _fileIndex4;
-                    break;
-                case 5:
-                    filename = "anim5";
-                    cache = _animCache5;
-                    fileIndex = _fileIndex5;
-                    break;
-                case 6:
-                    filename = "anim6";
-                    cache = _animCache6;
-                    fileIndex = _fileIndex6;
-                    break;
-            }
-
-            string idx = Path.Combine(path, filename + ".idx");
-            string mul = Path.Combine(path, filename + ".mul");
-
-            // Checked first, so a frame that can't be stored leaves the files untouched.
-            for (int i = 0; cache != null && i < cache.Length; ++i)
-            {
-                EnsureFramesFit(cache[i], $"{filename} entry {i}");
-            }
-
-            using (var fsidx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var fsmul = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var binidx = new BinaryWriter(fsidx))
-            using (var binmul = new BinaryWriter(fsmul))
-            {
-                for (int idxc = 0; idxc < cache.Length; ++idxc)
-                {
-                    AnimIdx anim;
-                    if (cache != null)
-                    {
-                        anim = cache[idxc] != null ? cache[idxc] : cache[idxc] = new AnimIdx(idxc, fileIndex);
-                    }
-                    else
-                    {
-                        anim = cache[idxc] = new AnimIdx(idxc, fileIndex);
-                    }
-
-                    if (anim == null)
-                    {
-                        binidx.Write(-1);
-                        binidx.Write(-1);
-                        binidx.Write(-1);
-                    }
-                    else
-                    {
-                        anim.Save(binmul, binidx);
-                    }
-                }
-            }
+            UltimaClient.Default.AnimationEdit.Save(fileType, path);
         }
     }
 

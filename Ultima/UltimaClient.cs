@@ -30,6 +30,11 @@ namespace Ultima
 
         private VerdataPatches _verdata;
 
+        private HueStore _hues;
+        private RadarColorStore _radarColors;
+        private ArtStore _art;
+        private TileDataStore _tileData;
+
         public UltimaClient(ClientFiles files, ClientOptions options = null)
         {
             ArgumentNullException.ThrowIfNull(files);
@@ -89,6 +94,115 @@ namespace Ultima
         /// The verdata patches, read on first use.
         /// </summary>
         public VerdataPatches Verdata => GetOrCreate(ref _verdata, client => new VerdataPatches(client.Files));
+
+        // Stores (Light, Textures, Skills, SkillGroups, Speech, Animdata, Sounds) begin
+        private LightStore _light;
+
+        public LightStore Light => GetOrCreate(ref _light, client => new LightStore(client));
+
+        private TextureStore _textures;
+
+        public TextureStore Textures => GetOrCreate(ref _textures, client => new TextureStore(client));
+
+        private SkillStore _skills;
+
+        public SkillStore Skills => GetOrCreate(ref _skills, client => new SkillStore(client));
+
+        private SkillGroupStore _skillGroups;
+
+        public SkillGroupStore SkillGroups => GetOrCreate(ref _skillGroups, client => new SkillGroupStore(client));
+
+        private SpeechStore _speech;
+
+        public SpeechStore Speech => GetOrCreate(ref _speech, client => new SpeechStore(client));
+
+        private AnimdataStore _animdata;
+
+        public AnimdataStore Animdata => GetOrCreate(ref _animdata, client => new AnimdataStore(client));
+
+        private SoundStore _sounds;
+
+        public SoundStore Sounds => GetOrCreate(ref _sounds, client => new SoundStore(client));
+        // Stores end
+
+        // Gump, font, multi and string stores begin
+        private GumpStore _gumps;
+
+        public GumpStore Gumps => GetOrCreate(ref _gumps, client => new GumpStore(client));
+
+        private AsciiFontStore _asciiFonts;
+
+        public AsciiFontStore AsciiFonts => GetOrCreate(ref _asciiFonts, client => new AsciiFontStore(client));
+
+        private UnicodeFontStore _unicodeFonts;
+
+        public UnicodeFontStore UnicodeFonts => GetOrCreate(ref _unicodeFonts, client => new UnicodeFontStore(client));
+
+        private MultiMapStore _multiMaps;
+
+        public MultiMapStore MultiMaps => GetOrCreate(ref _multiMaps, client => new MultiMapStore(client));
+
+        private MultiStore _multis;
+
+        public MultiStore Multis => GetOrCreate(ref _multis, client => new MultiStore(client));
+        // Gump, font, multi and string stores end
+
+        /// <summary>
+        /// The hues, read on first use.
+        /// </summary>
+        public HueStore Hues => GetOrCreate(ref _hues, client => new HueStore(client));
+
+        /// <summary>
+        /// The radar colors, read on first use.
+        /// </summary>
+        public RadarColorStore RadarColors => GetOrCreate(ref _radarColors, client => new RadarColorStore(client));
+
+        /// <summary>
+        /// The art index, read on first use, with its read cache and unsaved edits.
+        /// </summary>
+        public ArtStore Art => GetOrCreate(ref _art, client => new ArtStore(client));
+
+        /// <summary>
+        /// The tile data, read on first use in the layout this client's <see cref="Art"/> selects.
+        /// </summary>
+        public TileDataStore TileData => GetOrCreate(ref _tileData, client => new TileDataStore(client));
+
+        // Animation stores (BodyConverter, BodyTable, MobTypes, Animations, AnimationEdit) begin
+        private BodyConverterStore _bodyConverter;
+
+        /// <summary>
+        /// The bodyconv.def tables, read on first use.
+        /// </summary>
+        public BodyConverterStore BodyConverter => GetOrCreate(ref _bodyConverter, client => new BodyConverterStore(client));
+
+        private BodyTableStore _bodyTable;
+
+        /// <summary>
+        /// The body.def entries, read on first use.
+        /// </summary>
+        public BodyTableStore BodyTable => GetOrCreate(ref _bodyTable, client => new BodyTableStore(client));
+
+        private MobTypeStore _mobTypes;
+
+        /// <summary>
+        /// The mobtypes.txt entries, read on first use.
+        /// </summary>
+        public MobTypeStore MobTypes => GetOrCreate(ref _mobTypes, client => new MobTypeStore(client));
+
+        private AnimationStore _animations;
+
+        /// <summary>
+        /// The mobile animations, indexes read on first use, with their decode cache.
+        /// </summary>
+        public AnimationStore Animations => GetOrCreate(ref _animations, client => new AnimationStore(client));
+
+        private AnimationEditStore _animationEdit;
+
+        /// <summary>
+        /// The editable anim files, indexes read on first use, with their unsaved edits.
+        /// </summary>
+        public AnimationEditStore AnimationEdit => GetOrCreate(ref _animationEdit, client => new AnimationEditStore(client));
+        // Animation stores end
 
         /// <summary>
         /// Creates a part of this client on first use. A part that is <see cref="IDisposable"/> is

@@ -1,0 +1,362 @@
+/***************************************************************************
+ *
+ * $Author: Turley
+ *
+ * "THE BEER-WARE LICENSE"
+ * As long as you retain this notice you can do whatever you want with
+ * this stuff. If we meet some day, and you think this stuff is worth it,
+ * you can buy me a beer in return.
+ *
+ ***************************************************************************/
+
+using System;
+using System.Buffers;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using Ultima.Helpers;
+
+namespace Ultima
+{
+    public sealed class TextureStore : ITextureStore
+    {
+        private readonly UltimaClient _client;
+        private FileIndex _fileIndex;
+        private bool _disposed;
+        private Bitmap[] _cache = new Bitmap[0x4000];
+        private bool[] _removed = new bool[0x4000];
+        private readonly Dictionary<int, bool> _patched = new Dictionary<int, bool>();
+        // Indexes edited since load or since the last save. Replace() writes straight into _cache,
+        // which is also the read cache, so there is no other way to tell an edit from a disk load.
+        private readonly ModifiedIndexTracker _modified = new ModifiedIndexTracker();
+
+        public TextureStore(UltimaClient client)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
+            _fileIndex = new FileIndex(_client, "Texidx.mul", "Texmaps.mul", 0x4000, 10);
+        }
+
+        private struct Checksums
+        {
+            public int Position;
+            public int Length;
+            public int Extra;
+        }
+
+        /// <summary>
+        /// ReReads texmaps
+        /// </summary>
+        public void Reload()
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            _fileIndex?.Dispose();
+            _fileIndex = new FileIndex(_client, "Texidx.mul", "Texmaps.mul", 0x4000, 10);
+            _cache = new Bitmap[0x4000];
+            _removed = new bool[0x4000];
+            _patched.Clear();
+            _modified.Clear();
+        }
+
+        public int GetIdxLength()
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return (int)(_fileIndex.IdxLength / 12);
+        }
+
+        /// <summary>
+        /// Removes Texture <see cref="_removed"/>
+        /// </summary>
+        /// <param name="index"></param>
+        public void Remove(int index)
+        {
+            _removed[index] = true;
+            _modified.Mark(index & 0x3FFF);
+        }
+
+        /// <summary>
+        /// Replaces Texture
+        /// </summary>
+        /// <param name="index"></param>
+        /// <param name="bmp"></param>
+        /// <exception cref="ArgumentException">Thrown when the bitmap is not 64x64 or 128x128</exception>
+        public void Replace(int index, Bitmap bmp)
+        {
+            // Save writes the raw pixels and flags the size as 64 or 128; other sizes would be misread.
+            if (bmp != null && !((bmp.Width == 64 && bmp.Height == 64) || (bmp.Width == 128 && bmp.Height == 128)))
+            {
+                throw new ArgumentException($"Textures must be 64x64 or 128x128 pixels, got {bmp.Width}x{bmp.Height}.", nameof(bmp));
+            }
+
+            _cache[index] = bmp;
+            _removed[index] = false;
+            _patched.Remove(index);
+            _modified.Mark(index & 0x3FFF);
+        }
+
+        /// <summary>
+        /// Tests if the Texture at <paramref name="index"/> was replaced or removed since the textures
+        /// were loaded or last saved.
+        /// </summary>
+        public bool IsModified(int index)
+        {
+            return _modified.IsMarked(index & 0x3FFF);
+        }
+
+        /// <summary>
+        /// Number of Textures edited since the textures were loaded or last saved.
+        /// </summary>
+        public int ModifiedCount => _modified.Count;
+
+        /// <summary>
+        /// Drops every modified mark without touching the edits themselves.
+        /// </summary>
+        public void ClearModified()
+        {
+            _modified.Clear();
+        }
+
+        /// <summary>
+        /// Tests if index is valid Texture
+        /// </summary>
+        /// <param name="index"></param>
+        /// <returns></returns>
+        public bool TestTexture(int index)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            index &= 0x3FFF;
+
+            if (_removed[index])
+            {
+                return false;
+            }
+
+            if (_cache[index] != null)
+            {
+                return true;
+            }
+
+            bool valid = _fileIndex.Valid(index, out int length, out int _, out bool _);
+
+            return valid && (length != 0);
+        }
+
+        /// <summary>
+        /// Returns Bitmap of Texture
+        /// </summary>
+        /// <param name="index"></param>
+        /// <returns></returns>
+        public Bitmap GetTexture(int index)
+        {
+            return GetTexture(index, out bool _);
+        }
+
+        /// <summary>
+        /// Returns Bitmap of Texture with verdata bool
+        /// </summary>
+        /// <param name="index"></param>
+        /// <param name="patched"></param>
+        /// <returns></returns>
+        public unsafe Bitmap GetTexture(int index, out bool patched)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            patched = _patched.ContainsKey(index) && _patched[index];
+
+            if (_removed[index])
+            {
+                return null;
+            }
+
+            if (_cache[index] != null)
+            {
+                return _cache[index];
+            }
+
+            Stream stream = _fileIndex.Seek(index, out int length, out int extra, out patched);
+            if (stream == null)
+            {
+                return null;
+            }
+
+            if (length == 0)
+            {
+                return null;
+            }
+
+            if (patched)
+            {
+                _patched[index] = true;
+            }
+
+            int size = extra == 0 ? 64 : 128;
+
+            int max = size * size * 2;
+
+            // An entry that claims fewer bytes than the size flag implies is truncated - reading
+            // the full tile off it would run past the end of the stream, and this is called from a
+            // paint handler, where an exception takes the whole window down.
+            if (length < max)
+            {
+                return null;
+            }
+
+            byte[] streamBuffer = ArrayPool<byte>.Shared.Rent(max);
+            try
+            {
+                stream.ReadExactly(streamBuffer, 0, max);
+
+                var bmp = new Bitmap(size, size, PixelFormat.Format16bppArgb1555);
+                BitmapData bd = bmp.LockBits(new Rectangle(0, 0, size, size), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
+
+                try
+                {
+                    var line = (ushort*)bd.Scan0;
+                    int delta = bd.Stride >> 1;
+
+                    fixed (byte* data = streamBuffer)
+                    {
+                        var binData = (ushort*)data;
+                        for (int y = 0; y < size; ++y, line += delta)
+                        {
+                            ushort* cur = line;
+                            ushort* end = cur + size;
+
+                            while (cur < end)
+                            {
+                                *cur++ = (ushort)(*binData++ ^ 0x8000);
+                            }
+                        }
+                    }
+                }
+                finally
+                {
+                    bmp.UnlockBits(bd);
+                }
+
+                if (_client.Options.CacheData)
+                {
+                    _cache[index] = bmp;
+                }
+
+                return bmp;
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(streamBuffer);
+            }
+        }
+
+        public unsafe void Save(string path)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            string idx = Path.Combine(path, "texidx.mul");
+            string mul = Path.Combine(path, "texmaps.mul");
+
+            // M3.5: xxHash128-keyed dedup index, replacing the old
+            // List<Checksums>+SHA256-bytes layout and its O(n²) linear scan.
+            Dictionary<UInt128, Checksums> checksums = new Dictionary<UInt128, Checksums>();
+
+            var memIdx = new MemoryStream();
+            var memMul = new MemoryStream();
+
+            using (var binIdx = new BinaryWriter(memIdx))
+            using (var binMul = new BinaryWriter(memMul))
+            {
+                for (int index = 0; index < GetIdxLength(); ++index)
+                {
+                    if (_cache[index] == null)
+                    {
+                        _cache[index] = GetTexture(index);
+                    }
+
+                    Bitmap bmp = _cache[index];
+                    if ((bmp == null) || (_removed[index]))
+                    {
+                        binIdx.Write(0); // lookup
+                        binIdx.Write(0); // length
+                        binIdx.Write(0); // extra
+                    }
+                    else
+                    {
+                        BitmapData bd = bmp.LockBits(
+                            new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly,
+                            PixelFormat.Format16bppArgb1555);
+                        try
+                        {
+                            UInt128 hash = bd.Hash128();
+                            if (checksums.TryGetValue(hash, out Checksums existing))
+                            {
+                                binIdx.Write(existing.Position); // lookup
+                                binIdx.Write(existing.Length); // length
+                                binIdx.Write(existing.Extra); // extra
+                                continue;
+                            }
+
+                            var line = (ushort*)bd.Scan0;
+                            int delta = bd.Stride >> 1;
+
+                            binIdx.Write((int)binMul.BaseStream.Position); // lookup
+                            var length = (int)binMul.BaseStream.Position;
+
+                            for (int y = 0; y < bmp.Height; ++y, line += delta)
+                            {
+                                ushort* cur = line;
+                                for (int x = 0; x < bmp.Width; ++x)
+                                {
+                                    binMul.Write((ushort)(cur[x] ^ 0x8000));
+                                }
+                            }
+
+                            int start = length;
+                            length = (int)binMul.BaseStream.Position - length;
+                            binIdx.Write(length);
+                            var extra = GetExtraFlag(length);
+                            binIdx.Write(extra);
+
+                            checksums[hash] = new Checksums
+                            {
+                                Position = start,
+                                Length = length,
+                                Extra = extra
+                            };
+                        }
+                        finally
+                        {
+                            bmp.UnlockBits(bd);
+                        }
+                    }
+                }
+
+                using (var fileIdx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
+                using (var fileMul = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write))
+                {
+                    memIdx.WriteTo(fileIdx);
+                    memMul.WriteTo(fileMul);
+                }
+            }
+
+            memIdx.Dispose();
+
+            _modified.Clear();
+        }
+
+        private static int GetExtraFlag(int length)
+        {
+            // length of 0x8000 == width 128x128 else 64x64
+            return length == 0x8000 ? 1 : 0;
+        }
+
+        public void Dispose()
+        {
+            _disposed = true;
+            _fileIndex?.Dispose();
+        }
+    }
+}
