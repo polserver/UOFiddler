@@ -14,46 +14,6 @@ using System.Collections.Generic;
 namespace Ultima
 {
     /// <summary>
-    /// What an action shows, independent of the body type's action layout.
-    /// </summary>
-    public enum ActionRole
-    {
-        None,
-        Walk,
-        Run,
-        Idle,
-        Fidget,
-        Alert,
-        Eat,
-        LieDown,
-        CombatIdle,
-        CombatAdvance,
-        Attack1,
-        Attack2,
-        Attack3,
-        AttackBow,
-        AttackCrossbow,
-        AttackThrow,
-        Punch,
-        Pillage,
-        Stomp,
-        Cast1,
-        Cast2,
-        Block,
-        GetHit,
-        GetHitInAir,
-        Die1,
-        Die2,
-        Fly,
-        TakeOff,
-        MountWalk,
-        MountRun,
-        MountIdle,
-        MountAttack,
-        Emote
-    }
-
-    /// <summary>
     /// Maps actions between the monster (22), sea monster (9), animal (13) and human (35) action layouts by
     /// what each action shows, falling back to the closest action the other layout has (run to walk, a third
     /// attack to the first, ...). Equipment uses the human layout.

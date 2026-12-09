@@ -16,37 +16,6 @@ using System.IO;
 namespace Ultima.Uop
 {
     /// <summary>
-    /// Which container a save writes. The same two choices the map sinks already offer, for the file
-    /// types that are packed whole rather than streamed block by block.
-    /// </summary>
-    public enum ContainerFormat
-    {
-        Mul,
-        Uop
-    }
-
-    /// <summary>What a save wrote, and anything the user should know about it.</summary>
-    public sealed class ClientFileSaveResult
-    {
-        internal ClientFileSaveResult(string directory, IReadOnlyList<string> filesWritten,
-            IReadOnlyList<string> warnings)
-        {
-            Directory = directory;
-            FilesWritten = filesWritten;
-            Warnings = warnings;
-        }
-
-        /// <summary>Folder the files landed in.</summary>
-        public string Directory { get; }
-
-        /// <summary>File names, without their directory.</summary>
-        public IReadOnlyList<string> FilesWritten { get; }
-
-        /// <summary>Losses worth telling the user about. Empty on a clean save.</summary>
-        public IReadOnlyList<string> Warnings { get; }
-    }
-
-    /// <summary>
     /// Saves one of the packable file types as either a mul/idx pair or a uop, from whatever the
     /// in-memory model holds.
     /// </summary>
@@ -246,7 +215,7 @@ namespace Ultima.Uop
         /// MultiCollection.uop carries two things multi.mul does not: build/multicollection/housing.bin,
         /// the custom housing piece catalog, and a component id per tile that marks its interactive role -
         /// a boat without its tiller man cannot be steered and a house door stops being a door. The reader
-        /// drops the component ids (see Multis.LoadUop) and multi.mul has nowhere to keep either, so the
+        /// drops the component ids (see MultiStore.LoadUop) and multi.mul has nowhere to keep either, so the
         /// only honest source for both is the client's own file.
         /// </remarks>
         private static (string HousingBin, string ComponentsFile) PrepareMultiCollection(UltimaClient client,

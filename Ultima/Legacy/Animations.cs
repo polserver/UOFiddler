@@ -42,7 +42,7 @@ namespace Ultima
         /// <param name="direction"></param>
         /// <param name="hue"></param>
         /// <param name="preserveHue">
-        ///     No Hue override <see cref="bodydev" />
+        ///     True keeps <paramref name="hue"/> as passed; false lets body.def replace it.
         /// </param>
         /// <param name="firstFrame"></param>
         /// <returns></returns>

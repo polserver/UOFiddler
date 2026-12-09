@@ -69,7 +69,7 @@ namespace UoFiddler.Controls.UserControls
 
         // Virtual ListView backing: row index → multi id. _mulIds includes both
         // present and (when _showFreeSlots is on) empty slots; emptiness is
-        // resolved at draw time via Multis.GetComponents.
+        // resolved at draw time via MultiStore.GetComponents.
         private int[] _mulIds = Array.Empty<int>();
         private int[] _uopIds = Array.Empty<int>();
 

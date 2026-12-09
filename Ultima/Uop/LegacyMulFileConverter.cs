@@ -508,7 +508,7 @@ namespace Ultima.Uop
         }
 
         /// <summary>
-        /// Entry count that makes <see cref="Ultima.Art.IsUOAHS"/> classify an artidx.mul as High Seas.
+        /// Entry count that makes <see cref="ArtStore.IsUOAHS"/> classify an artidx.mul as High Seas.
         /// Kept in sync with the 0x13FDC threshold in Ultima/Art.cs.
         /// </summary>
         private const int _uoahsArtIdxEntryCount = 0x13FDC;
@@ -805,7 +805,7 @@ namespace Ultima.Uop
                     }
 
                     /*
-                     * Art is the exception: Art.IsUOAHS() classifies a client by the entry count of artidx.mul
+                     * Art is the exception: ArtStore.IsUOAHS() classifies a client by the entry count of artidx.mul
                      * (>= 0x13FDC means High Seas), and that also picks the multi.mul row size and the tiledata
                      * layout. The highest populated art id in the shipped UOPs is around 62700, so padding only to
                      * the highest used entry downgrades every unpacked art set to pre-Stygian-Abyss limits.

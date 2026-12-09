@@ -77,7 +77,7 @@ namespace Ultima.Tests.Fixtures
     /// <summary>
     /// Synthetic unifont*.mul: an offset per character, a zero word after the table, then each present
     /// character as (x offset, y offset, width, height, bit rows) in character order - the layout
-    /// <see cref="UnicodeFonts.Save"/> writes.
+    /// <see cref="UnicodeFontStore.Save"/> writes.
     /// </summary>
     public static class UnicodeFontFixture
     {

@@ -154,7 +154,7 @@ namespace UoFiddler.Controls.Classes
 
         /// <summary>
         /// Reads all non-zero pixels (zero is the canonical transparency marker in the
-        /// Format16bppArgb1555 bitmaps Art.GetStatic / Art.GetLand produce) and returns them as a flat ushort[].
+        /// Format16bppArgb1555 bitmaps ArtStore.GetStatic / ArtStore.GetLand produce) and returns them as a flat ushort[].
         /// Width/height returned for callers that care. Reads every pixel including zeros (transparent).
         /// Strategies that want to weight transparent area into the average operate on this output.
         /// </summary>

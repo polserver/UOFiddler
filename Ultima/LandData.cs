@@ -59,7 +59,7 @@ namespace Ultima
         public TileFlag Flags { get; set; }
 
         /// <summary>
-        /// Reads a CSV row from <see cref="TileData.ExportLandDataToCsv"/>.
+        /// Reads a CSV row from <see cref="TileDataStore.ExportLandDataToCsv"/>.
         /// </summary>
         /// <param name="split">The row's columns.</param>
         /// <param name="flagColumns">

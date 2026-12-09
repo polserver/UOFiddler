@@ -13,10 +13,34 @@ using System;
 using System.IO;
 using System.Threading;
 
+/*
+    FileIDs
+    --------------
+     0 - map0.mul
+     1 - staidx0.mul
+     2 - statics0.mul
+     3 - artidx.mul
+     4 - art.mul
+     5 - anim.idx
+     6 - anim.mul
+     7 - soundidx.mul
+     8 - sound.mul
+     9 - texidx.mul
+    10 - texmaps.mul
+    11 - gumpidx.mul
+    12 - gumpart.mul
+    13 - multi.idx
+    14 - multi.mul
+    15 - skills.idx
+    16 - skills.mul
+    30 - tiledata.mul
+    31 - animdata.mul
+*/
+
 namespace Ultima
 {
     /// <summary>
-    /// The patches in one client's verdata.mul. File ids are listed on <see cref="Verdata"/>.
+    /// The patches in one client's verdata.mul. File ids are listed at the top of this file.
     /// </summary>
     public sealed class VerdataPatches : IDisposable
     {

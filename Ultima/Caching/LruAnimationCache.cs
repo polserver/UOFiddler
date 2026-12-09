@@ -18,7 +18,7 @@ namespace Ultima.Caching
     /// <see cref="LruBitmapCache"/>, but keyed by a packed <see cref="long"/>
     /// (body/action/direction/hue/firstFrame) and storing whole
     /// <see cref="AnimationFrame"/> arrays instead of a single bitmap, since
-    /// <c>Animations.GetAnimation</c> returns all frames of a direction at once.
+    /// <c>AnimationStore.GetAnimation</c> returns all frames of a direction at once.
     ///
     /// Eviction policy mirrors <see cref="LruBitmapCache"/>: by default the
     /// evicted array's bitmaps are NOT disposed — the SDK cannot know whether
