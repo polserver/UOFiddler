@@ -11,6 +11,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Controls.Plugin.Interfaces;
 using UoFiddler.Forms;
@@ -29,6 +30,9 @@ namespace UoFiddler
             // The plugin loader is a process-wide singleton (GlobalPlugins.Plugins), registered as the existing instance.
             services.AddSingleton(GlobalPlugins.Plugins);
             services.AddSingleton<IPluginHost>(GlobalPlugins.Plugins);
+
+            // Extra client installs opened by plugins (Compare); disposed with the container.
+            services.AddSingleton<ClientSessions>();
 
             // Transient: FiddlerAppContext owns the forms' lifetime (the profile dialog is disposed after use,
             // MainForm is disposed by the WinForms close path). The container's later Dispose is a no-op for them.

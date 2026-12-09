@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
@@ -15,7 +16,18 @@ namespace UoFiddler.Plugin.Compare.UserControls
         public CompareAnimDataControl()
         {
             InitializeComponent();
+
+            Disposed += (s, e) => _session.Dispose();
         }
+
+        private readonly CompareSession _session = new CompareSession("compare:animdata");
+
+        private bool SecLoaded => _session.Client != null;
+
+        private Animdata.AnimdataEntry SecEntry(int id) => _session.Client?.Animdata.GetAnimData(id);
+
+        private IEnumerable<int> SecKeys() =>
+            _session.Client != null ? _session.Client.Animdata.AnimData.Keys : Array.Empty<int>();
 
         private readonly Dictionary<int, bool> _compare = new Dictionary<int, bool>();
         private readonly List<int> _displayIndices = new List<int>();
@@ -168,9 +180,9 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private Brush GetEntryBrush(int id)
         {
             bool inOrg = Animdata.AnimData.ContainsKey(id);
-            bool inSec = SecondAnimdata.IsLoaded && SecondAnimdata.GetAnimData(id) != null;
+            bool inSec = SecLoaded && SecEntry(id) != null;
 
-            if (SecondAnimdata.IsLoaded)
+            if (SecLoaded)
             {
                 if (inOrg && !inSec)
                 {
@@ -200,7 +212,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             int id = _displayIndices[e.FocusedItemIndex];
 
-            if (SecondAnimdata.IsLoaded && tileViewSec.VirtualListSize > 0)
+            if (SecLoaded && tileViewSec.VirtualListSize > 0)
             {
                 if (_syncingSelection)
                 {
@@ -253,7 +265,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void UpdateDetailPanel(int id)
         {
             var orgEntry = Animdata.GetAnimData(id);
-            var secEntry = SecondAnimdata.GetAnimData(id);
+            var secEntry = SecEntry(id);
 
             if (orgEntry != null)
             {
@@ -330,7 +342,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            if (!SecondAnimdata.Initialize(path))
+            // The store reads a missing file as an empty one, so a missing file is rejected here.
+            if (!TryOpenSecond(path))
             {
                 MessageBox.Show("Failed to load the selected animdata.mul file.", "Error",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -341,10 +354,28 @@ namespace UoFiddler.Plugin.Compare.UserControls
             RefreshLists();
         }
 
+        private bool TryOpenSecond(string path)
+        {
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            try
+            {
+                _session.Open(CompareClientFiles.ForFile("animdata.mul", path), client => _ = client.Animdata);
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         private void RefreshLists()
         {
             var allIds = Animdata.AnimData.Keys
-                .Union(SecondAnimdata.GetKeys())
+                .Union(SecKeys())
                 .OrderBy(k => k)
                 .ToList();
 
@@ -362,7 +393,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private void OnChangeShowDiff(object sender, EventArgs e)
         {
-            if (!SecondAnimdata.IsLoaded)
+            if (!SecLoaded)
             {
                 if (checkBoxShowDiff.Checked)
                 {
@@ -376,7 +407,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             using (new WaitCursorScope(this))
             {
                 var allIds = Animdata.AnimData.Keys
-                    .Union(SecondAnimdata.GetKeys())
+                    .Union(SecKeys())
                     .OrderBy(k => k);
 
                 _displayIndices.Clear();
@@ -401,7 +432,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             var e1 = Animdata.GetAnimData(id);
-            var e2 = SecondAnimdata.GetAnimData(id);
+            var e2 = SecEntry(id);
 
             if (e1 == null && e2 == null)
             {
@@ -498,13 +529,13 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private void OnClickCopyAllDiff(object sender, EventArgs e)
         {
-            if (!SecondAnimdata.IsLoaded)
+            if (!SecLoaded)
             {
                 return;
             }
 
             bool changed = false;
-            var allIds = Animdata.AnimData.Keys.Union(SecondAnimdata.GetKeys()).ToList();
+            var allIds = Animdata.AnimData.Keys.Union(SecKeys()).ToList();
             foreach (int id in allIds)
             {
                 if (!Compare(id) && CopyEntry(id))
@@ -527,13 +558,13 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private void OnClickCopyAddedOnly(object sender, EventArgs e)
         {
-            if (!SecondAnimdata.IsLoaded)
+            if (!SecLoaded)
             {
                 return;
             }
 
             bool changed = false;
-            foreach (int id in SecondAnimdata.GetKeys())
+            foreach (int id in SecKeys())
             {
                 if (!Animdata.AnimData.ContainsKey(id) && CopyEntry(id))
                 {
@@ -553,7 +584,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         /// </summary>
         private bool CopyEntry(int id)
         {
-            var src = SecondAnimdata.GetAnimData(id);
+            var src = SecEntry(id);
             if (src == null || id >= Animdata.SlotCount)
             {
                 return false;

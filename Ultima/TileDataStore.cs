@@ -73,6 +73,14 @@ namespace Ultima
 
                 int landStructSize = useNeWTileDataFormat ? sizeof(NewLandTileDataMul) : sizeof(OldLandTileDataMul);
 
+                // ReadUnaligned isn't bounds-checked, so reject a file shorter than the land section.
+                long landSectionSize = 512L * (4 + (32L * landStructSize));
+                if (buffer.Length < landSectionSize)
+                {
+                    throw new InvalidDataException(
+                        $"tiledata.mul is {buffer.Length} bytes, shorter than its {landSectionSize}-byte land section.");
+                }
+
                 for (int i = 0; i < 0x4000; i += 32)
                 {
                     _landHeader[j++] = BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(currentPos));

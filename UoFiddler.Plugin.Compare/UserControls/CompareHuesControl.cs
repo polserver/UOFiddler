@@ -34,7 +34,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
             pictureBox2.MouseWheel += OnMouseWheel;
 
             _hue2Loaded = false;
+
+            Disposed += (s, e) => _session.Dispose();
         }
+
+        private readonly CompareSession _session = new CompareSession("compare:hues");
+
+        // Hue objects are the store's own and are drawn from, never disposed or kept past a re-load.
+        private Hue[] SecList => _session.Client.Hues.List;
 
         private const int _itemHeight = 20;
         private Bitmap _bmp1;
@@ -202,7 +209,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     float size = (float)(pictureBox2.Width - 200) / 32;
-                    Hue hue = SecondHue.List[index];
+                    Hue hue = SecList[index];
                     Rectangle stringRect = new Rectangle(textStart, y * _itemHeight, pictureBox2.Width, _itemHeight);
                     g.DrawString($"{hue.Index + 1,-5} {$"(0x{hue.Index + 1:X})",-7} {hue.Name}", Font, SystemBrushes.ControlText, stringRect);
 
@@ -305,7 +312,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            if (!CompareFiles.TryLoad("the second hues.mul", () => SecondHue.Initialize(file)))
+            if (!CompareFiles.TryLoad("the second hues.mul", () => _session.Open(CompareClientFiles.ForFile("hues.mul", file), client => _ = client.Hues)))
             {
                 return;
             }
@@ -438,7 +445,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             Hue org = Hues.List[index];
-            Hue sec = SecondHue.List[index];
+            Hue sec = SecList[index];
             if (org == null && sec == null)
             {
                 _compare[index] = true;
@@ -483,13 +490,13 @@ namespace UoFiddler.Plugin.Compare.UserControls
             bool changed = false;
             foreach (int index in targets)
             {
-                if (index < 0 || index >= Hues.List.Length || index >= SecondHue.List.Length)
+                if (index < 0 || index >= Hues.List.Length || index >= SecList.Length)
                 {
                     continue;
                 }
 
                 Hue org = Hues.List[index];
-                Hue sec = SecondHue.List[index];
+                Hue sec = SecList[index];
                 if (org == null || sec == null)
                 {
                     continue;

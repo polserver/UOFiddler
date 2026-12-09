@@ -14,6 +14,7 @@ using Ultima;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Controls.Plugin.Interfaces;
 using UoFiddler.Controls.UserControls;
+using UoFiddler.Plugin.Compare.Classes;
 using UoFiddler.Plugin.Compare.UserControls;
 
 namespace UoFiddler.Plugin.Compare
@@ -61,6 +62,8 @@ namespace UoFiddler.Plugin.Compare
 
         public override void Unload()
         {
+            // The tabs' second clients hold their files open until closed.
+            CompareSession.CloseAll();
         }
 
         public override void ModifyTabPages(TabControl tabControl)
