@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Ultima;
 using UoFiddler.Controls.Classes.TilesInfo;
 using UoFiddler.Plugin.MultiEditor.Rendering;
 
@@ -19,14 +20,12 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
 {
     internal sealed partial class HouseStyles
     {
-        internal static HouseStyles Load(bool splitFloorsByColour, HouseStyleConfig config)
+        internal static HouseStyles Load(UltimaClient client, bool splitFloorsByColour, HouseStyleConfig config)
         {
-            // New tables mean the client files may have changed: measure the art again.
-            ArtFacing.Clear();
-
-            var result = new HouseStyles { _splitFloors = splitFloorsByColour };
+            // New tables mean the client files may have changed: the new object measures the art again.
+            var result = new HouseStyles(client) { _splitFloors = splitFloorsByColour };
             var wallNamesUsed = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
-            List<TileGroupFile> files = TileGroupRegistry.LoadAll(out List<string> errors);
+            List<TileGroupFile> files = TileGroupRegistry.LoadAll(client, out List<string> errors);
             int categoryNumber = 0;
             foreach (TileGroupFile file in files)
             {
@@ -43,7 +42,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                     // row of its category: the rows are one style.
                     if (kind == HousePartKind.Roof)
                     {
-                        HouseStyle roof = RoofStyle(category);
+                        HouseStyle roof = result.RoofStyle(category);
                         if (roof.Slots.Count > 0)
                         {
                             roof.Category = number;
@@ -54,17 +53,17 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                     }
 
                     // A category whose pieces are mostly not what their headings say is sorted by its art.
-                    bool byArt = kind == HousePartKind.Wall && HeadingsAreOff(category);
+                    bool byArt = kind == HousePartKind.Wall && result.HeadingsAreOff(category);
 
                     // Wall rows are named so that each row of a category can be told from the others.
-                    (string wallGroup, List<string> wallNames) = kind == HousePartKind.Wall ? WallNames(category, wallNamesUsed, byArt) : (null, null);
+                    (string wallGroup, List<string> wallNames) = kind == HousePartKind.Wall ? result.WallNames(category, wallNamesUsed, byArt) : (null, null);
                     for (int row = 0; row < category.Styles.Count; ++row)
                     {
                         TileStyle tileStyle = category.Styles[row];
-                        var style = new HouseStyle(kind, wallGroup ?? category.Name, wallNames != null ? wallNames[row] : tileStyle.Name);
+                        var style = new HouseStyle(client.TileData, kind, wallGroup ?? category.Name, wallNames != null ? wallNames[row] : tileStyle.Name);
                         if (byArt)
                         {
-                            SortByArt(style, PiecesOf(tileStyle), WindowPieces(tileStyle));
+                            result.SortByArt(style, result.PiecesOf(tileStyle), WindowPieces(tileStyle));
                         }
                         else
                         {
@@ -72,7 +71,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                             {
                                 // Stairs list stair multis; they are multi ids, not art.
                                 bool multiColumn = IsMultiColumn(slot.Label);
-                                if (slot.IsEmpty || slot.TileId > ushort.MaxValue || (!multiColumn && (!slot.IsValid || !HouseStyle.InTileData(slot.TileId))))
+                                if (slot.IsEmpty || slot.TileId > ushort.MaxValue || (!multiColumn && (!slot.IsValid || !HouseStyle.InTileData(client.TileData, slot.TileId))))
                                 {
                                     continue;
                                 }
@@ -87,7 +86,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                         }
 
                         IEnumerable<HouseStyle> parts = splitFloorsByColour && kind == HousePartKind.Floor
-                            ? SplitByColour(style)
+                            ? result.SplitByColour(style)
                             : new[] { style };
                         foreach (HouseStyle part in parts)
                         {
@@ -169,7 +168,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
             foreach (HouseStyleEntry entry in config.Styles)
             {
                 List<(string Role, ushort Id)> pieces = entry.Pieces?
-                    .Where(piece => IsMultiColumn(piece.Role) || (piece.Id < Ultima.TileData.ItemTable.Length && Ultima.Art.IsValidStatic(piece.Id)))
+                    .Where(piece => IsMultiColumn(piece.Role) || (piece.Id < Client.TileData.ItemTable.Length && Client.Art.IsValidStatic(piece.Id)))
                     .ToList();
                 if (pieces != null && !pieces.Any(piece => !IsMultiColumn(piece.Role)))
                 {
@@ -199,7 +198,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                         }
                     }
 
-                    target = new HouseStyle(entry.Kind, entry.Group ?? entry.Name ?? string.Empty, entry.Name ?? string.Empty)
+                    target = new HouseStyle(Client.TileData, entry.Kind, entry.Group ?? entry.Name ?? string.Empty, entry.Name ?? string.Empty)
                     {
                         Category = first?.Category ?? -1,
                         ByArt = first?.ByArt ?? false
@@ -335,7 +334,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                 {
                     foreach (ushort other in categoryPosts)
                     {
-                        if (Ultima.TileData.ItemTable[other].Height == Ultima.TileData.ItemTable[straight].Height)
+                        if (Client.TileData.ItemTable[other].Height == Client.TileData.ItemTable[straight].Height)
                         {
                             style.Add("Post", other);
                             break;
@@ -388,9 +387,9 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// own: the set's corners and posts sit in another row. Such a style takes the first
         /// piece of the category that is a corner (or post) of its walls' height.
         /// </summary>
-        private static void LendCornersAndPosts(List<HouseStyle> styles)
+        private void LendCornersAndPosts(List<HouseStyle> styles)
         {
-            static int Class(ushort id) => Ultima.TileData.ItemTable[id].Height >= 15 ? 2 : Ultima.TileData.ItemTable[id].Height >= 8 ? 1 : 0;
+            int Class(ushort id) => Client.TileData.ItemTable[id].Height >= 15 ? 2 : Client.TileData.ItemTable[id].Height >= 8 ? 1 : 0;
             var pieces = new List<ushort>();
             foreach (HouseStyle style in styles)
             {
@@ -420,8 +419,8 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
 
                     foreach (ushort id in pieces)
                     {
-                        if (Class(id) == Class(wall) && ArtFacing.Placement(id) == placement &&
-                            (Ultima.TileData.ItemTable[id].Flags & Ultima.TileFlag.Window) == 0)
+                        if (Class(id) == Class(wall) && Facing.Placement(id) == placement &&
+                            (Client.TileData.ItemTable[id].Flags & Ultima.TileFlag.Window) == 0)
                         {
                             style.Add(column, id);
                             break;

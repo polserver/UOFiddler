@@ -65,8 +65,11 @@ namespace Ultima
             ReadData(split, flagColumns, Art.IsUOAHS());
         }
 
-        // extendedFlags: the row has the flags above bit 31 (the High Seas layout).
-        internal void ReadData(string[] split, IReadOnlyDictionary<int, TileFlag> flagColumns, bool extendedFlags)
+        /// <summary>
+        /// Reads a CSV row with the flag layout given by <paramref name="extendedFlags"/> instead of the
+        /// default client's art: true when the row has the flags above bit 31 (the High Seas layout).
+        /// </summary>
+        public void ReadData(string[] split, IReadOnlyDictionary<int, TileFlag> flagColumns, bool extendedFlags)
         {
             int i = 1;
             Name = split[i++];
@@ -665,8 +668,11 @@ namespace Ultima
             ReadData(split, valueColumn, flagColumns, Art.IsUOAHS());
         }
 
-        // extendedFlags: the row has the flags above bit 31 (the High Seas layout).
-        internal void ReadData(string[] split, int valueColumn, IReadOnlyDictionary<int, TileFlag> flagColumns, bool extendedFlags)
+        /// <summary>
+        /// Reads a CSV row with the flag layout given by <paramref name="extendedFlags"/> instead of the
+        /// default client's art: true when the row has the flags above bit 31 (the High Seas layout).
+        /// </summary>
+        public void ReadData(string[] split, int valueColumn, IReadOnlyDictionary<int, TileFlag> flagColumns, bool extendedFlags)
         {
             if (valueColumn > 0 && valueColumn < split.Length)
             {

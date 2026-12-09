@@ -670,7 +670,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             _tipId = _items[_hoverIndex];
-            _tipText = TileBrowserThumbnails.Describe(_tipId);
+            _tipText = _thumbnails.Describe(_tipId);
             Rectangle bounds = CellBounds(_hoverIndex);
             _toolTip.Show(_tipText, this, bounds.Left, bounds.Bottom + 2, 10000);
         }
@@ -698,7 +698,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void ToolTip_Popup(object sender, PopupEventArgs e)
         {
-            Size art = _tipId >= 0 ? TipArtSize(Art.GetStatic(_tipId)) : Size.Empty;
+            Size art = _tipId >= 0 ? TipArtSize(_thumbnails.Client.Art.GetStatic(_tipId)) : Size.Empty;
             Size text = TextRenderer.MeasureText(_tipText ?? string.Empty, Font);
             int width = Math.Max(art.Width, text.Width) + 12;
             int height = (art.Height > 0 ? art.Height + 6 : 0) + text.Height + 10;
@@ -712,7 +712,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             g.DrawRectangle(SystemPens.InfoText, e.Bounds.X, e.Bounds.Y, e.Bounds.Width - 1, e.Bounds.Height - 1);
 
             int y = e.Bounds.Top + 5;
-            Bitmap art = _tipId >= 0 ? Art.GetStatic(_tipId) : null;
+            Bitmap art = _tipId >= 0 ? _thumbnails.Client.Art.GetStatic(_tipId) : null;
             if (art != null)
             {
                 Size size = TipArtSize(art);

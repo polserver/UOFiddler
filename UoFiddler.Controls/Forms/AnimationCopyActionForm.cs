@@ -21,12 +21,14 @@ namespace UoFiddler.Controls.Forms
     /// </summary>
     public partial class AnimationCopyActionForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly int _fileType;
         private readonly int _sourceBody;
         private readonly int _sourceAction;
 
-        public AnimationCopyActionForm(int fileType, int sourceBody, int sourceAction)
+        public AnimationCopyActionForm(UltimaClient client, int fileType, int sourceBody, int sourceAction)
         {
+            _client = client;
             InitializeComponent();
             Icon = Options.GetFiddlerIcon();
 
@@ -35,7 +37,7 @@ namespace UoFiddler.Controls.Forms
             _sourceAction = sourceAction;
 
             SourceLabel.Text = $"Copy body {sourceBody}, action {sourceAction} (all directions) to:";
-            BodyNumericUpDown.Maximum = Math.Max(0, Animations.GetAnimCount(fileType) - 1);
+            BodyNumericUpDown.Maximum = Math.Max(0, _client.Animations.GetAnimCount(fileType) - 1);
             BodyNumericUpDown.Value = Math.Min(sourceBody, BodyNumericUpDown.Maximum);
             ActionNumericUpDown.Value = sourceAction;
         }
@@ -56,14 +58,14 @@ namespace UoFiddler.Controls.Forms
                 return;
             }
 
-            if (!AnimationEdit.IsActionInRange(_fileType, body, action))
+            if (!_client.AnimationEdit.IsActionInRange(_fileType, body, action))
             {
                 MessageBox.Show($"Body {body} has no action {action} in this anim file.", "Copy Action",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            if (AnimationEdit.IsActionDefined(_fileType, body, action) &&
+            if (_client.AnimationEdit.IsActionDefined(_fileType, body, action) &&
                 MessageBox.Show($"Action {action} of body {body} already has frames. Replace them?", "Copy Action",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             {

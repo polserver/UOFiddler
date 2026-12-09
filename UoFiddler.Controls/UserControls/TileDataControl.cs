@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -25,6 +26,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class TileDataControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public TileDataControl()
         {
             InitializeComponent();
@@ -51,7 +65,7 @@ namespace UoFiddler.Controls.UserControls
                 checkedListBox2.Items.Clear();
 
                 string[] enumNames = Enum.GetNames(typeof(TileFlag));
-                int maxLength = Art.IsUOAHS() ? enumNames.Length : (enumNames.Length / 2) + 1;
+                int maxLength = Client.Art.IsUOAHS() ? enumNames.Length : (enumNames.Length / 2) + 1;
                 for (int i = 1; i < maxLength; ++i)
                 {
                     checkedListBox2.Items.Add(enumNames[i], false);
@@ -79,7 +93,7 @@ namespace UoFiddler.Controls.UserControls
                 checkedListBox1.Items.Clear();
 
                 string[] enumNames = Enum.GetNames(typeof(TileFlag));
-                int maxLength = Art.IsUOAHS() ? enumNames.Length : (enumNames.Length / 2) + 1;
+                int maxLength = Client.Art.IsUOAHS() ? enumNames.Length : (enumNames.Length / 2) + 1;
                 for (int i = 1; i < maxLength; ++i)
                 {
                     checkedListBox1.Items.Add(enumNames[i], false);
@@ -190,7 +204,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             int graphic = _itemIndices[e.ItemIndex];
-            string name = TileData.ItemTable[graphic].Name ?? string.Empty;
+            string name = Client.TileData.ItemTable[graphic].Name ?? string.Empty;
             var item = new ListViewItem(FormatItemRow(graphic, name)) { Tag = graphic };
             if (_modifiedItems.Contains(graphic))
             {
@@ -208,7 +222,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             int graphic = _landIndices[e.ItemIndex];
-            string name = TileData.LandTable[graphic].Name ?? string.Empty;
+            string name = Client.TileData.LandTable[graphic].Name ?? string.Empty;
             var item = new ListViewItem(FormatLandRow(graphic, name)) { Tag = graphic };
             if (_modifiedLand.Contains(graphic))
             {
@@ -497,7 +511,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ResetItemView()
         {
-            int total = TileData.ItemTable?.Length ?? 0;
+            int total = Client.TileData.ItemTable?.Length ?? 0;
             _itemIndices = BuildIdentity(total);
             listViewItem.VirtualListSize = total;
             listViewItem.Invalidate();
@@ -505,7 +519,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ResetLandView()
         {
-            int total = TileData.LandTable?.Length ?? 0;
+            int total = Client.TileData.LandTable?.Length ?? 0;
             _landIndices = BuildIdentity(total);
             listViewLand.VirtualListSize = total;
             listViewLand.Invalidate();
@@ -589,8 +603,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 int graphic = indices[i];
                 string candidate = land
-                    ? TileData.LandTable[graphic].Name
-                    : TileData.ItemTable[graphic].Name;
+                    ? _refMarker.Client.TileData.LandTable[graphic].Name
+                    : _refMarker.Client.TileData.ItemTable[graphic].Name;
                 if (!searchMethod(name, candidate).EntryFound)
                 {
                     continue;
@@ -631,8 +645,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 int graphic = indices[i];
                 string candidate = land
-                    ? TileData.LandTable[graphic].Name
-                    : TileData.ItemTable[graphic].Name;
+                    ? _refMarker.Client.TileData.LandTable[graphic].Name
+                    : _refMarker.Client.TileData.ItemTable[graphic].Name;
                 if (!searchMethod(name, candidate).EntryFound)
                 {
                     continue;
@@ -655,11 +669,11 @@ namespace UoFiddler.Controls.UserControls
 
         public void ApplyFilterItem(ItemData item)
         {
-            int total = TileData.ItemTable?.Length ?? 0;
+            int total = Client.TileData.ItemTable?.Length ?? 0;
             var matches = new List<int>(total);
             for (int i = 0; i < total; ++i)
             {
-                ref readonly ItemData row = ref TileData.ItemTable[i];
+                ref readonly ItemData row = ref Client.TileData.ItemTable[i];
 
                 if (!string.IsNullOrEmpty(item.Name) && row.Name.IndexOf(item.Name, StringComparison.OrdinalIgnoreCase) < 0)
                 {
@@ -727,13 +741,13 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        public static void ApplyFilterLand(LandData land)
+        public void ApplyFilterLand(LandData land)
         {
-            int total = TileData.LandTable?.Length ?? 0;
+            int total = Client.TileData.LandTable?.Length ?? 0;
             var matches = new List<int>(total);
             for (int i = 0; i < total; ++i)
             {
-                ref readonly LandData row = ref TileData.LandTable[i];
+                ref readonly LandData row = ref Client.TileData.LandTable[i];
 
                 if (!string.IsNullOrEmpty(land.Name) && row.Name.IndexOf(land.Name, StringComparison.OrdinalIgnoreCase) < 0)
                 {
@@ -990,7 +1004,7 @@ namespace UoFiddler.Controls.UserControls
         /// </summary>
         private void ApplyItemMixedState(int[] selection)
         {
-            ref readonly ItemData first = ref TileData.ItemTable[selection[0]];
+            ref readonly ItemData first = ref Client.TileData.ItemTable[selection[0]];
 
             bool sameName = true;
             bool sameAnim = true;
@@ -1010,7 +1024,7 @@ namespace UoFiddler.Controls.UserControls
 
             for (int i = 1; i < selection.Length; ++i)
             {
-                ref readonly ItemData row = ref TileData.ItemTable[selection[i]];
+                ref readonly ItemData row = ref Client.TileData.ItemTable[selection[i]];
 
                 sameName &= string.Equals(row.Name, first.Name, StringComparison.Ordinal);
                 sameAnim &= row.Animation == first.Animation;
@@ -1056,7 +1070,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ApplyLandMixedState(int[] selection)
         {
-            ref readonly LandData first = ref TileData.LandTable[selection[0]];
+            ref readonly LandData first = ref Client.TileData.LandTable[selection[0]];
 
             bool sameName = true;
             bool sameTexture = true;
@@ -1066,7 +1080,7 @@ namespace UoFiddler.Controls.UserControls
 
             for (int i = 1; i < selection.Length; ++i)
             {
-                ref readonly LandData row = ref TileData.LandTable[selection[i]];
+                ref readonly LandData row = ref Client.TileData.LandTable[selection[i]];
 
                 sameName &= string.Equals(row.Name, first.Name, StringComparison.Ordinal);
                 sameTexture &= row.TextureId == first.TextureId;
@@ -1159,7 +1173,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void UpdateSelectedItemPreview(int index)
         {
-            Bitmap bit = Art.GetStatic(index);
+            Bitmap bit = Client.Art.GetStatic(index);
             if (bit != null)
             {
                 Bitmap newBit = new Bitmap(pictureBoxItem.Size.Width, pictureBoxItem.Size.Height);
@@ -1177,7 +1191,7 @@ namespace UoFiddler.Controls.UserControls
                 pictureBoxItem.Image = null;
             }
 
-            ItemData data = TileData.ItemTable[index];
+            ItemData data = Client.TileData.ItemTable[index];
             _changingIndex = true;
             textBoxName.Text = data.Name;
             textBoxAnim.Text = data.Animation.ToString();
@@ -1193,7 +1207,7 @@ namespace UoFiddler.Controls.UserControls
             textBoxUnk3.Text = data.Unk3.ToString();
 
             Array enumValues = Enum.GetValues(typeof(TileFlag));
-            int maxLength = Art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
+            int maxLength = Client.Art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
             for (int i = 1; i < maxLength; ++i)
             {
                 checkedListBox1.SetItemChecked(i - 1, (data.Flags & (TileFlag)enumValues.GetValue(i)) != 0);
@@ -1203,7 +1217,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void UpdateSelectedLandPreview(int index)
         {
-            Bitmap bit = Art.GetLand(index);
+            Bitmap bit = Client.Art.GetLand(index);
             if (bit != null)
             {
                 Bitmap newBit = new Bitmap(pictureBoxLand.Size.Width, pictureBoxLand.Size.Height);
@@ -1221,13 +1235,13 @@ namespace UoFiddler.Controls.UserControls
                 pictureBoxLand.Image = null;
             }
 
-            LandData data = TileData.LandTable[index];
+            LandData data = Client.TileData.LandTable[index];
             _changingIndex = true;
             textBoxNameLand.Text = data.Name;
             textBoxTexID.Text = data.TextureId.ToString();
 
             Array enumValues = Enum.GetValues(typeof(TileFlag));
-            int maxLength = Art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
+            int maxLength = Client.Art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
             for (int i = 1; i < maxLength; ++i)
             {
                 checkedListBox2.SetItemChecked(i - 1, (data.Flags & (TileFlag)enumValues.GetValue(i)) != 0);
@@ -1239,7 +1253,7 @@ namespace UoFiddler.Controls.UserControls
         private void OnClickSaveTiledata(object sender, EventArgs e)
         {
             string fileName = Path.Combine(Options.OutputPath, "tiledata.mul");
-            TileData.SaveTileData(fileName);
+            Client.TileData.SaveTileData(fileName);
             Options.ChangedUltimaClass["TileData"] = false;
             FileSavedDialog.Show(FindForm(), fileName, "TileData saved successfully.");
         }
@@ -1260,7 +1274,7 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                ItemData item = TileData.ItemTable[index];
+                ItemData item = Client.TileData.ItemTable[index];
                 string name = textBoxName.Text;
                 if (name.Length > 20)
                 {
@@ -1325,7 +1339,7 @@ namespace UoFiddler.Controls.UserControls
 
                 item.Flags = ApplyCheckedFlags(item.Flags, checkedListBox1);
 
-                TileData.ItemTable[index] = item;
+                Client.TileData.ItemTable[index] = item;
                 MarkItemModified(index);
                 Options.ChangedUltimaClass["TileData"] = true;
                 ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -1351,7 +1365,7 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                LandData land = TileData.LandTable[index];
+                LandData land = Client.TileData.LandTable[index];
                 string name = textBoxNameLand.Text;
                 if (name.Length > 20)
                 {
@@ -1366,7 +1380,7 @@ namespace UoFiddler.Controls.UserControls
 
                 land.Flags = ApplyCheckedFlags(land.Flags, checkedListBox2);
 
-                TileData.LandTable[index] = land;
+                Client.TileData.LandTable[index] = land;
                 Options.ChangedUltimaClass["TileData"] = true;
                 ControlEvents.FireTileDataChangeEvent(this, index);
                 MarkLandModified(index);
@@ -1563,13 +1577,13 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _lastBulkUndo = TileDataBulkUndo.ForItems(graphics, what);
+            _lastBulkUndo = TileDataBulkUndo.ForItems(Client, graphics, what);
 
             using (new WaitCursorScope(this))
             {
                 foreach (int graphic in graphics)
                 {
-                    TileData.ItemTable[graphic] = TileDataBulkEdit.Apply(TileData.ItemTable[graphic], edit);
+                    Client.TileData.ItemTable[graphic] = TileDataBulkEdit.Apply(Client.TileData.ItemTable[graphic], edit);
 
                     // Mark without RedrawItemRow - that scans the projection array per
                     // call, which would be quadratic over a large selection. One
@@ -1599,13 +1613,13 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _lastBulkUndo = TileDataBulkUndo.ForLand(graphics, what);
+            _lastBulkUndo = TileDataBulkUndo.ForLand(Client, graphics, what);
 
             using (new WaitCursorScope(this))
             {
                 foreach (int graphic in graphics)
                 {
-                    TileData.LandTable[graphic] = TileDataBulkEdit.Apply(TileData.LandTable[graphic], edit);
+                    Client.TileData.LandTable[graphic] = TileDataBulkEdit.Apply(Client.TileData.LandTable[graphic], edit);
                     _modifiedLand.Add(graphic);
                     ControlEvents.FireTileDataChangeEvent(this, graphic);
                 }
@@ -1677,12 +1691,12 @@ namespace UoFiddler.Controls.UserControls
                     int graphic = undo.Ids[i];
                     if (undo.Land)
                     {
-                        TileData.LandTable[graphic] = undo.Lands[i];
+                        Client.TileData.LandTable[graphic] = undo.Lands[i];
                         ControlEvents.FireTileDataChangeEvent(this, graphic);
                     }
                     else
                     {
-                        TileData.ItemTable[graphic] = undo.Items[i];
+                        Client.TileData.ItemTable[graphic] = undo.Items[i];
                         ControlEvents.FireTileDataChangeEvent(this, graphic + 0x4000);
                     }
                 }
@@ -1742,9 +1756,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             item.Animation = shortRes;
-            TileData.ItemTable[index] = item;
+            Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -1768,7 +1782,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             string name = textBoxName.Text;
             if (name.Length == 0)
             {
@@ -1782,7 +1796,7 @@ namespace UoFiddler.Controls.UserControls
 
             item.Name = name;
 
-            TileData.ItemTable[index] = item;
+            Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -1811,9 +1825,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             item.Weight = byteRes;
-            TileData.ItemTable[index] = item;
+            Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -1842,9 +1856,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             item.Quality = byteRes;
-            TileData.ItemTable[index] = item;
+            Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -1873,9 +1887,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             item.Quantity = byteRes;
-            TileData.ItemTable[index] = item;
+            Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -1904,9 +1918,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             item.Hue = byteRes;
-            TileData.ItemTable[index] = item;
+            Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -1935,9 +1949,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             item.StackingOffset = byteRes;
-            TileData.ItemTable[index] = item;
+            Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -1966,9 +1980,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             item.Value = byteRes;
-            TileData.ItemTable[index] = item;
+            Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -1997,9 +2011,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             item.Height = byteRes;
-            TileData.ItemTable[index] = item;
+            Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -2028,9 +2042,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             item.MiscData = shortRes;
-            TileData.ItemTable[index] = item;
+            Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -2059,9 +2073,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             item.Unk2 = byteRes;
-            TileData.ItemTable[index] = item;
+            Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -2090,9 +2104,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             item.Unk3 = byteRes;
-            TileData.ItemTable[index] = item;
+            Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -2116,7 +2130,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            LandData land = TileData.LandTable[index];
+            LandData land = Client.TileData.LandTable[index];
             string name = textBoxNameLand.Text;
             if (name.Length == 0)
             {
@@ -2129,7 +2143,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             land.Name = name;
-            TileData.LandTable[index] = land;
+            Client.TileData.LandTable[index] = land;
             MarkLandModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index);
@@ -2158,9 +2172,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            LandData land = TileData.LandTable[index];
+            LandData land = Client.TileData.LandTable[index];
             land.TextureId = shortRes;
-            TileData.LandTable[index] = land;
+            Client.TileData.LandTable[index] = land;
             MarkLandModified(index);
             Options.ChangedUltimaClass["TileData"] = true;
             ControlEvents.FireTileDataChangeEvent(this, index);
@@ -2197,7 +2211,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[index];
+            ItemData item = Client.TileData.ItemTable[index];
             Array enumValues = Enum.GetValues(typeof(TileFlag));
 
             TileFlag changeFlag = (TileFlag)enumValues.GetValue(e.Index + 1);
@@ -2210,7 +2224,7 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 item.Flags ^= changeFlag;
-                TileData.ItemTable[index] = item;
+                Client.TileData.ItemTable[index] = item;
                 MarkItemModified(index);
                 Options.ChangedUltimaClass["TileData"] = true;
                 ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -2223,7 +2237,7 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 item.Flags |= changeFlag;
-                TileData.ItemTable[index] = item;
+                Client.TileData.ItemTable[index] = item;
                 MarkItemModified(index);
                 Options.ChangedUltimaClass["TileData"] = true;
                 ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
@@ -2261,7 +2275,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            LandData land = TileData.LandTable[index];
+            LandData land = Client.TileData.LandTable[index];
 
             // The list holds every TileFlag in enum order (index 0 is None and is not
             // listed), the same mapping OnClickSaveChanges uses. It used to be a
@@ -2278,7 +2292,7 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 land.Flags ^= changeFlag;
-                TileData.LandTable[index] = land;
+                Client.TileData.LandTable[index] = land;
                 MarkLandModified(index);
                 Options.ChangedUltimaClass["TileData"] = true;
                 ControlEvents.FireTileDataChangeEvent(this, index);
@@ -2291,7 +2305,7 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 land.Flags |= changeFlag;
-                TileData.LandTable[index] = land;
+                Client.TileData.LandTable[index] = land;
                 MarkLandModified(index);
                 Options.ChangedUltimaClass["TileData"] = true;
                 ControlEvents.FireTileDataChangeEvent(this, index);
@@ -2304,14 +2318,14 @@ namespace UoFiddler.Controls.UserControls
             if (tabcontrol.SelectedIndex == 0) // items
             {
                 string fileName = Path.Combine(path, "ItemData.csv");
-                TileData.ExportItemDataToCsv(fileName);
+                Client.TileData.ExportItemDataToCsv(fileName);
 
                 FileSavedDialog.Show(FindForm(), fileName, "ItemData saved successfully.");
             }
             else
             {
                 string fileName = Path.Combine(path, "LandData.csv");
-                TileData.ExportLandDataToCsv(fileName);
+                Client.TileData.ExportLandDataToCsv(fileName);
 
                 FileSavedDialog.Show(FindForm(), fileName, "LandData saved successfully.");
             }
@@ -2386,11 +2400,11 @@ namespace UoFiddler.Controls.UserControls
                 Options.ChangedUltimaClass["TileData"] = true;
                 if (tabcontrol.SelectedIndex == 0) // items
                 {
-                    TileData.ImportItemDataFromCsv(dialog.FileName);
+                    Client.TileData.ImportItemDataFromCsv(dialog.FileName);
                 }
                 else
                 {
-                    TileData.ImportLandDataFromCsv(dialog.FileName);
+                    Client.TileData.ImportLandDataFromCsv(dialog.FileName);
                 }
 
                 Reload();
@@ -2406,7 +2420,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _filterFormForm = new TileDataFilterForm(ApplyFilterItem, ApplyFilterLand)
+            _filterFormForm = new TileDataFilterForm(Client, ApplyFilterItem, ApplyFilterLand)
             {
                 TopMost = true
             };
@@ -2416,10 +2430,10 @@ namespace UoFiddler.Controls.UserControls
         private const int _maleGumpOffset = 50_000;
         private const int _femaleGumpOffset = 60_000;
 
-        private static void SelectInGumpsTab(int tiledataIndex, bool female = false)
+        private void SelectInGumpsTab(int tiledataIndex, bool female = false)
         {
             int gumpOffset = female ? _femaleGumpOffset : _maleGumpOffset;
-            var animation = TileData.ItemTable[tiledataIndex].Animation;
+            var animation = Client.TileData.ItemTable[tiledataIndex].Animation;
 
             GumpControl.Select(animation + gumpOffset);
         }
@@ -2462,7 +2476,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _copiedItem = TileData.ItemTable[graphic];
+            _copiedItem = Client.TileData.ItemTable[graphic];
             _copiedItemGraphic = graphic;
         }
 
@@ -2474,7 +2488,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _copiedLand = TileData.LandTable[graphic];
+            _copiedLand = Client.TileData.LandTable[graphic];
             _copiedLandGraphic = graphic;
         }
 
@@ -2491,7 +2505,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            using (var dialog = new TileDataPasteSpecialForm(_copiedItem.Value, _copiedItemGraphic, graphics.Length))
+            using (var dialog = new TileDataPasteSpecialForm(Client, _copiedItem.Value, _copiedItemGraphic, graphics.Length))
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                 {
@@ -2515,7 +2529,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            using (var dialog = new TileDataPasteSpecialForm(_copiedLand.Value, _copiedLandGraphic, graphics.Length))
+            using (var dialog = new TileDataPasteSpecialForm(Client, _copiedLand.Value, _copiedLandGraphic, graphics.Length))
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                 {
@@ -2556,7 +2570,7 @@ namespace UoFiddler.Controls.UserControls
             }
             else
             {
-                var itemData = TileData.ItemTable[graphic];
+                var itemData = Client.TileData.ItemTable[graphic];
 
                 if (itemData.Animation > 0)
                 {
@@ -2573,7 +2587,7 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 selectInAnimDataTabToolStripMenuItem.Enabled =
-                    Animdata.GetAnimData(graphic) != null;
+                    Client.Animdata.GetAnimData(graphic) != null;
             }
         }
 
@@ -2635,14 +2649,14 @@ namespace UoFiddler.Controls.UserControls
             }
 
             var updated = 0;
-            for (int i = 0; i < TileData.LandTable.Length; ++i)
+            for (int i = 0; i < Client.TileData.LandTable.Length; ++i)
             {
-                if (!Textures.TestTexture(i) || TileData.LandTable[i].TextureId != 0)
+                if (!Client.Textures.TestTexture(i) || Client.TileData.LandTable[i].TextureId != 0)
                 {
                     continue;
                 }
 
-                TileData.LandTable[i].TextureId = (ushort)i;
+                Client.TileData.LandTable[i].TextureId = (ushort)i;
 
                 MarkLandModified(i);
                 updated++;
@@ -2655,12 +2669,12 @@ namespace UoFiddler.Controls.UserControls
 
         private void SearchByIdToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
         {
-            if (!Utils.ConvertStringToInt(searchByIdToolStripTextBox.Text, out int indexValue, 0, Art.GetMaxItemId()))
+            if (!Utils.ConvertStringToInt(searchByIdToolStripTextBox.Text, out int indexValue, 0, Client.Art.GetMaxItemId()))
             {
                 return;
             }
 
-            var maximumIndex = Art.GetMaxItemId();
+            var maximumIndex = Client.Art.GetMaxItemId();
 
             if (indexValue < 0)
             {

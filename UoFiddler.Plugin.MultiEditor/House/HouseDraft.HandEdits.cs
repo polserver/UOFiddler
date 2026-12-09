@@ -96,7 +96,7 @@ namespace UoFiddler.Plugin.MultiEditor.House
         /// </summary>
         public HouseDraft CopyWithin((int X0, int Y0, int X1, int Y1) box)
         {
-            var part = new HouseDraft();
+            var part = new HouseDraft(_client);
             CopyHandEditsInto(part, box);
             return part;
         }

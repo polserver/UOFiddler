@@ -176,7 +176,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
                     continue;
                 }
 
-                TilePlacement placement = ArtFacing.Placement(tile.Id);
+                TilePlacement placement = styles.Facing.Placement(tile.Id);
                 var (nx, ny) = placement == TilePlacement.Lifted ? MapLifted(tile.X, tile.Y) : MapCell(tile.X, tile.Y);
                 ushort id = tile.Id;
 
@@ -229,7 +229,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
                         (nx, ny) = MapVertex(tile.X, tile.Y);
                     }
 
-                    id = TurnByArt(tile.Id, table, kind);
+                    id = TurnByArt(styles.Facing, tile.Id, table, kind);
                 }
 
                 result.Add((id, nx + shiftX, ny + shiftY, tile.Z, tile.Invisible, tile.Extra));
@@ -334,7 +334,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
             bool south = Array.IndexOf(_southColumns, slot) >= 0;
             string[] wanted = south ? _eastColumns : _southColumns;
 
-            ushort twin = ArtFacing.Transpose(id);
+            ushort twin = styles.Facing.Transpose(id);
             if (twin != id && styles.TryGetRole(twin, out HouseStyle twinStyle, out string twinSlot) &&
                 twinStyle.Kind == HousePartKind.Wall && Array.IndexOf(wanted, twinSlot) >= 0)
             {
@@ -351,10 +351,10 @@ namespace UoFiddler.Plugin.MultiEditor.Model
         /// fences, tables). A piece with four facings needs the facing table for the other half of
         /// its turns; the table is believed unless the art says otherwise.
         /// </summary>
-        private static ushort TurnByArt(ushort id, RotationTable table, GroupTransformKind kind)
+        private static ushort TurnByArt(ArtFacing facing, ushort id, RotationTable table, GroupTransformKind kind)
         {
-            ushort twin = ArtFacing.Transpose(id);
-            ushort left = TableAgreesWithArt(id, table) ? table.TurnLeft(id) : id;
+            ushort twin = facing.Transpose(id);
+            ushort left = TableAgreesWithArt(facing, id, table) ? table.TurnLeft(id) : id;
             ushort right = left != id ? table.TurnRight(id) : id;
 
             switch (kind)
@@ -376,7 +376,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
         /// west; south/east and north/west are mirror twins. So a cycle of two must be twins, and
         /// in a cycle of four every twin the art finds must be the next or the previous tile.
         /// </summary>
-        private static bool TableAgreesWithArt(ushort id, RotationTable table)
+        private static bool TableAgreesWithArt(ArtFacing facing, ushort id, RotationTable table)
         {
             var cycle = new List<ushort> { id };
             for (ushort next = table.TurnLeft(id); next != id; next = table.TurnLeft(next))
@@ -396,7 +396,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
 
             for (int i = 0; i < cycle.Count; i++)
             {
-                ushort twin = ArtFacing.Transpose(cycle[i]);
+                ushort twin = facing.Transpose(cycle[i]);
                 if (twin == cycle[i])
                 {
                     continue;

@@ -19,14 +19,16 @@ namespace UoFiddler.Controls.Forms
 {
     public partial class FontTextForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly int _type;
         private readonly int _font;
 
-        public FontTextForm(int type, int font)
+        public FontTextForm(UltimaClient client, int type, int font)
         {
             InitializeComponent();
             Icon = Options.GetFiddlerIcon();
             TopMost = true;
+            _client = client;
             _type = type;
             _font = font;
             pictureBox1.BackColor = Options.DarkMode ? Color.LightGray : Color.White;
@@ -38,8 +40,8 @@ namespace UoFiddler.Controls.Forms
         private void OnTextChange(object sender, EventArgs e)
         {
             pictureBox1.Image = _type == 1
-                ? UnicodeFonts.WriteText(_font, textBox1.Text)
-                : AsciiText.DrawText(_font, textBox1.Text);
+                ? _client.UnicodeFonts.WriteText(_font, textBox1.Text)
+                : _client.AsciiFonts.DrawText(_font, textBox1.Text);
         }
     }
 }

@@ -25,6 +25,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class AnimDataControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public AnimDataControl()
         {
             InitializeComponent();
@@ -75,7 +88,7 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                _selAnimdataEntry = Animdata.AnimData[value];
+                _selAnimdataEntry = Client.Animdata.AnimData[value];
                 if (_currentSelect != value)
                 {
                     treeViewFrames.BeginUpdate();
@@ -84,7 +97,7 @@ namespace UoFiddler.Controls.UserControls
                     {
                         TreeNode node = new TreeNode();
                         int frame = value + _selAnimdataEntry.FrameData[i];
-                        node.Text = $"0x{frame:X4} {TileData.ItemTable[frame].Name}";
+                        node.Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
                         treeViewFrames.Nodes.Add(node);
                     }
                     treeViewFrames.EndUpdate();
@@ -122,7 +135,7 @@ namespace UoFiddler.Controls.UserControls
             for (int i = 0; i < _selAnimdataEntry.FrameCount; ++i)
             {
                 int graphic = _currentSelect + _selAnimdataEntry.FrameData[i];
-                var frame = Art.GetStatic(graphic);
+                var frame = Client.Art.GetStatic(graphic);
                 if (frame == null)
                     continue;
                 maxImageSize.Width = Math.Max(maxImageSize.Width, frame.Width);
@@ -132,7 +145,7 @@ namespace UoFiddler.Controls.UserControls
             for (int i = 0; i < _selAnimdataEntry.FrameCount; ++i)
             {
                 int graphic = _currentSelect + _selAnimdataEntry.FrameData[i];
-                var frame = Art.GetStatic(graphic);
+                var frame = Client.Art.GetStatic(graphic);
                 if (frame == null)
                 {
                     continue;
@@ -144,7 +157,7 @@ namespace UoFiddler.Controls.UserControls
                 if (_customHue > 0)
                 {
                     frame = new Bitmap(frame);
-                    Hue hueObject = Hues.List[_customHue - 1];
+                    Hue hueObject = Client.Hues.List[_customHue - 1];
                     hueObject.ApplyTo(frame, _hueOnlyGray);
                 }
                 else
@@ -198,21 +211,21 @@ namespace UoFiddler.Controls.UserControls
 
                 treeView1.TreeViewNodeSorter = new AnimdataSorter();
 
-                foreach (int id in Animdata.AnimData.Keys)
+                foreach (int id in Client.Animdata.AnimData.Keys)
                 {
-                    Animdata.AnimdataEntry animdataEntry = Animdata.AnimData[id];
+                    Animdata.AnimdataEntry animdataEntry = Client.Animdata.AnimData[id];
 
                     TreeNode node = new TreeNode
                     {
                         Tag = id,
-                        Text = $"0x{id:X4} {TileData.ItemTable[id].Name}"
+                        Text = $"0x{id:X4} {Client.TileData.ItemTable[id].Name}"
                     };
 
-                    if (!Art.IsValidStatic(id))
+                    if (!Client.Art.IsValidStatic(id))
                     {
                         node.ForeColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
                     }
-                    else if ((TileData.ItemTable[id].Flags & TileFlag.Animation) == 0)
+                    else if ((Client.TileData.ItemTable[id].Flags & TileFlag.Animation) == 0)
                     {
                         node.ForeColor = Options.DarkMode ? Color.CornflowerBlue : Color.Blue;
                     }
@@ -230,11 +243,11 @@ namespace UoFiddler.Controls.UserControls
                     for (int i = 0; i < animdataEntry.FrameCount; ++i)
                     {
                         int frame = id + animdataEntry.FrameData[i];
-                        if (Art.IsValidStatic(frame))
+                        if (Client.Art.IsValidStatic(frame))
                         {
                             TreeNode subNode = new TreeNode
                             {
-                                Text = $"0x{frame:X4} {TileData.ItemTable[frame].Name}"
+                                Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}"
                             };
                             node.Nodes.Add(subNode);
                         }
@@ -305,7 +318,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _exportForm = new AnimDataExportForm
+            _exportForm = new AnimDataExportForm(Client)
             {
                 TopMost = true
             };
@@ -320,7 +333,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _importForm = new AnimDataImportForm
+            _importForm = new AnimDataImportForm(Client)
             {
                 TopMost = true,
                 OnAfterImport = Reload
@@ -398,12 +411,12 @@ namespace UoFiddler.Controls.UserControls
 
             TreeNode listNode = treeView1.SelectedNode.Parent ?? treeView1.SelectedNode;
             int frame = CurrentSelect + _selAnimdataEntry.FrameData[index];
-            treeViewFrames.Nodes[index].Text = $"0x{frame:X4} {TileData.ItemTable[frame].Name}";
-            listNode.Nodes[index].Text = $"0x{frame:X4} {TileData.ItemTable[frame].Name}";
+            treeViewFrames.Nodes[index].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
+            listNode.Nodes[index].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
 
             frame = CurrentSelect + _selAnimdataEntry.FrameData[index + 1];
-            treeViewFrames.Nodes[index + 1].Text = $"0x{frame:X4} {TileData.ItemTable[frame].Name}";
-            listNode.Nodes[index + 1].Text = $"0x{frame:X4} {TileData.ItemTable[frame].Name}";
+            treeViewFrames.Nodes[index + 1].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
+            listNode.Nodes[index + 1].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
 
             treeViewFrames.SelectedNode = treeViewFrames.Nodes[index + 1];
             Options.ChangedUltimaClass["Animdata"] = true;
@@ -438,12 +451,12 @@ namespace UoFiddler.Controls.UserControls
 
             TreeNode listNode = treeView1.SelectedNode.Parent ?? treeView1.SelectedNode;
             int frame = CurrentSelect + _selAnimdataEntry.FrameData[index];
-            treeViewFrames.Nodes[index].Text = $"0x{frame:X4} {TileData.ItemTable[frame].Name}";
-            listNode.Nodes[index].Text = $"0x{frame:X4} {TileData.ItemTable[frame].Name}";
+            treeViewFrames.Nodes[index].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
+            listNode.Nodes[index].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
 
             frame = CurrentSelect + _selAnimdataEntry.FrameData[index - 1];
-            treeViewFrames.Nodes[index - 1].Text = $"0x{frame:X4} {TileData.ItemTable[frame].Name}";
-            listNode.Nodes[index - 1].Text = $"0x{frame:X4} {TileData.ItemTable[frame].Name}";
+            treeViewFrames.Nodes[index - 1].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
+            listNode.Nodes[index - 1].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
             treeViewFrames.SelectedNode = treeViewFrames.Nodes[index - 1];
 
             Options.ChangedUltimaClass["Animdata"] = true;
@@ -457,14 +470,14 @@ namespace UoFiddler.Controls.UserControls
                 index += CurrentSelect;
             }
 
-            if (index > Art.GetMaxItemId() || index < 0)
+            if (index > Client.Art.GetMaxItemId() || index < 0)
             {
                 canDone = false;
             }
 
             if (canDone)
             {
-                textBoxAddFrame.ForeColor = !Art.IsValidStatic(index)
+                textBoxAddFrame.ForeColor = !Client.Art.IsValidStatic(index)
                     ? (Options.DarkMode ? Color.OrangeRed : Color.Red)
                     : (Options.DarkMode ? Color.White : Color.Black);
             }
@@ -492,12 +505,12 @@ namespace UoFiddler.Controls.UserControls
                 index += CurrentSelect;
             }
 
-            if (index > Art.GetMaxItemId() || index < 0)
+            if (index > Client.Art.GetMaxItemId() || index < 0)
             {
                 canDone = false;
             }
 
-            if (!canDone || !Art.IsValidStatic(index))
+            if (!canDone || !Client.Art.IsValidStatic(index))
             {
                 return;
             }
@@ -521,14 +534,14 @@ namespace UoFiddler.Controls.UserControls
 
             TreeNode node = new TreeNode
             {
-                Text = $"0x{index:X4} {TileData.ItemTable[index].Name}"
+                Text = $"0x{index:X4} {Client.TileData.ItemTable[index].Name}"
             };
             treeViewFrames.Nodes.Add(node);
 
             TreeNode subNode = new TreeNode
             {
                 Tag = _selAnimdataEntry.FrameCount - 1,
-                Text = $"0x{index:X4} {TileData.ItemTable[index].Name}"
+                Text = $"0x{index:X4} {Client.TileData.ItemTable[index].Name}"
             };
 
             if (treeView1.SelectedNode.Parent == null)
@@ -571,11 +584,11 @@ namespace UoFiddler.Controls.UserControls
             for (i = 0; i < _selAnimdataEntry.FrameCount; ++i)
             {
                 int frame = CurrentSelect + _selAnimdataEntry.FrameData[i];
-                if (Art.IsValidStatic(frame))
+                if (Client.Art.IsValidStatic(frame))
                 {
                     TreeNode subNode = new TreeNode
                     {
-                        Text = $"0x{frame:X4} {TileData.ItemTable[frame].Name}"
+                        Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}"
                     };
                     node.Nodes.Add(subNode);
                     treeViewFrames.Nodes.Add((TreeNode)subNode.Clone());
@@ -594,7 +607,7 @@ namespace UoFiddler.Controls.UserControls
         {
             using (new WaitCursorScope(this))
             {
-                Animdata.Save(Options.OutputPath);
+                Client.Animdata.Save(Options.OutputPath);
                 Options.ChangedUltimaClass["Animdata"] = false;
             }
 
@@ -608,7 +621,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Animdata.AnimData.Remove(CurrentSelect);
+            Client.Animdata.AnimData.Remove(CurrentSelect);
             Options.ChangedUltimaClass["Animdata"] = true;
             treeView1.SelectedNode.Remove();
         }
@@ -623,9 +636,9 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnTextChangeAdd(object sender, EventArgs e)
         {
-            if (Utils.ConvertStringToInt(AddTextBox.Text, out int index, 0, Art.GetMaxItemId()))
+            if (Utils.ConvertStringToInt(AddTextBox.Text, out int index, 0, Client.Art.GetMaxItemId()))
             {
-                AddTextBox.ForeColor = Animdata.GetAnimData(index) != null
+                AddTextBox.ForeColor = Client.Animdata.GetAnimData(index) != null
                     ? (Options.DarkMode ? Color.OrangeRed : Color.Red)
                     : (Options.DarkMode ? Color.White : Color.Black);
             }
@@ -642,24 +655,24 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!Utils.ConvertStringToInt(AddTextBox.Text, out int index, 0, Art.GetMaxItemId()))
+            if (!Utils.ConvertStringToInt(AddTextBox.Text, out int index, 0, Client.Art.GetMaxItemId()))
             {
                 return;
             }
 
-            if (Animdata.GetAnimData(index) != null)
+            if (Client.Animdata.GetAnimData(index) != null)
             {
                 return;
             }
 
-            Animdata.AnimData[index] = new Animdata.AnimdataEntry(new sbyte[64], 0, 1, 0, 0);
+            Client.Animdata.AnimData[index] = new Animdata.AnimdataEntry(new sbyte[64], 0, 1, 0, 0);
             TreeNode node = new TreeNode
             {
                 Tag = index,
-                Text = $"0x{index:X4} {TileData.ItemTable[index].Name}"
+                Text = $"0x{index:X4} {Client.TileData.ItemTable[index].Name}"
             };
 
-            if ((TileData.ItemTable[index].Flags & TileFlag.Animation) == 0)
+            if ((Client.TileData.ItemTable[index].Flags & TileFlag.Animation) == 0)
             {
                 node.ForeColor = Options.DarkMode ? Color.CornflowerBlue : Color.Blue;
             }
@@ -667,7 +680,7 @@ namespace UoFiddler.Controls.UserControls
 
             TreeNode subNode = new TreeNode
             {
-                Text = $"0x{index:X4} {TileData.ItemTable[index].Name}"
+                Text = $"0x{index:X4} {Client.TileData.ItemTable[index].Name}"
             };
             node.Nodes.Add(subNode);
             node.EnsureVisible();
@@ -731,7 +744,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void SearchByIdToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
         {
-            if (!Utils.ConvertStringToInt(searchByIdToolStripTextBox.Text, out int indexValue, 0, Art.GetMaxItemId()))
+            if (!Utils.ConvertStringToInt(searchByIdToolStripTextBox.Text, out int indexValue, 0, Client.Art.GetMaxItemId()))
             {
                 return;
             }

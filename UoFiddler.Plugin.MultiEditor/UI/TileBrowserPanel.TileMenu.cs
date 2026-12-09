@@ -25,7 +25,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             EnsureFavorites();
             ClearMenu(_tileMenu.Items);
 
-            _tileMenu.Items.Add(new ToolStripMenuItem($"0x{id:X4}  {TileBrowserThumbnails.NameOf(id)}") { Enabled = false });
+            _tileMenu.Items.Add(new ToolStripMenuItem($"0x{id:X4}  {TileBrowserThumbnails.NameOf(Client.TileData, id)}") { Enabled = false });
 
             var use = new ToolStripMenuItem("Draw with this tile");
             use.Click += (_, _) => ChooseTile(id);

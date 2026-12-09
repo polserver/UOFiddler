@@ -11,6 +11,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Ultima;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
 {
@@ -94,7 +95,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             return true;
         }
 
-        public bool MatchesTile(int id) => IsIdQuery ? MatchesId(id) : MatchesText(TileBrowserThumbnails.NameOf(id));
+        public bool MatchesTile(ITileDataStore tileData, int id) => IsIdQuery ? MatchesId(id) : MatchesText(TileBrowserThumbnails.NameOf(tileData, id));
 
         /// <summary>An id query matches when one of the ids does, a text query when the text does.</summary>
         public bool Matches(IEnumerable<int> ids, string text) => IsIdQuery ? ids.Any(MatchesId) : MatchesText(text);

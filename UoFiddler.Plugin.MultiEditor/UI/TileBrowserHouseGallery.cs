@@ -14,6 +14,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Styles;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
@@ -48,6 +49,17 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private object _selectedTag;
         private int _hover = -1;
         private int _contentHeight;
+
+        private UltimaClient _client;
+
+        /// <summary>The client whose art the pieces are drawn from. Defaults to the primary client, looked up when used.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
 
         public TileBrowserHouseGallery()
         {
@@ -251,9 +263,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         }
 
         /// <summary>The art bottom-centred in the box, scaled down when too large, never up.</summary>
-        private static void DrawArt(Graphics g, int id, Rectangle box)
+        private void DrawArt(Graphics g, int id, Rectangle box)
         {
-            Bitmap art = id > 0 ? Art.GetStatic(id) : null;
+            Bitmap art = id > 0 ? Client.Art.GetStatic(id) : null;
             if (art == null)
             {
                 return;

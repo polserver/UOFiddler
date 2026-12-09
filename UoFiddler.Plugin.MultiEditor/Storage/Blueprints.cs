@@ -238,7 +238,7 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
         /// How much room the tiles take: cells along X and Y, and Z from the lowest tile to the top
         /// of the highest (its tiledata height included).
         /// </summary>
-        public static (int Width, int Depth, int Height) Footprint(IReadOnlyCollection<ClipboardTile> tiles)
+        public static (int Width, int Depth, int Height) Footprint(ITileDataStore tileData, IReadOnlyCollection<ClipboardTile> tiles)
         {
             if (tiles == null || tiles.Count == 0)
             {
@@ -254,7 +254,7 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
                 minZ = Math.Min(minZ, tile.Dz);
                 maxX = Math.Max(maxX, tile.Dx);
                 maxY = Math.Max(maxY, tile.Dy);
-                int height = TileData.ItemTable != null && tile.Id < TileData.ItemTable.Length ? TileData.ItemTable[tile.Id].Height : 0;
+                int height = tileData.ItemTable != null && tile.Id < tileData.ItemTable.Length ? tileData.ItemTable[tile.Id].Height : 0;
                 top = Math.Max(top, tile.Dz + height);
             }
 
@@ -338,13 +338,13 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
         /// <summary>
         /// A small picture of the blueprint: its visible tiles drawn the way the editor draws them, scaled to fit.
         /// </summary>
-        public static Bitmap Thumbnail(IReadOnlyList<ClipboardTile> tiles, int size)
+        public static Bitmap Thumbnail(UltimaClient client, IReadOnlyList<ClipboardTile> tiles, int size)
         {
             var placed = new List<(ClipboardTile Tile, Bitmap Art, int X, int Y)>();
             int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
             foreach (ClipboardTile tile in tiles)
             {
-                Bitmap art = tile.Invisible ? null : Art.GetStatic(tile.Id);
+                Bitmap art = tile.Invisible ? null : client.Art.GetStatic(tile.Id);
                 if (art == null)
                 {
                     continue;
@@ -371,8 +371,8 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
                 // The editor's stacking order (MultiTile.CompareTo): back to front by cell diagonal, then
                 // Z raised by the sort threshold, then the threshold, then file order (OrderBy is stable).
                 foreach (var p in placed.OrderBy(p => p.Tile.Dx + p.Tile.Dy)
-                             .ThenBy(p => p.Tile.Dz + MultiTile.SortThresholdOf(p.Tile.Id))
-                             .ThenBy(p => MultiTile.SortThresholdOf(p.Tile.Id)))
+                             .ThenBy(p => p.Tile.Dz + MultiTile.SortThresholdOf(client.TileData, p.Tile.Id))
+                             .ThenBy(p => MultiTile.SortThresholdOf(client.TileData, p.Tile.Id)))
                 {
                     g.DrawImageUnscaled(p.Art, p.X - minX, p.Y - minY);
                 }

@@ -25,7 +25,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void NewDocumentPrompt()
         {
-            using var dialog = new NewMultiDialog();
+            using var dialog = new NewMultiDialog(Client);
             if (dialog.ShowDialog(this) != DialogResult.OK)
             {
                 return;
@@ -114,7 +114,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             // A multi from the client gets back the layers it was saved with, when it is still that multi.
             (int X, int Y) origin = (opened.Components.Center.X, opened.Components.Center.Y);
             if (opened.ClientId is { } clientId &&
-                LayerStore.Load(clientId, document.Session.CompList.Fingerprint(origin)) is { } saved)
+                LayerStore.Load(Client.Files, clientId, document.Session.CompList.Fingerprint(origin)) is { } saved)
             {
                 document.Session.RestoreLayers(saved.Layers, saved.Active, origin);
                 document.Session.SetPlacedHouses(saved.Houses, origin.X, origin.Y);
@@ -124,7 +124,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private EditorDocument CreateDocument(string title, int? clientId)
         {
-            var session = new EditorSession(_masks, _houseStyles) { Title = title };
+            var session = new EditorSession(Client, _masks, _houseStyles) { Title = title };
             EditorSettings settings = EditorSettings.Current;
             session.ShowWorkPlane = settings.StartWithWorkPlane;
             session.ShowGrid = settings.StartWithGrid;
@@ -186,7 +186,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             try
             {
-                LayerStore.Save(id.Value, list.SaveLayers(includeHidden), list.Layers.ToList().IndexOf(list.ActiveLayer), list.Fingerprint(list.SaveOrigin, includeHidden),
+                LayerStore.Save(Client.Files, id.Value, list.SaveLayers(includeHidden), list.Layers.ToList().IndexOf(list.ActiveLayer), list.Fingerprint(list.SaveOrigin, includeHidden),
                     Session.PlacedHousesShifted(-list.SaveOrigin.X, -list.SaveOrigin.Y));
             }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or System.Xml.XmlException)

@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using Ultima;
 
 namespace UoFiddler.Controls.Classes.TilesInfo
 {
@@ -23,7 +24,7 @@ namespace UoFiddler.Controls.Classes.TilesInfo
         /// no type row and header row. Lines keep their own endings so an unedited file saves back
         /// byte for byte.
         /// </summary>
-        public static TileGroupFile Parse(string filePath, string displayName)
+        public static TileGroupFile Parse(UltimaClient client, string filePath, string displayName)
         {
             // Latin-1 maps every byte to one char and back, whatever code page the client used.
             string text = Encoding.Latin1.GetString(File.ReadAllBytes(filePath));
@@ -68,7 +69,7 @@ namespace UoFiddler.Controls.Classes.TilesInfo
                 rowEndings[row] = lines[i].Ending.Length > 0 ? lines[i].Ending : defaultEnding;
             }
 
-            var file = new TileGroupFile(filePath, displayName, typeRow, headers, rawRows,
+            var file = new TileGroupFile(client, filePath, displayName, typeRow, headers, rawRows,
                 hasStyleColumn, hasTidColumn, commentColumnIndex, preamble, rowEndings, defaultEnding, endsWithNewline);
 
             TileCategory currentCategory = null;
@@ -98,7 +99,7 @@ namespace UoFiddler.Controls.Classes.TilesInfo
                     }
 
                     var style = new TileStyle(styleIndex, comment);
-                    AddSlots(style, headers, row, firstSlotColumn, lastSlotColumnExclusive);
+                    AddSlots(client, style, headers, row, firstSlotColumn, lastSlotColumnExclusive);
                     currentCategory.AddStyle(style);
                 }
                 else
@@ -107,7 +108,7 @@ namespace UoFiddler.Controls.Classes.TilesInfo
                     file.AddCategory(currentCategory);
 
                     var style = new TileStyle(-1, comment);
-                    AddSlots(style, headers, row, firstSlotColumn, lastSlotColumnExclusive);
+                    AddSlots(client, style, headers, row, firstSlotColumn, lastSlotColumnExclusive);
                     currentCategory.AddStyle(style);
                 }
             }
@@ -169,12 +170,12 @@ namespace UoFiddler.Controls.Classes.TilesInfo
             return best;
         }
 
-        private static void AddSlots(TileStyle style, string[] headers, string[] row, int firstColumn, int lastColumnExclusive)
+        private static void AddSlots(UltimaClient client, TileStyle style, string[] headers, string[] row, int firstColumn, int lastColumnExclusive)
         {
             int end = System.Math.Min(lastColumnExclusive, row.Length);
             for (int col = firstColumn; col < end; col++)
             {
-                style.AddSlot(new TileSlot(headers[col], row, col));
+                style.AddSlot(new TileSlot(client, headers[col], row, col));
             }
         }
 

@@ -194,7 +194,7 @@ namespace UoFiddler.Plugin.MultiEditor.House
                     continue;
                 }
 
-                foreach ((ushort _, int tx, int ty, int _) in StairTool.Tiles(style, column, x, y, 0))
+                foreach ((ushort _, int tx, int ty, int _) in StairTool.Tiles(_client, style, column, x, y, 0))
                 {
                     cells.Add((tx, ty));
                 }

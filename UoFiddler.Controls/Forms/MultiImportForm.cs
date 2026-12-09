@@ -19,14 +19,16 @@ namespace UoFiddler.Controls.Forms
 {
     public partial class MultiImportForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly int _id;
         private readonly Action<int, MultiComponentList> _changeMultiAction;
 
-        public MultiImportForm(int id, Action<int, MultiComponentList> changeMultiAction)
+        public MultiImportForm(UltimaClient client, int id, Action<int, MultiComponentList> changeMultiAction)
         {
             InitializeComponent();
             Icon = Options.GetFiddlerIcon();
 
+            _client = client;
             _id = id;
             _changeMultiAction = changeMultiAction;
 
@@ -77,7 +79,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             Multis.ImportType type = (Multis.ImportType)importTypeComboBox.SelectedIndex;
-            MultiComponentList multi = Multis.ImportFromFile(_id, filenameTextBox.Text, type);
+            MultiComponentList multi = _client.Multis.ImportFromFile(_id, filenameTextBox.Text, type);
 
             _changeMultiAction(_id, multi);
 

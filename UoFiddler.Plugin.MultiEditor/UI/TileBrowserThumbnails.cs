@@ -60,7 +60,17 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             return names;
         }
 
+        private readonly Func<UltimaClient> _client;
         private readonly Dictionary<(int Id, int Box), Bitmap> _cache = new Dictionary<(int, int), Bitmap>();
+
+        /// <param name="client">Gives the client whose art and tile data are shown; asked at each use, so it follows the owner's client.</param>
+        public TileBrowserThumbnails(Func<UltimaClient> client)
+        {
+            _client = client;
+        }
+
+        /// <summary>The client the thumbnails are read from.</summary>
+        public UltimaClient Client => _client();
 
         /// <summary>The art fitted into a box of the given size, or null when the tile has no art.</summary>
         public Bitmap Get(int id, int box)
@@ -70,7 +80,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return thumb;
             }
 
-            Bitmap art = Art.GetStatic(id);
+            Bitmap art = _client().Art.GetStatic(id);
             if (art == null || art.Width <= 0 || art.Height <= 0)
             {
                 _cache[(id, box)] = null;
@@ -119,27 +129,28 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         public void Dispose() => Clear();
 
-        public static bool HasItemData(int id) => TileData.ItemTable != null && id >= 0 && id < TileData.ItemTable.Length;
+        public static bool HasItemData(ITileDataStore tileData, int id) => tileData.ItemTable != null && id >= 0 && id < tileData.ItemTable.Length;
 
-        public static string NameOf(int id) => HasItemData(id) ? TileData.ItemTable[id].Name?.Trim() ?? string.Empty : string.Empty;
+        public static string NameOf(ITileDataStore tileData, int id) => HasItemData(tileData, id) ? tileData.ItemTable[id].Name?.Trim() ?? string.Empty : string.Empty;
 
         /// <summary>Tooltip text: id, name, then height and the flags that matter when building.</summary>
-        public static string Describe(int id)
+        public string Describe(int id)
         {
+            ITileDataStore tileData = _client().TileData;
             var text = new StringBuilder();
             text.Append(CultureInfo.InvariantCulture, $"0x{id:X4} ({id})");
-            string name = NameOf(id);
+            string name = NameOf(tileData, id);
             if (name.Length > 0)
             {
                 text.Append("  ").Append(name);
             }
 
-            if (!HasItemData(id))
+            if (!HasItemData(tileData, id))
             {
                 return text.ToString();
             }
 
-            ItemData data = TileData.ItemTable[id];
+            ItemData data = tileData.ItemTable[id];
             text.AppendLine().Append(CultureInfo.InvariantCulture, $"Height {data.Height}");
             if ((data.Flags & TileFlag.Bridge) != 0)
             {

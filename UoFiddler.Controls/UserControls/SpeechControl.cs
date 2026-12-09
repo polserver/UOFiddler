@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Windows.Forms;
@@ -22,6 +23,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class SpeechControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         private const string _idEntryPlaceholder = "Find ID...";
         private const string _keywordEntryPlaceholder = "KeyWord...";
 
@@ -65,7 +79,7 @@ namespace UoFiddler.Controls.UserControls
 
             _sortOrder = SortOrder.Ascending;
             _sortColumn = 2;
-            _source.DataSource = SpeechList.Entries;
+            _source.DataSource = Client.Speech.Entries;
 
             dataGridView1.DataSource = _source;
 
@@ -114,10 +128,10 @@ namespace UoFiddler.Controls.UserControls
             switch (e.ColumnIndex)
             {
                 case 0:
-                    SpeechList.Entries.Sort(new SpeechList.IdComparer(_sortOrder == SortOrder.Descending));
+                    Client.Speech.Entries.Sort(new SpeechList.IdComparer(_sortOrder == SortOrder.Descending));
                     break;
                 case 1:
-                    SpeechList.Entries.Sort(new SpeechList.KeyWordComparer(_sortOrder == SortOrder.Descending));
+                    Client.Speech.Entries.Sort(new SpeechList.KeyWordComparer(_sortOrder == SortOrder.Descending));
                     break;
             }
 
@@ -126,7 +140,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnCellValueChanged(object sender, DataGridViewCellEventArgs e)
         {
-            SpeechList.Entries[e.RowIndex].KeyWord ??= string.Empty;
+            Client.Speech.Entries[e.RowIndex].KeyWord ??= string.Empty;
 
             Options.ChangedUltimaClass["Speech"] = true;
         }
@@ -311,7 +325,7 @@ namespace UoFiddler.Controls.UserControls
             string path = Options.OutputPath;
             string fileName = Path.Combine(path, "speech.mul");
 
-            SpeechList.SaveSpeechList(fileName);
+            Client.Speech.SaveSpeechList(fileName);
 
             dataGridView1.Invalidate();
 
@@ -322,7 +336,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnAddEntry(object sender, EventArgs e)
         {
-            _source.Add(new SpeechEntry(0, "", SpeechList.Entries.Count));
+            _source.Add(new SpeechEntry(0, "", Client.Speech.Entries.Count));
 
             dataGridView1.Invalidate();
             dataGridView1.Rows[^1].Selected = true;
@@ -350,7 +364,7 @@ namespace UoFiddler.Controls.UserControls
             string path = Options.OutputPath;
             string fileName = Path.Combine(path, "Speech.csv");
 
-            SpeechList.ExportToCsv(fileName);
+            Client.Speech.ExportToCsv(fileName);
 
             FileSavedDialog.Show(FindForm(), fileName, "Speech saved successfully.");
         }
@@ -369,9 +383,9 @@ namespace UoFiddler.Controls.UserControls
             {
                 Options.ChangedUltimaClass["Speech"] = true;
 
-                SpeechList.ImportFromCsv(dialog.FileName);
+                Client.Speech.ImportFromCsv(dialog.FileName);
 
-                _source.DataSource = SpeechList.Entries;
+                _source.DataSource = Client.Speech.Entries;
                 dataGridView1.Invalidate();
             }
 

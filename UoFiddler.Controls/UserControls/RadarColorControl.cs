@@ -28,6 +28,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class RadarColorControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public RadarColorControl()
         {
             InitializeComponent();
@@ -149,8 +162,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
             int graphic = _itemIndices[e.Index];
-            ref readonly ItemData row = ref TileData.ItemTable[graphic];
-            DrawRow(e, graphic, row.Name, _originalItemColors.ContainsKey(graphic), RadarCol.GetItemColor(graphic));
+            ref readonly ItemData row = ref Client.TileData.ItemTable[graphic];
+            DrawRow(e, graphic, row.Name, _originalItemColors.ContainsKey(graphic), Client.RadarColors.GetItemColor(graphic));
         }
 
         private void OnDrawLandRow(object sender, TileView.TileViewControl.DrawTileListItemEventArgs e)
@@ -160,8 +173,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
             int graphic = _landIndices[e.Index];
-            ref readonly LandData row = ref TileData.LandTable[graphic];
-            DrawRow(e, graphic, row.Name, _originalLandColors.ContainsKey(graphic), RadarCol.GetLandColor(graphic));
+            ref readonly LandData row = ref Client.TileData.LandTable[graphic];
+            DrawRow(e, graphic, row.Name, _originalLandColors.ContainsKey(graphic), Client.RadarColors.GetLandColor(graphic));
         }
 
         // Layout (left → right): [checkbox column from TileViewControl] | [color swatch] | [text]
@@ -374,7 +387,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ResetItemView()
         {
-            int total = TileData.ItemTable != null ? Art.GetMaxItemId() : 0;
+            int total = Client.TileData.ItemTable != null ? Client.Art.GetMaxItemId() : 0;
             _itemIndices = BuildIdentity(total);
             tileViewItem.VirtualListSize = _itemIndices.Length;
             SyncItemSelectedIndicesFromHashSet();
@@ -383,7 +396,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ResetLandView()
         {
-            int total = TileData.LandTable?.Length ?? 0;
+            int total = Client.TileData.LandTable?.Length ?? 0;
             _landIndices = BuildIdentity(total);
             tileViewLand.VirtualListSize = _landIndices.Length;
             SyncLandSelectedIndicesFromHashSet();
@@ -783,9 +796,9 @@ namespace UoFiddler.Controls.UserControls
             _selectedIndex = graphic;
             _selectedIsItem = true;
 
-            if (Art.IsValidStatic(_selectedIndex))
+            if (Client.Art.IsValidStatic(_selectedIndex))
             {
-                Bitmap bitmap = Art.GetStatic(_selectedIndex);
+                Bitmap bitmap = Client.Art.GetStatic(_selectedIndex);
                 Bitmap newBitmap = new Bitmap(pictureBoxArt.Size.Width, pictureBoxArt.Size.Height);
                 using (Graphics newGraphic = Graphics.FromImage(newBitmap))
                 {
@@ -800,7 +813,7 @@ namespace UoFiddler.Controls.UserControls
                 pictureBoxArt.Image = new Bitmap(pictureBoxArt.Width, pictureBoxArt.Height);
             }
 
-            CurrentColor = RadarCol.GetItemColor(_selectedIndex);
+            CurrentColor = Client.RadarColors.GetItemColor(_selectedIndex);
 
             buttonRevert.Enabled = _originalItemColors.ContainsKey(_selectedIndex);
             buttonRevertAll.Enabled = _originalLandColors.Count > 0 || _originalItemColors.Count > 0;
@@ -813,9 +826,9 @@ namespace UoFiddler.Controls.UserControls
             _selectedIndex = graphic;
             _selectedIsItem = false;
 
-            if (Art.IsValidLand(_selectedIndex))
+            if (Client.Art.IsValidLand(_selectedIndex))
             {
-                Bitmap bitmap = Art.GetLand(_selectedIndex);
+                Bitmap bitmap = Client.Art.GetLand(_selectedIndex);
                 Bitmap newBitmap = new Bitmap(pictureBoxArt.Size.Width, pictureBoxArt.Size.Height);
                 using (Graphics newGraphic = Graphics.FromImage(newBitmap))
                 {
@@ -830,7 +843,7 @@ namespace UoFiddler.Controls.UserControls
                 pictureBoxArt.Image = new Bitmap(pictureBoxArt.Width, pictureBoxArt.Height);
             }
 
-            CurrentColor = RadarCol.GetLandColor(_selectedIndex);
+            CurrentColor = Client.RadarColors.GetLandColor(_selectedIndex);
 
             buttonRevert.Enabled = _originalLandColors.ContainsKey(_selectedIndex);
             buttonRevertAll.Enabled = _originalLandColors.Count > 0 || _originalItemColors.Count > 0;
@@ -838,20 +851,20 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickMeanColor(object sender, EventArgs e)
         {
-            Bitmap image = tabControl2.SelectedIndex == 0 ? Art.GetStatic(_selectedIndex) : Art.GetLand(_selectedIndex);
+            Bitmap image = tabControl2.SelectedIndex == 0 ? Client.Art.GetStatic(_selectedIndex) : Client.Art.GetLand(_selectedIndex);
             if (image == null)
             {
                 return;
             }
 
-            CurrentColor = RadarColorAveraging.Compute(image, CurrentStrategy);
+            CurrentColor = RadarColorAveraging.Compute(Client.RadarColors, image, CurrentStrategy);
         }
 
         private void OnClickSaveFile(object sender, EventArgs e)
         {
             string path = Options.OutputPath;
             string fileName = Path.Combine(path, "radarcol.mul");
-            RadarCol.Save(fileName);
+            Client.RadarColors.Save(fileName);
 
             _originalItemColors.Clear();
             _originalLandColors.Clear();
@@ -880,21 +893,21 @@ namespace UoFiddler.Controls.UserControls
 
             if (isItemTile)
             {
-                var datafileColor = RadarCol.GetItemColor(index);
+                var datafileColor = Client.RadarColors.GetItemColor(index);
                 if (color != datafileColor && _originalItemColors.TryAdd(index, datafileColor))
                 {
                     RedrawItemRow(index);
                 }
-                RadarCol.SetItemColor(index, color);
+                Client.RadarColors.SetItemColor(index, color);
             }
             else
             {
-                var datafileColor = RadarCol.GetLandColor(index);
+                var datafileColor = Client.RadarColors.GetLandColor(index);
                 if (color != datafileColor && _originalLandColors.TryAdd(index, datafileColor))
                 {
                     RedrawLandRow(index);
                 }
-                RadarCol.SetLandColor(index, color);
+                Client.RadarColors.SetLandColor(index, color);
             }
         }
 
@@ -913,7 +926,7 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (var (index, color) in _originalItemColors)
             {
-                RadarCol.SetItemColor(index, color);
+                Client.RadarColors.SetItemColor(index, color);
                 if (index == _selectedIndex && tabControl2.SelectedIndex == 0)
                 {
                     CurrentColor = color;
@@ -922,7 +935,7 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (var (index, color) in _originalLandColors)
             {
-                RadarCol.SetLandColor(index, color);
+                Client.RadarColors.SetLandColor(index, color);
                 if (index == _selectedIndex && tabControl2.SelectedIndex == 1)
                 {
                     CurrentColor = color;
@@ -948,7 +961,7 @@ namespace UoFiddler.Controls.UserControls
                     if (_originalItemColors.TryGetValue(_selectedIndex, out var color))
                     {
                         CurrentColor = color;
-                        RadarCol.SetItemColor(_selectedIndex, color);
+                        Client.RadarColors.SetItemColor(_selectedIndex, color);
                         _originalItemColors.Remove(_selectedIndex);
                         RedrawItemRow(_selectedIndex);
                     }
@@ -956,7 +969,7 @@ namespace UoFiddler.Controls.UserControls
                 else if (_originalLandColors.TryGetValue(_selectedIndex, out var color))
                 {
                     CurrentColor = color;
-                    RadarCol.SetLandColor(_selectedIndex, color);
+                    Client.RadarColors.SetLandColor(_selectedIndex, color);
                     _originalLandColors.Remove(_selectedIndex);
                     RedrawLandRow(_selectedIndex);
                 }
@@ -1071,7 +1084,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (radioUseRange.Checked)
             {
-                var maxIndex = isItem ? Art.GetMaxItemId() : 0x3FFF;
+                var maxIndex = isItem ? Client.Art.GetMaxItemId() : 0x3FFF;
 
                 if (!Utils.ConvertStringToInt(textBoxMeanFrom.Text, out int from, 0, maxIndex) ||
                     !Utils.ConvertStringToInt(textBoxMeanTo.Text, out int to, 0, maxIndex))
@@ -1110,14 +1123,14 @@ namespace UoFiddler.Controls.UserControls
             {
                 foreach (int i in sequence)
                 {
-                    Bitmap image = isItem ? Art.GetStatic(i) : Art.GetLand(i);
+                    Bitmap image = isItem ? Client.Art.GetStatic(i) : Client.Art.GetLand(i);
                     if (image != null)
                     {
                         yield return image;
                     }
                 }
             }
-            return RadarColorAveraging.ComputeFromMany(Images(), CurrentStrategy);
+            return RadarColorAveraging.ComputeFromMany(Client.RadarColors, Images(), CurrentStrategy);
         }
 
         private void OnClickCurrentToRangeAverage(object sender, EventArgs e)
@@ -1189,13 +1202,13 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (int i in sequence)
             {
-                Bitmap image = isItemTile ? Art.GetStatic(i) : Art.GetLand(i);
+                Bitmap image = isItemTile ? Client.Art.GetStatic(i) : Client.Art.GetLand(i);
                 if (image == null)
                 {
                     continue;
                 }
 
-                var color = RadarColorAveraging.Compute(image, CurrentStrategy);
+                var color = RadarColorAveraging.Compute(Client.RadarColors, image, CurrentStrategy);
 
                 SaveColor(i, color, isItemTile);
 
@@ -1282,7 +1295,7 @@ namespace UoFiddler.Controls.UserControls
             if (dialog.ShowDialog() == DialogResult.OK)
             {
                 Options.ChangedUltimaClass["RadarCol"] = true;
-                RadarCol.ImportFromCSV(dialog.FileName);
+                Client.RadarColors.ImportFromCSV(dialog.FileName);
                 if (tabControl2.SelectedTab == tabControl2.TabPages[0])
                 {
                     int graphic = GetSelectedItemGraphic();
@@ -1307,7 +1320,7 @@ namespace UoFiddler.Controls.UserControls
         {
             string path = Options.OutputPath;
             string fileName = Path.Combine(path, "RadarColor.csv");
-            RadarCol.ExportToCSV(fileName);
+            Client.RadarColors.ExportToCSV(fileName);
 
             FileSavedDialog.Show(FindForm(), fileName, "RadarColor saved successfully.");
         }
@@ -1325,61 +1338,61 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (TileData.ItemTable != null)
+            if (Client.TileData.ItemTable != null)
             {
-                int itemsLength = Art.GetMaxItemId();
+                int itemsLength = Client.Art.GetMaxItemId();
                 progressBar1.Maximum = itemsLength;
 
                 for (int i = 0; i < itemsLength; ++i)
                 {
                     progressBar1.Value++;
-                    if (!Art.IsValidStatic(i))
+                    if (!Client.Art.IsValidStatic(i))
                     {
                         continue;
                     }
 
-                    if (RadarCol.GetItemColor(i) != 0)
+                    if (Client.RadarColors.GetItemColor(i) != 0)
                     {
                         continue;
                     }
 
-                    Bitmap image = Art.GetStatic(i);
+                    Bitmap image = Client.Art.GetStatic(i);
                     if (image == null)
                     {
                         continue;
                     }
 
-                    var currentColor = RadarColorAveraging.Compute(image, CurrentStrategy);
-                    RadarCol.SetItemColor(i, currentColor);
+                    var currentColor = RadarColorAveraging.Compute(Client.RadarColors, image, CurrentStrategy);
+                    Client.RadarColors.SetItemColor(i, currentColor);
                     Options.ChangedUltimaClass["RadarCol"] = true;
                 }
             }
 
-            if (TileData.LandTable != null)
+            if (Client.TileData.LandTable != null)
             {
-                int landLength = TileData.LandTable.Length;
+                int landLength = Client.TileData.LandTable.Length;
                 progressBar2.Maximum = landLength;
                 for (int i = 0; i < landLength; ++i)
                 {
                     progressBar2.Value++;
-                    if (!Art.IsValidLand(i))
+                    if (!Client.Art.IsValidLand(i))
                     {
                         continue;
                     }
 
-                    if (RadarCol.GetLandColor(i) != 0)
+                    if (Client.RadarColors.GetLandColor(i) != 0)
                     {
                         continue;
                     }
 
-                    Bitmap image = Art.GetLand(i);
+                    Bitmap image = Client.Art.GetLand(i);
                     if (image == null)
                     {
                         continue;
                     }
 
-                    var currentColor = RadarColorAveraging.Compute(image, CurrentStrategy);
-                    RadarCol.SetLandColor(i, currentColor);
+                    var currentColor = RadarColorAveraging.Compute(Client.RadarColors, image, CurrentStrategy);
+                    Client.RadarColors.SetLandColor(i, currentColor);
                     Options.ChangedUltimaClass["RadarCol"] = true;
                 }
             }
@@ -1427,11 +1440,11 @@ namespace UoFiddler.Controls.UserControls
 
         private void FilterLand(string filterText)
         {
-            int max = TileData.LandTable?.Length ?? 0;
+            int max = Client.TileData.LandTable?.Length ?? 0;
             var matches = new List<int>(max);
             for (int i = 0; i < max; ++i)
             {
-                string name = TileData.LandTable[i].Name;
+                string name = Client.TileData.LandTable[i].Name;
                 if (name.ContainsCaseInsensitive(filterText))
                 {
                     matches.Add(i);
@@ -1445,11 +1458,11 @@ namespace UoFiddler.Controls.UserControls
 
         private void FilterItems(string filterText)
         {
-            int max = TileData.ItemTable != null ? Art.GetMaxItemId() : 0;
+            int max = Client.TileData.ItemTable != null ? Client.Art.GetMaxItemId() : 0;
             var matches = new List<int>(max);
             for (int i = 0; i < max; ++i)
             {
-                string name = TileData.ItemTable[i].Name;
+                string name = Client.TileData.ItemTable[i].Name;
                 if (name.ContainsCaseInsensitive(filterText))
                 {
                     matches.Add(i);
@@ -1554,7 +1567,7 @@ namespace UoFiddler.Controls.UserControls
             int n = strategies.Count;
 
             const int landCount = 0x4000;
-            int itemCount = Math.Min(Art.GetMaxItemId() + 1, 0x4000);
+            int itemCount = Math.Min(Client.Art.GetMaxItemId() + 1, 0x4000);
 
             // Per-class stats so we can see whether land vs item behave differently.
             var land = new BenchStats(n);
@@ -1570,14 +1583,14 @@ namespace UoFiddler.Controls.UserControls
 
             for (int i = 0; i < landCount; ++i)
             {
-                ushort target = RadarCol.GetLandColor(i);
+                ushort target = Client.RadarColors.GetLandColor(i);
                 if (target == 0)
                 {
                     continue;
                 }
                 landUnique.Add(target);
                 Bitmap image;
-                try { image = Art.GetLand(i); }
+                try { image = Client.Art.GetLand(i); }
                 catch { continue; }
                 if (image == null)
                 {
@@ -1585,25 +1598,25 @@ namespace UoFiddler.Controls.UserControls
                 }
                 for (int s = 0; s < n; ++s)
                 {
-                    ushort got = RadarColorAveraging.Compute(image, strategies[s]);
+                    ushort got = RadarColorAveraging.Compute(Client.RadarColors, image, strategies[s]);
                     land.Tally(target, got, s);
                 }
             }
 
             for (int i = 0; i < itemCount; ++i)
             {
-                ushort target = RadarCol.GetItemColor(i);
+                ushort target = Client.RadarColors.GetItemColor(i);
                 if (target == 0)
                 {
                     continue;
                 }
                 itemUnique.Add(target);
-                if (!Art.IsValidStatic(i))
+                if (!Client.Art.IsValidStatic(i))
                 {
                     continue;
                 }
                 Bitmap image;
-                try { image = Art.GetStatic(i); }
+                try { image = Client.Art.GetStatic(i); }
                 catch { continue; }
                 if (image == null)
                 {
@@ -1611,7 +1624,7 @@ namespace UoFiddler.Controls.UserControls
                 }
                 for (int s = 0; s < n; ++s)
                 {
-                    ushort got = RadarColorAveraging.Compute(image, strategies[s]);
+                    ushort got = RadarColorAveraging.Compute(Client.RadarColors, image, strategies[s]);
                     item.Tally(target, got, s);
                 }
             }

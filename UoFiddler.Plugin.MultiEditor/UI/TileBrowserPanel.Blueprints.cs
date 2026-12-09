@@ -239,7 +239,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 }
 
                 var entry = new BlueprintEntry(name, group, path, tiles.Count,
-                    Blueprints.Footprint(tiles), tiles.Select(t => (int)t.Id).ToHashSet());
+                    Blueprints.Footprint(Client.TileData, tiles), tiles.Select(t => (int)t.Id).ToHashSet());
                 _blueprints.Add(entry);
                 _thumbsPending.Add(entry);
             }
@@ -302,7 +302,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 _thumbsPending.Remove(entry);
                 if (LoadBlueprint(entry.Path) is { Count: > 0 } tiles)
                 {
-                    using Bitmap thumb = Blueprints.Thumbnail(tiles, _blueprintIconSize);
+                    using Bitmap thumb = Blueprints.Thumbnail(Client, tiles, _blueprintIconSize);
                     _blueprintIcons.Images.Add(thumb);
                     entry.ImageIndex = _blueprintIcons.Images.Count - 1;
                     item.ImageIndex = entry.ImageIndex;

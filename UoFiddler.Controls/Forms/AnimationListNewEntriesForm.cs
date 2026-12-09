@@ -23,6 +23,7 @@ namespace UoFiddler.Controls.Forms
 {
     public partial class AnimationListNewEntriesForm : Form
     {
+        private readonly UltimaClient _client;
         private readonly string[][] _actionNames;
         private readonly Func<int, bool> _isAlreadyDefinedCallback;
         private readonly Action<int, int, string> _addGraphicAction;
@@ -34,9 +35,10 @@ namespace UoFiddler.Controls.Forms
         private int _frameIndex;
         private AnimationFrame[] _animation;
 
-        public AnimationListNewEntriesForm(Func<int, bool> isAlreadyDefinedCallback,
+        public AnimationListNewEntriesForm(UltimaClient client, Func<int, bool> isAlreadyDefinedCallback,
             Action<int, int, string> addGraphicAction, string[][] actionNames)
         {
+            _client = client;
             InitializeComponent();
 
             Icon = Options.GetFiddlerIcon();
@@ -105,11 +107,11 @@ namespace UoFiddler.Controls.Forms
         private void SetAnimation()
         {
             int body = _currentSelect;
-            Animations.Translate(ref body);
+            _client.Animations.Translate(ref body);
 
             int hue = 0;
 
-            _animation = Animations.GetAnimation(_currentSelect, CurrentSelectAction, _facing, ref hue, false, false);
+            _animation = _client.Animations.GetAnimation(_currentSelect, CurrentSelectAction, _facing, ref hue, false, false);
 
             if (_animation == null)
             {
@@ -147,7 +149,7 @@ namespace UoFiddler.Controls.Forms
 
             MobTypes();
 
-            foreach (var newId in BodyTable.Entries.Select(k => k.Value.NewId)) // body.def
+            foreach (var newId in _client.BodyTable.Entries.Select(k => k.Value.NewId)) // body.def
             {
                 if (AlreadyFound(newId))
                 {
@@ -162,31 +164,31 @@ namespace UoFiddler.Controls.Forms
                 var node = new TreeNode(newId.ToString())
                 {
                     Tag = newId,
-                    ToolTipText = $"Found in body.def {Animations.GetFileName(newId)}"
+                    ToolTipText = $"Found in body.def {_client.Animations.GetFileName(newId)}"
                 };
                 node.Tag = new[] { newId, 0 };
                 tvAnimationList.Nodes.Add(node);
                 SetActionType(node, newId, 0);
             }
 
-            if (BodyConverter.Table1 != null)
+            if (_client.BodyConverter.Table1 != null)
             {
-                ProcessBodyConverterTable(BodyConverter.Table1);
+                ProcessBodyConverterTable(_client.BodyConverter.Table1);
             }
 
-            if (BodyConverter.Table2 != null)
+            if (_client.BodyConverter.Table2 != null)
             {
-                ProcessBodyConverterTable(BodyConverter.Table2);
+                ProcessBodyConverterTable(_client.BodyConverter.Table2);
             }
 
-            if (BodyConverter.Table3 != null)
+            if (_client.BodyConverter.Table3 != null)
             {
-                ProcessBodyConverterTable(BodyConverter.Table3);
+                ProcessBodyConverterTable(_client.BodyConverter.Table3);
             }
 
-            if (BodyConverter.Table4 != null)
+            if (_client.BodyConverter.Table4 != null)
             {
-                ProcessBodyConverterTable(BodyConverter.Table4);
+                ProcessBodyConverterTable(_client.BodyConverter.Table4);
             }
 
             tvAnimationList.EndUpdate();
@@ -214,7 +216,7 @@ namespace UoFiddler.Controls.Forms
 
                 var node = new TreeNode(entry.ToString())
                 {
-                    ToolTipText = $"Found in bodyconv.def {Animations.GetFileName(entry)}",
+                    ToolTipText = $"Found in bodyconv.def {_client.Animations.GetFileName(entry)}",
                     Tag = entry
                 };
                 node.Tag = new[] { entry, 0 };
@@ -238,7 +240,7 @@ namespace UoFiddler.Controls.Forms
 
         private void MobTypes()
         {
-            string filePath = Files.GetFilePath("mobtypes.txt");
+            string filePath = _client.Files.GetFilePath("mobtypes.txt");
 
             if (filePath == null)
             {
@@ -264,7 +266,7 @@ namespace UoFiddler.Controls.Forms
                         {
                             var node = new TreeNode(graphic.ToString())
                             {
-                                ToolTipText = $"Found in mobtype.txt {Animations.GetFileName(graphic)}"
+                                ToolTipText = $"Found in mobtype.txt {_client.Animations.GetFileName(graphic)}"
                             };
 
                             int type = 0;
@@ -309,7 +311,7 @@ namespace UoFiddler.Controls.Forms
 
             for (int i = 0; i < _actionNames[type].GetLength(0); ++i)
             {
-                if (!Animations.IsActionDefined(graphic, i, 0))
+                if (!_client.Animations.IsActionDefined(graphic, i, 0))
                 {
                     continue;
                 }
@@ -362,9 +364,9 @@ namespace UoFiddler.Controls.Forms
             else
             {
                 int body = _currentSelect;
-                Animations.Translate(ref body);
+                _client.Animations.Translate(ref body);
                 int hue = 0;
-                AnimationFrame[] frames = Animations.GetAnimation(_currentSelect, CurrentSelectAction, _facing, ref hue, false, false);
+                AnimationFrame[] frames = _client.Animations.GetAnimation(_currentSelect, CurrentSelectAction, _facing, ref hue, false, false);
                 if (frames?[0].Bitmap == null)
                 {
                     return;

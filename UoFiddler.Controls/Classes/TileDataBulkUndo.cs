@@ -49,23 +49,23 @@ namespace UoFiddler.Controls.Classes
 
         public int Count => Ids.Length;
 
-        public static TileDataBulkUndo ForItems(int[] ids, string description)
+        public static TileDataBulkUndo ForItems(UltimaClient client, int[] ids, string description)
         {
             var snapshot = new ItemData[ids.Length];
             for (int i = 0; i < ids.Length; ++i)
             {
-                snapshot[i] = TileData.ItemTable[ids[i]];
+                snapshot[i] = client.TileData.ItemTable[ids[i]];
             }
 
             return new TileDataBulkUndo(false, ids, snapshot, null, description);
         }
 
-        public static TileDataBulkUndo ForLand(int[] ids, string description)
+        public static TileDataBulkUndo ForLand(UltimaClient client, int[] ids, string description)
         {
             var snapshot = new LandData[ids.Length];
             for (int i = 0; i < ids.Length; ++i)
             {
-                snapshot[i] = TileData.LandTable[ids[i]];
+                snapshot[i] = client.TileData.LandTable[ids[i]];
             }
 
             return new TileDataBulkUndo(true, ids, null, snapshot, description);

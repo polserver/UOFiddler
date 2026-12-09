@@ -67,20 +67,20 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
             }
 
             // Neighbours of the same kind that copy a listed piece say where this one's twin should be.
-            if (id >= Ultima.TileData.ItemTable.Length)
+            if (id >= Client.TileData.ItemTable.Length)
             {
                 listed = 0;
                 return false;
             }
 
-            string name = Ultima.TileData.ItemTable[id].Name;
+            string name = Client.TileData.ItemTable[id].Name;
             var votes = new Dictionary<(int Offset, HouseStyle Style), int>();
             for (int distance = 1; distance <= 6; distance++)
             {
                 foreach (int neighbour in new[] { id - distance, id + distance })
                 {
-                    if (neighbour >= 0 && neighbour < Ultima.TileData.ItemTable.Length && !_roles.ContainsKey((ushort)neighbour) &&
-                        SameSet(Ultima.TileData.ItemTable[neighbour].Name, name) &&
+                    if (neighbour >= 0 && neighbour < Client.TileData.ItemTable.Length && !_roles.ContainsKey((ushort)neighbour) &&
+                        SameSet(Client.TileData.ItemTable[neighbour].Name, name) &&
                         TryGetSameArt((ushort)neighbour, out ushort twin))
                     {
                         var key = (twin - neighbour, _roles[twin].Style);
@@ -148,8 +148,8 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                 return;
             }
 
-            bool firstSymmetric = ArtFacing.Transpose(first) == first;
-            bool secondSymmetric = ArtFacing.Transpose(second) == second;
+            bool firstSymmetric = Facing.Transpose(first) == first;
+            bool secondSymmetric = Facing.Transpose(second) == second;
             if (firstSymmetric == secondSymmetric)
             {
                 return;
@@ -157,7 +157,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
 
             ushort southEast = firstSymmetric ? first : second;
             ushort southWest = firstSymmetric ? second : first;
-            ushort northEast = ArtFacing.Transpose(southWest);
+            ushort northEast = Facing.Transpose(southWest);
 
             int low = Math.Min(southEast, Math.Min(southWest, northEast));
             int high = Math.Max(southEast, Math.Max(southWest, northEast));
@@ -169,7 +169,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
             foreach (int candidate in new[] { low - 1, high + 1 })
             {
                 if (candidate < 0 || candidate > ushort.MaxValue || _roles.ContainsKey((ushort)candidate) ||
-                    ArtFacing.ArtHash((ushort)candidate) == 0 || ArtFacing.Transpose((ushort)candidate) != candidate)
+                    Facing.ArtHash((ushort)candidate) == 0 || Facing.Transpose((ushort)candidate) != candidate)
                 {
                     continue;
                 }
@@ -205,7 +205,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                         continue;
                     }
 
-                    ulong roleHash = ArtFacing.ArtHash(role.Key);
+                    ulong roleHash = Facing.ArtHash(role.Key);
                     if (roleHash != 0)
                     {
                         _listedByArt.TryAdd(roleHash, role.Key);
@@ -213,7 +213,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                 }
             }
 
-            ulong hash = ArtFacing.ArtHash(id);
+            ulong hash = Facing.ArtHash(id);
             listed = 0;
             return hash != 0 && _listedByArt.TryGetValue(hash, out listed);
         }

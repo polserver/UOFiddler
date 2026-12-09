@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.ComponentModel;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
@@ -21,6 +22,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class SkillsControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public SkillsControl()
         {
             InitializeComponent();
@@ -73,7 +87,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 Options.LoadedUltimaClass["Skills"] = true;
 
-                _source.DataSource = Skills.SkillEntries;
+                _source.DataSource = Client.Skills.SkillEntries;
                 dataGridView1.DataSource = _source;
                 dataGridView1.Invalidate();
 
@@ -116,7 +130,7 @@ namespace UoFiddler.Controls.UserControls
         {
             dataGridView1.CancelEdit();
             string path = Options.OutputPath;
-            Skills.Save(path);
+            Client.Skills.Save(path);
             Options.ChangedUltimaClass["Skills"] = false;
 
             FileSavedDialog.Show(FindForm(), Options.OutputPath, "Skills saved successfully.");
@@ -125,7 +139,7 @@ namespace UoFiddler.Controls.UserControls
         private void OnClickAdd(object sender, EventArgs e)
         {
             dataGridView1.CancelEdit();
-            SkillInfo skill = new SkillInfo(Skills.SkillEntries.Count, "new skill", false, 0);
+            SkillInfo skill = new SkillInfo(Client.Skills.SkillEntries.Count, "new skill", false, 0);
             _source.Add(skill);
             _source.MoveLast();
             dataGridView1.Invalidate();
@@ -139,7 +153,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            foreach (SkillInfo skill in Skills.SkillEntries)
+            foreach (SkillInfo skill in Client.Skills.SkillEntries)
             {
                 if (skill.Index > dataGridView1.SelectedRows[0].Index)
                 {

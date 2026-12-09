@@ -17,6 +17,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Storage;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
@@ -66,6 +67,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private int _multiCount;
         private int _failedCount;
         private bool _bulkSelecting;
+        private readonly UltimaClient _client;
         private readonly Action<string> _blueprintsSaved;
 
         public FolderImportDialog()
@@ -73,12 +75,19 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         {
         }
 
+        /// <summary>Reads from the primary client; for callers that have no client to give.</summary>
+        public FolderImportDialog(Action<string> blueprintsSaved)
+            : this(PrimaryClient.Current, blueprintsSaved)
+        {
+        }
+
         /// <param name="blueprintsSaved">
         /// Adds a "Save as blueprints" button; after a save it gets the group to show (null for all).
         /// </param>
-        public FolderImportDialog(Action<string> blueprintsSaved)
+        public FolderImportDialog(UltimaClient client, Action<string> blueprintsSaved)
         {
             InitializeComponent();
+            _client = client;
             _blueprintsSaved = blueprintsSaved;
             _saveBlueprints.Visible = blueprintsSaved != null;
 
@@ -335,7 +344,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             var progress = new Progress<ScanBatch>(OnBatch);
             try
             {
-                await Task.Run(() => Scan(folder, recursive, progress, scan.Token));
+                UltimaClient client = _client;
+                await Task.Run(() => Scan(client, folder, recursive, progress, scan.Token));
             }
             catch (OperationCanceledException)
             {
@@ -362,7 +372,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         }
 
         /// <summary>Runs off the UI thread: reads every candidate file and reports the rows in batches.</summary>
-        private static void Scan(string folder, bool recursive, IProgress<ScanBatch> progress, CancellationToken token)
+        private static void Scan(UltimaClient client, string folder, bool recursive, IProgress<ScanBatch> progress, CancellationToken token)
         {
             var rows = new List<Row>();
             int files = 0;
@@ -378,7 +388,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                     string relative = Path.GetRelativePath(folder, file);
                     try
                     {
-                        foreach (ImportedMulti multi in MultiFileImport.Load(file, type.Value))
+                        foreach (ImportedMulti multi in MultiFileImport.Load(client, file, type.Value))
                         {
                             rows.Add(new Row { Multi = multi, File = file, RelativePath = relative });
                         }

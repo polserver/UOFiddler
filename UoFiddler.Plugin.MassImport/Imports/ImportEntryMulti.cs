@@ -53,11 +53,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
                         break;
                 }
 
-                Multis.ImportFromFile(Index, File, importType);
+                Client.Multis.ImportFromFile(Index, File, importType);
             }
             else
             {
-                Multis.Remove(Index);
+                Client.Multis.Remove(Index);
             }
 
             if (!direct)

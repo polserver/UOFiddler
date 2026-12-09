@@ -34,7 +34,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
             else
             {
                 Valid = GetTileDataInfo(File, ref message, ref _tiledata);
-                if (Valid && Ultima.Art.IsUOAHS() && _tiledata.Length < _landDataColumnsHsa)
+                if (Valid && Client.Art.IsUOAHS() && _tiledata.Length < _landDataColumnsHsa)
                 {
                     message += " (old-format CSV: missing extended HSA flags will default to 0)";
                 }
@@ -43,7 +43,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
 
         public override void Import(bool direct, ref Dictionary<string, bool> changedClasses)
         {
-            Ultima.TileData.LandTable[Index].ReadData(_tiledata, FlagColumns);
+            Client.TileData.LandTable[Index].ReadData(_tiledata, FlagColumns, Client.Art.IsUOAHS());
             if (!direct)
             {
                 Options.ChangedUltimaClass["TileData"] = true;

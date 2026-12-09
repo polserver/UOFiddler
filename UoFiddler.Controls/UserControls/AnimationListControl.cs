@@ -12,6 +12,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -30,6 +31,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class AnimationListControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public AnimationListControl()
         {
             InitializeComponent();
@@ -317,7 +331,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             int body = _currentSelect;
-            Animations.Translate(ref body);
+            Client.Animations.Translate(ref body);
             int hue = _customHue;
             bool preserveHue = hue != 0;
 
@@ -327,7 +341,7 @@ namespace UoFiddler.Controls.UserControls
                 // GetAnimation returns cache-owned bitmaps; clone them so the
                 // picture box can own and dispose its frames without corrupting the cache.
                 // Skip any frame without a bitmap so the projection below cannot throw on it.
-                frames = Animations.GetAnimation(_currentSelect, _currentSelectAction, _facing, ref hue, preserveHue, false)
+                frames = Client.Animations.GetAnimation(_currentSelect, _currentSelectAction, _facing, ref hue, preserveHue, false)
                     ?.Where(animation => animation?.Bitmap != null)
                     .Select(animation => new AnimatedFrame(new Bitmap(animation.Bitmap), animation.Center)).ToList();
             }
@@ -549,14 +563,14 @@ namespace UoFiddler.Controls.UserControls
                 definedGraphics.Add(((int[])node.Tag)[0]);
             }
 
-            foreach (int body in Animations.GetAllUopBodies())
+            foreach (int body in Client.Animations.GetAllUopBodies())
             {
                 if (definedGraphics.Contains(body))
                 {
                     continue;
                 }
 
-                int type = (int)MobTypes.GetTypeOrDefault(body);
+                int type = (int)Client.MobTypes.GetTypeOrDefault(body);
                 bool isEquip = type == (int)MobType.Equipment;
                 if (!isEquip && (type < 0 || type >= GetActionNames.Length))
                 {
@@ -595,15 +609,15 @@ namespace UoFiddler.Controls.UserControls
             // UOP animations are not bounded by the legacy per-type group counts (Low=13, High=22,
             // People=34): a UOP body can define action bins well past them (the client scans up to
             // MaxAnimActions - "gargoyle is like 78").
-            if (Animations.IsUopBody(body))
+            if (Client.Animations.IsUopBody(body))
             {
-                return Animations.GetUopDefinedActions(body);
+                return Client.Animations.GetUopDefinedActions(body);
             }
 
             var actions = new List<int>();
             for (int i = 0; i < GetActionNames[actionType].GetLength(0); ++i)
             {
-                if (Animations.IsActionDefined(body, i, 0))
+                if (Client.Animations.IsActionDefined(body, i, 0))
                 {
                     actions.Add(i);
                 }
@@ -637,13 +651,13 @@ namespace UoFiddler.Controls.UserControls
         /// </summary>
         private int GetFirstDefinedAction(int body, int type)
         {
-            int limit = Animations.IsUopBody(body)
+            int limit = Client.Animations.IsUopBody(body)
                 ? Animations.MaxAnimActions
                 : GetActionNames[GetActionNameType(type)].GetLength(0);
 
             for (int i = 0; i < limit; ++i)
             {
-                if (Animations.IsActionDefined(body, i, 0))
+                if (Client.Animations.IsActionDefined(body, i, 0))
                 {
                     return i;
                 }
@@ -723,7 +737,7 @@ namespace UoFiddler.Controls.UserControls
         {
             if (string.IsNullOrEmpty(e.Node.ToolTipText) && e.Node.Tag is int[] tag)
             {
-                e.Node.ToolTipText = Animations.GetFileName(tag[0]);
+                e.Node.ToolTipText = Client.Animations.GetFileName(tag[0]);
             }
         }
 
@@ -821,7 +835,7 @@ namespace UoFiddler.Controls.UserControls
 
             int hue = 0;
             // Cache-owned bitmap — borrowed for drawing only, never disposed here.
-            Bitmap bmp = Animations.GetAnimation(graphic, action, 1, ref hue, false, true)?[0].Bitmap;
+            Bitmap bmp = Client.Animations.GetAnimation(graphic, action, 1, ref hue, false, true)?[0].Bitmap;
             if (bmp != null)
             {
                 int maxW = tileRect.Width;
@@ -979,7 +993,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _animEditFormEntry = new AnimationEditForm();
+            _animEditFormEntry = new AnimationEditForm(Client);
             //animEditEntry.TopMost = true; // TODO: should it be topMost?
             _animEditFormEntry.Show();
         }
@@ -993,7 +1007,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _animNewEntryForm = new AnimationListNewEntriesForm(IsAlreadyDefined, AddGraphic, GetActionNames)
+            _animNewEntryForm = new AnimationListNewEntriesForm(Client, IsAlreadyDefined, AddGraphic, GetActionNames)
             {
                 TopMost = true
             };
@@ -1324,7 +1338,7 @@ namespace UoFiddler.Controls.UserControls
 
                     int hue = 0;
                     // Cache-owned bitmap — clone before saving, never save/dispose it directly.
-                    Bitmap sourceBitmap = Animations.GetAnimation(graphic, action, 1, ref hue, false, true)?[0].Bitmap;
+                    Bitmap sourceBitmap = Client.Animations.GetAnimation(graphic, action, 1, ref hue, false, true)?[0].Bitmap;
                     if (sourceBitmap == null)
                     {
                         continue;
@@ -1515,7 +1529,7 @@ namespace UoFiddler.Controls.UserControls
         /// Frames and centers are resized by the chosen frame size.
         /// </summary>
         /// <returns>The output path without extension, or null if the action has no frames.</returns>
-        private static string PackAnimation(string outDir, int body, int action, PackOptionsForm options)
+        private string PackAnimation(string outDir, int body, int action, PackOptionsForm options)
         {
             var layout = new SpriteSheetLayout(options.MaxWidth, options.Spacing);
             var entries = new List<PackedFrameEntry>();
@@ -1531,7 +1545,7 @@ namespace UoFiddler.Controls.UserControls
                 {
                     // No hue: pack the stored colours, not a body.def hue, so the sheet imports back unchanged
                     int hue = 0;
-                    AnimationFrame[] frames = Animations.GetAnimation(body, action, direction, ref hue, true, false);
+                    AnimationFrame[] frames = Client.Animations.GetAnimation(body, action, direction, ref hue, true, false);
                     if (frames == null || !frames.Any(frame => frame?.Bitmap != null))
                     {
                         continue;
@@ -1662,7 +1676,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             // AnimationEdit only writes the anim.mul files
-            if (Animations.IsUopBody(body))
+            if (Client.Animations.IsUopBody(body))
             {
                 MessageBox.Show($"Body {body} is stored in a UOP file. Frames can only be imported into bodies from the anim.mul files.",
                     title, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -1967,13 +1981,13 @@ namespace UoFiddler.Controls.UserControls
         /// failure leaves the animation as it was.
         /// </summary>
         /// <param name="replace">Replace each imported direction's frames instead of appending to them.</param>
-        private static UnpackResult UnpackAnimation(string packedFile, int body, int action, bool replace)
+        private UnpackResult UnpackAnimation(string packedFile, int body, int action, bool replace)
         {
             string name = Path.GetFileName(packedFile);
 
             int fileBody = body;
-            Animations.Translate(ref fileBody);
-            int fileType = BodyConverter.Convert(ref fileBody);
+            Client.Animations.Translate(ref fileBody);
+            int fileType = Client.BodyConverter.Convert(ref fileBody);
             if (action < 0 || action >= Animations.GetActionCapacity(fileBody, fileType))
             {
                 throw new InvalidDataException($"Body {body} has no action {action}.");
@@ -2107,11 +2121,11 @@ namespace UoFiddler.Controls.UserControls
             return result;
         }
 
-        private static AnimIdx GetAnimationEditTarget(int fileType, int fileBody, int action, int direction, int body)
+        private AnimIdx GetAnimationEditTarget(int fileType, int fileBody, int action, int direction, int body)
         {
             try
             {
-                return AnimationEdit.GetAnimation(fileType, fileBody, action, direction);
+                return Client.AnimationEdit.GetAnimation(fileType, fileBody, action, direction);
             }
             catch (Exception ex) when (ex is NullReferenceException or IndexOutOfRangeException)
             {

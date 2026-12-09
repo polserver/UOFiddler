@@ -38,13 +38,13 @@ namespace UoFiddler.Controls.Classes
             return imported;
         }
 
-        public static ExportedAnimData ToFile(string fileName, AnimDataDict entries, ExportSelection selection)
+        public static ExportedAnimData ToFile(UltimaClient client, string fileName, AnimDataDict entries, ExportSelection selection)
         {
             bool ExportSelector(int id)
             {
-                if (Art.IsValidStatic(id))
+                if (client.Art.IsValidStatic(id))
                 {
-                    if (TileData.ItemTable[id].Flags.HasFlag(TileFlag.Animation) || selection == ExportSelection.IncludeMissingTileFlag)
+                    if (client.TileData.ItemTable[id].Flags.HasFlag(TileFlag.Animation) || selection == ExportSelection.IncludeMissingTileFlag)
                     {
                         return true;
                     }

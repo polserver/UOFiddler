@@ -79,7 +79,7 @@ namespace UoFiddler.Controls.Classes
             _ => s.ToString(),
         };
 
-        public static ushort Compute(Bitmap image, RadarAveragingStrategy strategy)
+        public static ushort Compute(IRadarColorStore radarColors, Bitmap image, RadarAveragingStrategy strategy)
         {
             if (image == null)
             {
@@ -94,13 +94,13 @@ namespace UoFiddler.Controls.Classes
                 return 0;
             }
 
-            return Dispatch(pixels, strategy);
+            return Dispatch(radarColors, pixels, strategy);
         }
 
         private static bool IncludesTransparent(RadarAveragingStrategy strategy) =>
             strategy == RadarAveragingStrategy.Mean5RoundedIncludeAlpha;
 
-        private static ushort Dispatch(ushort[] pixels, RadarAveragingStrategy strategy) => strategy switch
+        private static ushort Dispatch(IRadarColorStore radarColors, ushort[] pixels, RadarAveragingStrategy strategy) => strategy switch
         {
             RadarAveragingStrategy.Mean5 => Mean5(pixels, rounded: false),
             RadarAveragingStrategy.Mean5Rounded => Mean5(pixels, rounded: true),
@@ -108,8 +108,8 @@ namespace UoFiddler.Controls.Classes
             // (zeros are included in the pooled array and dilute the average).
             RadarAveragingStrategy.Mean5RoundedIncludeAlpha => Mean5(pixels, rounded: true),
             RadarAveragingStrategy.Mean5BankersRound => Mean5Banker(pixels),
-            RadarAveragingStrategy.SnapToLandPalette => SnapTo(Mean5Banker(pixels), GetLandPalette()),
-            RadarAveragingStrategy.SnapToItemPalette => SnapTo(Mean5Banker(pixels), GetItemPalette()),
+            RadarAveragingStrategy.SnapToLandPalette => SnapTo(Mean5Banker(pixels), GetLandPalette(radarColors)),
+            RadarAveragingStrategy.SnapToItemPalette => SnapTo(Mean5Banker(pixels), GetItemPalette(radarColors)),
             RadarAveragingStrategy.Mean5RoundedNoOutline => Mean5RoundedNoOutline(pixels),
             RadarAveragingStrategy.Mean8Shift => Mean8(pixels, ConvertPack.Shift),
             RadarAveragingStrategy.MeanRounded => Mean8(pixels, ConvertPack.Rounded),
@@ -127,7 +127,7 @@ namespace UoFiddler.Controls.Classes
         /// <param name="images"></param>
         /// <param name="strategy"></param>
         /// <returns></returns>
-        public static ushort ComputeFromMany(IEnumerable<Bitmap> images, RadarAveragingStrategy strategy)
+        public static ushort ComputeFromMany(IRadarColorStore radarColors, IEnumerable<Bitmap> images, RadarAveragingStrategy strategy)
         {
             bool includeAlpha = IncludesTransparent(strategy);
             var pooled = new List<ushort>(4096);
@@ -149,7 +149,7 @@ namespace UoFiddler.Controls.Classes
             {
                 return 0;
             }
-            return Dispatch(pooled.ToArray(), strategy);
+            return Dispatch(radarColors, pooled.ToArray(), strategy);
         }
 
         /// <summary>
@@ -575,9 +575,9 @@ namespace UoFiddler.Controls.Classes
         private static ushort[] _itemPalette = Array.Empty<ushort>();
         private static ushort[] _palettesBuiltFor;
 
-        private static void RebuildPalettesIfStale()
+        private static void RebuildPalettesIfStale(IRadarColorStore radarColors)
         {
-            ushort[] cur = RadarCol.Colors;
+            ushort[] cur = radarColors.Colors;
             if (ReferenceEquals(cur, _palettesBuiltFor))
             {
                 return;
@@ -619,16 +619,16 @@ namespace UoFiddler.Controls.Classes
             itemSet.CopyTo(_itemPalette);
         }
 
-        private static ushort[] GetLandPalette()
+        private static ushort[] GetLandPalette(IRadarColorStore radarColors)
         {
-            RebuildPalettesIfStale();
+            RebuildPalettesIfStale(radarColors);
 
             return _landPalette;
         }
 
-        private static ushort[] GetItemPalette()
+        private static ushort[] GetItemPalette(IRadarColorStore radarColors)
         {
-            RebuildPalettesIfStale();
+            RebuildPalettesIfStale(radarColors);
 
             return _itemPalette;
         }

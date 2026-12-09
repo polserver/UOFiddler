@@ -34,12 +34,12 @@ namespace UoFiddler.Plugin.MassImport.Imports
                         bitmap = Utils.ConvertBmpAndDispose(bitmap);
                     }
 
-                    Ultima.Gumps.ReplaceGump(Index, bitmap);
+                    Client.Gumps.ReplaceGump(Index, bitmap);
                 }
             }
             else
             {
-                Ultima.Gumps.RemoveGump(Index);
+                Client.Gumps.RemoveGump(Index);
             }
 
             if (!direct)

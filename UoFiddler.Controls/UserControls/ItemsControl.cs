@@ -30,6 +30,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class ItemsControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public ItemsControl()
         {
             InitializeComponent();
@@ -168,7 +181,7 @@ namespace UoFiddler.Controls.UserControls
 
             for (int i = index; i < RefMarker._itemList.Count; ++i)
             {
-                var searchResult = searchMethod(name, TileData.ItemTable[RefMarker._itemList[i]].Name);
+                var searchResult = searchMethod(name, RefMarker.Client.TileData.ItemTable[RefMarker._itemList[i]].Name);
                 if (searchResult.HasErrors)
                 {
                     break;
@@ -220,11 +233,11 @@ namespace UoFiddler.Controls.UserControls
 
                 var prevSelected = SelectedGraphicId;
 
-                int staticLength = Art.GetMaxItemId();
+                int staticLength = Client.Art.GetMaxItemId();
                 _itemList = new List<int>(staticLength);
                 for (int i = 0; i <= staticLength; ++i)
                 {
-                    if (Art.IsValidStatic(i))
+                    if (Client.Art.IsValidStatic(i))
                     {
                         _itemList.Add(i);
                     }
@@ -315,7 +328,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (Art.IsValidStatic(index))
+            if (Client.Art.IsValidStatic(index))
             {
                 bool done = false;
                 for (int i = 0; i < _itemList.Count; ++i)
@@ -383,8 +396,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemData item = TileData.ItemTable[graphic];
-            Bitmap bit = Art.GetStatic(graphic);
+            ItemData item = Client.TileData.ItemTable[graphic];
+            Bitmap bit = Client.Art.GetStatic(graphic);
 
             int xMin = 0;
             int xMax = 0;
@@ -438,7 +451,7 @@ namespace UoFiddler.Controls.UserControls
 
             if ((item.Flags & TileFlag.Animation) != 0)
             {
-                Animdata.AnimdataEntry info = Animdata.GetAnimData(graphic);
+                Animdata.AnimdataEntry info = Client.Animdata.GetAnimData(graphic);
                 if (info != null)
                 {
                     sb.AppendLine($"Animation FrameCount: {info.FrameCount} Interval: {info.FrameInterval}");
@@ -469,7 +482,7 @@ namespace UoFiddler.Controls.UserControls
                 int i = _selectedGraphicId > -1 ? _itemList.IndexOf(_selectedGraphicId) + 1 : 0;
                 for (; i < _itemList.Count; ++i)
                 {
-                    if (Art.IsValidStatic(_itemList[i]))
+                    if (Client.Art.IsValidStatic(_itemList[i]))
                     {
                         continue;
                     }
@@ -512,12 +525,12 @@ namespace UoFiddler.Controls.UserControls
         {
             // The clipboard holds one image, so a multi selection copies the focused tile.
             int id = SelectedGraphicId;
-            if (id < 0 || !Art.IsValidStatic(id))
+            if (id < 0 || !Client.Art.IsValidStatic(id))
             {
                 return;
             }
 
-            if (!ImageClipboard.TryCopy(Art.GetStatic(id), out string error))
+            if (!ImageClipboard.TryCopy(Client.Art.GetStatic(id), out string error))
             {
                 MessageBox.Show(error, "Copy Image", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -575,7 +588,7 @@ namespace UoFiddler.Controls.UserControls
             foreach (int id in ids)
             {
                 // Each slot needs its own bitmap: the SDK keeps the instance it is handed.
-                Art.ReplaceStatic(id, ids.Count == 1 ? converted : (Bitmap)converted.Clone());
+                Client.Art.ReplaceStatic(id, ids.Count == 1 ? converted : (Bitmap)converted.Clone());
                 ControlEvents.FireItemChangeEvent(this, id);
             }
 
@@ -645,7 +658,7 @@ namespace UoFiddler.Controls.UserControls
                         return;
                     }
 
-                    Art.ReplaceStatic(_selectedGraphicId, bitmap);
+                    Client.Art.ReplaceStatic(_selectedGraphicId, bitmap);
 
                     ControlEvents.FireItemChangeEvent(this, _selectedGraphicId);
 
@@ -735,7 +748,7 @@ namespace UoFiddler.Controls.UserControls
 
                 for (int i = 0; i < ids.Count; ++i)
                 {
-                    Art.ReplaceStatic(ids[i], bitmaps[i]);
+                    Client.Art.ReplaceStatic(ids[i], bitmaps[i]);
                     ControlEvents.FireItemChangeEvent(this, ids[i]);
                 }
 
@@ -749,7 +762,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickRemove(object sender, EventArgs e)
         {
-            var ids = GetSelectedGraphicIds().Where(Art.IsValidStatic).ToList();
+            var ids = GetSelectedGraphicIds().Where(Client.Art.IsValidStatic).ToList();
             if (ids.Count == 0)
             {
                 return;
@@ -768,7 +781,7 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (int id in ids)
             {
-                Art.RemoveStatic(id);
+                Client.Art.RemoveStatic(id);
                 ControlEvents.FireItemChangeEvent(this, id);
 
                 if (!_showFreeSlots)
@@ -793,9 +806,9 @@ namespace UoFiddler.Controls.UserControls
         private void OnTextChangedInsert(object sender, EventArgs e)
         {
             Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
-            if (Utils.ConvertStringToInt(InsertText.Text, out int index, 0, Art.GetMaxItemId()))
+            if (Utils.ConvertStringToInt(InsertText.Text, out int index, 0, Client.Art.GetMaxItemId()))
             {
-                InsertText.ForeColor = Art.IsValidStatic(index) ? invalidColor : SystemColors.ControlText;
+                InsertText.ForeColor = Client.Art.IsValidStatic(index) ? invalidColor : SystemColors.ControlText;
             }
             else
             {
@@ -810,12 +823,12 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!Utils.ConvertStringToInt(InsertText.Text, out int index, 0, Art.GetMaxItemId()))
+            if (!Utils.ConvertStringToInt(InsertText.Text, out int index, 0, Client.Art.GetMaxItemId()))
             {
                 return;
             }
 
-            if (Art.IsValidStatic(index))
+            if (Client.Art.IsValidStatic(index))
             {
                 return;
             }
@@ -862,7 +875,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            NameLabel.Text = !Art.IsValidStatic(graphic) ? "Name: FREE" : $"Name: {TileData.ItemTable[graphic].Name}";
+            NameLabel.Text = !Client.Art.IsValidStatic(graphic) ? "Name: FREE" : $"Name: {Client.TileData.ItemTable[graphic].Name}";
             GraphicLabel.Text = $"Graphic: 0x{graphic:X4} ({graphic})";
         }
 
@@ -876,8 +889,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ClientFileSaveCommand.Run(this, FileType.ArtLegacyMul, Art.Save, "Art",
-                createProgress: () => new ProgressBarDialog(Art.GetIdxLength(), "Save"));
+            ClientFileSaveCommand.Run(this, FileType.ArtLegacyMul, path => Client.Art.Save(path, FileSaveEventProgress.Instance), "Art",
+                createProgress: () => new ProgressBarDialog(Client.Art.GetIdxLength(), "Save"));
         }
 
         private void OnClickShowFreeSlots(object sender, EventArgs e)
@@ -885,7 +898,7 @@ namespace UoFiddler.Controls.UserControls
             _showFreeSlots = !_showFreeSlots;
             if (_showFreeSlots)
             {
-                for (int j = 0; j <= Art.GetMaxItemId(); ++j)
+                for (int j = 0; j <= Client.Art.GetMaxItemId(); ++j)
                 {
                     if (_itemList.Count > j)
                     {
@@ -939,7 +952,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ExportSelected(ImageFormat imageFormat)
         {
-            var ids = GetSelectedGraphicIds().Where(Art.IsValidStatic).ToList();
+            var ids = GetSelectedGraphicIds().Where(Client.Art.IsValidStatic).ToList();
             if (ids.Count == 0)
             {
                 return;
@@ -960,7 +973,7 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (int index in ids)
             {
-                var artBitmap = Art.GetStatic(index);
+                var artBitmap = Client.Art.GetStatic(index);
                 if (artBitmap is null)
                 {
                     continue;
@@ -976,9 +989,9 @@ namespace UoFiddler.Controls.UserControls
             FileSavedDialog.Show(FindForm(), Options.OutputPath, $"{ids.Count} items saved successfully.");
         }
 
-        private static void ExportItemImage(int index, ImageFormat imageFormat)
+        private void ExportItemImage(int index, ImageFormat imageFormat)
         {
-            if (!Art.IsValidStatic(index))
+            if (!Client.Art.IsValidStatic(index))
             {
                 return;
             }
@@ -986,7 +999,7 @@ namespace UoFiddler.Controls.UserControls
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string fileName = Path.Combine(Options.OutputPath, $"Item {Utils.FormatExportId(index)}.{fileExtension}");
 
-            using (Bitmap bit = new Bitmap(Art.GetStatic(index)))
+            using (Bitmap bit = new Bitmap(Client.Art.GetStatic(index)))
             {
                 bit.Save(fileName, imageFormat);
             }
@@ -1067,7 +1080,7 @@ namespace UoFiddler.Controls.UserControls
                             }
 
                             string fileName = Path.Combine(dialog.SelectedPath, $"Item {Utils.FormatExportId(index)}.{fileExtension}");
-                            var artBitmap = Art.GetStatic(index);
+                            var artBitmap = Client.Art.GetStatic(index);
                             if (artBitmap is null)
                             {
                                 continue;
@@ -1093,7 +1106,7 @@ namespace UoFiddler.Controls.UserControls
             int initialStart = selected.Count > 0 ? selected[0] : -1;
             int initialEnd = selected.Count > 0 ? Math.Min(selected[^1], initialStart + ItemRangeInputForm.MaxRangeLength - 1) : -1;
 
-            using var rangeForm = new ItemRangeInputForm(Art.GetMaxItemId(), initialStart, initialEnd);
+            using var rangeForm = new ItemRangeInputForm(Client.Art.GetMaxItemId(), initialStart, initialEnd);
             if (rangeForm.ShowDialog(this) != DialogResult.OK)
             {
                 return;
@@ -1156,12 +1169,12 @@ namespace UoFiddler.Controls.UserControls
             {
                 for (int id = startId; id <= endId; ++id)
                 {
-                    if (!Art.IsValidStatic(id))
+                    if (!Client.Art.IsValidStatic(id))
                     {
                         continue;
                     }
 
-                    Bitmap bitmap = Art.GetStatic(id);
+                    Bitmap bitmap = Client.Art.GetStatic(id);
                     if (bitmap == null)
                     {
                         continue;
@@ -1252,7 +1265,7 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                int existing = items.Count(item => Art.IsValidStatic(item.Id));
+                int existing = items.Count(item => Client.Art.IsValidStatic(item.Id));
                 if (MessageBox.Show(
                         $"Import {items.Count} items (0x{items[0].Id:X4}-0x{items[^1].Id:X4}), replacing {existing} existing item(s)?{skippedText}",
                         title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
@@ -1262,7 +1275,7 @@ namespace UoFiddler.Controls.UserControls
 
                 foreach (var (id, bitmap) in items)
                 {
-                    Art.ReplaceStatic(id, bitmap);
+                    Client.Art.ReplaceStatic(id, bitmap);
                     handedOver++;
                     ControlEvents.FireItemChangeEvent(this, id);
 
@@ -1301,7 +1314,7 @@ namespace UoFiddler.Controls.UserControls
         /// Reads every importable item of a packed item sheet into <paramref name="items"/>, sorted by id,
         /// and describes the ones it leaves out in <paramref name="skipped"/>.
         /// </summary>
-        private static void ReadPackedItems(string jsonFile, List<(int Id, Bitmap Bitmap)> items, List<string> skipped)
+        private void ReadPackedItems(string jsonFile, List<(int Id, Bitmap Bitmap)> items, List<string> skipped)
         {
             PackedItems packed = SpriteSheetPacker.ReadJson<PackedItems>(jsonFile);
             if (packed.Items == null || packed.Items.Count == 0)
@@ -1309,7 +1322,7 @@ namespace UoFiddler.Controls.UserControls
                 throw new InvalidDataException($"{Path.GetFileName(jsonFile)} lists no items.");
             }
 
-            int maxId = Art.GetMaxItemId();
+            int maxId = Client.Art.GetMaxItemId();
             var seen = new HashSet<int>();
             try
             {
@@ -1403,7 +1416,7 @@ namespace UoFiddler.Controls.UserControls
             int done = 0;
             foreach (int item in items)
             {
-                Art.GetStatic(item);
+                Client.Art.GetStatic(item);
                 ++done;
                 if (++sinceReport >= reportEvery)
                 {
@@ -1451,7 +1464,7 @@ namespace UoFiddler.Controls.UserControls
                 e.Graphics.Clear(Options.PreviewBackgroundColor);
             }
 
-            var bitmap = Art.GetStatic(_itemList[e.Index], out bool patched);
+            var bitmap = Client.Art.GetStatic(_itemList[e.Index], out bool patched);
             if (bitmap == null)
             {
                 rect.X += 5;
@@ -1493,7 +1506,7 @@ namespace UoFiddler.Controls.UserControls
                     e.Graphics.DrawImage(bitmap, new Rectangle(itemPoint, new Size(width, height)));
                 }
 
-                if (Art.IsStaticModified(_itemList[e.Index]))
+                if (Client.Art.IsStaticModified(_itemList[e.Index]))
                 {
                     ModifiedMarker.Draw(e.Graphics, rect);
                 }
@@ -1558,7 +1571,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemDetailForm f = new ItemDetailForm(_itemList[ItemsTileView.SelectedIndices[0]])
+            ItemDetailForm f = new ItemDetailForm(Client, _itemList[ItemsTileView.SelectedIndices[0]])
             {
                 TopMost = true
             };
@@ -1592,10 +1605,10 @@ namespace UoFiddler.Controls.UserControls
         private const int _maleGumpOffset = 50_000;
         private const int _femaleGumpOffset = 60_000;
 
-        private static void SelectInGumpsTab(int graphicId, bool female = false)
+        private void SelectInGumpsTab(int graphicId, bool female = false)
         {
             int gumpOffset = female ? _femaleGumpOffset : _maleGumpOffset;
-            var itemData = TileData.ItemTable[graphicId];
+            var itemData = Client.TileData.ItemTable[graphicId];
 
             GumpControl.Select(itemData.Animation + gumpOffset);
         }
@@ -1622,14 +1635,14 @@ namespace UoFiddler.Controls.UserControls
 
         private void DetailPictureBoxContextMenuStrip_Opening(object sender, CancelEventArgs e)
         {
-            copyImageToolStripMenuItemDetail.Enabled = SelectedGraphicId >= 0 && Art.IsValidStatic(SelectedGraphicId);
+            copyImageToolStripMenuItemDetail.Enabled = SelectedGraphicId >= 0 && Client.Art.IsValidStatic(SelectedGraphicId);
             pasteImageToolStripMenuItemDetail.Enabled = SelectedGraphicId >= 0 && ImageClipboard.ContainsImage();
         }
 
         private void TileViewContextMenuStrip_Opening(object sender, CancelEventArgs e)
         {
             int selectedCount = ItemsTileView.SelectedIndices.Count;
-            copyImageToolStripMenuItem.Enabled = SelectedGraphicId >= 0 && Art.IsValidStatic(SelectedGraphicId);
+            copyImageToolStripMenuItem.Enabled = SelectedGraphicId >= 0 && Client.Art.IsValidStatic(SelectedGraphicId);
             pasteImageToolStripMenuItem.Enabled = selectedCount > 0 && ImageClipboard.ContainsImage();
             pasteImageToolStripMenuItem.Text = selectedCount > 1 ? $"Paste Image into {selectedCount}" : "Paste Image";
             removeToolStripMenuItem.Text = selectedCount > 1 ? $"Remove {selectedCount}" : "Remove";
@@ -1646,7 +1659,7 @@ namespace UoFiddler.Controls.UserControls
             }
             else
             {
-                var itemData = TileData.ItemTable[SelectedGraphicId];
+                var itemData = Client.TileData.ItemTable[SelectedGraphicId];
 
                 if (itemData.Animation > 0)
                 {
@@ -1671,7 +1684,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!Utils.ConvertStringToInt(ReplaceStartingFromText.Text, out int index, 0, Art.GetMaxItemId()))
+            if (!Utils.ConvertStringToInt(ReplaceStartingFromText.Text, out int index, 0, Client.Art.GetMaxItemId()))
             {
                 return;
             }
@@ -1748,7 +1761,7 @@ namespace UoFiddler.Controls.UserControls
                     throw new ArgumentException($"image too large: {size}, {estimatedSize:N0} of 65,535 ushorts");
                 }
 
-                Art.ReplaceStatic(index, bitmap);
+                Client.Art.ReplaceStatic(index, bitmap);
 
                 ControlEvents.FireItemChangeEvent(this, index);
 
@@ -1803,9 +1816,9 @@ namespace UoFiddler.Controls.UserControls
         /// Check if it's valid index for land tile. Land tiles has fixed size 0x4000.
         /// </summary>
         /// <param name="index">Starting Index</param>
-        private static bool IsIndexValid(int index)
+        private bool IsIndexValid(int index)
         {
-            return index >= 0 && index <= Art.GetMaxItemId();
+            return index >= 0 && index <= Client.Art.GetMaxItemId();
         }
 
         private void OnClickReplaceFromFolder(object sender, EventArgs e)
@@ -1907,7 +1920,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            var maximumIndex = Art.GetMaxItemId();
+            var maximumIndex = Client.Art.GetMaxItemId();
 
             if (indexValue < 0)
             {
@@ -1995,7 +2008,7 @@ namespace UoFiddler.Controls.UserControls
 
             for (int i = index; i >= 0; --i)
             {
-                var searchResult = searchMethod(name, TileData.ItemTable[RefMarker._itemList[i]].Name);
+                var searchResult = searchMethod(name, RefMarker.Client.TileData.ItemTable[RefMarker._itemList[i]].Name);
                 if (searchResult.HasErrors)
                 {
                     break;

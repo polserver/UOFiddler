@@ -37,7 +37,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
         protected override (List<MultiTile> Remove, List<(ushort Id, int X, int Y, int Z)> Add) Plan(
             int startX, int startY, int endX, int endY, int z, bool final)
         {
-            return (new List<MultiTile>(), Tiles(Style, Column(endX - startX, endY - startY), startX, startY, z));
+            return (new List<MultiTile>(), Tiles(Context.Client, Style, Column(endX - startX, endY - startY), startX, startY, z));
         }
 
         /// <summary>The stair column for the way a drag points: the stairs climb that way, north for a click.</summary>
@@ -49,11 +49,11 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
         }
 
         /// <summary>The tiles of a style's stairs with their lowest step in a cell, climbing one level from <paramref name="z"/>.</summary>
-        public static List<(ushort Id, int X, int Y, int Z)> Tiles(HouseStyle style, string column, int startX, int startY, int z)
+        public static List<(ushort Id, int X, int Y, int Z)> Tiles(UltimaClient client, HouseStyle style, string column, int startX, int startY, int z)
         {
             var add = new List<(ushort, int, int, int)>();
             ushort multiId = style.Get(column);
-            MultiComponentList stairs = multiId != 0 ? Multis.GetComponents(multiId) : MultiComponentList.Empty;
+            MultiComponentList stairs = multiId != 0 ? client.Multis.GetComponents(multiId) : MultiComponentList.Empty;
             if (stairs == MultiComponentList.Empty || stairs.Width == 0)
             {
                 return add;
@@ -66,7 +66,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
             {
                 for (int y = 0; y < stairs.Height; ++y)
                 {
-                    int top = stairs.Tiles[x][y].Where(t => t.Id != _noDraw).Select(t => t.Z + TileData.ItemTable[t.Id].Height).DefaultIfEmpty(int.MaxValue).Max();
+                    int top = stairs.Tiles[x][y].Where(t => t.Id != _noDraw).Select(t => t.Z + client.TileData.ItemTable[t.Id].Height).DefaultIfEmpty(int.MaxValue).Max();
                     if (top < lowest)
                     {
                         lowest = top;

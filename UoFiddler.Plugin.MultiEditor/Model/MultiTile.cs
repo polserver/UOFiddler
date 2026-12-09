@@ -18,12 +18,14 @@ namespace UoFiddler.Plugin.MultiEditor.Model
 {
     public class MultiTile : IComparable
     {
+        private readonly UltimaClient _client;
         private int _x;
         private int _y;
         private int _z;
 
-        public MultiTile(ushort id, int x, int y, int z, int flag)
+        public MultiTile(UltimaClient client, ushort id, int x, int y, int z, int flag)
         {
+            _client = client;
             Id = id;
             X = x;
             Y = y;
@@ -32,8 +34,9 @@ namespace UoFiddler.Plugin.MultiEditor.Model
             Solver = 0;
         }
 
-        public MultiTile(ushort id, int x, int y, int z, bool flag)
+        public MultiTile(UltimaClient client, ushort id, int x, int y, int z, bool flag)
         {
+            _client = client;
             Id = id;
             X = x;
             Y = y;
@@ -42,12 +45,13 @@ namespace UoFiddler.Plugin.MultiEditor.Model
             Solver = 0;
         }
 
-        public MultiTile()
+        public MultiTile(UltimaClient client)
         {
+            _client = client;
             Id = 0xFFFF;
         }
 
-        public int Height => TileData.ItemTable[Id].Height;
+        public int Height => _client.TileData.ItemTable[Id].Height;
 
         public ushort Id { get; internal set; }
 
@@ -172,21 +176,21 @@ namespace UoFiddler.Plugin.MultiEditor.Model
         /// <summary>The height a tile sorts at in its cell's stack: its Z, raised for tall and non-background tiles.</summary>
         public int SortKey => Z + SortThreshold;
 
-        private int SortThreshold => SortThresholdOf(Id);
+        private int SortThreshold => SortThresholdOf(_client.TileData, Id);
 
         /// <summary>
         /// What a tile adds to its Z when its cell is stacked: one for a tile with height, one for a
         /// tile that is not background. So foliage (low, not background) goes over its trunk (tall,
         /// background) at the same Z. Shared with the blueprint thumbnails so they stack the same way.
         /// </summary>
-        public static int SortThresholdOf(ushort id)
+        public static int SortThresholdOf(ITileDataStore tileData, ushort id)
         {
-            if (TileData.ItemTable == null || id >= TileData.ItemTable.Length)
+            if (tileData.ItemTable == null || id >= tileData.ItemTable.Length)
             {
                 return 0;
             }
 
-            ItemData data = TileData.ItemTable[id];
+            ItemData data = tileData.ItemTable[id];
             int threshold = 0;
             if (data.Height > 0)
             {
@@ -211,7 +215,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
 
         private void RecalculateMod()
         {
-            if (!ArtMetrics.TryGetSize(Id, out int width, out int height))
+            if (!ArtMetrics.TryGetSize(_client.Art, Id, out int width, out int height))
             {
                 ArtWidth = ArtHeight = 0;
                 return;
@@ -231,7 +235,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
 
             foreach (MultiTile tile in tiles)
             {
-                ItemData itemData = TileData.ItemTable[tile.Id];
+                ItemData itemData = _client.TileData.ItemTable[tile.Id];
                 if ((itemData.Flags & _impassableOrSurface) == 0)
                 {
                     continue;
@@ -265,7 +269,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
                     continue;
                 }
 
-                ItemData itemData = TileData.ItemTable[tile.Id];
+                ItemData itemData = _client.TileData.ItemTable[tile.Id];
                 if ((itemData.Flags & TileFlag.Surface) == 0)
                 {
                     continue;

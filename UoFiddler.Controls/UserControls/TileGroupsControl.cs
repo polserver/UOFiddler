@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -25,6 +26,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class TileGroupsControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         private readonly List<TileGroupFile> _files = new();
         private readonly HashSet<string> _hiddenFileNames = new(StringComparer.OrdinalIgnoreCase);
         private TileSlot _currentSlot;
@@ -111,7 +125,7 @@ namespace UoFiddler.Controls.UserControls
         {
             TileGroupCliloc.Reset();
             _files.Clear();
-            _files.AddRange(TileGroupRegistry.LoadAll(out List<string> errors));
+            _files.AddRange(TileGroupRegistry.LoadAll(Client, out List<string> errors));
             if (errors.Count > 0)
             {
                 MessageBox.Show("These tile group files could not be read:" + Environment.NewLine + Environment.NewLine
@@ -487,9 +501,9 @@ namespace UoFiddler.Controls.UserControls
             {
                 sb.AppendLine("Art: <invalid — tile ID not present in art file>");
             }
-            else if (TileData.ItemTable != null && slot.TileId < TileData.ItemTable.Length)
+            else if (Client.TileData.ItemTable != null && slot.TileId < Client.TileData.ItemTable.Length)
             {
-                var itemData = TileData.ItemTable[slot.TileId];
+                var itemData = Client.TileData.ItemTable[slot.TileId];
                 sb.AppendLine($"Name: {itemData.Name}");
                 sb.AppendLine($"Flags: {itemData.Flags}");
             }
@@ -541,7 +555,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 g.Clear(Options.PreviewBackgroundColor);
 
-                Bitmap art = (tileId == 0 || !Art.IsValidStatic(tileId)) ? null : Art.GetStatic(tileId);
+                Bitmap art = (tileId == 0 || !Client.Art.IsValidStatic(tileId)) ? null : Client.Art.GetStatic(tileId);
                 if (art != null)
                 {
                     g.DrawImage(art, (size.Width - art.Width) / 2, Math.Max(5, (size.Height - art.Height) / 2));
@@ -584,7 +598,7 @@ namespace UoFiddler.Controls.UserControls
             int newId = (int)EditTileIdUpDown.Value;
             if (newId == _currentSlot.TileId) return;
 
-            if (newId != 0 && !Art.IsValidStatic(newId))
+            if (newId != 0 && !Client.Art.IsValidStatic(newId))
             {
                 var result = MessageBox.Show(
                     $"Tile ID {newId} is not a valid static art entry. Apply anyway?",

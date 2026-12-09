@@ -121,7 +121,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             int roof = int.MaxValue;
             foreach (MultiTile tile in CompList.RealTiles)
             {
-                if ((TileData.ItemTable[tile.Id].Flags & TileFlag.Roof) != 0 && tile.Z > _firstFloorZ)
+                if ((Client.TileData.ItemTable[tile.Id].Flags & TileFlag.Roof) != 0 && tile.Z > _firstFloorZ)
                 {
                     roof = Math.Min(roof, tile.Z);
                 }
@@ -199,7 +199,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             var flat = new SortedDictionary<int, int>();
             foreach (MultiTile tile in CompList.RealTiles)
             {
-                if (tile.Height == 0 && (TileData.ItemTable[tile.Id].Flags & TileFlag.Surface) != 0)
+                if (tile.Height == 0 && (Client.TileData.ItemTable[tile.Id].Flags & TileFlag.Surface) != 0)
                 {
                     flat[tile.Z] = flat.GetValueOrDefault(tile.Z) + 1;
                 }
@@ -222,7 +222,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             foreach (MultiTile tile in CompList.RealTiles)
             {
                 if (tile.Z >= 0 && tile.Z <= MaxFirstFloorZ && tile.Height >= 10 &&
-                    (TileData.ItemTable[tile.Id].Flags & TileFlag.Wall) != 0)
+                    (Client.TileData.ItemTable[tile.Id].Flags & TileFlag.Wall) != 0)
                 {
                     walls[tile.Z] = walls.GetValueOrDefault(tile.Z) + 1;
                 }

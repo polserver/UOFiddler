@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
+using Ultima;
 using UoFiddler.Controls.Classes;
 using static Ultima.Animdata;
 
@@ -8,9 +9,12 @@ namespace UoFiddler.Controls.Forms
 {
     public partial class AnimDataExportForm : Form
     {
-        public AnimDataExportForm()
+        private readonly UltimaClient _client;
+
+        public AnimDataExportForm(UltimaClient client)
         {
             InitializeComponent();
+            _client = client;
             cboExportSelection.DataSource = new List<string> {
                 "All (default-, blue-, and red-colored entries)",
                 "Include missing animation tile flag (default- and blue-colored entries)",
@@ -46,7 +50,7 @@ namespace UoFiddler.Controls.Forms
                     _ => ExportSelection.All
                 };
 
-                var exported = ExportedAnimData.ToFile(dialog.FileName, AnimData, selection);
+                var exported = ExportedAnimData.ToFile(_client, dialog.FileName, _client.Animdata.AnimData, selection);
 
                 MessageBox.Show($"Exported {exported.Data.Count} animdata entries to: {dialog.FileName}");
             }

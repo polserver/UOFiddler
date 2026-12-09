@@ -29,6 +29,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class LandTilesControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         public LandTilesControl()
         {
             InitializeComponent();
@@ -134,7 +147,7 @@ namespace UoFiddler.Controls.UserControls
 
             for (int i = index; i < _refMarker._tileList.Count; ++i)
             {
-                var searchResult = searchMethod(name, TileData.LandTable[_refMarker._tileList[i]].Name);
+                var searchResult = searchMethod(name, _refMarker.Client.TileData.LandTable[_refMarker._tileList[i]].Name);
                 if (searchResult.HasErrors)
                 {
                     break;
@@ -195,7 +208,7 @@ namespace UoFiddler.Controls.UserControls
 
                 for (int i = 0; i < _landTileMax; ++i)
                 {
-                    if (Art.IsValidLand(i))
+                    if (Client.Art.IsValidLand(i))
                     {
                         _tileList.Add(i);
                     }
@@ -234,9 +247,9 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            NameLabel.Text = $"Name: {TileData.LandTable[graphic].Name}";
+            NameLabel.Text = $"Name: {Client.TileData.LandTable[graphic].Name}";
             GraphicLabel.Text = string.Format("ID: 0x{0:X4} ({0})", graphic);
-            FlagsLabel.Text = $"Flags: {TileData.LandTable[graphic].Flags}";
+            FlagsLabel.Text = $"Flags: {Client.TileData.LandTable[graphic].Flags}";
         }
 
         private void OnTileDataChangeEvent(object sender, int id)
@@ -276,7 +289,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (Art.IsValidLand(index))
+            if (Client.Art.IsValidLand(index))
             {
                 bool done = false;
                 for (int i = 0; i < _tileList.Count; ++i)
@@ -323,7 +336,7 @@ namespace UoFiddler.Controls.UserControls
                 int i = _selectedGraphicId > -1 ? _tileList.IndexOf(_selectedGraphicId) + 1 : 0;
                 for (; i < _tileList.Count; ++i)
                 {
-                    if (Art.IsValidLand(_tileList[i]))
+                    if (Client.Art.IsValidLand(_tileList[i]))
                     {
                         continue;
                     }
@@ -354,7 +367,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickRemove(object sender, EventArgs e)
         {
-            var ids = GetSelectedGraphicIds().Where(Art.IsValidLand).ToList();
+            var ids = GetSelectedGraphicIds().Where(Client.Art.IsValidLand).ToList();
             if (ids.Count == 0)
             {
                 return;
@@ -374,7 +387,7 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (int id in ids)
             {
-                Art.RemoveLand(id);
+                Client.Art.RemoveLand(id);
                 ControlEvents.FireLandTileChangeEvent(this, id);
 
                 if (!_showFreeSlots)
@@ -400,12 +413,12 @@ namespace UoFiddler.Controls.UserControls
         {
             // The clipboard holds one image, so a multi selection copies the focused tile.
             int id = _selectedGraphicId;
-            if (id < 0 || !Art.IsValidLand(id))
+            if (id < 0 || !Client.Art.IsValidLand(id))
             {
                 return;
             }
 
-            if (!ImageClipboard.TryCopy(Art.GetLand(id), out string error))
+            if (!ImageClipboard.TryCopy(Client.Art.GetLand(id), out string error))
             {
                 MessageBox.Show(error, "Copy Image", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -461,7 +474,7 @@ namespace UoFiddler.Controls.UserControls
             foreach (int id in ids)
             {
                 // Each slot needs its own bitmap: the SDK keeps the instance it is handed.
-                Art.ReplaceLand(id, ids.Count == 1 ? converted : (Bitmap)converted.Clone());
+                Client.Art.ReplaceLand(id, ids.Count == 1 ? converted : (Bitmap)converted.Clone());
                 ControlEvents.FireLandTileChangeEvent(this, id);
             }
 
@@ -519,7 +532,7 @@ namespace UoFiddler.Controls.UserControls
                         return;
                     }
 
-                    Art.ReplaceLand(_selectedGraphicId, bitmap);
+                    Client.Art.ReplaceLand(_selectedGraphicId, bitmap);
 
                     ControlEvents.FireLandTileChangeEvent(this, _selectedGraphicId);
 
@@ -603,7 +616,7 @@ namespace UoFiddler.Controls.UserControls
 
                 for (int i = 0; i < ids.Count; ++i)
                 {
-                    Art.ReplaceLand(ids[i], bitmaps[i]);
+                    Client.Art.ReplaceLand(ids[i], bitmaps[i]);
                     ControlEvents.FireLandTileChangeEvent(this, ids[i]);
                 }
 
@@ -619,7 +632,7 @@ namespace UoFiddler.Controls.UserControls
             Color invalidColor = Options.DarkMode ? Color.OrangeRed : Color.Red;
             if (Utils.ConvertStringToInt(InsertText.Text, out int index, 0, 0x3FFF))
             {
-                InsertText.ForeColor = Art.IsValidLand(index) ? invalidColor : SystemColors.ControlText;
+                InsertText.ForeColor = Client.Art.IsValidLand(index) ? invalidColor : SystemColors.ControlText;
             }
             else
             {
@@ -642,7 +655,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (Art.IsValidLand(index))
+            if (Client.Art.IsValidLand(index))
             {
                 return;
             }
@@ -676,7 +689,7 @@ namespace UoFiddler.Controls.UserControls
                         return;
                     }
 
-                    Art.ReplaceLand(index, bitmap);
+                    Client.Art.ReplaceLand(index, bitmap);
 
                     ControlEvents.FireLandTileChangeEvent(this, index);
 
@@ -725,7 +738,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ClientFileSaveCommand.Run(this, FileType.ArtLegacyMul, Art.Save, "Art");
+            ClientFileSaveCommand.Run(this, FileType.ArtLegacyMul, path => Client.Art.Save(path, FileSaveEventProgress.Instance), "Art");
         }
 
         private void OnClickExportBmp(object sender, EventArgs e)
@@ -750,7 +763,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ExportSelected(ImageFormat imageFormat)
         {
-            var ids = GetSelectedGraphicIds().Where(Art.IsValidLand).ToList();
+            var ids = GetSelectedGraphicIds().Where(Client.Art.IsValidLand).ToList();
             if (ids.Count == 0)
             {
                 return;
@@ -771,7 +784,7 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (int index in ids)
             {
-                var landTile = Art.GetLand(index);
+                var landTile = Client.Art.GetLand(index);
                 if (landTile is null)
                 {
                     continue;
@@ -787,9 +800,9 @@ namespace UoFiddler.Controls.UserControls
             FileSavedDialog.Show(FindForm(), Options.OutputPath, $"{ids.Count} land tiles saved successfully.");
         }
 
-        private static void ExportLandTileImage(int index, ImageFormat imageFormat)
+        private void ExportLandTileImage(int index, ImageFormat imageFormat)
         {
-            if (!Art.IsValidLand(index))
+            if (!Client.Art.IsValidLand(index))
             {
                 return;
             }
@@ -797,7 +810,7 @@ namespace UoFiddler.Controls.UserControls
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string fileName = Path.Combine(Options.OutputPath, $"Landtile {Utils.FormatExportId(index)}.{fileExtension}");
 
-            using (Bitmap bit = new Bitmap(Art.GetLand(index)))
+            using (Bitmap bit = new Bitmap(Client.Art.GetLand(index)))
             {
                 bit.Save(fileName, imageFormat);
             }
@@ -836,7 +849,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            int textureId = TileData.LandTable[_selectedGraphicId].TextureId;
+            int textureId = Client.TileData.LandTable[_selectedGraphicId].TextureId;
             if (!TexturesControl.Select(textureId))
             {
                 MessageBox.Show("You need to load the Textures tab first.", "Information");
@@ -846,7 +859,7 @@ namespace UoFiddler.Controls.UserControls
         private void LandTilesContextMenuStrip_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
             int selectedCount = LandTilesTileView.SelectedIndices.Count;
-            copyImageToolStripMenuItem.Enabled = _selectedGraphicId >= 0 && Art.IsValidLand(_selectedGraphicId);
+            copyImageToolStripMenuItem.Enabled = _selectedGraphicId >= 0 && Client.Art.IsValidLand(_selectedGraphicId);
             pasteImageToolStripMenuItem.Enabled = selectedCount > 0 && ImageClipboard.ContainsImage();
             pasteImageToolStripMenuItem.Text = selectedCount > 1 ? $"Paste Image into {selectedCount}" : "Paste Image";
             removeToolStripMenuItem.Text = selectedCount > 1 ? $"Remove {selectedCount}" : "Remove";
@@ -857,8 +870,8 @@ namespace UoFiddler.Controls.UserControls
                 : "Select in TileData tab";
 
             bool hasTexture = _selectedGraphicId >= 0
-                && TileData.LandTable[_selectedGraphicId].TextureId != 0
-                && Textures.TestTexture(TileData.LandTable[_selectedGraphicId].TextureId);
+                && Client.TileData.LandTable[_selectedGraphicId].TextureId != 0
+                && Client.Textures.TestTexture(Client.TileData.LandTable[_selectedGraphicId].TextureId);
             selectInTexturesTabToolStripMenuItem.Enabled = hasTexture;
         }
 
@@ -899,13 +912,13 @@ namespace UoFiddler.Controls.UserControls
                 {
                     foreach (var index in _tileList)
                     {
-                        if (!Art.IsValidLand(index))
+                        if (!Client.Art.IsValidLand(index))
                         {
                             continue;
                         }
 
                         string fileName = Path.Combine(dialog.SelectedPath, $"Landtile {Utils.FormatExportId(index)}.{fileExtension}");
-                        var landTile = Art.GetLand(index);
+                        var landTile = Client.Art.GetLand(index);
                         if (landTile is null)
                         {
                             continue;
@@ -955,7 +968,7 @@ namespace UoFiddler.Controls.UserControls
                 e.Graphics.Clear(Options.PreviewBackgroundColor);
             }
 
-            Bitmap bitmap = Art.GetLand(_tileList[e.Index], out bool patched);
+            Bitmap bitmap = Client.Art.GetLand(_tileList[e.Index], out bool patched);
 
             if (bitmap == null)
             {
@@ -978,7 +991,7 @@ namespace UoFiddler.Controls.UserControls
 
                 e.Graphics.DrawImage(bitmap, itemRec);
 
-                if (Art.IsLandModified(_tileList[e.Index]))
+                if (Client.Art.IsLandModified(_tileList[e.Index]))
                 {
                     ModifiedMarker.Draw(e.Graphics, itemRec);
                 }
@@ -1072,7 +1085,7 @@ namespace UoFiddler.Controls.UserControls
         /// Check if it's valid index for land tile. Land tiles has fixed size 0x4000.
         /// </summary>
         /// <param name="index">Starting Index</param>
-        private static bool IsIndexValid(int index)
+        private bool IsIndexValid(int index)
         {
             return index < 0x4000;
         }
@@ -1197,7 +1210,7 @@ namespace UoFiddler.Controls.UserControls
                     throw new ArgumentException($"{size}, land tiles must be {LandTileSize}x{LandTileSize}");
                 }
 
-                Art.ReplaceLand(index, bitmap);
+                Client.Art.ReplaceLand(index, bitmap);
 
                 ControlEvents.FireLandTileChangeEvent(this, index);
 
@@ -1399,7 +1412,7 @@ namespace UoFiddler.Controls.UserControls
 
             for (int i = index; i >= 0; --i)
             {
-                var searchResult = searchMethod(name, TileData.LandTable[_refMarker._tileList[i]].Name);
+                var searchResult = searchMethod(name, _refMarker.Client.TileData.LandTable[_refMarker._tileList[i]].Name);
                 if (searchResult.HasErrors)
                 {
                     break;

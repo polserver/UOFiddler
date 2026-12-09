@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using Ultima;
 
 namespace UoFiddler.Plugin.MultiEditor.Styles
 {
@@ -20,10 +21,12 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
     /// </summary>
     internal sealed class HouseStyle
     {
+        private readonly ITileDataStore _tileData;
         private readonly Dictionary<string, ushort> _slots = new Dictionary<string, ushort>();
 
-        public HouseStyle(HousePartKind kind, string group, string name)
+        public HouseStyle(ITileDataStore tileData, HousePartKind kind, string group, string name)
         {
+            _tileData = tileData;
             Kind = kind;
             Group = group;
             Name = name;
@@ -81,10 +84,10 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// style read from another client) counts as none; the Multi columns hold multi ids.
         /// </summary>
         public ushort Get(string label) =>
-            _slots.TryGetValue(label, out ushort id) && (InTileData(id) || label.StartsWith("Multi", StringComparison.Ordinal)) ? id : (ushort)0;
+            _slots.TryGetValue(label, out ushort id) && (InTileData(_tileData, id) || label.StartsWith("Multi", StringComparison.Ordinal)) ? id : (ushort)0;
 
         /// <summary>True when the client's tiledata has the item.</summary>
-        public static bool InTileData(int id) => Ultima.TileData.ItemTable is { } items && id >= 0 && id < items.Length;
+        public static bool InTileData(ITileDataStore tileData, int id) => tileData.ItemTable is { } items && id >= 0 && id < items.Length;
 
         internal void Add(string label, ushort id)
         {

@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -27,6 +28,19 @@ namespace UoFiddler.Controls.UserControls
 {
     public partial class MultisControl : UserControl
     {
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client this control reads from. Defaults to the primary client, looked up when used.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
+
         private readonly string _multiXmlFileName = Path.Combine(Options.AppDataPath, "Multilist.xml");
         private readonly XmlDocument _xmlDocument;
         private readonly XmlElement _xmlElementMultis;
@@ -94,7 +108,7 @@ namespace UoFiddler.Controls.UserControls
                 Tag = id,
                 ToolTipText = BuildToolTip(id)
             };
-            if (_showFreeSlots && Multis.GetComponents(id) == MultiComponentList.Empty)
+            if (_showFreeSlots && Client.Multis.GetComponents(id) == MultiComponentList.Empty)
             {
                 lvi.ForeColor = Color.Red;
             }
@@ -281,7 +295,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnFilePathChangeEvent()
         {
-            Multis.ReloadUop();
+            Client.Multis.ReloadUop();
             Reload();
         }
 
@@ -303,7 +317,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            MultiComponentList multi = Multis.GetComponents(id);
+            MultiComponentList multi = Client.Multis.GetComponents(id);
             if (multi == MultiComponentList.Empty)
             {
                 return;
@@ -389,7 +403,7 @@ namespace UoFiddler.Controls.UserControls
         {
             _mulSelectPending = false;
             int id = GetSelectedMulId();
-            MultiComponentList multi = id >= 0 ? Multis.GetComponents(id) : MultiComponentList.Empty;
+            MultiComponentList multi = id >= 0 ? Client.Multis.GetComponents(id) : MultiComponentList.Empty;
             if (multi == MultiComponentList.Empty)
             {
                 HeightChangeMulti.Maximum = 0;
@@ -415,7 +429,7 @@ namespace UoFiddler.Controls.UserControls
             int id = GetSelectedMulId();
             if (id >= 0)
             {
-                MultiComponentList multi = Multis.GetComponents(id);
+                MultiComponentList multi = Client.Multis.GetComponents(id);
                 if (multi != MultiComponentList.Empty)
                 {
                     int h = HeightChangeMulti.Maximum - HeightChangeMulti.Value;
@@ -429,7 +443,7 @@ namespace UoFiddler.Controls.UserControls
             var ids = new List<int>(Multis.MaximumMultiIndex);
             for (int i = 0; i < Multis.MaximumMultiIndex; ++i)
             {
-                if (includeEmpty || Multis.GetComponents(i) != MultiComponentList.Empty)
+                if (includeEmpty || Client.Multis.GetComponents(i) != MultiComponentList.Empty)
                 {
                     ids.Add(i);
                 }
@@ -561,7 +575,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            bool isUohsa = Art.IsUOAHS();
+            bool isUohsa = Client.Art.IsUOAHS();
             for (int x = 0; x < multi.Width; ++x)
             {
                 for (int y = 0; y < multi.Height; ++y)
@@ -638,7 +652,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            MultiComponentList multi = Multis.GetComponents(id);
+            MultiComponentList multi = Client.Multis.GetComponents(id);
             if (multi == MultiComponentList.Empty)
             {
                 return;
@@ -659,7 +673,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            MultiComponentList multi = Multis.GetComponents(id);
+            MultiComponentList multi = Client.Multis.GetComponents(id);
             if (multi == MultiComponentList.Empty)
             {
                 return;
@@ -680,7 +694,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            MultiComponentList multi = Multis.GetComponents(id);
+            MultiComponentList multi = Client.Multis.GetComponents(id);
             if (multi == MultiComponentList.Empty)
             {
                 return;
@@ -695,7 +709,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            ClientFileSaveCommand.Run(this, FileType.MultiCollection, Multis.Save, "Multis");
+            ClientFileSaveCommand.Run(this, FileType.MultiCollection, Client.Multis.Save, "Multis");
         }
 
         private void OnClickRemove(object sender, EventArgs e)
@@ -706,7 +720,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            MultiComponentList multi = Multis.GetComponents(id);
+            MultiComponentList multi = Client.Multis.GetComponents(id);
             if (multi == MultiComponentList.Empty)
             {
                 return;
@@ -718,7 +732,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Multis.Remove(id);
+            Client.Multis.Remove(id);
             int pos = Array.IndexOf(_mulIds, id);
             if (pos >= 0)
             {
@@ -740,7 +754,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 return;
             }
-            MultiComponentList multi = Multis.GetComponents(id);
+            MultiComponentList multi = Client.Multis.GetComponents(id);
             if (multi != MultiComponentList.Empty)
             {
                 DialogResult result = MessageBox.Show(string.Format("Are you sure to replace {0} (0x{0:X})", id),
@@ -751,7 +765,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            using (var dialog = new MultiImportForm(id, ChangeMulti))
+            using (var dialog = new MultiImportForm(Client, id, ChangeMulti))
             {
                 dialog.TopMost = true;
                 dialog.ShowDialog();
@@ -802,7 +816,7 @@ namespace UoFiddler.Controls.UserControls
                     const int maximumMultiHeight = 127;
                     string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index)}.{fileExtension}");
 
-                    using (Bitmap multiBitmap = Multis.GetComponents(index)?.GetImage(maximumMultiHeight))
+                    using (Bitmap multiBitmap = Client.Multis.GetComponents(index)?.GetImage(maximumMultiHeight))
                     {
                         if (multiBitmap != null)
                         {
@@ -834,7 +848,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    MultiComponentList multi = Multis.GetComponents(index);
+                    MultiComponentList multi = Client.Multis.GetComponents(index);
                     if (multi == MultiComponentList.Empty)
                     {
                         continue;
@@ -867,7 +881,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    MultiComponentList multi = Multis.GetComponents(index);
+                    MultiComponentList multi = Client.Multis.GetComponents(index);
                     if (multi == MultiComponentList.Empty)
                     {
                         continue;
@@ -900,7 +914,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    MultiComponentList multi = Multis.GetComponents(index);
+                    MultiComponentList multi = Client.Multis.GetComponents(index);
                     if (multi == MultiComponentList.Empty)
                     {
                         continue;
@@ -933,7 +947,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    MultiComponentList multi = Multis.GetComponents(index);
+                    MultiComponentList multi = Client.Multis.GetComponents(index);
                     if (multi == MultiComponentList.Empty)
                     {
                         continue;
@@ -966,7 +980,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    MultiComponentList multi = Multis.GetComponents(index);
+                    MultiComponentList multi = Client.Multis.GetComponents(index);
                     if (multi == MultiComponentList.Empty)
                     {
                         continue;
@@ -988,7 +1002,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            MultiComponentList multi = Multis.GetComponents(id);
+            MultiComponentList multi = Client.Multis.GetComponents(id);
             if (multi == MultiComponentList.Empty)
             {
                 return;
@@ -1008,7 +1022,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            MultiComponentList multi = Multis.GetComponents(id);
+            MultiComponentList multi = Client.Multis.GetComponents(id);
             if (multi == MultiComponentList.Empty)
             {
                 return;
@@ -1038,7 +1052,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void LoadUopTree()
         {
-            if (!Multis.HasUopFile)
+            if (!Client.Multis.HasUopFile)
             {
                 _uopIds = new[] { -1 }; // placeholder row rendered as the "not found" message
                 listViewUop.VirtualListSize = 1;
@@ -1049,7 +1063,7 @@ namespace UoFiddler.Controls.UserControls
             var ids = new List<int>(Multis.MaximumMultiIndex);
             for (int i = 0; i < Multis.MaximumMultiIndex; ++i)
             {
-                if (Multis.GetUopComponents(i) != MultiComponentList.Empty)
+                if (Client.Multis.GetUopComponents(i) != MultiComponentList.Empty)
                 {
                     ids.Add(i);
                 }
@@ -1085,7 +1099,7 @@ namespace UoFiddler.Controls.UserControls
         {
             _uopSelectPending = false;
             int id = GetSelectedUopId();
-            MultiComponentList multi = id >= 0 ? Multis.GetUopComponents(id) : MultiComponentList.Empty;
+            MultiComponentList multi = id >= 0 ? Client.Multis.GetUopComponents(id) : MultiComponentList.Empty;
             if (multi == MultiComponentList.Empty)
             {
                 HeightChangeUop.Maximum = 0;
@@ -1111,7 +1125,7 @@ namespace UoFiddler.Controls.UserControls
             int id = GetSelectedUopId();
             if (id >= 0)
             {
-                MultiComponentList multi = Multis.GetUopComponents(id);
+                MultiComponentList multi = Client.Multis.GetUopComponents(id);
                 if (multi != MultiComponentList.Empty)
                 {
                     int h = HeightChangeUop.Maximum - HeightChangeUop.Value;
@@ -1147,7 +1161,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            bool isUohsa = Art.IsUOAHS();
+            bool isUohsa = Client.Art.IsUOAHS();
             for (int x = 0; x < multi.Width; ++x)
             {
                 for (int y = 0; y < multi.Height; ++y)
@@ -1431,7 +1445,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 return;
             }
-            MultiComponentList multi = Multis.GetUopComponents(id);
+            MultiComponentList multi = Client.Multis.GetUopComponents(id);
             if (multi == MultiComponentList.Empty)
             {
                 return;
@@ -1448,7 +1462,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 return;
             }
-            MultiComponentList multi = Multis.GetUopComponents(id);
+            MultiComponentList multi = Client.Multis.GetUopComponents(id);
             if (multi == MultiComponentList.Empty)
             {
                 return;
@@ -1465,7 +1479,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 return;
             }
-            MultiComponentList multi = Multis.GetUopComponents(id);
+            MultiComponentList multi = Client.Multis.GetUopComponents(id);
             if (multi == MultiComponentList.Empty)
             {
                 return;
@@ -1482,7 +1496,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 return;
             }
-            MultiComponentList multi = Multis.GetUopComponents(id);
+            MultiComponentList multi = Client.Multis.GetUopComponents(id);
             if (multi == MultiComponentList.Empty)
             {
                 return;
@@ -1522,7 +1536,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                MultiComponentList multi = Multis.GetUopComponents(index);
+                MultiComponentList multi = Client.Multis.GetUopComponents(index);
                 if (multi == MultiComponentList.Empty)
                 {
                     continue;
@@ -1555,7 +1569,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                MultiComponentList multi = Multis.GetUopComponents(index);
+                MultiComponentList multi = Client.Multis.GetUopComponents(index);
                 if (multi == MultiComponentList.Empty)
                 {
                     continue;
@@ -1583,7 +1597,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                MultiComponentList multi = Multis.GetUopComponents(index);
+                MultiComponentList multi = Client.Multis.GetUopComponents(index);
                 if (multi == MultiComponentList.Empty)
                 {
                     continue;
@@ -1611,7 +1625,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                MultiComponentList multi = Multis.GetUopComponents(index);
+                MultiComponentList multi = Client.Multis.GetUopComponents(index);
                 if (multi == MultiComponentList.Empty)
                 {
                     continue;
@@ -1639,7 +1653,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                MultiComponentList multi = Multis.GetUopComponents(index);
+                MultiComponentList multi = Client.Multis.GetUopComponents(index);
                 if (multi == MultiComponentList.Empty)
                 {
                     continue;
@@ -1677,7 +1691,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    MultiComponentList multi = Multis.GetComponents(index);
+                    MultiComponentList multi = Client.Multis.GetComponents(index);
                     if (multi == MultiComponentList.Empty)
                     {
                         continue;

@@ -9,11 +9,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Model;
 using UoFiddler.Plugin.MultiEditor.Storage;
 
@@ -39,6 +41,17 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// <summary>The category and subsection chosen in the tree; null means any.</summary>
         private string _category;
         private string _subsection;
+
+        private UltimaClient _client;
+
+        /// <summary>The client whose art the previews are drawn with. Defaults to the primary client, looked up when used.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
 
         public DesignLibraryPanel()
         {
@@ -386,7 +399,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             try
             {
                 MultiComponentList multi = UoaDesignFile.Load(design);
-                SetPreview(multi == MultiComponentList.Empty ? null : Blueprints.Thumbnail(ToTiles(multi), _previewSize));
+                SetPreview(multi == MultiComponentList.Empty ? null : Blueprints.Thumbnail(Client, ToTiles(multi), _previewSize));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

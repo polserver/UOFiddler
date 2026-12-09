@@ -9,11 +9,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Editing;
 using UoFiddler.Plugin.MultiEditor.Model;
 
@@ -37,6 +39,17 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private EditorSession _session;
         private bool _updating;
+
+        private UltimaClient _client;
+
+        /// <summary>The client whose art and tile data the panel shows. Defaults to the primary client, looked up when used.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set => _client = value;
+        }
 
         public InspectorPanel()
         {
@@ -492,14 +505,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
         }
 
-        private static string TileName(ushort id) => TileBrowserThumbnails.NameOf(id);
+        private string TileName(ushort id) => TileBrowserThumbnails.NameOf(Client.TileData, id);
 
         private void ShowSingle(MultiTile tile)
         {
-            _thumb.Image = Art.GetStatic(tile.Id);
-            if (TileBrowserThumbnails.HasItemData(tile.Id))
+            _thumb.Image = Client.Art.GetStatic(tile.Id);
+            if (TileBrowserThumbnails.HasItemData(Client.TileData, tile.Id))
             {
-                ItemData data = TileData.ItemTable[tile.Id];
+                ItemData data = Client.TileData.ItemTable[tile.Id];
                 _idLabel.Text = $"0x{tile.Id:X4}  {data.Name}";
                 List<string> flags = TileBrowserThumbnails.BuildFlagNames(data.Flags);
                 string height = (data.Flags & TileFlag.Bridge) != 0 ? $"Height {data.Height} (calc {data.CalcHeight})" : $"Height {data.Height}";
@@ -688,7 +701,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             var icon = new Bitmap(_iconSize, _iconSize);
-            Bitmap art = Art.GetStatic(id);
+            Bitmap art = Client.Art.GetStatic(id);
             if (art != null)
             {
                 using Graphics g = Graphics.FromImage(icon);

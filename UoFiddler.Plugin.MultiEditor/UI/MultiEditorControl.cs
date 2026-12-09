@@ -9,6 +9,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -51,6 +52,26 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private bool _syncing;
         private HouseStyles _houseStyles;
         private EditorDocument _active;
+        private UltimaClient _client;
+
+        /// <summary>
+        /// The client the editor reads from. Defaults to the primary client, looked up when used.
+        /// Setting one gives it to the panels and the canvas too.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public UltimaClient Client
+        {
+            get => _client ?? PrimaryClient.Current;
+            set
+            {
+                _client = value;
+                _canvas.Client = value;
+                _browser.Client = value;
+                _inspector.Client = value;
+                _housePanel.Client = value;
+            }
+        }
 
         private Label _message;
         private readonly List<EditorCommand> _brushCommands = new List<EditorCommand>();
@@ -104,7 +125,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         public void OpenMulti(int id)
         {
             EnsureBuilt();
-            MultiComponentList list = Multis.GetComponents(id);
+            MultiComponentList list = Client.Multis.GetComponents(id);
             if (!_built || list == null || list == MultiComponentList.Empty)
             {
                 return;
@@ -184,7 +205,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             try
             {
-                _houseStyles = HouseStyles.Load(splitFloorsByColour: true);
+                _houseStyles = HouseStyles.Load(Client, splitFloorsByColour: true);
             }
             catch (Exception ex)
             {

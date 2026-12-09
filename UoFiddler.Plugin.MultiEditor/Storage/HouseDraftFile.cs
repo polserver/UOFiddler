@@ -348,7 +348,7 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
         /// <summary>The same house moved by a number of cells.</summary>
         public static XElement Shifted(XElement house, int dx, int dy, HouseStyles styles)
         {
-            var (wings, draft, name) = FromXml(house, styles, new HouseDraft());
+            var (wings, draft, name) = FromXml(house, styles, new HouseDraft(styles.Client));
             foreach (RoofWing wing in wings)
             {
                 (wing.X0, wing.X1, wing.Y0, wing.Y1) = (wing.X0 + dx, wing.X1 + dx, wing.Y0 + dy, wing.Y1 + dy);

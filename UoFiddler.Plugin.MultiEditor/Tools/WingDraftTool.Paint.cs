@@ -42,7 +42,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
                 _ordered = new List<(MultiTile, string)>(add.Count);
                 foreach (var (id, x, y, z, layer) in add)
                 {
-                    _ordered.Add((new MultiTile(id, x, y, z, 0), layer));
+                    _ordered.Add((new MultiTile(Context.Client, id, x, y, z, 0), layer));
                 }
 
                 _ordered.Sort((a, b) => a.Tile.CompareTo(b.Tile));
