@@ -12,7 +12,7 @@
   <NewMapSize active="False" />
   <!--UseMapDiff should mapdiff files be used-->
   <UseMapDiff active="True" />
-  <!--Make the right panel in sounds tab visible-->
+  <!--Offset Sound Ids by 1 (POL specific setting)-->
   <PolSoundIdOffset active="False" />
   <!--Should an Update Check be done on startup?-->
   <UpdateCheck active="False" />

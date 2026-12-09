@@ -18,7 +18,7 @@ namespace UoFiddler.Classes
 {
     /// <summary>
     /// The client settings a profile holds: root folder, path overrides, cache flag, map size and diff flag.
-    /// Read by <see cref="FiddlerOptions.LoadProfile"/>; <see cref="CreateClient"/> opens the client they describe.
+    /// Read by <see cref="IProfileStore.Load"/>; <see cref="CreateClient"/> opens the client they describe.
     /// </summary>
     public sealed class ProfileClientSettings
     {

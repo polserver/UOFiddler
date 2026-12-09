@@ -1,9 +1,9 @@
 /***************************************************************************
  *
  * $Author: Turley
- * 
+ *
  * "THE BEER-WARE LICENSE"
- * As long as you retain this notice you can do whatever you want with 
+ * As long as you retain this notice you can do whatever you want with
  * this stuff. If we meet some day, and you think this stuff is worth it,
  * you can buy me a beer in return.
  *
@@ -12,101 +12,48 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Xml;
 using Microsoft.Extensions.Logging;
 using Ultima;
-using Ultima.Helpers;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Classes
 {
-    public static class FiddlerOptions
+    /// <summary>
+    /// Reads and writes the profile XML files of the AppData folder.
+    /// </summary>
+    public sealed class ProfileStore : IProfileStore
     {
-        private static readonly ILogger _log = AppLog.For(typeof(FiddlerOptions));
+        private readonly AppPaths _paths;
+        private readonly ILogger<ProfileStore> _log;
 
-        public static List<ExternTool> ExternTools { get; private set; }
-
-        public static Version AppVersion => typeof(FiddlerOptions).Assembly.GetName().Version;
-
-        /// <summary>
-        /// Defines if an Update Check should be made on startup
-        /// </summary>
-        public static bool UpdateCheckOnStart { get; set; }
-
-        public static string RepositoryOwner { get; } = "polserver";
-        public static string RepositoryName { get; } = "UOFiddler";
-
-        public static bool StoreFormState { get; set; }
-        public static bool MaximisedForm { get; set; }
-        public static Point FormPosition { get; set; }
-        public static Size FormSize { get; set; }
-
-        private static void MoveFiles(IEnumerable<FileInfo> files, string path)
-        {
-            foreach (FileInfo file in files)
-            {
-                string destFileName = Path.Combine(path, file.Name);
-                if (File.Exists(destFileName))
-                {
-                    _log.LogInformation("MoveFiles. File exists. Skipping: {File}", destFileName);
-                    continue;
-                }
-
-                _log.LogInformation("MoveFiles. Copying file: {File}", destFileName);
-                file.CopyTo(destFileName);
-            }
-        }
-
-        public static void Startup(AppPaths paths)
+        public ProfileStore(AppPaths paths, ILogger<ProfileStore> logger)
         {
             ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(logger);
 
-            if (!Directory.Exists(paths.AppDataPath))
-            {
-                _log.LogInformation("Creating main app data path {AppDataPath}", paths.AppDataPath);
-                Directory.CreateDirectory(paths.AppDataPath);
-            }
-
-            string plugInPath = Path.Combine(paths.AppDataPath, "plugins");
-            if (!Directory.Exists(plugInPath))
-            {
-                _log.LogInformation("Creating app data plugin {AppDataPath}", plugInPath);
-                Directory.CreateDirectory(plugInPath);
-            }
-
-            DirectoryInfo di = new DirectoryInfo(paths.StartupPath);
-            MoveFiles(di.GetFiles("Options_default.xml", SearchOption.TopDirectoryOnly), paths.AppDataPath);
-            MoveFiles(di.GetFiles("Animationlist.xml", SearchOption.TopDirectoryOnly), paths.AppDataPath);
-            MoveFiles(di.GetFiles("Multilist.xml", SearchOption.TopDirectoryOnly), paths.AppDataPath);
-            MoveFiles(di.GetFiles("Gumplist.xml", SearchOption.TopDirectoryOnly), paths.AppDataPath);
-            MoveFiles(di.GetFiles("DynamicItems.xml", SearchOption.TopDirectoryOnly), paths.AppDataPath);
-
-            di = new DirectoryInfo(Path.Combine(paths.StartupPath, "plugins"));
-            if (di.Exists)
-            {
-                MoveFiles(di.GetFiles("*.xml", SearchOption.TopDirectoryOnly), plugInPath);
-            }
-
-            string fileName = Path.Combine(paths.AppDataPath, "Options_default.xml");
-            if (!File.Exists(fileName))
-            {
-                _log.LogCritical("Can't find default profile file: {FileName}", fileName);
-                throw new FileNotFoundException($"Can't load default profile file {fileName}", "Options_default.xml");
-            }
-
-            DynamicItemsConfig.EnsureLoaded();
+            _paths = paths;
+            _log = logger;
         }
 
-        public static void SaveProfile(UltimaClient client)
+        public IReadOnlyList<string> ListProfiles()
         {
-            if (Options.ProfileName is null)
-            {
-                _log.LogWarning("SaveProfile - ProfileName is null!");
-                return;
-            }
+            return Directory.GetFiles(_paths.AppDataPath, "Options_*.xml", SearchOption.TopDirectoryOnly)
+                            .Select(Path.GetFileName)
+                            .ToList();
+        }
 
-            string fileName = Path.Combine(Options.AppDataPath, Options.ProfileName);
+        public void Save(string profileName, ProfileSettings settings, UltimaClient client)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(profileName);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(client);
+
+            string fileName = Path.Combine(_paths.AppDataPath, profileName);
             _log.LogInformation("SaveProfile - start {Filename}", fileName);
 
             XmlDocument dom = new XmlDocument();
@@ -117,18 +64,18 @@ namespace UoFiddler.Classes
             XmlComment comment = dom.CreateComment("Output Path");
             sr.AppendChild(comment);
             XmlElement elem = dom.CreateElement("OutputPath");
-            elem.SetAttribute("path", Options.OutputPath);
+            elem.SetAttribute("path", settings.OutputPath);
             sr.AppendChild(elem);
             comment = dom.CreateComment("ItemSize controls the size of images in items tab");
             sr.AppendChild(comment);
             elem = dom.CreateElement("ItemSize");
-            elem.SetAttribute("width", Options.ArtItemSizeWidth.ToString());
-            elem.SetAttribute("height", Options.ArtItemSizeHeight.ToString());
+            elem.SetAttribute("width", settings.ArtItemSizeWidth.ToString());
+            elem.SetAttribute("height", settings.ArtItemSizeHeight.ToString());
             sr.AppendChild(elem);
             comment = dom.CreateComment("ItemClip images in items tab shrinked or clipped");
             sr.AppendChild(comment);
             elem = dom.CreateElement("ItemClip");
-            elem.SetAttribute("active", Options.ArtItemClip.ToString());
+            elem.SetAttribute("active", settings.ArtItemClip.ToString());
             sr.AppendChild(elem);
             comment = dom.CreateComment("CacheData should mul entries be cached for faster load");
             sr.AppendChild(comment);
@@ -139,41 +86,43 @@ namespace UoFiddler.Classes
                 "SaveFormat for art, gumpart, sound, multis and maps: FollowSource, Mul, Uop or Ask");
             sr.AppendChild(comment);
             elem = dom.CreateElement("SaveFormat");
-            elem.SetAttribute("value", Options.SaveFormat.ToString());
+            elem.SetAttribute("value", settings.SaveFormat.ToString());
             sr.AppendChild(elem);
             // + Colors
+            // ToHtml writes #RRGGBB without alpha, which loses nothing here: the only colours the app sets with
+            // alpha are named ones (Color.Transparent in the Options lists), and those are written by name.
             comment = dom.CreateComment("Focus tile color for tile views");
             sr.AppendChild(comment);
             elem = dom.CreateElement("TileFocusColor");
-            elem.SetAttribute("value", ColorTranslator.ToHtml(Options.TileFocusColor));
+            elem.SetAttribute("value", ColorTranslator.ToHtml(settings.TileFocusColor));
             sr.AppendChild(elem);
 
             comment = dom.CreateComment("Selected tile color for tile views");
             sr.AppendChild(comment);
             elem = dom.CreateElement("TileSelectionColor");
-            elem.SetAttribute("value", ColorTranslator.ToHtml(Options.TileSelectionColor));
+            elem.SetAttribute("value", ColorTranslator.ToHtml(settings.TileSelectionColor));
             sr.AppendChild(elem);
 
             comment = dom.CreateComment("Remove tile border in tile views");
             sr.AppendChild(comment);
             elem = dom.CreateElement("RemoveTileBorder");
-            elem.SetAttribute("active", Options.RemoveTileBorder.ToString());
+            elem.SetAttribute("active", settings.RemoveTileBorder.ToString());
             sr.AppendChild(elem);
 
             comment = dom.CreateComment("Preview background color for items and multis");
             sr.AppendChild(comment);
             elem = dom.CreateElement("PreviewBackgroundColor");
-            elem.SetAttribute("value", ColorTranslator.ToHtml(Options.PreviewBackgroundColor));
+            elem.SetAttribute("value", ColorTranslator.ToHtml(settings.PreviewBackgroundColor));
             sr.AppendChild(elem);
 
             comment = dom.CreateComment("Hue editor preview: preset name, the ids typed for the Custom preset (-1: none) and the animation facing");
             sr.AppendChild(comment);
             elem = dom.CreateElement("HueEditorPreview");
-            elem.SetAttribute("preset", Options.HueEditorPreviewPreset ?? string.Empty);
-            elem.SetAttribute("item", Options.HueEditorPreviewItemId.ToString());
-            elem.SetAttribute("gump", Options.HueEditorPreviewGumpId.ToString());
-            elem.SetAttribute("body", Options.HueEditorPreviewBodyId.ToString());
-            elem.SetAttribute("facing", Options.HueEditorPreviewFacing.ToString());
+            elem.SetAttribute("preset", settings.HueEditorPreviewPreset ?? string.Empty);
+            elem.SetAttribute("item", settings.HueEditorPreviewItemId.ToString(CultureInfo.InvariantCulture));
+            elem.SetAttribute("gump", settings.HueEditorPreviewGumpId.ToString(CultureInfo.InvariantCulture));
+            elem.SetAttribute("body", settings.HueEditorPreviewBodyId.ToString(CultureInfo.InvariantCulture));
+            elem.SetAttribute("facing", settings.HueEditorPreviewFacing.ToString(CultureInfo.InvariantCulture));
             sr.AppendChild(elem);
             // - Colors
             comment = dom.CreateComment("NewMapSize Felucca/Trammel width 7168?");
@@ -189,12 +138,12 @@ namespace UoFiddler.Classes
             comment = dom.CreateComment("Offset Sound Ids by 1 (POL specific setting)");
             sr.AppendChild(comment);
             elem = dom.CreateElement("PolSoundIdOffset");
-            elem.SetAttribute("active", Options.PolSoundIdOffset.ToString());
+            elem.SetAttribute("active", settings.PolSoundIdOffset.ToString());
             sr.AppendChild(elem);
             comment = dom.CreateComment("Should an Update Check be done on startup?");
             sr.AppendChild(comment);
             elem = dom.CreateElement("UpdateCheck");
-            elem.SetAttribute("active", UpdateCheckOnStart.ToString());
+            elem.SetAttribute("active", settings.UpdateCheckOnStart.ToString());
             sr.AppendChild(elem);
 
             comment = dom.CreateComment("Defines the cmd to send Client to loc");
@@ -202,61 +151,55 @@ namespace UoFiddler.Classes
             comment = dom.CreateComment("{1} = x, {2} = y, {3} = z, {4} = mapid, {5} = mapname");
             sr.AppendChild(comment);
             elem = dom.CreateElement("SendCharToLoc");
-            elem.SetAttribute("cmd", Options.MapCmd);
-            elem.SetAttribute("args", Options.MapArgs);
+            elem.SetAttribute("cmd", settings.MapCmd);
+            elem.SetAttribute("args", settings.MapArgs);
             sr.AppendChild(elem);
 
             comment = dom.CreateComment("Defines the map names");
             sr.AppendChild(comment);
             elem = dom.CreateElement("MapNames");
-            elem.SetAttribute("map0", Options.MapNames[0]);
-            elem.SetAttribute("map1", Options.MapNames[1]);
-            elem.SetAttribute("map2", Options.MapNames[2]);
-            elem.SetAttribute("map3", Options.MapNames[3]);
-            elem.SetAttribute("map4", Options.MapNames[4]);
-            elem.SetAttribute("map5", Options.MapNames[5]);
+            elem.SetAttribute("map0", settings.MapNames[0]);
+            elem.SetAttribute("map1", settings.MapNames[1]);
+            elem.SetAttribute("map2", settings.MapNames[2]);
+            elem.SetAttribute("map3", settings.MapNames[3]);
+            elem.SetAttribute("map4", settings.MapNames[4]);
+            elem.SetAttribute("map5", settings.MapNames[5]);
             sr.AppendChild(elem);
 
             comment = dom.CreateComment("Extern Tools settings");
             sr.AppendChild(comment);
 
-            if (ExternTools != null)
+            foreach (ExternTool tool in settings.ExternTools)
             {
-                foreach (ExternTool tool in ExternTools)
-                {
-                    XmlElement externalToolElement = dom.CreateElement("ExternTool");
-                    externalToolElement.SetAttribute("name", tool.Name);
-                    externalToolElement.SetAttribute("path", tool.FileName);
+                XmlElement externalToolElement = dom.CreateElement("ExternTool");
+                externalToolElement.SetAttribute("name", tool.Name);
+                externalToolElement.SetAttribute("path", tool.FileName);
 
-                    for (int i = 0; i < tool.Args.Count; i++)
-                    {
-                        XmlElement argsElement = dom.CreateElement("Args");
-                        argsElement.SetAttribute("name", tool.ArgsName[i]);
-                        argsElement.SetAttribute("arg", tool.Args[i]);
-                        externalToolElement.AppendChild(argsElement);
-                    }
-                    sr.AppendChild(externalToolElement);
+                for (int i = 0; i < tool.Args.Count; i++)
+                {
+                    XmlElement argsElement = dom.CreateElement("Args");
+                    argsElement.SetAttribute("name", tool.ArgsName[i]);
+                    argsElement.SetAttribute("arg", tool.Args[i]);
+                    externalToolElement.AppendChild(argsElement);
                 }
+                sr.AppendChild(externalToolElement);
             }
 
             comment = dom.CreateComment("Loaded Plugins");
             sr.AppendChild(comment);
-            if (Options.PluginsToLoad != null)
+            foreach (string plugIn in settings.PluginsToLoad)
             {
-                foreach (string plugIn in Options.PluginsToLoad)
-                {
-                    _log.LogInformation("SaveProfile - saving plugin {PlugIn}", plugIn);
-                    XmlElement xmlPlugin = dom.CreateElement("Plugin");
-                    xmlPlugin.SetAttribute("name", plugIn);
-                    sr.AppendChild(xmlPlugin);
-                }
+                _log.LogInformation("SaveProfile - saving plugin {PlugIn}", plugIn);
+                XmlElement xmlPlugin = dom.CreateElement("Plugin");
+                xmlPlugin.SetAttribute("name", plugIn);
+                sr.AppendChild(xmlPlugin);
             }
 
-            if (Options.PluginSettings.Count > 0)
+            if (settings.PluginSettings.Count > 0)
             {
                 comment = dom.CreateComment("Plugin settings");
                 sr.AppendChild(comment);
-                foreach (KeyValuePair<string, string> setting in System.Linq.Enumerable.OrderBy(Options.PluginSettings, s => s.Key, StringComparer.Ordinal))
+                foreach (KeyValuePair<string, string> setting in settings.PluginSettings.OrderBy(s => s.Key, StringComparer.Ordinal))
                 {
                     XmlElement xmlSetting = dom.CreateElement("PluginSetting");
                     xmlSetting.SetAttribute("name", setting.Key);
@@ -283,7 +226,7 @@ namespace UoFiddler.Classes
 
             comment = dom.CreateComment("Disabled Tab Views");
             sr.AppendChild(comment);
-            foreach (KeyValuePair<int, bool> kvp in Options.ChangedViewState)
+            foreach (KeyValuePair<int, bool> kvp in settings.TabViewStates)
             {
                 if (kvp.Value)
                 {
@@ -295,21 +238,23 @@ namespace UoFiddler.Classes
                 sr.AppendChild(viewState);
             }
 
+            // Written with the invariant culture, as they are read: a culture whose minus sign is not '-' would
+            // otherwise lose a window placed left of the primary monitor.
             comment = dom.CreateComment("ViewState of the MainForm");
             sr.AppendChild(comment);
             elem = dom.CreateElement("ViewState");
-            elem.SetAttribute("Active", StoreFormState.ToString());
-            elem.SetAttribute("Maximised", MaximisedForm.ToString());
-            elem.SetAttribute("PositionX", FormPosition.X.ToString());
-            elem.SetAttribute("PositionY", FormPosition.Y.ToString());
-            elem.SetAttribute("Height", FormSize.Height.ToString());
-            elem.SetAttribute("Width", FormSize.Width.ToString());
+            elem.SetAttribute("Active", settings.StoreFormState.ToString());
+            elem.SetAttribute("Maximised", settings.MaximisedForm.ToString());
+            elem.SetAttribute("PositionX", settings.FormPosition.X.ToString(CultureInfo.InvariantCulture));
+            elem.SetAttribute("PositionY", settings.FormPosition.Y.ToString(CultureInfo.InvariantCulture));
+            elem.SetAttribute("Height", settings.FormSize.Height.ToString(CultureInfo.InvariantCulture));
+            elem.SetAttribute("Width", settings.FormSize.Width.ToString(CultureInfo.InvariantCulture));
             sr.AppendChild(elem);
 
             comment = dom.CreateComment("TileData Options");
             sr.AppendChild(comment);
             elem = dom.CreateElement("TileDataDirectlySaveOnChange");
-            elem.SetAttribute("value", Options.TileDataDirectlySaveOnChange.ToString());
+            elem.SetAttribute("value", settings.TileDataDirectlySaveOnChange.ToString());
             sr.AppendChild(elem);
 
             dom.Save(fileName);
@@ -324,25 +269,33 @@ namespace UoFiddler.Classes
 
         private static int ReadInt(XmlElement elem, string attribute, int fallback)
         {
-            return int.TryParse(elem.GetAttribute(attribute), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int value) ? value : fallback;
+            return int.TryParse(elem.GetAttribute(attribute), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : fallback;
         }
 
-        /// <summary>
-        /// Reads the profile <paramref name="filename"/> of the AppData folder into the static settings and
-        /// returns its client settings, from which the session's client is built. A missing or empty profile
-        /// gives default client settings.
-        /// </summary>
-        public static ProfileClientSettings LoadProfile(string filename)
+        // For values older versions wrote with the current culture (e.g. a minus sign other than '-'): the
+        // invariant form first, as it is written now, then the current culture's.
+        private static bool TryReadLenientInt(XmlElement elem, string attribute, out int value)
         {
-            _log.LogInformation("LoadProfile - start: {Filename}", filename);
+            string text = elem.GetAttribute(attribute);
+            return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value)
+                || int.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out value);
+        }
 
+        public ProfileData Load(string profileName)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(profileName);
+
+            _log.LogInformation("LoadProfile - start: {Filename}", profileName);
+
+            ProfileSettings settings = new ProfileSettings();
             ProfileClientSettings client = new ProfileClientSettings();
+            ProfileData data = new ProfileData(settings, client);
 
-            string fileName = Path.Combine(Options.AppDataPath, filename);
+            string fileName = Path.Combine(_paths.AppDataPath, profileName);
             if (!File.Exists(fileName))
             {
-                _log.LogWarning("LoadProfile: profile file doesn't exist: {Filename}", filename);
-                return client;
+                _log.LogWarning("LoadProfile: profile file doesn't exist: {Filename}", profileName);
+                return data;
             }
 
             XmlDocument dom = new XmlDocument();
@@ -350,41 +303,41 @@ namespace UoFiddler.Classes
             XmlElement xOptions = dom["Options"];
             if (xOptions == null)
             {
-                _log.LogWarning("LoadProfile: no Options element in {Filename}", filename);
-                return client;
+                _log.LogWarning("LoadProfile: no Options element in {Filename}", profileName);
+                return data;
             }
 
             XmlElement elem = (XmlElement)xOptions.SelectSingleNode("OutputPath");
             if (elem != null)
             {
-                Options.OutputPath = elem.GetAttribute("path");
-                if (!Directory.Exists(Options.OutputPath))
+                settings.OutputPath = elem.GetAttribute("path");
+                if (!Directory.Exists(settings.OutputPath))
                 {
-                    Options.OutputPath = Options.AppDataPath;
+                    settings.OutputPath = _paths.AppDataPath;
                 }
             }
             else
             {
-                Options.OutputPath = Options.AppDataPath;
+                settings.OutputPath = _paths.AppDataPath;
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("ItemSize");
             if (elem != null)
             {
-                Options.ArtItemSizeWidth = ReadInt(elem, "width", Options.ArtItemSizeWidth);
-                Options.ArtItemSizeHeight = ReadInt(elem, "height", Options.ArtItemSizeHeight);
+                settings.ArtItemSizeWidth = ReadInt(elem, "width", settings.ArtItemSizeWidth);
+                settings.ArtItemSizeHeight = ReadInt(elem, "height", settings.ArtItemSizeHeight);
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("ItemClip");
             if (elem != null)
             {
-                Options.ArtItemClip = ReadBool(elem, "active", Options.ArtItemClip);
+                settings.ArtItemClip = ReadBool(elem, "active", settings.ArtItemClip);
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("SaveFormat");
             if (elem != null && Enum.TryParse(elem.GetAttribute("value"), out ClientFileSaveFormat saveFormat))
             {
-                Options.SaveFormat = saveFormat;
+                settings.SaveFormat = saveFormat;
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("CacheData");
@@ -396,49 +349,49 @@ namespace UoFiddler.Classes
             elem = (XmlElement)xOptions.SelectSingleNode("TileFocusColor");
             if (elem != null)
             {
-                Options.TileFocusColor = ColorTranslator.FromHtml(elem.GetAttribute("value"));
+                settings.TileFocusColor = ColorTranslator.FromHtml(elem.GetAttribute("value"));
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("TileSelectionColor");
             if (elem != null)
             {
-                Options.TileSelectionColor = ColorTranslator.FromHtml(elem.GetAttribute("value"));
+                settings.TileSelectionColor = ColorTranslator.FromHtml(elem.GetAttribute("value"));
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("RemoveTileBorder");
             if (elem != null)
             {
-                Options.RemoveTileBorder = ReadBool(elem, "active", Options.RemoveTileBorder);
+                settings.RemoveTileBorder = ReadBool(elem, "active", settings.RemoveTileBorder);
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("PreviewBackgroundColor");
             if (elem != null)
             {
-                Options.PreviewBackgroundColor = ColorTranslator.FromHtml(elem.GetAttribute("value"));
+                settings.PreviewBackgroundColor = ColorTranslator.FromHtml(elem.GetAttribute("value"));
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("HueEditorPreview");
             if (elem != null)
             {
-                Options.HueEditorPreviewPreset = elem.GetAttribute("preset");
-                if (int.TryParse(elem.GetAttribute("item"), out int previewItem))
+                settings.HueEditorPreviewPreset = elem.GetAttribute("preset");
+                if (TryReadLenientInt(elem, "item", out int previewItem))
                 {
-                    Options.HueEditorPreviewItemId = previewItem;
+                    settings.HueEditorPreviewItemId = previewItem;
                 }
 
-                if (int.TryParse(elem.GetAttribute("gump"), out int previewGump))
+                if (TryReadLenientInt(elem, "gump", out int previewGump))
                 {
-                    Options.HueEditorPreviewGumpId = previewGump;
+                    settings.HueEditorPreviewGumpId = previewGump;
                 }
 
-                if (int.TryParse(elem.GetAttribute("body"), out int previewBody))
+                if (TryReadLenientInt(elem, "body", out int previewBody))
                 {
-                    Options.HueEditorPreviewBodyId = previewBody;
+                    settings.HueEditorPreviewBodyId = previewBody;
                 }
 
-                if (int.TryParse(elem.GetAttribute("facing"), out int facing) && facing is >= 0 and <= 7)
+                if (TryReadLenientInt(elem, "facing", out int facing) && facing is >= 0 and <= 7)
                 {
-                    Options.HueEditorPreviewFacing = facing;
+                    settings.HueEditorPreviewFacing = facing;
                 }
             }
 
@@ -457,34 +410,33 @@ namespace UoFiddler.Classes
             elem = (XmlElement)xOptions.SelectSingleNode("PolSoundIdOffset");
             if (elem != null)
             {
-                Options.PolSoundIdOffset = ReadBool(elem, "active", Options.PolSoundIdOffset);
+                settings.PolSoundIdOffset = ReadBool(elem, "active", settings.PolSoundIdOffset);
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("UpdateCheck");
             if (elem != null)
             {
-                UpdateCheckOnStart = ReadBool(elem, "active", UpdateCheckOnStart);
+                settings.UpdateCheckOnStart = ReadBool(elem, "active", settings.UpdateCheckOnStart);
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("SendCharToLoc");
             if (elem != null)
             {
-                Options.MapCmd = elem.GetAttribute("cmd");
-                Options.MapArgs = elem.GetAttribute("args");
+                settings.MapCmd = elem.GetAttribute("cmd");
+                settings.MapArgs = elem.GetAttribute("args");
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("MapNames");
             if (elem != null)
             {
-                Options.MapNames[0] = elem.GetAttribute("map0");
-                Options.MapNames[1] = elem.GetAttribute("map1");
-                Options.MapNames[2] = elem.GetAttribute("map2");
-                Options.MapNames[3] = elem.GetAttribute("map3");
-                Options.MapNames[4] = elem.GetAttribute("map4");
-                Options.MapNames[5] = elem.GetAttribute("map5");
+                settings.MapNames[0] = elem.GetAttribute("map0");
+                settings.MapNames[1] = elem.GetAttribute("map1");
+                settings.MapNames[2] = elem.GetAttribute("map2");
+                settings.MapNames[3] = elem.GetAttribute("map3");
+                settings.MapNames[4] = elem.GetAttribute("map4");
+                settings.MapNames[5] = elem.GetAttribute("map5");
             }
 
-            ExternTools = new List<ExternTool>();
             foreach (XmlElement xTool in xOptions.SelectNodes("ExternTool"))
             {
                 string name = xTool.GetAttribute("name");
@@ -497,20 +449,19 @@ namespace UoFiddler.Classes
                     tool.Args.Add(arg);
                     tool.ArgsName.Add(argName);
                 }
-                ExternTools.Add(tool);
+                settings.ExternTools.Add(tool);
             }
 
             foreach (XmlElement xPlug in xOptions.SelectNodes("Plugin"))
             {
                 string name = xPlug.GetAttribute("name");
                 _log.LogInformation("LoadProfile: adding plugin to load: {PluginName}", name);
-                Options.PluginsToLoad.Add(name);
+                settings.PluginsToLoad.Add(name);
             }
 
-            Options.PluginSettings.Clear();
             foreach (XmlElement xSetting in xOptions.SelectNodes("PluginSetting"))
             {
-                Options.PluginSettings[xSetting.GetAttribute("name")] = xSetting.GetAttribute("value");
+                settings.PluginSettings[xSetting.GetAttribute("name")] = xSetting.GetAttribute("value");
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("RootPath");
@@ -529,24 +480,24 @@ namespace UoFiddler.Classes
             {
                 if (int.TryParse(xTab.GetAttribute("tab"), out int viewTab))
                 {
-                    Options.ChangedViewState[viewTab] = false;
+                    settings.TabViewStates[viewTab] = false;
                 }
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("ViewState");
             if (elem != null)
             {
-                StoreFormState = ReadBool(elem, "Active", StoreFormState);
-                MaximisedForm = ReadBool(elem, "Maximised", MaximisedForm);
-                FormPosition = new Point(ReadInt(elem, "PositionX", FormPosition.X), ReadInt(elem, "PositionY", FormPosition.Y));
-                FormSize = new Size(ReadInt(elem, "Width", FormSize.Width), ReadInt(elem, "Height", FormSize.Height));
+                settings.StoreFormState = ReadBool(elem, "Active", settings.StoreFormState);
+                settings.MaximisedForm = ReadBool(elem, "Maximised", settings.MaximisedForm);
+                settings.FormPosition = new Point(ReadInt(elem, "PositionX", settings.FormPosition.X), ReadInt(elem, "PositionY", settings.FormPosition.Y));
+                settings.FormSize = new Size(ReadInt(elem, "Width", settings.FormSize.Width), ReadInt(elem, "Height", settings.FormSize.Height));
             }
 
             elem = (XmlElement)xOptions.SelectSingleNode("TileDataDirectlySaveOnChange");
-            Options.TileDataDirectlySaveOnChange = elem != null && (elem.GetAttribute("value") ?? "").Equals("true", StringComparison.OrdinalIgnoreCase);
+            settings.TileDataDirectlySaveOnChange = elem != null && (elem.GetAttribute("value") ?? "").Equals("true", StringComparison.OrdinalIgnoreCase);
 
-            _log.LogInformation("LoadProfile - done: {Filename}", filename);
-            return client;
+            _log.LogInformation("LoadProfile - done: {Filename}", profileName);
+            return data;
         }
     }
 }

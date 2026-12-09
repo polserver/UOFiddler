@@ -11,16 +11,16 @@
 
 using System.IO;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
 using UoFiddler.Classes;
 
 namespace UoFiddler.Tests
 {
     /// <summary>
-    /// <see cref="FiddlerOptions.Startup"/> on temp folders: it creates the AppData folders, copies the
+    /// <see cref="AppDataBootstrapper.Run"/> on temp folders: it creates the AppData folders, copies the
     /// bundled XML files without overwriting existing ones, and fails without a default profile.
     /// </summary>
-    [NotInParallel(TestAppData.StaticsKey)]
-    public class FiddlerOptionsStartupTests
+    public class AppDataBootstrapperTests
     {
         private static readonly string[] _bundledFiles =
         {
@@ -30,6 +30,11 @@ namespace UoFiddler.Tests
             "Gumplist.xml",
             "DynamicItems.xml"
         };
+
+        private static void Run(TestAppData appData)
+        {
+            new AppDataBootstrapper(appData.Paths, NullLogger<AppDataBootstrapper>.Instance).Run();
+        }
 
         private static void CopyBundledFiles(TestAppData appData)
         {
@@ -48,7 +53,7 @@ namespace UoFiddler.Tests
             Directory.CreateDirectory(Path.Combine(appData.Paths.StartupPath, "plugins"));
             File.WriteAllText(Path.Combine(appData.Paths.StartupPath, "plugins", "Sample.xml"), "<Sample />");
 
-            FiddlerOptions.Startup(appData.Paths);
+            Run(appData);
 
             foreach (string name in _bundledFiles)
             {
@@ -63,7 +68,7 @@ namespace UoFiddler.Tests
             using TestAppData appData = new TestAppData();
             CopyBundledFiles(appData);
 
-            FiddlerOptions.Startup(appData.Paths);
+            Run(appData);
 
             await Assert.That(Directory.Exists(Path.Combine(appData.Paths.AppDataPath, "plugins"))).IsTrue();
         }
@@ -81,7 +86,7 @@ namespace UoFiddler.Tests
             Directory.CreateDirectory(Path.Combine(appData.Paths.AppDataPath, "plugins"));
             File.WriteAllText(Path.Combine(appData.Paths.AppDataPath, "plugins", "Sample.xml"), "<Sample user=\"1\" />");
 
-            FiddlerOptions.Startup(appData.Paths);
+            Run(appData);
 
             await Assert.That(File.ReadAllText(appData.AppDataFile("Options_default.xml"))).IsEqualTo("<Options><!--user edited--></Options>");
             await Assert.That(File.ReadAllText(appData.AppDataFile("Multilist.xml"))).IsEqualTo("<Multis user=\"1\" />");
@@ -95,7 +100,7 @@ namespace UoFiddler.Tests
             using TestAppData appData = new TestAppData();
             File.Copy(Path.Combine(TestAppData.BundledDirectory, "Multilist.xml"), appData.StartupFile("Multilist.xml"));
 
-            await Assert.That(() => FiddlerOptions.Startup(appData.Paths)).Throws<FileNotFoundException>();
+            await Assert.That(() => Run(appData)).Throws<FileNotFoundException>();
             await Assert.That(File.Exists(appData.AppDataFile("Multilist.xml"))).IsTrue();
         }
     }

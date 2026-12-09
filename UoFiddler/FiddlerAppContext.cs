@@ -16,6 +16,7 @@ using Microsoft.Extensions.Logging;
 using Ultima;
 using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls;
 using UoFiddler.Forms;
 using Ultima.Helpers;
@@ -24,13 +25,15 @@ namespace UoFiddler
 {
     /// <summary>
     /// Runs the application: settings, the profile dialog, then one profile session. A session is a service
-    /// scope opened for the chosen profile; it holds the client, the tabs, the plugins and <see cref="MainForm"/>,
-    /// and is saved and disposed when the application exits.
+    /// scope opened for the chosen profile; it holds the profile's settings, the client, the tabs, the plugins
+    /// and <see cref="MainForm"/>, and is saved and disposed when the application exits.
     /// </summary>
     internal sealed class FiddlerAppContext : ApplicationContext
     {
         private readonly IServiceProvider _services;
         private readonly ILogger<FiddlerAppContext> _logger;
+        private readonly AppSettings _appSettings;
+        private readonly IProfileStore _profileStore;
         private IServiceScope _session;
 
         internal FiddlerAppContext(IServiceProvider services)
@@ -38,21 +41,24 @@ namespace UoFiddler
             AppLog.Initialize(services.GetRequiredService<ILoggerFactory>());
             _services = services;
             _logger = services.GetRequiredService<ILogger<FiddlerAppContext>>();
+            _appSettings = services.GetRequiredService<AppSettings>();
+            _profileStore = services.GetRequiredService<IProfileStore>();
 
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            AppSettings.Load();
-            Options.DarkMode = AppSettings.DarkMode;
-            Options.ExportFilenameInHex = AppSettings.ExportFilenameInHex;
-            Options.ExportFilenameDecimalPadded = AppSettings.ExportFilenameDecimalPadded;
-            if (AppSettings.DarkMode)
+            _appSettings.Load();
+
+            // TEMPORARY: the Options bridge reads the app settings before a session exists.
+            Options.Bind(services.GetRequiredService<AppPaths>(), _appSettings);
+
+            if (_appSettings.DarkMode)
             {
                 Application.SetColorMode(SystemColorMode.Dark);
             }
             Application.ApplicationExit += OnApplicationExit;
 
-            FiddlerOptions.Startup(services.GetRequiredService<AppPaths>());
+            services.GetRequiredService<AppDataBootstrapper>().Run();
 
             if (!ChooseProfile(out string profileName, out string sourceProfileName))
             {
@@ -60,31 +66,12 @@ namespace UoFiddler
                 return;
             }
 
-            OpenSession(profileName, sourceProfileName);
+            ProfileSettings settings = OpenSession(profileName, sourceProfileName);
 
-            if (AppSettings.DarkMode)
+            if (settings.UpdateCheckOnStart)
             {
-                if (Options.TileFocusColor.ToArgb() == System.Drawing.Color.DarkRed.ToArgb())
-                    Options.TileFocusColor = System.Drawing.Color.Red;
-                if (Options.TileSelectionColor.ToArgb() == System.Drawing.Color.DodgerBlue.ToArgb())
-                    Options.TileSelectionColor = System.Drawing.Color.MediumTurquoise;
-                if (Options.PreviewBackgroundColor.ToArgb() == System.Drawing.Color.White.ToArgb())
-                    Options.PreviewBackgroundColor = System.Drawing.Color.FromArgb(32, 32, 32);
-            }
-            else
-            {
-                if (Options.TileFocusColor.ToArgb() == System.Drawing.Color.Red.ToArgb())
-                    Options.TileFocusColor = System.Drawing.Color.DarkRed;
-                if (Options.TileSelectionColor.ToArgb() == System.Drawing.Color.MediumTurquoise.ToArgb())
-                    Options.TileSelectionColor = System.Drawing.Color.DodgerBlue;
-                if (Options.PreviewBackgroundColor.ToArgb() == System.Drawing.Color.FromArgb(32, 32, 32).ToArgb())
-                    Options.PreviewBackgroundColor = System.Drawing.Color.White;
-            }
-
-            if (FiddlerOptions.UpdateCheckOnStart)
-            {
-                _logger.LogInformation("Update check. Current version is {Version}", FiddlerOptions.AppVersion);
-                UpdateRunner.RunAsync(FiddlerOptions.RepositoryOwner, FiddlerOptions.RepositoryName, FiddlerOptions.AppVersion, false).GetAwaiter().GetResult();
+                _logger.LogInformation("Update check. Current version is {Version}", AppInfo.Version);
+                UpdateRunner.RunAsync(AppInfo.RepositoryOwner, AppInfo.RepositoryName, AppInfo.Version, false).GetAwaiter().GetResult();
             }
 
             ShowMainForm();
@@ -106,23 +93,25 @@ namespace UoFiddler
         }
 
         /// <summary>
-        /// Loads <paramref name="sourceProfileName"/> into the settings and opens a session scope for the profile
-        /// <paramref name="profileName"/>; its client is built from the profile when first resolved.
+        /// Reads <paramref name="sourceProfileName"/> and opens a session scope for the profile
+        /// <paramref name="profileName"/> with it; its client is built from the profile when first resolved.
         /// </summary>
-        private void OpenSession(string profileName, string sourceProfileName)
+        private ProfileSettings OpenSession(string profileName, string sourceProfileName)
         {
-            Options.ProfileName = profileName;
-            ProfileClientSettings clientSettings = FiddlerOptions.LoadProfile(sourceProfileName);
+            ProfileData data = _profileStore.Load(sourceProfileName);
+            data.Settings.ApplyThemeDefaults(_appSettings.DarkMode);
 
             _session = _services.CreateScope();
-            _session.ServiceProvider.GetRequiredService<ProfileSession>().Open(profileName, clientSettings);
+            _session.ServiceProvider.GetRequiredService<ProfileSession>().Open(profileName, data);
+            return data.Settings;
         }
 
         private void ShowMainForm()
         {
             _logger.LogInformation("Starting main form...");
+            string profileName = _session.ServiceProvider.GetRequiredService<ProfileSession>().ProfileName;
             MainForm = _session.ServiceProvider.GetRequiredService<MainForm>();
-            MainForm.Text = $"{Application.ProductName} (Profile: {Options.ProfileName.Replace("Options_", "").Replace(".xml", "")})";
+            MainForm.Text = $"{Application.ProductName} (Profile: {profileName.Replace("Options_", "").Replace(".xml", "")})";
             MainForm.Show();
         }
 
@@ -136,7 +125,8 @@ namespace UoFiddler
                 return;
             }
 
-            FiddlerOptions.SaveProfile(_session.ServiceProvider.GetRequiredService<UltimaClient>());
+            ProfileSession session = _session.ServiceProvider.GetRequiredService<ProfileSession>();
+            _profileStore.Save(session.ProfileName, session.Settings, _session.ServiceProvider.GetRequiredService<UltimaClient>());
             MapControl.SaveMapOverlays();
 
             _session.Dispose();

@@ -25,6 +25,7 @@ using Serilog.Events;
 using Ultima;
 using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Forms;
 
@@ -34,7 +35,8 @@ namespace UoFiddler.Tests
     /// The app's real container (<see cref="Startup.ConfigureServices"/>) opens a profile session on an empty
     /// client folder and builds <see cref="MainForm"/> without showing it: every tab control exists once, docked
     /// in its tab page and holding the session's client; every plugin of the build output loads and adds its
-    /// tabs; disposing the session disposes the client.
+    /// tabs; disposing the session disposes the client. A second session in the same process starts from fresh
+    /// settings, change flags and client.
     /// </summary>
     [NotInParallel(TestAppData.StaticsKey)]
     public class CompositionTests
@@ -75,12 +77,6 @@ namespace UoFiddler.Tests
             }
         }
 
-        [After(Test)]
-        public void ResetStatics()
-        {
-            ProfileState.Reset();
-        }
-
         [Test]
         public async Task Session_builds_main_form_with_every_tab_and_plugin()
         {
@@ -117,11 +113,113 @@ namespace UoFiddler.Tests
             await Assert.That(facts.FormDisposed).IsTrue();
             await Assert.That(facts.ClientDisposed).IsTrue();
 
-            List<string> problems = sink.Events
+            // A file change, also one made through the Options bridge with the Radar Colors tab's old key, marks
+            // the tab as unsaved.
+            await Assert.That(facts.RadarColorChanged).IsTrue();
+            await Assert.That(facts.RadarColorTabText).StartsWith("* ");
+            await Assert.That(facts.ArtTabText).StartsWith("* ");
+
+            await Assert.That(Problems(sink)).IsEmpty();
+        }
+
+        [Test]
+        public async Task Second_session_starts_from_fresh_settings_and_client()
+        {
+            using TestAppData appData = new TestAppData();
+            AppPaths paths = new AppPaths(appData.Paths.AppDataPath, AppOutputDirectory);
+            string clientDirectory = appData.CreateDirectory("client");
+
+            CollectingSink sink = new CollectingSink();
+            List<SessionSnapshot> sessions = RunOnSta(() => BuildTwoSessions(paths, clientDirectory, sink));
+            SessionSnapshot first = sessions[0];
+            SessionSnapshot second = sessions[1];
+
+            await Assert.That(ReferenceEquals(first.Settings, second.Settings)).IsFalse();
+            await Assert.That(ReferenceEquals(first.Changes, second.Changes)).IsFalse();
+            await Assert.That(ReferenceEquals(first.Client, second.Client)).IsFalse();
+
+            // The first session's edits, never saved, do not reach the second one.
+            await Assert.That(first.Settings.TabViewStates[5]).IsFalse();
+            await Assert.That(second.Settings.TabViewStates.Values.All(shown => shown)).IsTrue();
+            await Assert.That(second.Changes.AnyChanged).IsFalse();
+            await Assert.That(second.Settings.PluginsToLoad).IsEquivalentTo(second.AvailablePlugins);
+            await Assert.That(second.LoadedPlugins).IsEquivalentTo(second.AvailablePlugins);
+            await Assert.That(second.Settings.PluginSettings.ContainsKey("First.Only")).IsFalse();
+
+            // While open, the Options bridge forwards to its session.
+            await Assert.That(first.BridgeOutputPath).IsEqualTo("first");
+            await Assert.That(second.BridgeOutputPath).IsEqualTo(second.Settings.OutputPath);
+
+            await Assert.That(first.ClientDisposed).IsTrue();
+            await Assert.That(second.ClientDisposed).IsTrue();
+            await Assert.That(Problems(sink)).IsEmpty();
+        }
+
+        private static List<string> Problems(CollectingSink sink)
+        {
+            return sink.Events
                 .Where(e => e.Level >= LogEventLevel.Warning)
                 .Select(e => $"{e.Level}: {e.RenderMessage()} {e.Exception}")
                 .ToList();
-            await Assert.That(problems).IsEmpty();
+        }
+
+        /// <summary>
+        /// Opens two sessions on the same profile one after the other, changing the first one's settings and
+        /// change flags without saving them.
+        /// </summary>
+        private static List<SessionSnapshot> BuildTwoSessions(AppPaths paths, string clientDirectory, CollectingSink sink)
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            Serilog.Core.Logger serilog = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Sink(sink).CreateLogger();
+
+            ServiceCollection services = new ServiceCollection();
+            Startup.ConfigureServices(services, serilog, paths);
+            using ServiceProvider provider = Startup.BuildServiceProvider(services);
+
+            provider.GetRequiredService<AppDataBootstrapper>().Run();
+            List<string> available = provider.GetRequiredService<PluginCatalog>().Plugins.Select(p => p.TypeName).ToList();
+            WriteProfile(paths, clientDirectory, available);
+
+            List<SessionSnapshot> sessions = new List<SessionSnapshot>();
+            for (int i = 0; i < 2; i++)
+            {
+                SessionSnapshot snapshot = new SessionSnapshot { AvailablePlugins = available };
+                using (IServiceScope scope = provider.CreateScope())
+                {
+                    ProfileData data = provider.GetRequiredService<IProfileStore>().Load(ProfileName);
+                    scope.ServiceProvider.GetRequiredService<ProfileSession>().Open(ProfileName, data);
+
+                    scope.ServiceProvider.GetRequiredService<MainForm>();
+                    snapshot.Settings = scope.ServiceProvider.GetRequiredService<ProfileSettings>();
+                    snapshot.Changes = scope.ServiceProvider.GetRequiredService<FileChangeTracker>();
+                    snapshot.Client = scope.ServiceProvider.GetRequiredService<UltimaClient>();
+                    PluginManager plugins = scope.ServiceProvider.GetRequiredService<PluginManager>();
+                    snapshot.LoadedPlugins = plugins.Available.Where(p => plugins.GetLoaded(p) != null).Select(p => p.TypeName).ToList();
+
+                    if (i == 0)
+                    {
+                        snapshot.Settings.TabViewStates[5] = false;
+                        snapshot.Settings.PluginSettings["First.Only"] = "1";
+                        snapshot.Changes.SetChanged(FileChangeTracker.Art, true);
+                        Options.OutputPath = "first";
+                    }
+
+                    snapshot.BridgeOutputPath = Options.OutputPath;
+                }
+
+                try
+                {
+                    _ = snapshot.Client.Speech;
+                }
+                catch (ObjectDisposedException)
+                {
+                    snapshot.ClientDisposed = true;
+                }
+
+                sessions.Add(snapshot);
+            }
+
+            return sessions;
         }
 
         private static SessionFacts BuildSession(AppPaths paths, string clientDirectory, CollectingSink sink)
@@ -134,13 +232,11 @@ namespace UoFiddler.Tests
             using ServiceProvider provider = Startup.BuildServiceProvider(services);
 
             // The profile enables every plugin found, as a user would in Manage Plugins.
-            FiddlerOptions.Startup(paths);
+            provider.GetRequiredService<AppDataBootstrapper>().Run();
             List<string> available = provider.GetRequiredService<PluginCatalog>().Plugins.Select(p => p.TypeName).ToList();
             WriteProfile(paths, clientDirectory, available);
 
-            ProfileState.Reset();
-            Options.ProfileName = ProfileName;
-            ProfileClientSettings clientSettings = FiddlerOptions.LoadProfile(ProfileName);
+            ProfileData data = provider.GetRequiredService<IProfileStore>().Load(ProfileName);
 
             SessionFacts facts = new SessionFacts { AvailablePlugins = available };
 
@@ -149,7 +245,7 @@ namespace UoFiddler.Tests
             MainForm form;
             try
             {
-                scope.ServiceProvider.GetRequiredService<ProfileSession>().Open(ProfileName, clientSettings);
+                scope.ServiceProvider.GetRequiredService<ProfileSession>().Open(ProfileName, data);
 
                 form = scope.ServiceProvider.GetRequiredService<MainForm>();
                 client = scope.ServiceProvider.GetRequiredService<UltimaClient>();
@@ -166,6 +262,14 @@ namespace UoFiddler.Tests
                 }
 
                 facts.ExampleInitializedCount = sink.Events.Count(e => e.MessageTemplate.Text == "{Plugin} initialized");
+
+                FileChangeTracker changes = scope.ServiceProvider.GetRequiredService<FileChangeTracker>();
+                Options.ChangedUltimaClass["RadarCol"] = true;
+                changes.SetChanged(FileChangeTracker.Art, true);
+                facts.RadarColorChanged = changes.IsChanged(FileChangeTracker.RadarColor);
+                TabControl tabPanel = form.Controls.OfType<TabControl>().Single();
+                facts.RadarColorTabText = tabPanel.TabPages.Cast<TabPage>().Single(page => page.Tag is 19).Text;
+                facts.ArtTabText = tabPanel.TabPages.Cast<TabPage>().Single(page => page.Tag is 3).Text;
             }
             finally
             {
@@ -298,6 +402,20 @@ namespace UoFiddler.Tests
             public int ExampleInitializedCount { get; set; }
             public string ClientRoot { get; set; }
             public bool FormDisposed { get; set; }
+            public bool ClientDisposed { get; set; }
+            public bool RadarColorChanged { get; set; }
+            public string RadarColorTabText { get; set; }
+            public string ArtTabText { get; set; }
+        }
+
+        private sealed class SessionSnapshot
+        {
+            public List<string> AvailablePlugins { get; set; } = new List<string>();
+            public List<string> LoadedPlugins { get; set; } = new List<string>();
+            public ProfileSettings Settings { get; set; }
+            public FileChangeTracker Changes { get; set; }
+            public UltimaClient Client { get; set; }
+            public string BridgeOutputPath { get; set; }
             public bool ClientDisposed { get; set; }
         }
     }

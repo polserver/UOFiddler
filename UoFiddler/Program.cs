@@ -29,7 +29,6 @@ namespace UoFiddler
         private static void Main()
         {
             AppPaths paths = new AppPaths();
-            Options.AppDataPath = paths.AppDataPath;
             string logFileName = Path.Combine(paths.LogPath, "uo-fiddler-log.txt");
 
             var serilogLogger = new LoggerConfiguration()
@@ -60,7 +59,7 @@ namespace UoFiddler
             {
                 Clipboard.SetDataObject(err.ToString(), true);
                 serilogLogger.Fatal(err, "UOFiddler - unhandled exception caught!");
-                Application.Run(new ExceptionForm(err));
+                Application.Run(new ExceptionForm(err, paths));
                 serilogLogger.Fatal("UOFiddler - unhandled exception - Application exit");
             }
         }

@@ -15,6 +15,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Plugin
 {
@@ -26,20 +27,25 @@ namespace UoFiddler.Controls.Plugin
     {
         private readonly PluginCatalog _catalog;
         private readonly IServiceProvider _services;
+        private readonly ProfileSettings _settings;
         private readonly ILogger<PluginManager> _log;
         private readonly List<(PluginDescriptor Descriptor, PluginBase Instance)> _loaded = new();
         private bool _loadCalled;
 
         /// <param name="catalog">The plugin types found.</param>
         /// <param name="services">The session's services, which plugin constructor parameters are taken from.</param>
+        /// <param name="settings">The session's profile, which lists the plugins to load.</param>
         /// <param name="logger">Logs loading and unloading.</param>
-        public PluginManager(PluginCatalog catalog, IServiceProvider services, ILogger<PluginManager> logger)
+        public PluginManager(PluginCatalog catalog, IServiceProvider services, ProfileSettings settings,
+            ILogger<PluginManager> logger)
         {
             ArgumentNullException.ThrowIfNull(catalog);
             ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(settings);
 
             _catalog = catalog;
             _services = services;
+            _settings = settings;
             _log = logger;
         }
 
@@ -54,10 +60,10 @@ namespace UoFiddler.Controls.Plugin
         public IReadOnlyList<PluginBase> Loaded => _loaded.Select(plugin => plugin.Instance).ToList();
 
         /// <summary>
-        /// Creates and initializes the plugins whose type names are in <paramref name="enabledTypeNames"/>. Does
+        /// Creates and initializes the plugins the profile's <see cref="ProfileSettings.PluginsToLoad"/> lists. Does
         /// nothing after the first call. A plugin that fails to construct or initialize is logged and left out.
         /// </summary>
-        public void Load(IEnumerable<string> enabledTypeNames)
+        public void Load()
         {
             if (_loadCalled)
             {
@@ -66,7 +72,7 @@ namespace UoFiddler.Controls.Plugin
 
             _loadCalled = true;
 
-            HashSet<string> enabled = new HashSet<string>(enabledTypeNames ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+            HashSet<string> enabled = new HashSet<string>(_settings.PluginsToLoad, StringComparer.Ordinal);
             foreach (PluginDescriptor descriptor in _catalog.Plugins)
             {
                 if (!enabled.Contains(descriptor.TypeName))

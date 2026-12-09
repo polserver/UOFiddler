@@ -10,9 +10,10 @@
  ***************************************************************************/
 
 using System;
-using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
+using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Forms
@@ -26,13 +27,17 @@ namespace UoFiddler.Forms
         private readonly string[] _profiles;
         private readonly ILogger<LoadProfileForm> _log;
 
-        public LoadProfileForm(ILogger<LoadProfileForm> logger)
+        public LoadProfileForm(IProfileStore profileStore, ILogger<LoadProfileForm> logger)
         {
+            ArgumentNullException.ThrowIfNull(profileStore);
+
             _log = logger;
             InitializeComponent();
 
-            Icon = Options.GetFiddlerIcon();
-            _profiles = GetProfiles();
+            Icon = AppIcon.Get();
+
+            // Without the .xml extension, e.g. "Options_default".
+            _profiles = profileStore.ListProfiles().Select(file => file.Substring(0, file.Length - 4)).ToArray();
             _log.LogInformation("Found profiles: {Profiles}", _profiles);
 
             foreach (string profile in _profiles)
@@ -57,20 +62,6 @@ namespace UoFiddler.Forms
         /// based on.
         /// </summary>
         public string SourceProfileName { get; private set; }
-
-        private static string[] GetProfiles()
-        {
-            string[] files = Directory.GetFiles(Options.AppDataPath, "Options_*.xml", SearchOption.TopDirectoryOnly);
-
-            for (int i = 0; i < files.Length; i++)
-            {
-                string[] path = files[i].Split(Path.DirectorySeparatorChar);
-                files[i] = path[path.Length - 1];
-                files[i] = files[i].Substring(0, files[i].Length - 4);
-            }
-
-            return files;
-        }
 
         private void OnClickLoad(object sender, EventArgs e)
         {

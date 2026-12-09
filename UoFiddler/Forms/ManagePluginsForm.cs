@@ -15,6 +15,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 using Ultima.Helpers;
 
@@ -27,14 +28,18 @@ namespace UoFiddler.Forms
         // Every plugin found with an instance to show its name and details: the loaded one, or one made only
         // for this form. Those are never initialized, so they are dropped again on close and never unloaded.
         private readonly List<(PluginDescriptor Descriptor, PluginBase Instance)> _plugins = new();
+        private readonly ProfileSettings _settings;
 
         /// <param name="pluginManager">The session's plugins.</param>
-        public ManagePluginsForm(PluginManager pluginManager)
+        /// <param name="settings">The session's profile, whose plugin list the form edits.</param>
+        public ManagePluginsForm(PluginManager pluginManager, ProfileSettings settings)
         {
             ArgumentNullException.ThrowIfNull(pluginManager);
+            ArgumentNullException.ThrowIfNull(settings);
 
+            _settings = settings;
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             foreach (PluginDescriptor plugin in pluginManager.Available)
             {
@@ -56,7 +61,7 @@ namespace UoFiddler.Forms
                 _plugins.Add((plugin, instance));
 
                 // The profile decides what is enabled; a change here takes effect on the next start.
-                bool enabled = Options.PluginsToLoad?.Contains(plugin.TypeName) == true;
+                bool enabled = _settings.PluginsToLoad.Contains(plugin.TypeName);
                 checkedListBox1.Items.Add(instance.Name, enabled);
             }
         }
@@ -109,17 +114,17 @@ namespace UoFiddler.Forms
             {
                 string type = plug.TypeName;
                 bool isChecked = checkedListBox1.CheckedItems.Contains(instance.Name);
-                bool enabled = Options.PluginsToLoad?.Contains(type) == true;
+                bool enabled = _settings.PluginsToLoad.Contains(type);
 
-                if (Options.PluginsToLoad != null && isChecked && !enabled)
+                if (isChecked && !enabled)
                 {
                     _log.LogInformation("ManagePlugins - adding plugin to profile: {Plugin}", type);
-                    Options.PluginsToLoad.Add(type);
+                    _settings.PluginsToLoad.Add(type);
                 }
-                else if (Options.PluginsToLoad != null && !isChecked && enabled)
+                else if (!isChecked && enabled)
                 {
                     _log.LogInformation("ManagePlugins - removing plugin from profile: {Plugin}", type);
-                    Options.PluginsToLoad.Remove(type);
+                    _settings.PluginsToLoad.Remove(type);
                 }
             }
 

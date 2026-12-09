@@ -15,14 +15,16 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
-using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Forms
 {
     public partial class OptionsForm : Form
     {
         private readonly UltimaClient _client;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
         private readonly Action _updateAllTileViewsAction;
         private readonly Action _updateMapTabAction;
         private readonly Action _updateItemsTabAction;
@@ -33,20 +35,24 @@ namespace UoFiddler.Forms
         private readonly string _title;
 
         public OptionsForm(UltimaClient client,
+            AppSettings appSettings,
+            ProfileSettings settings,
             Action updateAllTileViewsAction,
             Action updateItemsTabAction,
             Action updateSoundTabAction,
             Action updateMapTabAction)
         {
             _client = client;
+            _appSettings = appSettings;
+            _settings = settings;
             InitializeComponent();
 
-            radioExportFilenameHex.Checked = AppSettings.ExportFilenameInHex;
-            radioExportFilenameDec.Checked = !AppSettings.ExportFilenameInHex;
-            checkBoxExportFilenameDecPad.Checked = AppSettings.ExportFilenameDecimalPadded;
-            checkBoxExportFilenameDecPad.Enabled = !AppSettings.ExportFilenameInHex;
+            radioExportFilenameHex.Checked = _appSettings.ExportFilenameInHex;
+            radioExportFilenameDec.Checked = !_appSettings.ExportFilenameInHex;
+            checkBoxExportFilenameDecPad.Checked = _appSettings.ExportFilenameDecimalPadded;
+            checkBoxExportFilenameDecPad.Enabled = !_appSettings.ExportFilenameInHex;
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
 
             _title = Text;
             _outputPathError = new ErrorProvider(components) { BlinkStyle = ErrorBlinkStyle.NeverBlink };
@@ -72,7 +78,7 @@ namespace UoFiddler.Forms
                 .Where(x => x.PropertyType == typeof(Color))
                 .Select(x => x.GetValue(null)).ToList();
 
-            TileFocusColorComboBox.SelectedItem = Options.TileFocusColor;
+            TileFocusColorComboBox.SelectedItem = _settings.TileFocusColor;
 
             TileSelectionColorComboBox.MaxDropDownItems = 14;
             TileSelectionColorComboBox.IntegralHeight = false;
@@ -84,28 +90,28 @@ namespace UoFiddler.Forms
                 .Where(x => x.PropertyType == typeof(Color))
                 .Select(x => x.GetValue(null)).ToList();
 
-            checkboxRemoveTileBorder.Checked = Options.RemoveTileBorder;
+            checkboxRemoveTileBorder.Checked = _settings.RemoveTileBorder;
 
-            TileSelectionColorComboBox.SelectedItem = Options.TileSelectionColor;
+            TileSelectionColorComboBox.SelectedItem = _settings.TileSelectionColor;
 
-            PreviewBackgroundColorButton.BackColor = Options.PreviewBackgroundColor;
+            PreviewBackgroundColorButton.BackColor = _settings.PreviewBackgroundColor;
 
             checkBoxCacheData.Checked = _client.Options.CacheData;
             checkBoxNewMapSize.Checked = _client.Maps.Felucca.Width == 7168;
             checkBoxuseDiff.Checked = _client.Maps.UseDiff;
-            checkBoxPolSoundIdOffset.Checked = Options.PolSoundIdOffset;
-            numericUpDownItemSizeWidth.Value = Options.ArtItemSizeWidth;
-            numericUpDownItemSizeHeight.Value = Options.ArtItemSizeHeight;
-            checkBoxItemClip.Checked = Options.ArtItemClip;
-            map0Nametext.Text = Options.MapNames[0];
-            map1Nametext.Text = Options.MapNames[1];
-            map2Nametext.Text = Options.MapNames[2];
-            map3Nametext.Text = Options.MapNames[3];
-            map4Nametext.Text = Options.MapNames[4];
-            map5Nametext.Text = Options.MapNames[5];
-            cmdtext.Text = Options.MapCmd;
-            argstext.Text = Options.MapArgs;
-            textBoxOutputPath.Text = Options.OutputPath;
+            checkBoxPolSoundIdOffset.Checked = _settings.PolSoundIdOffset;
+            numericUpDownItemSizeWidth.Value = _settings.ArtItemSizeWidth;
+            numericUpDownItemSizeHeight.Value = _settings.ArtItemSizeHeight;
+            checkBoxItemClip.Checked = _settings.ArtItemClip;
+            map0Nametext.Text = _settings.MapNames[0];
+            map1Nametext.Text = _settings.MapNames[1];
+            map2Nametext.Text = _settings.MapNames[2];
+            map3Nametext.Text = _settings.MapNames[3];
+            map4Nametext.Text = _settings.MapNames[4];
+            map5Nametext.Text = _settings.MapNames[5];
+            cmdtext.Text = _settings.MapCmd;
+            argstext.Text = _settings.MapArgs;
+            textBoxOutputPath.Text = _settings.OutputPath;
             textBoxOutputPath.TextChanged += (_, _) => ValidateOutputPath();
             ValidateOutputPath();
 
@@ -114,14 +120,14 @@ namespace UoFiddler.Forms
                 comboBoxSaveFormat.Items.Add(ClientFileSaveFormats.DisplayName(format));
             }
 
-            comboBoxSaveFormat.SelectedIndex = ClientFileSaveFormats.IndexOf(Options.SaveFormat);
+            comboBoxSaveFormat.SelectedIndex = ClientFileSaveFormats.IndexOf(_settings.SaveFormat);
         }
 
         private void OnClickApply(object sender, EventArgs e)
         {
-            if (checkBoxPolSoundIdOffset.Checked != Options.PolSoundIdOffset)
+            if (checkBoxPolSoundIdOffset.Checked != _settings.PolSoundIdOffset)
             {
-                Options.PolSoundIdOffset = checkBoxPolSoundIdOffset.Checked;
+                _settings.PolSoundIdOffset = checkBoxPolSoundIdOffset.Checked;
 
                 _updateSoundTabAction();
             }
@@ -150,87 +156,85 @@ namespace UoFiddler.Forms
                 ControlEvents.FireMapDiffChangeEvent();
             }
 
-            if (numericUpDownItemSizeWidth.Value != Options.ArtItemSizeWidth
-                || numericUpDownItemSizeHeight.Value != Options.ArtItemSizeHeight)
+            if (numericUpDownItemSizeWidth.Value != _settings.ArtItemSizeWidth
+                || numericUpDownItemSizeHeight.Value != _settings.ArtItemSizeHeight)
             {
-                Options.ArtItemSizeWidth = (int)numericUpDownItemSizeWidth.Value;
-                Options.ArtItemSizeHeight = (int)numericUpDownItemSizeHeight.Value;
+                _settings.ArtItemSizeWidth = (int)numericUpDownItemSizeWidth.Value;
+                _settings.ArtItemSizeHeight = (int)numericUpDownItemSizeHeight.Value;
 
                 _updateItemsTabAction();
             }
 
-            if (checkBoxItemClip.Checked != Options.ArtItemClip)
+            if (checkBoxItemClip.Checked != _settings.ArtItemClip)
             {
-                Options.ArtItemClip = checkBoxItemClip.Checked;
+                _settings.ArtItemClip = checkBoxItemClip.Checked;
 
                 _updateItemsTabAction();
             }
 
-            if ((Color)TileFocusColorComboBox.SelectedItem != Options.TileFocusColor)
+            if ((Color)TileFocusColorComboBox.SelectedItem != _settings.TileFocusColor)
             {
-                Options.TileFocusColor = (Color)TileFocusColorComboBox.SelectedItem;
+                _settings.TileFocusColor = (Color)TileFocusColorComboBox.SelectedItem;
 
                 _updateAllTileViewsAction();
             }
 
-            if ((Color)TileSelectionColorComboBox.SelectedItem != Options.TileSelectionColor)
+            if ((Color)TileSelectionColorComboBox.SelectedItem != _settings.TileSelectionColor)
             {
-                Options.TileSelectionColor = (Color)TileSelectionColorComboBox.SelectedItem;
+                _settings.TileSelectionColor = (Color)TileSelectionColorComboBox.SelectedItem;
 
                 _updateAllTileViewsAction();
             }
 
-            if (checkboxRemoveTileBorder.Checked != Options.RemoveTileBorder)
+            if (checkboxRemoveTileBorder.Checked != _settings.RemoveTileBorder)
             {
-                Options.RemoveTileBorder = checkboxRemoveTileBorder.Checked;
+                _settings.RemoveTileBorder = checkboxRemoveTileBorder.Checked;
 
                 _updateAllTileViewsAction();
             }
 
-            if (PreviewBackgroundColorButton.BackColor != Options.PreviewBackgroundColor)
+            if (PreviewBackgroundColorButton.BackColor != _settings.PreviewBackgroundColor)
             {
-                Options.PreviewBackgroundColor = PreviewBackgroundColorButton.BackColor;
+                _settings.PreviewBackgroundColor = PreviewBackgroundColorButton.BackColor;
                 ControlEvents.FirePreviewBackgroundColorChangeEvent();
             }
 
-            if (map0Nametext.Text != Options.MapNames[0]
-                || map1Nametext.Text != Options.MapNames[1]
-                || map2Nametext.Text != Options.MapNames[2]
-                || map3Nametext.Text != Options.MapNames[3]
-                || map4Nametext.Text != Options.MapNames[4]
-                || map5Nametext.Text != Options.MapNames[5])
+            if (map0Nametext.Text != _settings.MapNames[0]
+                || map1Nametext.Text != _settings.MapNames[1]
+                || map2Nametext.Text != _settings.MapNames[2]
+                || map3Nametext.Text != _settings.MapNames[3]
+                || map4Nametext.Text != _settings.MapNames[4]
+                || map5Nametext.Text != _settings.MapNames[5])
             {
-                Options.MapNames[0] = map0Nametext.Text;
-                Options.MapNames[1] = map1Nametext.Text;
-                Options.MapNames[2] = map2Nametext.Text;
-                Options.MapNames[3] = map3Nametext.Text;
-                Options.MapNames[4] = map4Nametext.Text;
-                Options.MapNames[5] = map5Nametext.Text;
+                _settings.MapNames[0] = map0Nametext.Text;
+                _settings.MapNames[1] = map1Nametext.Text;
+                _settings.MapNames[2] = map2Nametext.Text;
+                _settings.MapNames[3] = map3Nametext.Text;
+                _settings.MapNames[4] = map4Nametext.Text;
+                _settings.MapNames[5] = map5Nametext.Text;
                 ControlEvents.FireMapNameChangeEvent();
             }
 
-            Options.MapCmd = cmdtext.Text;
-            Options.MapArgs = argstext.Text;
+            _settings.MapCmd = cmdtext.Text;
+            _settings.MapArgs = argstext.Text;
 
             if (Directory.Exists(textBoxOutputPath.Text))
             {
-                Options.OutputPath = textBoxOutputPath.Text;
+                _settings.OutputPath = textBoxOutputPath.Text;
             }
 
             if (comboBoxSaveFormat.SelectedIndex >= 0)
             {
-                Options.SaveFormat = ClientFileSaveFormats.All[comboBoxSaveFormat.SelectedIndex];
+                _settings.SaveFormat = ClientFileSaveFormats.All[comboBoxSaveFormat.SelectedIndex];
             }
 
             bool newHex = radioExportFilenameHex.Checked;
             bool newPad = checkBoxExportFilenameDecPad.Checked;
-            if (newHex != AppSettings.ExportFilenameInHex || newPad != AppSettings.ExportFilenameDecimalPadded)
+            if (newHex != _appSettings.ExportFilenameInHex || newPad != _appSettings.ExportFilenameDecimalPadded)
             {
-                AppSettings.ExportFilenameInHex = newHex;
-                AppSettings.ExportFilenameDecimalPadded = newPad;
-                Options.ExportFilenameInHex = newHex;
-                Options.ExportFilenameDecimalPadded = newPad;
-                AppSettings.Save();
+                _appSettings.ExportFilenameInHex = newHex;
+                _appSettings.ExportFilenameDecimalPadded = newPad;
+                _appSettings.Save();
             }
 
             Text = $"{_title} - settings saved";
@@ -332,7 +336,7 @@ namespace UoFiddler.Forms
 
             checkboxRemoveTileBorder.Checked = false;
 
-            if (AppSettings.DarkMode)
+            if (_appSettings.DarkModeOnNextStart)
             {
                 TileFocusColorComboBox.SelectedItem = Color.Red;
                 TileSelectionColorComboBox.SelectedItem = Color.MediumTurquoise;
