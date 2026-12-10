@@ -22,8 +22,8 @@ namespace UoFiddler.Tests
     public sealed class TestAppData : IDisposable
     {
         /// <summary>
-        /// The <c>NotInParallel</c> key of every test that opens a profile session: a session binds the static
-        /// <see cref="Options"/> bridge while it is open.
+        /// The <c>NotInParallel</c> key of every test that opens a profile session: the app still keeps some state in
+        /// statics a session uses (the <c>AppLog</c> logger factory, the tabs' cross-references).
         /// </summary>
         public const string StaticsKey = "UoFiddlerStatics";
 

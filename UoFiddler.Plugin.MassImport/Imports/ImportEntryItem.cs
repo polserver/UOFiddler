@@ -17,8 +17,8 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryItem : ImportEntry
     {
-        public ImportEntryItem(Ultima.UltimaClient client, FileChangeTracker changes)
-            : base(client, changes)
+        public ImportEntryItem(Ultima.UltimaClient client, FileChangeTracker changes, AppEvents events)
+            : base(client, changes, events)
         {
         }
 
@@ -49,7 +49,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
 
             if (!direct)
             {
-                ControlEvents.FireItemChangeEvent(this, Index);
+                Events.RaiseItemChanged(this, Index);
                 Changes.SetChanged(FileChangeTracker.Art, true);
             }
 

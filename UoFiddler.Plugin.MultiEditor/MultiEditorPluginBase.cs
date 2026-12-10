@@ -56,6 +56,16 @@ namespace UoFiddler.Plugin.MultiEditor
         /// </summary>
         private readonly EditorSettingsStore _editorSettings;
 
+        /// <summary>
+        /// The profile session's change notifications.
+        /// </summary>
+        private readonly AppEvents _events;
+
+        /// <summary>
+        /// The profile session's context-menu hooks of the Items and Map tabs.
+        /// </summary>
+        private readonly PluginMenus _pluginMenus;
+
         public override string Author { get; } = "MuadDib & Turley";
 
         public override string Description { get; } = "Plugin to Edit Multis\r\n(Adds 1 new Tab)";
@@ -65,7 +75,7 @@ namespace UoFiddler.Plugin.MultiEditor
         public override string Version { get; } = "3.0.0";
 
         public MultiEditorPluginBase(UltimaClient client, IItemsSelection items, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes)
+            FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(items);
@@ -73,6 +83,8 @@ namespace UoFiddler.Plugin.MultiEditor
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(pluginMenus);
 
             _client = client;
             _items = items;
@@ -80,6 +92,8 @@ namespace UoFiddler.Plugin.MultiEditor
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
+            _pluginMenus = pluginMenus;
             _editorSettings = new EditorSettingsStore(settings);
         }
 
@@ -87,14 +101,14 @@ namespace UoFiddler.Plugin.MultiEditor
         {
             // The Manage Plugins form also constructs disabled plugins, so events are
             // subscribed here and not in the constructor.
-            PluginEvents.ModifyItemsControlContextMenuEvent += OnItemsContextMenu;
-            PluginEvents.ModifyMapControlContextMenuEvent += OnMapContextMenu;
+            _pluginMenus.ModifyItemsContextMenu += OnItemsContextMenu;
+            _pluginMenus.ModifyMapContextMenu += OnMapContextMenu;
         }
 
         public override void Unload()
         {
-            PluginEvents.ModifyItemsControlContextMenuEvent -= OnItemsContextMenu;
-            PluginEvents.ModifyMapControlContextMenuEvent -= OnMapContextMenu;
+            _pluginMenus.ModifyItemsContextMenu -= OnItemsContextMenu;
+            _pluginMenus.ModifyMapContextMenu -= OnMapContextMenu;
         }
 
         public override void ModifyPluginToolStrip(ToolStripDropDownButton toolStrip)
@@ -109,7 +123,7 @@ namespace UoFiddler.Plugin.MultiEditor
                 Text = "Multi Editor"
             };
 
-            _editor = new MultiEditorControl(_client, _editorSettings, _paths, _appSettings, _settings, _changes) { Dock = DockStyle.Fill };
+            _editor = new MultiEditorControl(_client, _editorSettings, _paths, _appSettings, _settings, _changes, _events) { Dock = DockStyle.Fill };
             page.Controls.Add(_editor);
             tabControl.TabPages.Add(page);
 

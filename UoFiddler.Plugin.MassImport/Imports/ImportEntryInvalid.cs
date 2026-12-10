@@ -16,8 +16,8 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryInvalid : ImportEntry
     {
-        public ImportEntryInvalid(Ultima.UltimaClient client, FileChangeTracker changes)
-            : base(client, changes)
+        public ImportEntryInvalid(Ultima.UltimaClient client, FileChangeTracker changes, AppEvents events)
+            : base(client, changes, events)
         {
         }
 

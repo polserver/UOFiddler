@@ -17,8 +17,8 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryLandTile : ImportEntry
     {
-        public ImportEntryLandTile(Ultima.UltimaClient client, FileChangeTracker changes)
-            : base(client, changes)
+        public ImportEntryLandTile(Ultima.UltimaClient client, FileChangeTracker changes, AppEvents events)
+            : base(client, changes, events)
         {
         }
 
@@ -47,7 +47,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
 
             if (!direct)
             {
-                ControlEvents.FireLandTileChangeEvent(this, Index);
+                Events.RaiseLandTileChanged(this, Index);
                 Changes.SetChanged(FileChangeTracker.Art, true);
             }
 

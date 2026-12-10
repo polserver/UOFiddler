@@ -19,10 +19,12 @@ namespace UoFiddler.Plugin.MassImport.Imports
     {
         /// <param name="client">The client the entry imports into.</param>
         /// <param name="changes">The profile session's unsaved-changes flags, which an import sets.</param>
-        protected ImportEntry(Ultima.UltimaClient client, FileChangeTracker changes)
+        /// <param name="events">The profile session's change notifications, which an import raises.</param>
+        protected ImportEntry(Ultima.UltimaClient client, FileChangeTracker changes, AppEvents events)
         {
             Client = client ?? throw new System.ArgumentNullException(nameof(client));
             Changes = changes ?? throw new System.ArgumentNullException(nameof(changes));
+            Events = events ?? throw new System.ArgumentNullException(nameof(events));
         }
 
         /// <summary>
@@ -34,6 +36,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
         /// The profile session's unsaved-changes flags.
         /// </summary>
         protected FileChangeTracker Changes { get; }
+
+        /// <summary>
+        /// The profile session's change notifications.
+        /// </summary>
+        protected AppEvents Events { get; }
 
         public virtual int MaxIndex => 0x3FFF;
 

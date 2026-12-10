@@ -37,18 +37,21 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private readonly AppPaths _paths;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
-        public DocumentIO(EditorSettingsStore editorSettings, AppPaths paths, ProfileSettings settings, FileChangeTracker changes)
+        public DocumentIO(EditorSettingsStore editorSettings, AppPaths paths, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(editorSettings);
             ArgumentNullException.ThrowIfNull(paths);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _editorSettings = editorSettings;
             _paths = paths;
             _settings = settings;
             _changes = changes;
+            _events = events;
         }
 
         private static readonly (MultiImportType Type, string Extension, string Description)[] _exportTypes =
@@ -413,7 +416,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return null;
             }
 
-            list.AddToSdkComponentList(dialog.SelectedId, _changes, includeHidden); // marks Multis changed and fires MultiChangeEvent
+            list.AddToSdkComponentList(dialog.SelectedId, _changes, _events, includeHidden); // marks Multis changed and raises MultiChanged
             if (dialog.WriteFormat is { } format)
             {
                 WriteMultiFiles(owner, client, format);

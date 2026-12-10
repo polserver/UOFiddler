@@ -58,6 +58,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private readonly AppPaths _paths;
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
+        private readonly AppEvents _events;
         private readonly DocumentIO _documentIO;
         private readonly FloorPatterns _floorPatterns;
         private readonly GlCanvas _canvas;
@@ -80,8 +81,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// <param name="appSettings">The app's settings: dark mode.</param>
         /// <param name="settings">The profile's settings: the output folder.</param>
         /// <param name="changes">The profile session's unsaved-changes flags.</param>
+        /// <param name="events">The profile session's change notifications.</param>
         internal MultiEditorControl(UltimaClient client, EditorSettingsStore editorSettings, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes)
+            FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(editorSettings);
@@ -89,13 +91,15 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _editorSettings = editorSettings;
             _paths = paths;
             _appSettings = appSettings;
             _settings = settings;
-            _documentIO = new DocumentIO(editorSettings, paths, settings, changes);
+            _events = events;
+            _documentIO = new DocumentIO(editorSettings, paths, settings, changes, events);
             _floorPatterns = new FloorPatterns(paths);
             InitializeComponent();
             _docTabs.DarkMode = appSettings.DarkMode;
@@ -300,14 +304,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             // Splitter distances only hold once the containers have their real size.
             LayoutSidebars();
 
-            ControlEvents.FilePathChangeEvent += OnClientFilesChanged;
-            ControlEvents.ItemChangeEvent += OnItemChanged;
-            ControlEvents.TileDataChangeEvent += OnItemChanged;
+            _events.FilePathChanged += OnClientFilesChanged;
+            _events.ItemChanged += OnItemChanged;
+            _events.TileDataChanged += OnItemChanged;
             Disposed += (_, _) =>
             {
-                ControlEvents.FilePathChangeEvent -= OnClientFilesChanged;
-                ControlEvents.ItemChangeEvent -= OnItemChanged;
-                ControlEvents.TileDataChangeEvent -= OnItemChanged;
+                _events.FilePathChanged -= OnClientFilesChanged;
+                _events.ItemChanged -= OnItemChanged;
+                _events.TileDataChanged -= OnItemChanged;
             };
 
             _built = true;

@@ -19,6 +19,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
@@ -28,18 +29,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         /// <param name="primary">The app's loaded client.</param>
         /// <param name="sessions">Opens the tab's second client.</param>
-        public CompareAnimDataControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
+        public CompareAnimDataControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(primary);
             ArgumentNullException.ThrowIfNull(sessions);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _primary = primary;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
             _session = new CompareSession(sessions, "compare:animdata");
             InitializeComponent();
 
@@ -81,7 +84,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     : "Copy Entry to left";
             };
 
-            ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
+            _events.FilePathChanged += OnFilePathChangeEvent;
         }
 
         // TileViewControl exposes TileSize/Margin/Padding/Border with DesignerSerializationVisibility.Hidden,

@@ -62,18 +62,26 @@ namespace UoFiddler.Plugin.ExamplePlugin
         private readonly ProfileSettings _settings;
 
         /// <summary>
+        /// The profile session's context-menu hooks: the Items tab's menu gets the export entry.
+        /// </summary>
+        private readonly PluginMenus _pluginMenus;
+
+        /// <summary>
         /// The plugin's dependencies come in through its constructor; it only stores them.
         /// </summary>
-        public ExamplePluginBase(IGameClientProcess gameClient, IItemsSelection items, ILogger<ExamplePluginBase> logger, ProfileSettings settings)
+        public ExamplePluginBase(IGameClientProcess gameClient, IItemsSelection items, ILogger<ExamplePluginBase> logger, ProfileSettings settings,
+            PluginMenus pluginMenus)
         {
             ArgumentNullException.ThrowIfNull(gameClient);
             ArgumentNullException.ThrowIfNull(items);
             ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(pluginMenus);
 
             _gameClient = gameClient;
             _items = items;
             _logger = logger;
             _settings = settings;
+            _pluginMenus = pluginMenus;
         }
 
         public override void Initialize()
@@ -81,12 +89,12 @@ namespace UoFiddler.Plugin.ExamplePlugin
             _logger.LogInformation("{Plugin} initialized", Name);
 
             // Subscribe here, not in the constructor: the Manage Plugins form constructs disabled plugins too.
-            PluginEvents.ModifyItemsControlContextMenuEvent += EventsModifyItemsControlContextMenuEvent;
+            _pluginMenus.ModifyItemsContextMenu += EventsModifyItemsControlContextMenuEvent;
         }
 
         public override void Unload()
         {
-            PluginEvents.ModifyItemsControlContextMenuEvent -= EventsModifyItemsControlContextMenuEvent;
+            _pluginMenus.ModifyItemsContextMenu -= EventsModifyItemsControlContextMenuEvent;
         }
 
         public override void ModifyTabPages(TabControl tabControl)

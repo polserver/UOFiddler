@@ -11,6 +11,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Plugin.MapPreview.UI;
@@ -39,13 +40,27 @@ namespace UoFiddler.Plugin.MapPreview
         /// </summary>
         private readonly PreviewSettingsStore _previewSettings;
 
-        public MapPreviewPluginBase(UltimaClient client, ProfileSettings settings)
+        /// <summary>
+        /// The profile session's change notifications, which the preview window follows.
+        /// </summary>
+        private readonly AppEvents _events;
+
+        /// <summary>
+        /// The profile session's context-menu hooks: the Map tab's menu gets the preview entry.
+        /// </summary>
+        private readonly PluginMenus _pluginMenus;
+
+        public MapPreviewPluginBase(UltimaClient client, ProfileSettings settings, AppEvents events, PluginMenus pluginMenus)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(pluginMenus);
 
             _client = client;
             _settings = settings;
+            _events = events;
+            _pluginMenus = pluginMenus;
             _previewSettings = new PreviewSettingsStore(settings);
         }
 
@@ -57,12 +72,12 @@ namespace UoFiddler.Plugin.MapPreview
         {
             // The Manage Plugins form also constructs disabled plugins, so events are
             // subscribed here and not in the constructor.
-            PluginEvents.ModifyMapControlContextMenuEvent += OnMapContextMenu;
+            _pluginMenus.ModifyMapContextMenu += OnMapContextMenu;
         }
 
         public override void Unload()
         {
-            PluginEvents.ModifyMapControlContextMenuEvent -= OnMapContextMenu;
+            _pluginMenus.ModifyMapContextMenu -= OnMapContextMenu;
             _window?.Close();
         }
 
@@ -93,7 +108,7 @@ namespace UoFiddler.Plugin.MapPreview
 
                 if (_window == null || _window.IsDisposed)
                 {
-                    _window = new MapPreviewForm(_client, _previewSettings, _settings);
+                    _window = new MapPreviewForm(_client, _previewSettings, _settings, _events);
                     _window.FormClosed += (_, _) => _window = null;
                     _window.Show(strip.SourceControl?.FindForm());
                 }

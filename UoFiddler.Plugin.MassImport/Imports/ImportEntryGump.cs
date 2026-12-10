@@ -17,8 +17,8 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryGump : ImportEntry
     {
-        public ImportEntryGump(Ultima.UltimaClient client, FileChangeTracker changes)
-            : base(client, changes)
+        public ImportEntryGump(Ultima.UltimaClient client, FileChangeTracker changes, AppEvents events)
+            : base(client, changes, events)
         {
         }
 
@@ -49,7 +49,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
 
             if (!direct)
             {
-                ControlEvents.FireGumpChangeEvent(this, Index);
+                Events.RaiseGumpChanged(this, Index);
                 Changes.SetChanged(FileChangeTracker.Gumps, true);
             }
 

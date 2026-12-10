@@ -17,8 +17,8 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryTexture : ImportEntry
     {
-        public ImportEntryTexture(Ultima.UltimaClient client, FileChangeTracker changes)
-            : base(client, changes)
+        public ImportEntryTexture(Ultima.UltimaClient client, FileChangeTracker changes, AppEvents events)
+            : base(client, changes, events)
         {
         }
 
@@ -49,7 +49,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
 
             if (!direct)
             {
-                ControlEvents.FireTextureChangeEvent(this, Index);
+                Events.RaiseTextureChanged(this, Index);
                 Changes.SetChanged(FileChangeTracker.Texture, true);
             }
 
