@@ -25,6 +25,7 @@ namespace UoFiddler.Forms
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
+        private readonly AppEvents _events;
         private readonly Action _updateAllTileViewsAction;
         private readonly Action _updateMapTabAction;
         private readonly Action _updateItemsTabAction;
@@ -40,11 +41,13 @@ namespace UoFiddler.Forms
             Action updateAllTileViewsAction,
             Action updateItemsTabAction,
             Action updateSoundTabAction,
-            Action updateMapTabAction)
+            Action updateMapTabAction,
+            AppEvents events)
         {
             _client = client;
             _appSettings = appSettings;
             _settings = settings;
+            _events = events;
             InitializeComponent();
 
             radioExportFilenameHex.Checked = _appSettings.ExportFilenameInHex;
@@ -153,7 +156,7 @@ namespace UoFiddler.Forms
             if (checkBoxuseDiff.Checked != _client.Maps.UseDiff)
             {
                 _client.Maps.UseDiff = checkBoxuseDiff.Checked;
-                ControlEvents.FireMapDiffChangeEvent();
+                _events.RaiseMapDiffChanged();
             }
 
             if (numericUpDownItemSizeWidth.Value != _settings.ArtItemSizeWidth
@@ -196,7 +199,7 @@ namespace UoFiddler.Forms
             if (PreviewBackgroundColorButton.BackColor != _settings.PreviewBackgroundColor)
             {
                 _settings.PreviewBackgroundColor = PreviewBackgroundColorButton.BackColor;
-                ControlEvents.FirePreviewBackgroundColorChangeEvent();
+                _events.RaisePreviewBackgroundColorChanged();
             }
 
             if (map0Nametext.Text != _settings.MapNames[0]
@@ -212,7 +215,7 @@ namespace UoFiddler.Forms
                 _settings.MapNames[3] = map3Nametext.Text;
                 _settings.MapNames[4] = map4Nametext.Text;
                 _settings.MapNames[5] = map5Nametext.Text;
-                ControlEvents.FireMapNameChangeEvent();
+                _events.RaiseMapNameChanged();
             }
 
             _settings.MapCmd = cmdtext.Text;

@@ -53,6 +53,7 @@ namespace UoFiddler.Forms
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         private StatusStrip _statusStrip;
         private ToolStripStatusLabel _statusLabel;
@@ -60,7 +61,8 @@ namespace UoFiddler.Forms
         private readonly Dictionary<TabPage, string> _tabTitles = new();
 
         public MainForm(ILogger<MainForm> logger, UltimaClient client, MainFormTabs tabs, PluginManager plugins,
-            IClientLocator clientLocator, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
+            IClientLocator clientLocator, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
+            AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(tabs);
@@ -68,6 +70,7 @@ namespace UoFiddler.Forms
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _log = logger;
             _client = client;
@@ -77,6 +80,7 @@ namespace UoFiddler.Forms
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
             InitializeComponent();
             DockTabs();
 
@@ -368,7 +372,7 @@ namespace UoFiddler.Forms
         private void OnClickAlwaysTop(object sender, EventArgs e)
         {
             TopMost = AlwaysOnTopMenuitem.Checked;
-            ControlEvents.FireAlwaysOnTopChangeEvent(TopMost);
+            _events.RaiseAlwaysOnTopChanged(TopMost);
         }
 
         private void OnClickDarkMode(object sender, EventArgs e)
@@ -439,7 +443,7 @@ namespace UoFiddler.Forms
                 _statusProgress.Value++;
 
                 SetStatus("Refreshing tabs...");
-                ControlEvents.FireFilePathChangeEvent();
+                _events.RaiseFilePathChanged();
 
                 // Every tab has re-read its data from disk, so nothing is unsaved any more.
                 _changes.ClearChanged();
@@ -598,7 +602,8 @@ namespace UoFiddler.Forms
                 UpdateAllTileViews,
                 UpdateItemsTab,
                 UpdateSoundTab,
-                UpdateMapTab)
+                UpdateMapTab,
+                _events)
             {
                 TopMost = true
             };
@@ -658,7 +663,7 @@ namespace UoFiddler.Forms
                 _client.Maps.Reload();
             }
 
-            ControlEvents.FireMapSizeChangeEvent();
+            _events.RaiseMapSizeChanged();
         }
 
         /// <summary>
@@ -677,7 +682,7 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            new UnDockedForm(TabPanel.SelectedTab, ReDock).Show();
+            new UnDockedForm(TabPanel.SelectedTab, ReDock, _events).Show();
             TabPanel.TabPages.Remove(TabPanel.SelectedTab);
         }
 

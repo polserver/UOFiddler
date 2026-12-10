@@ -33,6 +33,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client this control reads from.
@@ -40,17 +41,19 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         public SkillGroupControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes)
+            FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -117,7 +120,7 @@ namespace UoFiddler.Controls.UserControls
 
                 if (!_loaded)
                 {
-                    ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
+                    _events.FilePathChanged += OnFilePathChangeEvent;
                 }
 
                 _loaded = true;

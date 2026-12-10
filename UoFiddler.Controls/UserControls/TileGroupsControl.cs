@@ -30,6 +30,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly UltimaClient _client;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client this control reads from.
@@ -40,31 +41,34 @@ namespace UoFiddler.Controls.UserControls
         private readonly HashSet<string> _hiddenFileNames = new(StringComparer.OrdinalIgnoreCase);
         private TileSlot _currentSlot;
 
-        public TileGroupsControl(UltimaClient client, ProfileSettings settings, FileChangeTracker changes)
+        public TileGroupsControl(UltimaClient client, ProfileSettings settings, FileChangeTracker changes,
+            AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _settings = settings;
             _changes = changes;
+            _events = events;
             InitializeComponent();
         }
 
         private void OnControlLoad(object sender, EventArgs e)
         {
             ApplyPreviewBackgroundColor();
-            ControlEvents.PreviewBackgroundColorChangeEvent += ApplyPreviewBackgroundColor;
-            ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
+            _events.PreviewBackgroundColorChanged += ApplyPreviewBackgroundColor;
+            _events.FilePathChanged += OnFilePathChangeEvent;
 
             ReloadFiles();
         }
 
         protected override void OnHandleDestroyed(EventArgs e)
         {
-            ControlEvents.PreviewBackgroundColorChangeEvent -= ApplyPreviewBackgroundColor;
-            ControlEvents.FilePathChangeEvent -= OnFilePathChangeEvent;
+            _events.PreviewBackgroundColorChanged -= ApplyPreviewBackgroundColor;
+            _events.FilePathChanged -= OnFilePathChangeEvent;
             base.OnHandleDestroyed(e);
         }
 

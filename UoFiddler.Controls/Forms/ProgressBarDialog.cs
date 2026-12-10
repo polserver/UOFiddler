@@ -11,6 +11,7 @@
 
 using System;
 using System.Windows.Forms;
+using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Controls.Forms
 {
@@ -27,13 +28,24 @@ namespace UoFiddler.Controls.Forms
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
         }
 
+        /// <summary>
+        /// Shows a dialog for a file save, to be passed to the save as its progress sink.
+        /// </summary>
         /// <param name="max">Number of steps.</param>
         /// <param name="desc">Caption.</param>
-        /// <param name="useFileSaveEvent">
-        /// True for a file save, where the dialog is passed to the save as its progress sink; false to
-        /// advance on <see cref="Classes.ControlEvents.ProgressChangeEvent"/> instead.
-        /// </param>
-        public ProgressBarDialog(int max, string desc, bool useFileSaveEvent = true)
+        public ProgressBarDialog(int max, string desc)
+            : this(max, desc, null)
+        {
+        }
+
+        /// <summary>
+        /// Shows a dialog that advances on <see cref="AppEvents.ProgressChanged"/> of <paramref name="events"/>
+        /// until it is disposed; with null, one for a file save.
+        /// </summary>
+        /// <param name="max">Number of steps.</param>
+        /// <param name="desc">Caption.</param>
+        /// <param name="events">The session's events.</param>
+        public ProgressBarDialog(int max, string desc, AppEvents events)
         {
             InitializeComponent();
             Text = desc;
@@ -41,9 +53,10 @@ namespace UoFiddler.Controls.Forms
             progressBar.Minimum = 0;
             progressBar.Value = 0;
             progressBar.Step = 1;
-            if (!useFileSaveEvent)
+            if (events != null)
             {
-                Classes.ControlEvents.ProgressChangeEvent += OnChangeEvent;
+                events.ProgressChanged += OnChangeEvent;
+                Disposed += (_, _) => events.ProgressChanged -= OnChangeEvent;
             }
 
             Show();

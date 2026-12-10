@@ -25,17 +25,19 @@ namespace UoFiddler.Controls.Forms
     public partial class ItemDetailForm : Form
     {
         public ItemDetailForm(UltimaClient client, int i, AppPaths paths, AppSettings appSettings,
-            ProfileSettings settings, FileChangeTracker changes)
+            ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(paths);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _paths = paths;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
 
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -51,6 +53,7 @@ namespace UoFiddler.Controls.Forms
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
         private readonly int _index;
         private bool _partialHue;
         private bool _animate;
@@ -176,7 +179,7 @@ namespace UoFiddler.Controls.Forms
         {
             if (_showForm?.IsDisposed != false)
             {
-                _showForm = new HuePopUpItemForm(_client, UpdateSelectedHue, Hue, _paths, _appSettings, _settings, _changes);
+                _showForm = new HuePopUpItemForm(_client, UpdateSelectedHue, Hue, _paths, _appSettings, _settings, _changes, _events);
             }
             else
             {

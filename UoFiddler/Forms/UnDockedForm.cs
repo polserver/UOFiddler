@@ -19,8 +19,9 @@ namespace UoFiddler.Forms
     {
         private readonly TabPage _oldTab;
         private readonly Action<TabPage> _reDockAction;
+        private readonly AppEvents _events;
 
-        public UnDockedForm(TabPage oldTab, Action<TabPage> reDockAction)
+        public UnDockedForm(TabPage oldTab, Action<TabPage> reDockAction, AppEvents events)
         {
             Control control = oldTab.Controls[0];
             Controls.Clear();
@@ -34,13 +35,16 @@ namespace UoFiddler.Forms
             Text = oldTab.Text;
             _oldTab = oldTab;
             _reDockAction = reDockAction;
+            _events = events;
 
             if (ActiveForm?.TopMost == true)
             {
                 TopMost = true;
             }
 
-            ControlEvents.AlwaysOnTopChangeEvent += OnAlwaysOnTopChangeEvent;
+            // The form closes before its session ends.
+            _events.AlwaysOnTopChanged += OnAlwaysOnTopChangeEvent;
+            Disposed += (_, _) => _events.AlwaysOnTopChanged -= OnAlwaysOnTopChangeEvent;
         }
 
         private void OnAlwaysOnTopChangeEvent(bool value)

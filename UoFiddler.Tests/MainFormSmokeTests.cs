@@ -428,6 +428,7 @@ namespace UoFiddler.Tests
                 try
                 {
                     scope.ServiceProvider.GetRequiredService<ProfileSession>().Open(ProfileName, data);
+                    ControlEvents.Bind(scope.ServiceProvider.GetRequiredService<AppEvents>(), scope.ServiceProvider.GetRequiredService<PluginMenus>()); // TEMPORARY BRIDGE, as ProfileSessionHost.Open
                     client = scope.ServiceProvider.GetRequiredService<UltimaClient>();
 
                     SetStep("MainForm constructor");

@@ -25,6 +25,7 @@ using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
+using UoFiddler.Controls.Plugin;
 using UoFiddler.Controls.UserControls.TileView;
 
 namespace UoFiddler.Controls.UserControls
@@ -36,6 +37,8 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
+        private readonly PluginMenus _pluginMenus;
 
         /// <summary>
         /// The client this control reads from.
@@ -43,19 +46,23 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         public ItemsControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes)
+            FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(paths);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(pluginMenus);
 
             _client = client;
             _paths = paths;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
+            _pluginMenus = pluginMenus;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -239,7 +246,7 @@ namespace UoFiddler.Controls.UserControls
 
                 if (!IsLoaded) // only once
                 {
-                    Plugin.PluginEvents.FireModifyItemShowContextMenuEvent(TileViewContextMenuStrip);
+                    _pluginMenus.RaiseModifyItemsContextMenu(TileViewContextMenuStrip);
                 }
 
                 UpdateTileView();
@@ -268,10 +275,10 @@ namespace UoFiddler.Controls.UserControls
 
                 if (!IsLoaded)
                 {
-                    ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
-                    ControlEvents.ItemChangeEvent += OnItemChangeEvent;
-                    ControlEvents.TileDataChangeEvent += OnTileDataChangeEvent;
-                    ControlEvents.PreviewBackgroundColorChangeEvent += OnPreviewBackgroundColorChanged;
+                    _events.FilePathChanged += OnFilePathChangeEvent;
+                    _events.ItemChanged += OnItemChangeEvent;
+                    _events.TileDataChanged += OnTileDataChangeEvent;
+                    _events.PreviewBackgroundColorChanged += OnPreviewBackgroundColorChanged;
                 }
 
                 IsLoaded = true;
@@ -392,7 +399,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _settings.PreviewBackgroundColor = colorDialog.Color;
-            ControlEvents.FirePreviewBackgroundColorChangeEvent();
+            _events.RaisePreviewBackgroundColorChanged();
         }
 
         private void UpdateDetail(int graphic)
@@ -486,7 +493,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _settings.PreviewBackgroundColor = colorDialog.Color;
-            ControlEvents.FirePreviewBackgroundColorChangeEvent();
+            _events.RaisePreviewBackgroundColorChanged();
         }
 
         private bool _scrolling;
@@ -605,7 +612,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 // Each slot needs its own bitmap: the SDK keeps the instance it is handed.
                 Client.Art.ReplaceStatic(id, ids.Count == 1 ? converted : (Bitmap)converted.Clone());
-                ControlEvents.FireItemChangeEvent(this, id);
+                _events.RaiseItemChanged(this, id);
             }
 
             if (ids.Count > 1)
@@ -676,7 +683,7 @@ namespace UoFiddler.Controls.UserControls
 
                     Client.Art.ReplaceStatic(_selectedGraphicId, bitmap);
 
-                    ControlEvents.FireItemChangeEvent(this, _selectedGraphicId);
+                    _events.RaiseItemChanged(this, _selectedGraphicId);
 
                     ItemsTileView.Invalidate();
                     UpdateToolStripLabels(_selectedGraphicId);
@@ -765,7 +772,7 @@ namespace UoFiddler.Controls.UserControls
                 for (int i = 0; i < ids.Count; ++i)
                 {
                     Client.Art.ReplaceStatic(ids[i], bitmaps[i]);
-                    ControlEvents.FireItemChangeEvent(this, ids[i]);
+                    _events.RaiseItemChanged(this, ids[i]);
                 }
 
                 ItemsTileView.Invalidate();
@@ -798,7 +805,7 @@ namespace UoFiddler.Controls.UserControls
             foreach (int id in ids)
             {
                 Client.Art.RemoveStatic(id);
-                ControlEvents.FireItemChangeEvent(this, id);
+                _events.RaiseItemChanged(this, id);
 
                 if (!_showFreeSlots)
                 {
@@ -1082,11 +1089,11 @@ namespace UoFiddler.Controls.UserControls
 
                 using (new WaitCursorScope(this))
                 {
-                    using (new ProgressBarDialog(_itemList.Count, $"Export to {fileExtension}", false))
+                    using (new ProgressBarDialog(_itemList.Count, $"Export to {fileExtension}", _events))
                     {
                         foreach (var artItemIndex in _itemList)
                         {
-                            ControlEvents.FireProgressChangeEvent();
+                            _events.RaiseProgressChanged();
                             Application.DoEvents();
 
                             int index = artItemIndex;
@@ -1293,7 +1300,7 @@ namespace UoFiddler.Controls.UserControls
                 {
                     Client.Art.ReplaceStatic(id, bitmap);
                     handedOver++;
-                    ControlEvents.FireItemChangeEvent(this, id);
+                    _events.RaiseItemChanged(this, id);
 
                     // Ids that were free slots join the list when only valid items are shown
                     if (!_showFreeSlots)
@@ -1587,7 +1594,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ItemDetailForm f = new ItemDetailForm(Client, _itemList[ItemsTileView.SelectedIndices[0]], _paths, _appSettings, _settings, _changes)
+            ItemDetailForm f = new ItemDetailForm(Client, _itemList[ItemsTileView.SelectedIndices[0]], _paths, _appSettings,
+                _settings, _changes, _events)
             {
                 TopMost = true
             };
@@ -1779,7 +1787,7 @@ namespace UoFiddler.Controls.UserControls
 
                 Client.Art.ReplaceStatic(index, bitmap);
 
-                ControlEvents.FireItemChangeEvent(this, index);
+                _events.RaiseItemChanged(this, index);
 
                 _changes.SetChanged(FileChangeTracker.Art, true);
 

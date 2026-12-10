@@ -22,13 +22,14 @@ using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
+using UoFiddler.Controls.Plugin;
 
 namespace UoFiddler.Controls.UserControls
 {
     public partial class MapControl : UserControl
     {
         public MapControl(UltimaClient client, IGameClientProcess gameClient, AppPaths paths, AppSettings appSettings,
-            ProfileSettings settings, FileChangeTracker changes)
+            ProfileSettings settings, FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(gameClient);
@@ -36,6 +37,8 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(pluginMenus);
 
             _client = client;
             _gameClient = gameClient;
@@ -43,6 +46,8 @@ namespace UoFiddler.Controls.UserControls
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
+            _pluginMenus = pluginMenus;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -127,6 +132,8 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
+        private readonly PluginMenus _pluginMenus;
 
         /// <summary>
         /// The client this control reads from.
@@ -140,7 +147,7 @@ namespace UoFiddler.Controls.UserControls
         /// </summary>
         public IGameClientProcess GameClient => _gameClient;
 
-        private static bool _loaded;
+        private bool _loaded;
 
         /// <summary>
         /// ReLoads if loaded
@@ -191,11 +198,11 @@ namespace UoFiddler.Controls.UserControls
 
             if (!_loaded)
             {
-                ControlEvents.MapDiffChangeEvent += OnMapDiffChangeEvent;
-                ControlEvents.MapNameChangeEvent += OnMapNameChangeEvent;
-                ControlEvents.MapSizeChangeEvent += OnMapSizeChangeEvent;
-                ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
-                Plugin.PluginEvents.FireModifyMapControlContextMenuEvent(contextMenuStrip1, () => (CurrentMap, _currentPoint));
+                _events.MapDiffChanged += OnMapDiffChangeEvent;
+                _events.MapNameChanged += OnMapNameChangeEvent;
+                _events.MapSizeChanged += OnMapSizeChangeEvent;
+                _events.FilePathChanged += OnFilePathChangeEvent;
+                _pluginMenus.RaiseModifyMapContextMenu(contextMenuStrip1, () => (CurrentMap, _currentPoint));
             }
             _loaded = true;
         }
@@ -1183,7 +1190,7 @@ namespace UoFiddler.Controls.UserControls
         {
             ArgumentNullException.ThrowIfNull(paths);
 
-            if (!_loaded)
+            if (_refMarker == null || !_refMarker._loaded)
             {
                 return;
             }

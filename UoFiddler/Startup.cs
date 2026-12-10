@@ -98,6 +98,10 @@ namespace UoFiddler
             // Extra client installs opened by plugins (Compare).
             services.AddScoped<ClientSessions>();
 
+            // The session's change notifications and the tabs' context-menu hooks for plugins.
+            services.AddScoped<AppEvents>();
+            services.AddScoped<PluginMenus>();
+
             // The tab controls, in tab order. MainForm docks them into its tab pages; they are disposed with it.
             services.AddScoped<MultisControl>();
             services.AddScoped<AnimationListControl>();

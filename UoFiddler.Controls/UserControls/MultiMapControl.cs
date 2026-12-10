@@ -28,19 +28,22 @@ namespace UoFiddler.Controls.UserControls
     {
         private readonly UltimaClient _client;
         private readonly ProfileSettings _settings;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public MultiMapControl(UltimaClient client, ProfileSettings settings)
+        public MultiMapControl(UltimaClient client, ProfileSettings settings, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _settings = settings;
+            _events = events;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -402,7 +405,7 @@ namespace UoFiddler.Controls.UserControls
                 DisplayScrollBars();
                 SetScrollBarValues();
             }
-            ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
+            _events.FilePathChanged += OnFilePathChangeEvent;
             _loaded = true;
         }
 

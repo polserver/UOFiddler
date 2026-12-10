@@ -81,19 +81,22 @@ namespace UoFiddler.Controls.Forms
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         public AnimationEditForm(UltimaClient client, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes)
+            FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
             _invalidColor = appSettings.DarkMode ? Color.OrangeRed : Color.Red;
             _client = client;
+            _events = events;
             InitializeComponent();
             Icon = AppIcon.Get();
 
@@ -419,7 +422,7 @@ namespace UoFiddler.Controls.Forms
 
             if (!_loaded)
             {
-                ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
+                _events.FilePathChanged += OnFilePathChangeEvent;
             }
 
             _loaded = true;
@@ -2741,7 +2744,7 @@ namespace UoFiddler.Controls.Forms
             _lockButton = false;
             _loaded = false;
 
-            ControlEvents.FilePathChangeEvent -= OnFilePathChangeEvent;
+            _events.FilePathChanged -= OnFilePathChangeEvent;
         }
 
         private void AnimationTimer_Tick(object sender, EventArgs e)

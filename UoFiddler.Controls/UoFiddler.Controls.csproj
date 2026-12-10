@@ -289,6 +289,9 @@
 		</Compile>
 	</ItemGroup>
 	<ItemGroup>
+		<InternalsVisibleTo Include="UoFiddler.Tests" />
+	</ItemGroup>
+	<ItemGroup>
 		<ProjectReference Include="..\Ultima\Ultima.csproj" />
 	</ItemGroup>
 	<ItemGroup>

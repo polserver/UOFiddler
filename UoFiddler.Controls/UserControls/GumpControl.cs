@@ -34,6 +34,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client this control reads from.
@@ -41,19 +42,21 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         public GumpControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes)
+            FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(paths);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _paths = paths;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint,
                 true);
@@ -252,9 +255,9 @@ namespace UoFiddler.Controls.UserControls
                         Preload.Visible = false;
                     }
 
-                    ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
-                    ControlEvents.GumpChangeEvent += OnGumpChangeEvent;
-                    ControlEvents.PreviewBackgroundColorChangeEvent += OnPreviewBackgroundColorChanged;
+                    _events.FilePathChanged += OnFilePathChangeEvent;
+                    _events.GumpChanged += OnGumpChangeEvent;
+                    _events.PreviewBackgroundColorChanged += OnPreviewBackgroundColorChanged;
                     _eventsSubscribed = true;
                 }
 
@@ -483,7 +486,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _settings.PreviewBackgroundColor = colorDialog.Color;
-            ControlEvents.FirePreviewBackgroundColorChangeEvent();
+            _events.RaisePreviewBackgroundColorChanged();
         }
 
         private void ListView_RetrieveVirtualItem(object sender, RetrieveVirtualItemEventArgs e)
@@ -686,7 +689,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             Client.Gumps.ReplaceGump(id, Utils.ToUoBitmap(pasted));
-            ControlEvents.FireGumpChangeEvent(this, id);
+            _events.RaiseGumpChanged(this, id);
             listView.Invalidate();
             ListView_SelectedIndexChanged(this, EventArgs.Empty);
             _changes.SetChanged(FileChangeTracker.Gumps, true);
@@ -743,7 +746,7 @@ namespace UoFiddler.Controls.UserControls
 
                     Client.Gumps.ReplaceGump(i, bitmap);
 
-                    ControlEvents.FireGumpChangeEvent(this, i);
+                    _events.RaiseGumpChanged(this, i);
 
                     listView.Invalidate();
                     ListView_SelectedIndexChanged(this, EventArgs.Empty);
@@ -782,7 +785,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             Client.Gumps.RemoveGump(i);
-            ControlEvents.FireGumpChangeEvent(this, i);
+            _events.RaiseGumpChanged(this, i);
             if (!_showFreeSlots)
             {
                 int position = _ids.BinarySearch(i);
@@ -884,7 +887,7 @@ namespace UoFiddler.Controls.UserControls
 
                     Client.Gumps.ReplaceGump(index, bitmap);
 
-                    ControlEvents.FireGumpChangeEvent(this, index);
+                    _events.RaiseGumpChanged(this, index);
 
                     InsertId(index);
 
@@ -1196,7 +1199,7 @@ namespace UoFiddler.Controls.UserControls
 
                 Client.Gumps.ReplaceGump(index, bitmap);
 
-                ControlEvents.FireGumpChangeEvent(this, index);
+                _events.RaiseGumpChanged(this, index);
 
                 InsertId(index);
             }

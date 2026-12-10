@@ -31,23 +31,27 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public TileDataControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
+        public TileDataControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
+            AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             AssignToolTipsToLabels();
@@ -57,9 +61,9 @@ namespace UoFiddler.Controls.UserControls
             saveDirectlyOnChangesToolStripMenuItem.Checked = _settings.TileDataDirectlySaveOnChange;
             saveDirectlyOnChangesToolStripMenuItem.CheckedChanged += SaveDirectlyOnChangesToolStripMenuItemOnCheckedChanged;
 
-            ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
-            ControlEvents.TileDataChangeEvent += OnTileDataChangeEvent;
-            ControlEvents.PreviewBackgroundColorChangeEvent += OnPreviewBackgroundColorChanged;
+            _events.FilePathChanged += OnFilePathChangeEvent;
+            _events.TileDataChanged += OnTileDataChangeEvent;
+            _events.PreviewBackgroundColorChanged += OnPreviewBackgroundColorChanged;
 
             pictureBoxItem.BackColor = _settings.PreviewBackgroundColor;
         }
@@ -835,7 +839,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _settings.PreviewBackgroundColor = colorDialog.Color;
-            ControlEvents.FirePreviewBackgroundColorChangeEvent();
+            _events.RaisePreviewBackgroundColorChanged();
         }
 
         private void OnPreviewBackgroundColorChanged()
@@ -1349,7 +1353,7 @@ namespace UoFiddler.Controls.UserControls
                 Client.TileData.ItemTable[index] = item;
                 MarkItemModified(index);
                 _changes.SetChanged(FileChangeTracker.TileData, true);
-                ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+                _events.RaiseTileDataChanged(this, index + 0x4000);
                 if (memorySaveWarningToolStripMenuItem.Checked)
                 {
                     MessageBox.Show(
@@ -1389,7 +1393,7 @@ namespace UoFiddler.Controls.UserControls
 
                 Client.TileData.LandTable[index] = land;
                 _changes.SetChanged(FileChangeTracker.TileData, true);
-                ControlEvents.FireTileDataChangeEvent(this, index);
+                _events.RaiseTileDataChanged(this, index);
                 MarkLandModified(index);
                 if (memorySaveWarningToolStripMenuItem.Checked)
                 {
@@ -1596,7 +1600,7 @@ namespace UoFiddler.Controls.UserControls
                     // call, which would be quadratic over a large selection. One
                     // Invalidate below repaints the lot.
                     _modifiedItems.Add(graphic);
-                    ControlEvents.FireTileDataChangeEvent(this, graphic + 0x4000);
+                    _events.RaiseTileDataChanged(this, graphic + 0x4000);
                 }
             }
 
@@ -1628,7 +1632,7 @@ namespace UoFiddler.Controls.UserControls
                 {
                     Client.TileData.LandTable[graphic] = TileDataBulkEdit.Apply(Client.TileData.LandTable[graphic], edit);
                     _modifiedLand.Add(graphic);
-                    ControlEvents.FireTileDataChangeEvent(this, graphic);
+                    _events.RaiseTileDataChanged(this, graphic);
                 }
             }
 
@@ -1699,12 +1703,12 @@ namespace UoFiddler.Controls.UserControls
                     if (undo.Land)
                     {
                         Client.TileData.LandTable[graphic] = undo.Lands[i];
-                        ControlEvents.FireTileDataChangeEvent(this, graphic);
+                        _events.RaiseTileDataChanged(this, graphic);
                     }
                     else
                     {
                         Client.TileData.ItemTable[graphic] = undo.Items[i];
-                        ControlEvents.FireTileDataChangeEvent(this, graphic + 0x4000);
+                        _events.RaiseTileDataChanged(this, graphic + 0x4000);
                     }
                 }
             }
@@ -1768,7 +1772,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+            _events.RaiseTileDataChanged(this, index + 0x4000);
         }
 
         private void OnTextChangedItemName(object sender, EventArgs e)
@@ -1806,7 +1810,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+            _events.RaiseTileDataChanged(this, index + 0x4000);
         }
 
         private void OnTextChangedItemWeight(object sender, EventArgs e)
@@ -1837,7 +1841,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+            _events.RaiseTileDataChanged(this, index + 0x4000);
         }
 
         private void OnTextChangedItemQuality(object sender, EventArgs e)
@@ -1868,7 +1872,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+            _events.RaiseTileDataChanged(this, index + 0x4000);
         }
 
         private void OnTextChangedItemQuantity(object sender, EventArgs e)
@@ -1899,7 +1903,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+            _events.RaiseTileDataChanged(this, index + 0x4000);
         }
 
         private void OnTextChangedItemHue(object sender, EventArgs e)
@@ -1930,7 +1934,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+            _events.RaiseTileDataChanged(this, index + 0x4000);
         }
 
         private void OnTextChangedItemStackOff(object sender, EventArgs e)
@@ -1961,7 +1965,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+            _events.RaiseTileDataChanged(this, index + 0x4000);
         }
 
         private void OnTextChangedItemValue(object sender, EventArgs e)
@@ -1992,7 +1996,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+            _events.RaiseTileDataChanged(this, index + 0x4000);
         }
 
         private void OnTextChangedItemHeight(object sender, EventArgs e)
@@ -2023,7 +2027,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+            _events.RaiseTileDataChanged(this, index + 0x4000);
         }
 
         private void OnTextChangedItemMiscData(object sender, EventArgs e)
@@ -2054,7 +2058,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+            _events.RaiseTileDataChanged(this, index + 0x4000);
         }
 
         private void OnTextChangedItemUnk2(object sender, EventArgs e)
@@ -2085,7 +2089,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+            _events.RaiseTileDataChanged(this, index + 0x4000);
         }
 
         private void OnTextChangedItemUnk3(object sender, EventArgs e)
@@ -2116,7 +2120,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.ItemTable[index] = item;
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+            _events.RaiseTileDataChanged(this, index + 0x4000);
         }
 
         private void OnTextChangedLandName(object sender, EventArgs e)
@@ -2153,7 +2157,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.LandTable[index] = land;
             MarkLandModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index);
+            _events.RaiseTileDataChanged(this, index);
         }
 
         private void OnTextChangedLandTexID(object sender, EventArgs e)
@@ -2184,7 +2188,7 @@ namespace UoFiddler.Controls.UserControls
             Client.TileData.LandTable[index] = land;
             MarkLandModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
-            ControlEvents.FireTileDataChangeEvent(this, index);
+            _events.RaiseTileDataChanged(this, index);
         }
 
         private void OnFlagItemCheckItems(object sender, ItemCheckEventArgs e)
@@ -2234,7 +2238,7 @@ namespace UoFiddler.Controls.UserControls
                 Client.TileData.ItemTable[index] = item;
                 MarkItemModified(index);
                 _changes.SetChanged(FileChangeTracker.TileData, true);
-                ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+                _events.RaiseTileDataChanged(this, index + 0x4000);
             }
             else if ((item.Flags & changeFlag) == 0)
             {
@@ -2247,7 +2251,7 @@ namespace UoFiddler.Controls.UserControls
                 Client.TileData.ItemTable[index] = item;
                 MarkItemModified(index);
                 _changes.SetChanged(FileChangeTracker.TileData, true);
-                ControlEvents.FireTileDataChangeEvent(this, index + 0x4000);
+                _events.RaiseTileDataChanged(this, index + 0x4000);
             }
         }
 
@@ -2302,7 +2306,7 @@ namespace UoFiddler.Controls.UserControls
                 Client.TileData.LandTable[index] = land;
                 MarkLandModified(index);
                 _changes.SetChanged(FileChangeTracker.TileData, true);
-                ControlEvents.FireTileDataChangeEvent(this, index);
+                _events.RaiseTileDataChanged(this, index);
             }
             else if ((land.Flags & changeFlag) == 0)
             {
@@ -2315,7 +2319,7 @@ namespace UoFiddler.Controls.UserControls
                 Client.TileData.LandTable[index] = land;
                 MarkLandModified(index);
                 _changes.SetChanged(FileChangeTracker.TileData, true);
-                ControlEvents.FireTileDataChangeEvent(this, index);
+                _events.RaiseTileDataChanged(this, index);
             }
         }
 
