@@ -49,20 +49,17 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
         private static string _migratedFrom;
 
         /// <summary>The blueprint folder. The old prefab folder is moved into it the first time it is asked for.</summary>
-        public static string Folder
+        public static string Folder(AppPaths paths)
         {
-            get
+            string folder = Path.Combine(paths.AppDataPath, _folderName);
+            string old = Path.Combine(paths.AppDataPath, _oldFolderName);
+            if (_migratedFrom != old)
             {
-                string folder = Path.Combine(Options.AppDataPath, _folderName);
-                string old = Path.Combine(Options.AppDataPath, _oldFolderName);
-                if (_migratedFrom != old)
-                {
-                    _migratedFrom = old;
-                    MoveOldFolder(old, folder);
-                }
-
-                return folder;
+                _migratedFrom = old;
+                MoveOldFolder(old, folder);
             }
+
+            return folder;
         }
 
         /// <summary>
@@ -117,17 +114,17 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
         }
 
         /// <summary>The folder of a group; the blueprint folder itself for no group.</summary>
-        public static string GroupFolder(string group)
+        public static string GroupFolder(AppPaths paths, string group)
         {
-            return string.IsNullOrEmpty(group) ? Folder : Path.Combine(Folder, group);
+            return string.IsNullOrEmpty(group) ? Folder(paths) : Path.Combine(Folder(paths), group);
         }
 
         /// <summary>The blueprint groups (subfolders), read from disk.</summary>
-        public static List<string> Groups()
+        public static List<string> Groups(AppPaths paths)
         {
             try
             {
-                string folder = Folder;
+                string folder = Folder(paths);
                 return Directory.Exists(folder)
                     ? Directory.EnumerateDirectories(folder).Select(Path.GetFileName).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList()
                     : new List<string>();
@@ -305,7 +302,7 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
         /// no tiles is listed with the reason and the rest are still written.
         /// </summary>
         /// <param name="groupOf">The group for each source; empty for no group.</param>
-        public static BlueprintSaveResult SaveMany(IEnumerable<BlueprintSource> sources, Func<BlueprintSource, string> groupOf)
+        public static BlueprintSaveResult SaveMany(AppPaths paths, IEnumerable<BlueprintSource> sources, Func<BlueprintSource, string> groupOf)
         {
             int saved = 0;
             var failures = new List<string>();
@@ -320,7 +317,7 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
                         continue;
                     }
 
-                    string folder = GroupFolder(SafeName(groupOf(source) ?? string.Empty));
+                    string folder = GroupFolder(paths, SafeName(groupOf(source) ?? string.Empty));
                     Directory.CreateDirectory(folder);
                     (string path, string name) = UniqueName(folder, source.Name);
                     Write(path, tiles, name);

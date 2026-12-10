@@ -113,8 +113,7 @@ namespace UoFiddler.Tests
             await Assert.That(facts.FormDisposed).IsTrue();
             await Assert.That(facts.ClientDisposed).IsTrue();
 
-            // A file change, also one made through the Options bridge with the Radar Colors tab's old key, marks
-            // the tab as unsaved.
+            // A file change on the session's change tracker marks the tab as unsaved.
             await Assert.That(facts.RadarColorChanged).IsTrue();
             await Assert.That(facts.RadarColorTabText).StartsWith("* ");
             await Assert.That(facts.ArtTabText).StartsWith("* ");
@@ -145,10 +144,8 @@ namespace UoFiddler.Tests
             await Assert.That(second.Settings.PluginsToLoad).IsEquivalentTo(second.AvailablePlugins);
             await Assert.That(second.LoadedPlugins).IsEquivalentTo(second.AvailablePlugins);
             await Assert.That(second.Settings.PluginSettings.ContainsKey("First.Only")).IsFalse();
-
-            // While open, the Options bridge forwards to its session.
-            await Assert.That(first.BridgeOutputPath).IsEqualTo("first");
-            await Assert.That(second.BridgeOutputPath).IsEqualTo(second.Settings.OutputPath);
+            await Assert.That(first.Settings.OutputPath).IsEqualTo("first");
+            await Assert.That(second.Settings.OutputPath).IsNotEqualTo("first");
 
             await Assert.That(first.ClientDisposed).IsTrue();
             await Assert.That(second.ClientDisposed).IsTrue();
@@ -201,10 +198,8 @@ namespace UoFiddler.Tests
                         snapshot.Settings.TabViewStates[5] = false;
                         snapshot.Settings.PluginSettings["First.Only"] = "1";
                         snapshot.Changes.SetChanged(FileChangeTracker.Art, true);
-                        Options.OutputPath = "first";
+                        snapshot.Settings.OutputPath = "first";
                     }
-
-                    snapshot.BridgeOutputPath = Options.OutputPath;
                 }
 
                 try
@@ -264,7 +259,7 @@ namespace UoFiddler.Tests
                 facts.ExampleInitializedCount = sink.Events.Count(e => e.MessageTemplate.Text == "{Plugin} initialized");
 
                 FileChangeTracker changes = scope.ServiceProvider.GetRequiredService<FileChangeTracker>();
-                Options.ChangedUltimaClass["RadarCol"] = true;
+                changes.SetChanged(FileChangeTracker.RadarColor, true);
                 changes.SetChanged(FileChangeTracker.Art, true);
                 facts.RadarColorChanged = changes.IsChanged(FileChangeTracker.RadarColor);
                 TabControl tabPanel = form.Controls.OfType<TabControl>().Single();
@@ -415,7 +410,6 @@ namespace UoFiddler.Tests
             public ProfileSettings Settings { get; set; }
             public FileChangeTracker Changes { get; set; }
             public UltimaClient Client { get; set; }
-            public string BridgeOutputPath { get; set; }
             public bool ClientDisposed { get; set; }
         }
     }

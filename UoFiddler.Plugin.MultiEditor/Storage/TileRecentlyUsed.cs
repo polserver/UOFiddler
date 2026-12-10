@@ -10,13 +10,13 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
     {
         public const int MaxRecentTiles = 40;
 
-        private static string GetFilePath()
-            => Path.Combine(Options.AppDataPath, "MultiEditorRecentTiles.xml");
+        private static string GetFilePath(AppPaths paths)
+            => Path.Combine(paths.AppDataPath, "MultiEditorRecentTiles.xml");
 
-        public static List<int> Load()
+        public static List<int> Load(AppPaths paths)
         {
             var result = new List<int>();
-            string path = GetFilePath();
+            string path = GetFilePath(paths);
             if (!File.Exists(path))
             {
                 return result;
@@ -42,7 +42,7 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
             return result;
         }
 
-        public static void Save(List<int> tiles)
+        public static void Save(AppPaths paths, List<int> tiles)
         {
             var doc = new XDocument(new XElement("RecentTiles"));
             foreach (int id in tiles)
@@ -52,7 +52,7 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
 
             try
             {
-                doc.Save(GetFilePath());
+                doc.Save(GetFilePath(paths));
             }
             catch
             {

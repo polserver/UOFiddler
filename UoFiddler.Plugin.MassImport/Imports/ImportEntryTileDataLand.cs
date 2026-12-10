@@ -16,8 +16,8 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryTileDataLand : ImportEntry
     {
-        public ImportEntryTileDataLand(Ultima.UltimaClient client)
-            : base(client)
+        public ImportEntryTileDataLand(Ultima.UltimaClient client, FileChangeTracker changes)
+            : base(client, changes)
         {
         }
 
@@ -51,7 +51,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
             Client.TileData.LandTable[Index].ReadData(_tiledata, FlagColumns, Client.Art.IsUOAHS());
             if (!direct)
             {
-                Options.ChangedUltimaClass["TileData"] = true;
+                Changes.SetChanged(FileChangeTracker.TileData, true);
                 ControlEvents.FireTileDataChangeEvent(this, Index);
             }
 

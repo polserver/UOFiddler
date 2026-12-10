@@ -19,8 +19,8 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     internal class ImportEntryMulti : ImportEntry
     {
-        public ImportEntryMulti(Ultima.UltimaClient client)
-            : base(client)
+        public ImportEntryMulti(Ultima.UltimaClient client, FileChangeTracker changes)
+            : base(client, changes)
         {
         }
 
@@ -69,7 +69,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
             {
                 ControlEvents.FireMultiChangeEvent(this, Index);
 
-                Options.ChangedUltimaClass["Multis"] = true;
+                Changes.SetChanged(FileChangeTracker.Multis, true);
             }
 
             changedClasses["Multis"] = true;

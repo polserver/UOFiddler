@@ -15,6 +15,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Plugin.MultiEditor.Editing;
 using UoFiddler.Plugin.MultiEditor.Model;
 using UoFiddler.Plugin.MultiEditor.Storage;
 using UoFiddler.Plugin.MultiEditor.Styles;
@@ -80,6 +81,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private int _blueprintsVersion = -1;
 
         private readonly UltimaClient _client;
+        private readonly EditorSettingsStore _editorSettings;
+        private readonly FloorPatterns _floorPatterns;
+        private readonly AppPaths _paths;
         private readonly TileBrowserHouseGallery _houseGallery;
         private readonly DesignLibraryPanel _designLibrary;
 
@@ -90,11 +94,17 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// House styles are not passed here: they arrive through <see cref="SetHouseStyles"/>,
         /// before or after the panel is first shown.
         /// </summary>
-        public TileBrowserPanel(UltimaClient client)
+        public TileBrowserPanel(UltimaClient client, EditorSettingsStore editorSettings, FloorPatterns floorPatterns, AppPaths paths)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(editorSettings);
+            ArgumentNullException.ThrowIfNull(floorPatterns);
+            ArgumentNullException.ThrowIfNull(paths);
 
             _client = client;
+            _editorSettings = editorSettings;
+            _floorPatterns = floorPatterns;
+            _paths = paths;
             InitializeComponent();
 
             // Created here rather than in the designer: they need the client.
@@ -113,7 +123,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _housePage.Controls.Add(_houseGallery);
             _housePage.Controls.SetChildIndex(_houseGallery, 0);
 
-            _designLibrary = new DesignLibraryPanel(client)
+            _designLibrary = new DesignLibraryPanel(client, editorSettings, paths)
             {
                 Dock = DockStyle.Fill,
                 Location = new Point(0, 0),
@@ -224,7 +234,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 _recentTiles.RemoveRange(TileRecentlyUsed.MaxRecentTiles, _recentTiles.Count - TileRecentlyUsed.MaxRecentTiles);
             }
 
-            TileRecentlyUsed.Save(_recentTiles);
+            TileRecentlyUsed.Save(_paths, _recentTiles);
             _recentVersion = -1;
             if (_loaded && _tabs.SelectedTab == _recentPage)
             {
@@ -252,7 +262,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             string categoryPath = _category?.Path;
             string beforeSearchPath = _categoryBeforeSearch?.Path;
-            _catalog = TileBrowserCatalog.Load(Client);
+            _catalog = TileBrowserCatalog.Load(Client, _paths);
             _category = FindCategory(categoryPath);
             _categoryBeforeSearch = FindCategory(beforeSearchPath);
 
@@ -352,14 +362,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _loaded = true;
             EnsureRecent();
             EnsureFavorites();
-            _catalog = TileBrowserCatalog.Load(Client);
+            _catalog = TileBrowserCatalog.Load(Client, _paths);
             PlaceSplitter();
             RefreshSelectedPage();
         }
 
         private void EnsureRecent()
         {
-            _recentTiles ??= TileRecentlyUsed.Load();
+            _recentTiles ??= TileRecentlyUsed.Load(_paths);
         }
 
         private void PlaceSplitter()
@@ -756,7 +766,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                     _categoryTree.Nodes.Add(new TreeNode(_catalog.Error != null ? "multieditor.xml could not be read" : "No multieditor.xml in the plugins folder")
                     {
                         ForeColor = SystemColors.GrayText,
-                        ToolTipText = TileBrowserCatalog.FilePath
+                        ToolTipText = TileBrowserCatalog.FilePath(_paths)
                     });
                 }
 
@@ -900,7 +910,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             _recentTiles.Clear();
-            TileRecentlyUsed.Save(_recentTiles);
+            TileRecentlyUsed.Save(_paths, _recentTiles);
             RefreshRecentGrid(keepScroll: false);
         }
     }

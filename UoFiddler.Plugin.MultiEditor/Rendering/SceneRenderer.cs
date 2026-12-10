@@ -46,6 +46,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
         private SpriteTint _workPlane;
 
         private readonly UltimaClient _client;
+        private readonly UI.EditorSettingsStore _settings;
         private readonly ArtAtlas _atlas;
         private readonly SpriteBatch _sprites;
         private readonly LineBatch _lines;
@@ -53,9 +54,10 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
         private EditorSession _session;
         private RectangleF _visible;
 
-        public SceneRenderer(UltimaClient client)
+        public SceneRenderer(UltimaClient client, UI.EditorSettingsStore settings)
         {
             _client = client;
+            _settings = settings;
             _atlas = new ArtAtlas(client);
             _sprites = new SpriteBatch();
             _lines = new LineBatch();
@@ -79,7 +81,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             LastSpriteCount = 0;
             HasAnimation = false;
 
-            UI.EditorSettings settings = UI.EditorSettings.Current;
+            UI.EditorSettings settings = _settings.Current;
             _gridColor = settings.Grid;
             _boundsColor = settings.Outline;
             _marqueeLine = settings.SelectionBox;

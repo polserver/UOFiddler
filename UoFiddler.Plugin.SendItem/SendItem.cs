@@ -25,20 +25,19 @@ namespace UoFiddler.Plugin.SendItem
 {
     public class SendItemPluginBase : PluginBase
     {
-        private static SendItemPluginBase _refMarker;
-        private static bool _overrideClick;
+        private bool _overrideClick;
 
-        public static string Cmd { get; set; } = ".create";
+        public string Cmd { get; set; } = ".create";
 
-        public static string CmdArg { get; set; } = "0x{1:X4}";
+        public string CmdArg { get; set; } = "0x{1:X4}";
 
-        public static bool OverrideClick
+        public bool OverrideClick
         {
             get => _overrideClick;
             set
             {
                 if (value != _overrideClick)
-                    _refMarker.ChangeOverrideClick(value, false);
+                    ChangeOverrideClick(value, false);
                 _overrideClick = value;
             }
         }
@@ -73,19 +72,22 @@ namespace UoFiddler.Plugin.SendItem
         /// </summary>
         private readonly IItemsSelection _items;
 
-        public SendItemPluginBase(IGameClientProcess gameClient, IItemsSelection items)
+        private readonly AppPaths _paths;
+
+        public SendItemPluginBase(IGameClientProcess gameClient, IItemsSelection items, AppPaths paths)
         {
             ArgumentNullException.ThrowIfNull(gameClient);
             ArgumentNullException.ThrowIfNull(items);
+            ArgumentNullException.ThrowIfNull(paths);
 
             _gameClient = gameClient;
             _items = items;
+            _paths = paths;
         }
 
         public override void Initialize()
         {
             // Done here, not in the constructor: the Manage Plugins form constructs disabled plugins too.
-            _refMarker = this;
             Events.ModifyItemsControlContextMenuEvent += EventsModifyItemsControlContextMenuEvent;
 
             LoadXml();
@@ -139,9 +141,9 @@ namespace UoFiddler.Plugin.SendItem
             }
         }
 
-        private static void ToolStripClick(object sender, EventArgs e)
+        private void ToolStripClick(object sender, EventArgs e)
         {
-            new SendItemOptionsForm().Show();
+            new SendItemOptionsForm(this).Show();
         }
 
         private void EventsModifyItemsControlContextMenuEvent(ContextMenuStrip strip)
@@ -175,9 +177,9 @@ namespace UoFiddler.Plugin.SendItem
             }
         }
 
-        private static void LoadXml()
+        private void LoadXml()
         {
-            string path = Options.AppDataPath;
+            string path = _paths.AppDataPath;
             string fileName = Path.Combine(path, "plugins/SendItem.xml");
             if (!File.Exists(fileName))
             {
@@ -200,9 +202,9 @@ namespace UoFiddler.Plugin.SendItem
             OverrideClick = bool.Parse(elem.GetAttribute("overrideclick"));
         }
 
-        private static void SaveXml()
+        private void SaveXml()
         {
-            string path = Options.AppDataPath;
+            string path = _paths.AppDataPath;
             string fileName = Path.Combine(path, "plugins/senditem.xml");
 
             XmlDocument dom = new XmlDocument();

@@ -67,15 +67,29 @@ namespace UoFiddler.Plugin.Compare
         /// </summary>
         private readonly AppSettings _appSettings;
 
-        public ComparePluginBase(UltimaClient client, ClientSessions sessions, AppSettings appSettings)
+        /// <summary>
+        /// The profile's settings: output folder, tile selection colour and map names.
+        /// </summary>
+        private readonly ProfileSettings _settings;
+
+        /// <summary>
+        /// The profile session's loaded and unsaved-changes flags.
+        /// </summary>
+        private readonly FileChangeTracker _changes;
+
+        public ComparePluginBase(UltimaClient client, ClientSessions sessions, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(sessions);
             ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
             _sessions = sessions;
             _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
         }
 
         public override void Initialize()
@@ -95,16 +109,16 @@ namespace UoFiddler.Plugin.Compare
                 Dock = DockStyle.Fill,
                 DarkMode = _appSettings.DarkMode
             };
-            AddPage(compareTabs, "Items", new CompareItemControl(_client, _sessions, _appSettings));
-            AddPage(compareTabs, "Land", new CompareLandControl(_client, _sessions, _appSettings));
-            AddPage(compareTabs, "CliLocs", new CompareCliLocControl());
-            AddPage(compareTabs, "Hues", new CompareHuesControl(_client, _sessions));
-            AddPage(compareTabs, "Gumps", new CompareGumpControl(_client, _sessions, _appSettings));
-            AddPage(compareTabs, "Map", new CompareMapControl(_client));
-            AddPage(compareTabs, "Texture", new CompareTextureControl(_client, _sessions, _appSettings));
-            AddPage(compareTabs, "AnimData", new CompareAnimDataControl(_client, _sessions));
-            AddPage(compareTabs, "RadarCol", new CompareRadarColControl(_client, _sessions));
-            AddPage(compareTabs, "TileData", new CompareTileDataControl(_client, _sessions));
+            AddPage(compareTabs, "Items", new CompareItemControl(_client, _sessions, _appSettings, _settings, _changes));
+            AddPage(compareTabs, "Land", new CompareLandControl(_client, _sessions, _appSettings, _settings, _changes));
+            AddPage(compareTabs, "CliLocs", new CompareCliLocControl(_appSettings));
+            AddPage(compareTabs, "Hues", new CompareHuesControl(_client, _sessions, _appSettings, _changes));
+            AddPage(compareTabs, "Gumps", new CompareGumpControl(_client, _sessions, _appSettings, _settings, _changes));
+            AddPage(compareTabs, "Map", new CompareMapControl(_client, _settings, _changes));
+            AddPage(compareTabs, "Texture", new CompareTextureControl(_client, _sessions, _appSettings, _settings, _changes));
+            AddPage(compareTabs, "AnimData", new CompareAnimDataControl(_client, _sessions, _appSettings, _settings, _changes));
+            AddPage(compareTabs, "RadarCol", new CompareRadarColControl(_client, _sessions, _appSettings, _settings, _changes));
+            AddPage(compareTabs, "TileData", new CompareTileDataControl(_client, _sessions, _appSettings, _settings, _changes));
 
             TabPage page = new TabPage
             {

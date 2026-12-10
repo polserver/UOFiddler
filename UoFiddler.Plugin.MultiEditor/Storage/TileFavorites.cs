@@ -27,19 +27,26 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
     {
         private const string _fileName = "MultiEditorFavorites.xml";
 
+        private readonly string _filePath;
+
+        private TileFavorites(string filePath)
+        {
+            _filePath = filePath;
+        }
+
         public List<FavoritePage> Pages { get; } = new List<FavoritePage>();
 
-        private static string FilePath => Path.Combine(Options.AppDataPath, _fileName);
-
-        public static TileFavorites Load()
+        public static TileFavorites Load(AppPaths paths)
         {
-            var favorites = new TileFavorites();
+            ArgumentNullException.ThrowIfNull(paths);
+
+            var favorites = new TileFavorites(Path.Combine(paths.AppDataPath, _fileName));
             try
             {
-                if (File.Exists(FilePath))
+                if (File.Exists(favorites._filePath))
                 {
                     var dom = new XmlDocument();
-                    dom.Load(FilePath);
+                    dom.Load(favorites._filePath);
                     foreach (XmlElement xPage in dom.GetElementsByTagName("Page"))
                     {
                         var page = new FavoritePage(xPage.GetAttribute("name"));
@@ -89,7 +96,7 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
                 root.AppendChild(xPage);
             }
 
-            dom.Save(FilePath);
+            dom.Save(_filePath);
         }
 
         /// <summary>

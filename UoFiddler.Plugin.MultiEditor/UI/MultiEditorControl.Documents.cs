@@ -11,7 +11,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
-using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Tools;
 using UoFiddler.Plugin.MultiEditor.Editing;
 using UoFiddler.Plugin.MultiEditor.Model;
@@ -51,17 +50,17 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void OpenFromClient()
         {
-            AddDocuments(DocumentIO.OpenFromClient(this, Client, BlueprintsSaved));
+            AddDocuments(_documentIO.OpenFromClient(this, Client, BlueprintsSaved));
         }
 
         private void ImportFile()
         {
-            AddImported(DocumentIO.ImportFromFile(this, Client, BlueprintsSaved));
+            AddImported(_documentIO.ImportFromFile(this, Client, BlueprintsSaved));
         }
 
         private void ImportFolder()
         {
-            AddImported(DocumentIO.ImportFromFolder(this, Client, BlueprintsSaved));
+            AddImported(_documentIO.ImportFromFolder(this, Client, BlueprintsSaved));
         }
 
         /// <summary>Blueprints were written by an open or import dialog: the Blueprints page shows the group (null for all).</summary>
@@ -114,7 +113,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             // A multi from the client gets back the layers it was saved with, when it is still that multi.
             (int X, int Y) origin = (opened.Components.Center.X, opened.Components.Center.Y);
             if (opened.ClientId is { } clientId &&
-                LayerStore.Load(Client.Files, clientId, document.Session.CompList.Fingerprint(origin)) is { } saved)
+                LayerStore.Load(_paths, Client.Files, clientId, document.Session.CompList.Fingerprint(origin)) is { } saved)
             {
                 document.Session.RestoreLayers(saved.Layers, saved.Active, origin);
                 document.Session.SetPlacedHouses(saved.Houses, origin.X, origin.Y);
@@ -124,8 +123,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private EditorDocument CreateDocument(string title, int? clientId)
         {
-            var session = new EditorSession(Client, _masks, _houseStyles) { Title = title };
-            EditorSettings settings = EditorSettings.Current;
+            var session = new EditorSession(Client, _masks, _houseStyles, _editorSettings, _paths) { Title = title };
+            EditorSettings settings = _editorSettings.Current;
             session.ShowWorkPlane = settings.StartWithWorkPlane;
             session.ShowGrid = settings.StartWithGrid;
             session.HideAboveLevel = settings.HideFloorsAbove;
@@ -178,7 +177,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             MultiEditorComponentList list = Session.CompList;
-            int? id = DocumentIO.SaveToClient(this, Client, list, _active.ClientId, includeHidden);
+            int? id = _documentIO.SaveToClient(this, Client, list, _active.ClientId, includeHidden);
             if (id == null)
             {
                 return;
@@ -186,7 +185,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             try
             {
-                LayerStore.Save(Client.Files, id.Value, list.SaveLayers(includeHidden), list.Layers.ToList().IndexOf(list.ActiveLayer), list.Fingerprint(list.SaveOrigin, includeHidden),
+                LayerStore.Save(_paths, Client.Files, id.Value, list.SaveLayers(includeHidden), list.Layers.ToList().IndexOf(list.ActiveLayer), list.Fingerprint(list.SaveOrigin, includeHidden),
                     Session.PlacedHousesShifted(-list.SaveOrigin.X, -list.SaveOrigin.Y));
             }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or System.Xml.XmlException)
@@ -212,7 +211,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return;
             }
 
-            if (DocumentIO.ExportToFile(this, Session.CompList, Session.Title, Session.FirstFloorZ, includeHidden))
+            if (_documentIO.ExportToFile(this, Session.CompList, Session.Title, Session.FirstFloorZ, includeHidden))
             {
                 Session.MarkSaved();
             }
@@ -283,7 +282,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             {
                 Title = "Open design file",
                 Filter = DesignFile.Filter,
-                InitialDirectory = Options.OutputPath,
+                InitialDirectory = _settings.OutputPath,
                 Multiselect = true
             };
             if (dialog.ShowDialog(this) != DialogResult.OK || !ConfirmOpenMany(dialog.FileNames.Length))
@@ -339,7 +338,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                     DefaultExt = DesignFile.Extension,
                     AddExtension = true,
                     OverwritePrompt = true,
-                    InitialDirectory = path != null ? System.IO.Path.GetDirectoryName(path) : Options.OutputPath,
+                    InitialDirectory = path != null ? System.IO.Path.GetDirectoryName(path) : _settings.OutputPath,
                     FileName = path != null ? System.IO.Path.GetFileName(path) : SafeFileName(Session.Title)
                 };
                 if (dialog.ShowDialog(this) != DialogResult.OK)

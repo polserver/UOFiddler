@@ -32,6 +32,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
     internal sealed partial class HouseTool : WingDraftTool
     {
         private readonly RoofTool _roof;
+        private readonly UI.EditorSettingsStore _settings;
         private HouseDraft _draft;
         private int _storeys = 1;
         private int _rooms = 1;
@@ -46,9 +47,10 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
         private (List<MultiTile> Remove, List<(ushort Id, int X, int Y, int Z, string Layer)> Add) _built;
         private int _version;
 
-        public HouseTool(IEditorContext context, RoofTool roof) : base(context)
+        public HouseTool(IEditorContext context, RoofTool roof, UI.EditorSettingsStore settings) : base(context)
         {
             _roof = roof;
+            _settings = settings;
             _draft = new HouseDraft(context.Client);
         }
 
@@ -318,7 +320,7 @@ namespace UoFiddler.Plugin.MultiEditor.Tools
         public Func<string> FreeName { get; set; }
 
         /// <summary>True when a placed house's parts each go on a layer of their own instead of one layer named after the house.</summary>
-        public static bool LayerPerPart => !UI.EditorSettings.Current.HouseOnOneLayer;
+        private bool LayerPerPart => !_settings.Current.HouseOnOneLayer;
 
         private string PlaceName => _placeName ??= _reopenedName ?? FreeName?.Invoke() ?? "House";
 

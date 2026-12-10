@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Tools;
 using UoFiddler.Plugin.MultiEditor.Rendering;
 using UoFiddler.Plugin.MultiEditor.Model;
@@ -30,6 +31,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
         private readonly Dictionary<ToolKind, EditorTool> _tools = new Dictionary<ToolKind, EditorTool>();
         private readonly Dictionary<ToolKind, EditorTool> _draftTools = new Dictionary<ToolKind, EditorTool>();
         private readonly ArtMasks _masks;
+        private readonly AppPaths _paths;
         private readonly PasteTool _pasteTool;
         private readonly RepeatPreviewTool _repeatTool;
 
@@ -50,10 +52,11 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
         private bool _showGrid;
         private ushort _drawTileId;
 
-        public EditorSession(UltimaClient client, ArtMasks masks, HouseStyles houseStyles)
+        public EditorSession(UltimaClient client, ArtMasks masks, HouseStyles houseStyles, UI.EditorSettingsStore settings, AppPaths paths)
         {
             Client = client;
             _masks = masks;
+            _paths = paths;
             HouseStyles = houseStyles;
 
             _tools[ToolKind.Select] = new SelectTool(this);
@@ -70,7 +73,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             _tools[ToolKind.Door] = new DoorTool(this);
             _tools[ToolKind.Stair] = new StairTool(this);
             var roof = new RoofTool(this);
-            var house = new HouseTool(this, roof);
+            var house = new HouseTool(this, roof, settings);
             foreach (WingDraftTool draft in new WingDraftTool[] { roof, house })
             {
                 draft.Changed += () =>

@@ -19,6 +19,7 @@ using System.Numerics;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Plugin.Compare.Classes;
 
 namespace UoFiddler.Plugin.Compare.UserControls
@@ -26,6 +27,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
     public partial class CompareMapControl : UserControl
     {
         private readonly UltimaClient _primary;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
@@ -34,11 +37,15 @@ namespace UoFiddler.Plugin.Compare.UserControls
         public UltimaClient Primary => _primary;
 
         /// <param name="primary">The app's loaded client.</param>
-        public CompareMapControl(UltimaClient primary)
+        public CompareMapControl(UltimaClient primary, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(primary);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _primary = primary;
+            _settings = settings;
+            _changes = changes;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             pictureBox.MouseWheel += OnMouseWheel;
@@ -94,8 +101,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
             ChangeMapNames();
             ZoomLabel.Text = $"Zoom: {_zoom}";
 
-            Options.LoadedUltimaClass["Map"] = true;
-            Options.LoadedUltimaClass["RadarColor"] = true;
+            _changes.SetLoaded(FileChangeTracker.Map, true);
+            _changes.SetLoaded(FileChangeTracker.RadarColor, true);
 
             if (!_loaded)
             {
@@ -146,12 +153,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            feluccaToolStripMenuItem.Text = Options.MapNames[0];
-            trammelToolStripMenuItem.Text = Options.MapNames[1];
-            ilshenarToolStripMenuItem.Text = Options.MapNames[2];
-            malasToolStripMenuItem.Text = Options.MapNames[3];
-            tokunoToolStripMenuItem.Text = Options.MapNames[4];
-            terMurToolStripMenuItem.Text = Options.MapNames[5];
+            feluccaToolStripMenuItem.Text = _settings.MapNames[0];
+            trammelToolStripMenuItem.Text = _settings.MapNames[1];
+            ilshenarToolStripMenuItem.Text = _settings.MapNames[2];
+            malasToolStripMenuItem.Text = _settings.MapNames[3];
+            tokunoToolStripMenuItem.Text = _settings.MapNames[4];
+            terMurToolStripMenuItem.Text = _settings.MapNames[5];
         }
 
         private static int Round(int x)

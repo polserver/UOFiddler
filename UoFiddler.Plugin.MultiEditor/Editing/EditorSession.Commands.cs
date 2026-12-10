@@ -397,7 +397,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
                 return null;
             }
 
-            _rotationTable ??= RotationTable.LoadDefault();
+            _rotationTable ??= RotationTable.LoadDefault(_paths);
 
             // Turned layer by layer, so every new tile is on the layer of the tiles it came from,
             // all about the corner of the whole group.

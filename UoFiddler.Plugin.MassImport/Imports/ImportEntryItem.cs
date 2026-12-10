@@ -17,8 +17,8 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryItem : ImportEntry
     {
-        public ImportEntryItem(Ultima.UltimaClient client)
-            : base(client)
+        public ImportEntryItem(Ultima.UltimaClient client, FileChangeTracker changes)
+            : base(client, changes)
         {
         }
 
@@ -50,7 +50,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
             if (!direct)
             {
                 ControlEvents.FireItemChangeEvent(this, Index);
-                Options.ChangedUltimaClass["Art"] = true;
+                Changes.SetChanged(FileChangeTracker.Art, true);
             }
 
             changedClasses["Art"] = true;

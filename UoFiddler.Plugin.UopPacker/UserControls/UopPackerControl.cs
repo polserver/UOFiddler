@@ -17,6 +17,7 @@ using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using Ultima.Uop;
 using Ultima.Helpers;
@@ -27,7 +28,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
     {
         private readonly LegacyMulFileConverter _conv;
 
-        private UopPackerControl()
+        private UopPackerControl(AppSettings appSettings)
         {
             InitializeComponent();
 
@@ -58,14 +59,14 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             RefreshMulTypeUi();
             RefreshUopTypeUi();
 
-            ApplyDarkModeIfNeeded();
+            ApplyDarkModeIfNeeded(appSettings.DarkMode);
 
             Dock = DockStyle.Fill;
         }
 
-        private void ApplyDarkModeIfNeeded()
+        private void ApplyDarkModeIfNeeded(bool darkMode)
         {
-            if (!Options.DarkMode)
+            if (!darkMode)
             {
                 return;
             }
@@ -186,7 +187,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             outputFilesLabel.Text = "Will create: " + preview;
         }
 
-        public UopPackerControl(string version) : this()
+        public UopPackerControl(string version, AppSettings appSettings) : this(appSettings)
         {
             VersionLabel.Text = version;
         }

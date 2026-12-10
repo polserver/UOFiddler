@@ -43,15 +43,21 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private string _subsection;
 
         private readonly UltimaClient _client;
+        private readonly EditorSettingsStore _editorSettings;
+        private readonly AppPaths _paths;
 
         /// <summary>The client whose art the previews are drawn with.</summary>
         public UltimaClient Client => _client;
 
-        public DesignLibraryPanel(UltimaClient client)
+        public DesignLibraryPanel(UltimaClient client, EditorSettingsStore editorSettings, AppPaths paths)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(editorSettings);
+            ArgumentNullException.ThrowIfNull(paths);
 
             _client = client;
+            _editorSettings = editorSettings;
+            _paths = paths;
             InitializeComponent();
 
             Disposed += DesignLibraryPanel_Disposed;
@@ -150,7 +156,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 designOf[source] = design;
             }
 
-            if (BlueprintSaveDialog.Run(FindForm(), sources, out string showGroup, "One group per design category (designs without one go to the group above)",
+            if (BlueprintSaveDialog.Run(FindForm(), _paths, sources, out string showGroup, "One group per design category (designs without one go to the group above)",
                     s => CategoryGroup(designOf[s])) is { } result)
             {
                 _info.Text = BlueprintSaveDialog.Describe(result, showGroup);
@@ -238,16 +244,16 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             {
                 Description = "Folder with UO Architect designs (.uoa)",
                 UseDescriptionForTitle = true,
-                SelectedPath = EditorSettings.Current.DesignLibraryFolder
+                SelectedPath = _editorSettings.Current.DesignLibraryFolder
             };
             if (dialog.ShowDialog(this) != DialogResult.OK)
             {
                 return;
             }
 
-            EditorSettings settings = EditorSettings.Current.Clone();
+            EditorSettings settings = _editorSettings.Current.Clone();
             settings.DesignLibraryFolder = dialog.SelectedPath;
-            settings.Apply();
+            _editorSettings.Apply(settings);
             LoadLibrary();
         }
 
@@ -256,7 +262,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         {
             _loaded = true;
             _all.Clear();
-            string folder = EditorSettings.Current.DesignLibraryFolder;
+            string folder = _editorSettings.Current.DesignLibraryFolder;
             _folderLabel.Text = string.IsNullOrEmpty(folder) ? "no folder chosen" : folder;
             _folderLabel.ToolTipText = folder;
 

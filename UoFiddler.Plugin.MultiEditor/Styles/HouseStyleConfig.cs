@@ -54,13 +54,14 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
             }
         }
 
-        public static string UserPath => string.IsNullOrEmpty(Options.AppDataPath) ? null : Path.Combine(Options.AppDataPath, "plugins", FileName);
+        /// <summary>The user's copy of the style file in the profile folder, or null without one.</summary>
+        public static string UserPath(AppPaths paths) => string.IsNullOrEmpty(paths.AppDataPath) ? null : Path.Combine(paths.AppDataPath, "plugins", FileName);
 
-        /// <summary>The shipped file with the user's file on top. A file that is missing or cannot be read counts as empty.</summary>
-        public static HouseStyleConfig Load()
+        /// <summary>The shipped file with the user's file (<paramref name="userPath"/>) on top. A file that is missing or cannot be read counts as empty.</summary>
+        public static HouseStyleConfig Load(string userPath)
         {
             HouseStyleConfig config = LoadFile(ShippedPath);
-            HouseStyleConfig user = LoadFile(UserPath);
+            HouseStyleConfig user = LoadFile(userPath);
             foreach (HouseTheme theme in user.Themes)
             {
                 theme.IsUser = true;
@@ -235,21 +236,21 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         }
 
         /// <summary>Adds a theme to the user's copy of the style file, in place of one of the same name.</summary>
-        public static void SaveUserTheme(HouseTheme theme)
+        public static void SaveUserTheme(string userPath, HouseTheme theme)
         {
-            HouseStyleConfig user = LoadFile(UserPath);
+            HouseStyleConfig user = LoadFile(userPath);
             user.Themes.RemoveAll(other => string.Equals(other.Name, theme.Name, StringComparison.OrdinalIgnoreCase));
             user.Themes.Add(theme);
-            user.Save(UserPath);
+            user.Save(userPath);
         }
 
         /// <summary>Takes a theme out of the user's copy of the style file.</summary>
-        public static void DeleteUserTheme(string name)
+        public static void DeleteUserTheme(string userPath, string name)
         {
-            HouseStyleConfig user = LoadFile(UserPath);
+            HouseStyleConfig user = LoadFile(userPath);
             if (user.Themes.RemoveAll(other => string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase)) > 0)
             {
-                user.Save(UserPath);
+                user.Save(userPath);
             }
         }
 

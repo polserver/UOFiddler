@@ -15,6 +15,7 @@ using System.Windows.Forms;
 using System.Xml;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Plugin.MultiEditor.Model;
 using UoFiddler.Plugin.MultiEditor.Storage;
@@ -28,9 +29,27 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     internal sealed record ImportResult(List<OpenedMulti> Opened, List<ImportFailure> Failures);
 
     /// <summary>Open, import, export, save-to-client and map-extract dialogs of the multi editor.</summary>
-    internal static class DocumentIO
+    internal sealed class DocumentIO
     {
         private const string _caption = "Multi Editor";
+
+        private readonly EditorSettingsStore _editorSettings;
+        private readonly AppPaths _paths;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
+
+        public DocumentIO(EditorSettingsStore editorSettings, AppPaths paths, ProfileSettings settings, FileChangeTracker changes)
+        {
+            ArgumentNullException.ThrowIfNull(editorSettings);
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
+
+            _editorSettings = editorSettings;
+            _paths = paths;
+            _settings = settings;
+            _changes = changes;
+        }
 
         private static readonly (MultiImportType Type, string Extension, string Description)[] _exportTypes =
         {
@@ -56,7 +75,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// Null when cancelled. The list can also save the chosen multis as blueprints, after which
         /// <paramref name="blueprintsSaved"/> gets the group to show (null for all).
         /// </summary>
-        public static List<OpenedMulti> OpenFromClient(IWin32Window owner, UltimaClient client, Action<string> blueprintsSaved = null)
+        public List<OpenedMulti> OpenFromClient(IWin32Window owner, UltimaClient client, Action<string> blueprintsSaved = null)
         {
             Dictionary<int, string> names = LoadNames();
             var entries = new List<MultiPickEntry>();
@@ -140,7 +159,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         }
 
         /// <summary>The pick list's "Save as blueprints" action; null (no button) without a callback.</summary>
-        private static Func<IWin32Window, List<MultiPickEntry>, string> SaveEntriesAction(Action<string> blueprintsSaved, Func<MultiPickEntry, string> fileOf = null)
+        private Func<IWin32Window, List<MultiPickEntry>, string> SaveEntriesAction(Action<string> blueprintsSaved, Func<MultiPickEntry, string> fileOf = null)
         {
             if (blueprintsSaved == null)
             {
@@ -157,8 +176,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 }
 
                 BlueprintSaveResult result = fileOf == null
-                    ? BlueprintSaveDialog.Run(dialog, sources, out string showGroup)
-                    : BlueprintSaveDialog.Run(dialog, sources, out showGroup, "One group per file", s => fileOf(entryOf[s]));
+                    ? BlueprintSaveDialog.Run(dialog, _paths, sources, out string showGroup)
+                    : BlueprintSaveDialog.Run(dialog, _paths, sources, out showGroup, "One group per file", s => fileOf(entryOf[s]));
                 if (result == null)
                 {
                     return null;
@@ -174,7 +193,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// is skipped and listed in the result; the multis of files that hold several are chosen
         /// from a list, which can also save them as blueprints. Null when cancelled.
         /// </summary>
-        public static ImportResult ImportFromFile(IWin32Window owner, UltimaClient client, Action<string> blueprintsSaved = null)
+        public ImportResult ImportFromFile(IWin32Window owner, UltimaClient client, Action<string> blueprintsSaved = null)
         {
             if (AskImportFiles(owner, "Import multis from files") is not { } picked)
             {
@@ -249,9 +268,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// Lists the multis in every supported file under a folder and returns the chosen ones. Null when cancelled.
         /// The list can also save the chosen multis as blueprints.
         /// </summary>
-        public static ImportResult ImportFromFolder(IWin32Window owner, UltimaClient client, Action<string> blueprintsSaved = null)
+        public ImportResult ImportFromFolder(IWin32Window owner, UltimaClient client, Action<string> blueprintsSaved = null)
         {
-            using var dialog = new FolderImportDialog(client, blueprintsSaved);
+            using var dialog = new FolderImportDialog(client, blueprintsSaved, _editorSettings, _paths);
             return dialog.ShowDialog(owner) == DialogResult.OK ? new ImportResult(dialog.Opened, dialog.Failures) : null;
         }
 
@@ -270,7 +289,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// <summary>Asks for a file name and format and writes the design. True when written.</summary>
         /// <param name="firstFloorZ">Z of the design's first floor, written as the base height of a UO House Editor design.</param>
         /// <param name="includeHidden">False leaves the tiles on hidden layers out of the file.</param>
-        public static bool ExportToFile(IWin32Window owner, MultiEditorComponentList list, string suggestedName, int firstFloorZ = 7, bool includeHidden = true)
+        public bool ExportToFile(IWin32Window owner, MultiEditorComponentList list, string suggestedName, int firstFloorZ = 7, bool includeHidden = true)
         {
             if (list == null)
             {
@@ -289,7 +308,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             using var dialog = new SaveFileDialog
             {
                 Title = "Export multi",
-                InitialDirectory = Options.OutputPath,
+                InitialDirectory = _settings.OutputPath,
                 FileName = designName.Length > 0 ? designName : "multi",
                 Filter = string.Join("|", filters),
                 FilterIndex = 1,
@@ -380,7 +399,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// Asks for the multi id and stores the design into the client table. Returns the id, or null when cancelled.
         /// </summary>
         /// <param name="includeHidden">False leaves the tiles on hidden layers out of the client's multi.</param>
-        public static int? SaveToClient(IWin32Window owner, UltimaClient client, MultiEditorComponentList list, int? suggestedId, bool includeHidden = true)
+        public int? SaveToClient(IWin32Window owner, UltimaClient client, MultiEditorComponentList list, int? suggestedId, bool includeHidden = true)
         {
             if (list == null)
             {
@@ -394,7 +413,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return null;
             }
 
-            list.AddToSdkComponentList(dialog.SelectedId, includeHidden); // marks Multis changed and fires MultiChangeEvent
+            list.AddToSdkComponentList(dialog.SelectedId, _changes, includeHidden); // marks Multis changed and fires MultiChangeEvent
             if (dialog.WriteFormat is { } format)
             {
                 WriteMultiFiles(owner, client, format);
@@ -408,7 +427,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// Multis tab's Save does: first anything the save would cost is confirmed, then the files are
         /// written and the result shown.
         /// </summary>
-        private static void WriteMultiFiles(IWin32Window owner, UltimaClient client, Ultima.Uop.ContainerFormat format)
+        private void WriteMultiFiles(IWin32Window owner, UltimaClient client, Ultima.Uop.ContainerFormat format)
         {
             try
             {
@@ -426,7 +445,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                     message += "\r\n\r\n" + warning;
                 }
 
-                FileSavedDialog.Show(owner, Options.OutputPath, message);
+                FileSavedDialog.Show(owner, _settings.OutputPath, message);
             }
             catch (Exception ex)
             {
@@ -436,12 +455,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
         }
 
-        /// <summary>Writes the multi table to <see cref="Options.OutputPath"/> and clears its unsaved mark.</summary>
-        internal static Ultima.Uop.ClientFileSaveResult WriteMultiTable(UltimaClient client, Ultima.Uop.ContainerFormat format)
+        /// <summary>Writes the multi table to the profile's output folder and clears its unsaved mark.</summary>
+        internal Ultima.Uop.ClientFileSaveResult WriteMultiTable(UltimaClient client, Ultima.Uop.ContainerFormat format)
         {
             Ultima.Uop.ClientFileSaveResult result = Ultima.Uop.ClientFileSaver.Save(
-                client, Ultima.Uop.FileType.MultiCollection, Options.OutputPath, format, client.Multis.Save);
-            Options.ChangedUltimaClass["Multis"] = false;
+                client, Ultima.Uop.FileType.MultiCollection, _settings.OutputPath, format, client.Multis.Save);
+            _changes.SetChanged(FileChangeTracker.Multis, false);
             return result;
         }
 
@@ -486,12 +505,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         }
 
         /// <summary>Multi names from Multilist.xml in the app data folder, the same file the old editor's list reads.</summary>
-        private static Dictionary<int, string> LoadNames()
+        private Dictionary<int, string> LoadNames()
         {
             var names = new Dictionary<int, string>();
             try
             {
-                string fileName = Path.Combine(Options.AppDataPath ?? string.Empty, "Multilist.xml");
+                string fileName = Path.Combine(_paths.AppDataPath ?? string.Empty, "Multilist.xml");
                 if (!File.Exists(fileName))
                 {
                     return names;

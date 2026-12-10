@@ -48,9 +48,6 @@ namespace UoFiddler
             Application.SetCompatibleTextRenderingDefault(false);
             _appSettings.Load();
 
-            // TEMPORARY: the Options bridge reads the app settings before a session exists.
-            Options.Bind(services.GetRequiredService<AppPaths>(), _appSettings);
-
             // Fixed for the run: a profile switch keeps the theme the application started with.
             if (_appSettings.DarkMode)
             {

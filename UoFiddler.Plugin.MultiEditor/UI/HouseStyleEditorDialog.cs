@@ -23,7 +23,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 {
     /// <summary>
     /// Edits the house styles: their names, groups, families, order and pieces. Changes go to the
-    /// user's copy of the style file (<see cref="HouseStyleConfig.UserPath"/>), which is laid over
+    /// user's copy of the style file (<see cref="HouseStyles.UserPath"/>), which is laid over
     /// the shipped one, and the styles are read again. Only what was changed is written.
     /// </summary>
     internal sealed partial class HouseStyleEditorDialog : Form
@@ -66,7 +66,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _styles = styles;
             _currentTile = currentTile;
             _thumbnails = new TileBrowserThumbnails(() => _styles.Client);
-            _fileHint.Text = "Your changes are kept in " + (HouseStyleConfig.UserPath ?? "(no profile folder)");
+            _fileHint.Text = "Your changes are kept in " + (_styles.UserPath ?? "(no profile folder)");
             foreach (HousePartKind kind in _kinds)
             {
                 _kind.Items.Add(kind);
@@ -494,9 +494,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             try
             {
-                HouseStyleConfig user = HouseStyleConfig.LoadFile(HouseStyleConfig.UserPath);
+                HouseStyleConfig user = HouseStyleConfig.LoadFile(_styles.UserPath);
                 user.Styles.RemoveAll(entry => entry.Kind == row.Style.Kind && entry.Anchor == row.Style.Anchor);
-                user.Save(HouseStyleConfig.UserPath);
+                user.Save(_styles.UserPath);
                 Reload(row.Style.Kind, row.Style.Anchor);
                 _status.Text = "The style is as shipped again.";
             }
@@ -514,7 +514,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return;
             }
 
-            if (HouseStyleConfig.UserPath == null)
+            if (_styles.UserPath == null)
             {
                 MessageBox.Show(this, "There is no profile folder to keep the changes in.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -524,7 +524,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             int skipped = 0;
             try
             {
-                HouseStyleConfig user = HouseStyleConfig.LoadFile(HouseStyleConfig.UserPath);
+                HouseStyleConfig user = HouseStyleConfig.LoadFile(_styles.UserPath);
                 foreach (Row row in _rows.Values.SelectMany(rows => rows).Where(row => row.MetaChanged || row.PiecesChanged))
                 {
                     // A style is known by its anchor piece; one without (every piece listed by an earlier style) cannot be named.
@@ -561,7 +561,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                     user.Order[kind] = _rows[kind].Where(row => row.Style.Anchor != 0).Select(row => row.Style.Anchor).ToList();
                 }
 
-                user.Save(HouseStyleConfig.UserPath);
+                user.Save(_styles.UserPath);
                 Reload(current?.Style.Kind ?? Kind, current?.Style.Anchor ?? 0);
                 _status.Text = skipped == 0 ? "Saved." : $"Saved. {skipped} style(s) share all their pieces with others and could not be changed.";
             }

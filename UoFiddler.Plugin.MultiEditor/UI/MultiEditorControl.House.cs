@@ -11,7 +11,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
-using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Editing;
 using UoFiddler.Plugin.MultiEditor.House;
 using UoFiddler.Plugin.MultiEditor.Model;
@@ -226,7 +225,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             string errors = _styleErrors;
             _styleErrors = null;
             MessageBox.Show(this, "Some house style data could not be read and was left out:\r\n\r\n" + errors +
-                                  "\r\n\r\nYour own style file is " + (HouseStyleConfig.UserPath ?? "not set") + ".",
+                                  "\r\n\r\nYour own style file is " + (_houseStyles?.UserPath ?? "not set") + ".",
                 _messageTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
@@ -246,7 +245,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             try
             {
-                HouseStyleConfig.SaveUserTheme(Session.House.ThemeOfDraft(prompt.Value.Trim()));
+                HouseStyleConfig.SaveUserTheme(_houseStyles.UserPath, Session.House.ThemeOfDraft(prompt.Value.Trim()));
                 _houseStyles.ReloadThemes();
                 _housePanel.RefreshDraft();
                 Tell($"Theme \"{prompt.Value.Trim()}\" saved.");
@@ -267,7 +266,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             try
             {
-                HouseStyleConfig.DeleteUserTheme(theme.Name);
+                HouseStyleConfig.DeleteUserTheme(_houseStyles.UserPath, theme.Name);
                 _houseStyles.ReloadThemes();
                 _housePanel.RefreshDraft();
             }
@@ -277,11 +276,11 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
         }
 
-        private static string HouseDraftFolder
+        private string HouseDraftFolder
         {
             get
             {
-                string folder = System.IO.Path.Combine(Options.AppDataPath, "MultiEditorHouses");
+                string folder = System.IO.Path.Combine(_paths.AppDataPath, "MultiEditorHouses");
                 System.IO.Directory.CreateDirectory(folder);
                 return folder;
             }
@@ -357,7 +356,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             int ox = built.Min(t => t.X), oy = built.Min(t => t.Y), oz = built.Min(t => t.Z);
             List<ClipboardTile> tiles = built.Select(t => new ClipboardTile(t.Id, t.X - ox, t.Y - oy, t.Z - oz, false, 0)).ToList();
             var source = new BlueprintSource("House", tiles.Count, () => tiles);
-            if (BlueprintSaveDialog.Run(this, new[] { source }, out string showGroup) != null)
+            if (BlueprintSaveDialog.Run(this, _paths, new[] { source }, out string showGroup) != null)
             {
                 BlueprintsSaved(showGroup);
             }

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls.TileView;
 using UoFiddler.Plugin.Compare.Classes;
 
@@ -15,6 +16,9 @@ namespace UoFiddler.Plugin.Compare.UserControls
     public partial class CompareTileDataControl : UserControl
     {
         private readonly UltimaClient _primary;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
@@ -24,12 +28,18 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         /// <param name="primary">The app's loaded client.</param>
         /// <param name="sessions">Opens the tab's second client.</param>
-        public CompareTileDataControl(UltimaClient primary, ClientSessions sessions)
+        public CompareTileDataControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(primary);
             ArgumentNullException.ThrowIfNull(sessions);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _primary = primary;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             _session = new CompareSession(sessions, "compare:tiledata");
             InitializeComponent();
 
@@ -141,14 +151,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         // TileViewControl exposes TileSize/Margin/Padding/Border with DesignerSerializationVisibility.Hidden,
         // so VS strips them when re-saving the .Designer.cs. Apply the intended values here so they survive.
-        private static void ConfigureTileView(TileViewControl tv)
+        private void ConfigureTileView(TileViewControl tv)
         {
             tv.TileSize = new Size(tv.TileSize.Width, 20);
             tv.TileMargin = new Padding(0);
             tv.TilePadding = new Padding(0);
             tv.TileBorderWidth = 0f;
             tv.TileFocusColor = Color.Transparent;
-            tv.TileHighlightColor = Options.TileSelectionColor;
+            tv.TileHighlightColor = _settings.TileSelectionColor;
             tv.TileHighLightOpacity = 0.4;
         }
 
@@ -775,7 +785,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             bool focused = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
             if (focused)
             {
-                using var highlightBrush = new SolidBrush(Options.TileSelectionColor);
+                using var highlightBrush = new SolidBrush(_settings.TileSelectionColor);
                 e.Graphics.FillRectangle(highlightBrush, e.Bounds);
             }
             else
@@ -784,7 +794,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 e.Graphics.FillRectangle(backBrush, e.Bounds);
             }
 
-            Brush brush = focused ? CompareColors.ContrastBrush(Options.TileSelectionColor) : GetLandBrush(i);
+            Brush brush = focused ? CompareColors.ContrastBrush(_settings.TileSelectionColor) : GetLandBrush(i);
             string label = GetLandLabel(i, isSecondary);
 
             float y = e.Bounds.Y + (e.Bounds.Height - e.Graphics.MeasureString(label, e.Font).Height) / 2f;
@@ -810,7 +820,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
                 if (!CompareLand(i))
                 {
-                    return Options.DarkMode ? Brushes.CornflowerBlue : Brushes.Blue;
+                    return _appSettings.DarkMode ? Brushes.CornflowerBlue : Brushes.Blue;
                 }
             }
 
@@ -859,7 +869,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             bool focused = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
             if (focused)
             {
-                using var highlightBrush = new SolidBrush(Options.TileSelectionColor);
+                using var highlightBrush = new SolidBrush(_settings.TileSelectionColor);
                 e.Graphics.FillRectangle(highlightBrush, e.Bounds);
             }
             else
@@ -868,7 +878,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 e.Graphics.FillRectangle(backBrush, e.Bounds);
             }
 
-            Brush brush = focused ? CompareColors.ContrastBrush(Options.TileSelectionColor) : GetItemBrush(i);
+            Brush brush = focused ? CompareColors.ContrastBrush(_settings.TileSelectionColor) : GetItemBrush(i);
             string label = GetItemLabel(i, isSecondary);
 
             float y = e.Bounds.Y + (e.Bounds.Height - e.Graphics.MeasureString(label, e.Font).Height) / 2f;
@@ -894,12 +904,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
                 if (!CompareItem(i))
                 {
-                    return Options.DarkMode ? Brushes.CornflowerBlue : Brushes.Blue;
+                    return _appSettings.DarkMode ? Brushes.CornflowerBlue : Brushes.Blue;
                 }
             }
             else if (!inOrg)
             {
-                return Options.DarkMode ? Brushes.OrangeRed : Brushes.Red;
+                return _appSettings.DarkMode ? Brushes.OrangeRed : Brushes.Red;
             }
 
             return Brushes.Gray;
@@ -1006,7 +1016,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         // ── Detail panel population ───────────────────────────────────────────────
 
-        private static Color DiffColor => Options.DarkMode ? Color.FromArgb(96, 76, 0) : Color.LightYellow;
+        private Color DiffColor => _appSettings.DarkMode ? Color.FromArgb(96, 76, 0) : Color.LightYellow;
 
         private void ResetLandDetailHighlights()
         {
@@ -1205,7 +1215,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             Highlight(_options.ItemCompareUnk3 && org.Unk3 != sec.Unk3, txtItemOrgUnk3, txtItemSecUnk3);
         }
 
-        private static void Highlight(bool differs, TextBox orgBox, TextBox secBox)
+        private void Highlight(bool differs, TextBox orgBox, TextBox secBox)
         {
             if (differs)
             {
@@ -1317,7 +1327,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             Primary.TileData.LandTable[id] = _secondTileData.LandTable[id];
-            Options.ChangedUltimaClass["TileData"] = true;
+            _changes.SetChanged(FileChangeTracker.TileData, true);
             ControlEvents.FireTileDataChangeEvent(this, id);
             _compareLand[id] = true;
             return true;
@@ -1443,7 +1453,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             Primary.TileData.ItemTable[id] = _secondTileData.ItemTable[id];
-            Options.ChangedUltimaClass["TileData"] = true;
+            _changes.SetChanged(FileChangeTracker.TileData, true);
             // Item ids are sent with the 0x4000 offset.
             ControlEvents.FireTileDataChangeEvent(this, id + 0x4000);
             _compareItem[id] = true;

@@ -10,7 +10,6 @@
  ***************************************************************************/
 
 using System;
-using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Classes
@@ -20,24 +19,10 @@ namespace UoFiddler.Classes
     /// is created and before anything else is resolved from it; the session's <see cref="ProfileSettings"/> is
     /// <see cref="Settings"/> and its client is built from <see cref="ClientSettings"/>.
     /// </summary>
-    public sealed class ProfileSession : IDisposable
+    public sealed class ProfileSession
     {
-        private readonly AppPaths _paths;
-        private readonly AppSettings _appSettings;
-        private readonly FileChangeTracker _changes;
         private string _profileName;
         private ProfileData _data;
-
-        public ProfileSession(AppPaths paths, AppSettings appSettings, FileChangeTracker changes)
-        {
-            ArgumentNullException.ThrowIfNull(paths);
-            ArgumentNullException.ThrowIfNull(appSettings);
-            ArgumentNullException.ThrowIfNull(changes);
-
-            _paths = paths;
-            _appSettings = appSettings;
-            _changes = changes;
-        }
 
         /// <summary>
         /// The profile file name the session is saved as, e.g. <c>Options_default.xml</c>.
@@ -68,18 +53,6 @@ namespace UoFiddler.Classes
 
             _profileName = profileName;
             _data = data;
-
-            // TEMPORARY: until every caller is constructor-injected, the Options bridge forwards to this session.
-            Options.Bind(_paths, _appSettings);
-            Options.BindSession(data.Settings, _changes);
-        }
-
-        public void Dispose()
-        {
-            if (_data != null)
-            {
-                Options.Unbind(_data.Settings);
-            }
         }
 
         private static InvalidOperationException NotOpen()

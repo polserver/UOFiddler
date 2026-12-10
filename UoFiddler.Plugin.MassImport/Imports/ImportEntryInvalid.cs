@@ -10,13 +10,14 @@
 //  ***************************************************************************/
 
 using System.Collections.Generic;
+using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryInvalid : ImportEntry
     {
-        public ImportEntryInvalid(Ultima.UltimaClient client)
-            : base(client)
+        public ImportEntryInvalid(Ultima.UltimaClient client, FileChangeTracker changes)
+            : base(client, changes)
         {
         }
 

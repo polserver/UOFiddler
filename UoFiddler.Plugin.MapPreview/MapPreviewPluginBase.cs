@@ -11,6 +11,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Plugin.MapPreview.UI;
 
@@ -28,11 +29,24 @@ namespace UoFiddler.Plugin.MapPreview
         /// </summary>
         private readonly UltimaClient _client;
 
-        public MapPreviewPluginBase(UltimaClient client)
+        /// <summary>
+        /// The profile's settings, for the map names.
+        /// </summary>
+        private readonly ProfileSettings _settings;
+
+        /// <summary>
+        /// This profile session's preview settings.
+        /// </summary>
+        private readonly PreviewSettingsStore _previewSettings;
+
+        public MapPreviewPluginBase(UltimaClient client, ProfileSettings settings)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(settings);
 
             _client = client;
+            _settings = settings;
+            _previewSettings = new PreviewSettingsStore(settings);
         }
 
         public override string Name { get; } = "MapPreviewPlugin";
@@ -55,7 +69,7 @@ namespace UoFiddler.Plugin.MapPreview
         public override void ModifyPluginToolStrip(ToolStripDropDownButton toolStrip)
         {
             var settings = new ToolStripMenuItem { Text = "In-game preview settings..." };
-            settings.Click += (_, _) => MapPreviewForm.EditSettings(toolStrip.Owner?.FindForm());
+            settings.Click += (_, _) => MapPreviewForm.EditSettings(toolStrip.Owner?.FindForm(), _previewSettings);
             toolStrip.DropDownItems.Add(settings);
         }
 
@@ -79,7 +93,7 @@ namespace UoFiddler.Plugin.MapPreview
 
                 if (_window == null || _window.IsDisposed)
                 {
-                    _window = new MapPreviewForm(_client);
+                    _window = new MapPreviewForm(_client, _previewSettings, _settings);
                     _window.FormClosed += (_, _) => _window = null;
                     _window.Show(strip.SourceControl?.FindForm());
                 }

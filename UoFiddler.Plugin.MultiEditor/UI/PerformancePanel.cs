@@ -12,7 +12,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Rendering;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
@@ -34,13 +33,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private Func<int> _tiles;
         private string _summary = string.Empty;
 
-        public PerformancePanel()
+        /// <param name="darkMode">Whether the app is in dark mode, which the colours follow.</param>
+        public PerformancePanel(bool darkMode)
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
                      ControlStyles.ResizeRedraw, true);
             SetStyle(ControlStyles.Selectable, false);
 
-            bool dark = Options.DarkMode;
+            bool dark = darkMode;
             _back = dark ? Color.FromArgb(24, 24, 28) : Color.FromArgb(248, 248, 250);
             _text = dark ? Color.FromArgb(220, 220, 220) : Color.FromArgb(30, 30, 30);
             _axis = dark ? Color.FromArgb(70, 70, 78) : Color.FromArgb(165, 165, 172);

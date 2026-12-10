@@ -123,7 +123,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         public void SaveBlueprint(string name, List<ClipboardTile> tiles)
         {
             EnsureLoaded();
-            string folder = Blueprints.GroupFolder(ShownBlueprintGroup);
+            string folder = GroupFolder(ShownBlueprintGroup);
             string path = Path.Combine(folder, Blueprints.SafeName(name) + ".txt");
             if (File.Exists(path))
             {
@@ -175,7 +175,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
         }
 
-        private static string GroupFolder(string group) => Blueprints.GroupFolder(group);
+        private string GroupFolder(string group) => Blueprints.GroupFolder(_paths, group);
 
         /// <summary>
         /// Reads every blueprint file; unreadable files are skipped. Thumbnails are drawn afterwards,
@@ -197,10 +197,10 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             bool complete = true;
             try
             {
-                if (Directory.Exists(Blueprints.Folder))
+                if (Directory.Exists(Blueprints.Folder(_paths)))
                 {
                     AddBlueprintsOf(string.Empty);
-                    foreach (string folder in Directory.EnumerateDirectories(Blueprints.Folder).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                    foreach (string folder in Directory.EnumerateDirectories(Blueprints.Folder(_paths)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
                     {
                         string group = Path.GetFileName(folder);
                         _blueprintGroups.Add(group);
@@ -561,7 +561,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private List<string> FavoriteGroups()
         {
             var favorites = new List<string>();
-            foreach (string saved in EditorSettings.Current.FavoriteBlueprintGroups.Split('|', StringSplitOptions.RemoveEmptyEntries))
+            foreach (string saved in _editorSettings.Current.FavoriteBlueprintGroups.Split('|', StringSplitOptions.RemoveEmptyEntries))
             {
                 string group = _blueprintGroups.Find(g => string.Equals(g, saved, StringComparison.OrdinalIgnoreCase));
                 if (group != null && !favorites.Contains(group, StringComparer.OrdinalIgnoreCase))
@@ -573,14 +573,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             return favorites;
         }
 
-        private static void SaveFavoriteGroups(IEnumerable<string> groups)
+        private void SaveFavoriteGroups(IEnumerable<string> groups)
         {
             string text = string.Join('|', groups.Distinct(StringComparer.OrdinalIgnoreCase));
-            if (text != EditorSettings.Current.FavoriteBlueprintGroups)
+            if (text != _editorSettings.Current.FavoriteBlueprintGroups)
             {
-                EditorSettings settings = EditorSettings.Current.Clone();
+                EditorSettings settings = _editorSettings.Current.Clone();
                 settings.FavoriteBlueprintGroups = text;
-                settings.Apply();
+                _editorSettings.Apply(settings);
             }
         }
 
@@ -642,7 +642,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 foreach (string path in Directory.EnumerateFiles(GroupFolder(group), "*.txt").ToList())
                 {
                     // A name already taken in no group gets " (2)"..., so nothing is overwritten or left behind.
-                    (string target, _) = Blueprints.UniqueName(Blueprints.Folder, Path.GetFileNameWithoutExtension(path));
+                    (string target, _) = Blueprints.UniqueName(Blueprints.Folder(_paths), Path.GetFileNameWithoutExtension(path));
                     File.Move(path, target);
                 }
 

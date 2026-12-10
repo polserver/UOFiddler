@@ -11,6 +11,7 @@
 
 using System;
 using System.Windows.Forms;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Plugin.UopPacker.UserControls;
 
@@ -20,8 +21,13 @@ namespace UoFiddler.Plugin.UopPacker
     {
         private readonly Version _ver;
 
-        public UopPacker()
+        private readonly AppSettings _appSettings;
+
+        public UopPacker(AppSettings appSettings)
         {
+            ArgumentNullException.ThrowIfNull(appSettings);
+
+            _appSettings = appSettings;
             _ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
         }
 
@@ -60,7 +66,7 @@ namespace UoFiddler.Plugin.UopPacker
                 Tag = 0, // at end used for undock/dock feature to define the order
                 Text = "UOP Packer"
             };
-            page.Controls.Add(new UopPackerControl(Version));
+            page.Controls.Add(new UopPackerControl(Version, _appSettings));
             tabControl.TabPages.Add(page);
         }
     }

@@ -17,20 +17,26 @@ namespace UoFiddler.Plugin.SendItem.Forms
 {
     public partial class SendItemOptionsForm : Form
     {
-        public SendItemOptionsForm()
+        private readonly SendItemPluginBase _plugin;
+
+        public SendItemOptionsForm(SendItemPluginBase plugin)
         {
+            ArgumentNullException.ThrowIfNull(plugin);
+
+            _plugin = plugin;
+
             InitializeComponent();
-            Icon = Options.GetFiddlerIcon();
-            cmdtext.Text = SendItemPluginBase.Cmd;
-            argstext.Text = SendItemPluginBase.CmdArg;
-            SendOnClick.Checked = SendItemPluginBase.OverrideClick;
+            Icon = AppIcon.Get();
+            cmdtext.Text = _plugin.Cmd;
+            argstext.Text = _plugin.CmdArg;
+            SendOnClick.Checked = _plugin.OverrideClick;
         }
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            SendItemPluginBase.Cmd = cmdtext.Text;
-            SendItemPluginBase.CmdArg = argstext.Text;
-            SendItemPluginBase.OverrideClick = SendOnClick.Checked;
+            _plugin.Cmd = cmdtext.Text;
+            _plugin.CmdArg = argstext.Text;
+            _plugin.OverrideClick = SendOnClick.Checked;
             Close();
         }
     }

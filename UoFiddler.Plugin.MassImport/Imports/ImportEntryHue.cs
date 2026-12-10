@@ -16,8 +16,8 @@ namespace UoFiddler.Plugin.MassImport.Imports
 {
     public class ImportEntryHue : ImportEntry
     {
-        public ImportEntryHue(Ultima.UltimaClient client)
-            : base(client)
+        public ImportEntryHue(Ultima.UltimaClient client, FileChangeTracker changes)
+            : base(client, changes)
         {
         }
 
@@ -60,7 +60,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
             if (!direct)
             {
                 ControlEvents.FireHueChangeEvent();
-                Options.ChangedUltimaClass["Hues"] = true;
+                Changes.SetChanged(FileChangeTracker.Hues, true);
             }
 
             changedClasses["Hues"] = true;

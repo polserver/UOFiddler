@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Storage;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
@@ -70,7 +71,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// <param name="showGroup">The group to show afterwards: the one chosen, or null (all) when split.</param>
         /// <param name="splitText">Offers one group per source with this check box text, using <paramref name="splitGroup"/>.</param>
         /// <param name="splitGroup">The group of a source when split; empty puts it in the chosen group.</param>
-        public static BlueprintSaveResult Run(IWin32Window owner, IReadOnlyList<BlueprintSource> sources, out string showGroup,
+        public static BlueprintSaveResult Run(IWin32Window owner, AppPaths paths, IReadOnlyList<BlueprintSource> sources, out string showGroup,
             string splitText = null, Func<BlueprintSource, string> splitGroup = null)
         {
             showGroup = null;
@@ -90,7 +91,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             string group;
             bool split;
-            using (var dialog = new BlueprintSaveDialog(summary, Blueprints.Groups(), Blueprints.LastGroup, splitGroup != null ? splitText : null))
+            using (var dialog = new BlueprintSaveDialog(summary, Blueprints.Groups(paths), Blueprints.LastGroup, splitGroup != null ? splitText : null))
             {
                 if (dialog.ShowDialog(owner) != DialogResult.OK)
                 {
@@ -111,7 +112,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             Cursor.Current = Cursors.WaitCursor;
             try
             {
-                result = Blueprints.SaveMany(sources, groupOf);
+                result = Blueprints.SaveMany(paths, sources, groupOf);
             }
             finally
             {
