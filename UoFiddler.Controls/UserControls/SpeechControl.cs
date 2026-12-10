@@ -37,19 +37,22 @@ namespace UoFiddler.Controls.UserControls
         private const string _keywordEntryPlaceholder = "KeyWord...";
 
         private readonly BindingSource _source;
+        private readonly AppEvents _events;
         private SortOrder _sortOrder;
         private int _sortColumn;
         private bool _loaded;
 
-        public SpeechControl(UltimaClient client, ProfileSettings settings, FileChangeTracker changes)
+        public SpeechControl(UltimaClient client, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _settings = settings;
             _changes = changes;
+            _events = events;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -96,7 +99,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (!_loaded)
             {
-                ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
+                _events.FilePathChanged += OnFilePathChangeEvent;
             }
 
             _loaded = true;

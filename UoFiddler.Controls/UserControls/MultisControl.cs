@@ -42,20 +42,23 @@ namespace UoFiddler.Controls.UserControls
         private readonly string _multiXmlFileName;
         private readonly XmlDocument _xmlDocument;
         private readonly XmlElement _xmlElementMultis;
+        private readonly AppEvents _events;
 
         public MultisControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes)
+            FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(paths);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
             _multiXmlFileName = Path.Combine(paths.AppDataPath, "Multilist.xml");
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -255,7 +258,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             ApplyPreviewBackgroundColor();
-            ControlEvents.PreviewBackgroundColorChangeEvent += ApplyPreviewBackgroundColor;
+            _events.PreviewBackgroundColorChanged += ApplyPreviewBackgroundColor;
         }
 
         private void ApplyPreviewBackgroundColor()
@@ -292,9 +295,9 @@ namespace UoFiddler.Controls.UserControls
 
                 if (!_loaded)
                 {
-                    ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
-                    ControlEvents.MultiChangeEvent += OnMultiChangeEvent;
-                    ControlEvents.PreviewBackgroundColorChangeEvent += OnPreviewBackgroundColorChanged;
+                    _events.FilePathChanged += OnFilePathChangeEvent;
+                    _events.MultiChanged += OnMultiChangeEvent;
+                    _events.PreviewBackgroundColorChanged += OnPreviewBackgroundColorChanged;
                 }
 
                 _loaded = true;
@@ -387,7 +390,7 @@ namespace UoFiddler.Controls.UserControls
 
             _refMarker.SelectMulRow(pos);
             _refMarker.AfterSelect_Multi(this, EventArgs.Empty);
-            ControlEvents.FireMultiChangeEvent(this, id);
+            _events.RaiseMultiChanged(this, id);
         }
 
         // A virtual ListView raises SelectedIndexChanged twice per click (deselect, then select).
@@ -754,7 +757,7 @@ namespace UoFiddler.Controls.UserControls
                 listViewMulti.Invalidate();
             }
             _changes.SetChanged(FileChangeTracker.Multis, true);
-            ControlEvents.FireMultiChangeEvent(this, id);
+            _events.RaiseMultiChanged(this, id);
         }
 
         private void OnClickImport(object sender, EventArgs e)
@@ -1052,7 +1055,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _settings.PreviewBackgroundColor = colorDialog.Color;
-            ControlEvents.FirePreviewBackgroundColorChangeEvent();
+            _events.RaisePreviewBackgroundColorChanged();
         }
 
         private void UseTransparencyForPNGToolStripMenuItem_CheckedChanged(object sender, EventArgs e)

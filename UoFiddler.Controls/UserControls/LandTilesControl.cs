@@ -34,23 +34,27 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public LandTilesControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
+        public LandTilesControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
+            AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -226,10 +230,10 @@ namespace UoFiddler.Controls.UserControls
 
                 if (!IsLoaded)
                 {
-                    ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
-                    ControlEvents.LandTileChangeEvent += OnLandTileChangeEvent;
-                    ControlEvents.TileDataChangeEvent += OnTileDataChangeEvent;
-                    ControlEvents.PreviewBackgroundColorChangeEvent += OnPreviewBackgroundColorChanged;
+                    _events.FilePathChanged += OnFilePathChangeEvent;
+                    _events.LandTileChanged += OnLandTileChangeEvent;
+                    _events.TileDataChanged += OnTileDataChangeEvent;
+                    _events.PreviewBackgroundColorChanged += OnPreviewBackgroundColorChanged;
                 }
 
                 IsLoaded = true;
@@ -395,7 +399,7 @@ namespace UoFiddler.Controls.UserControls
             foreach (int id in ids)
             {
                 Client.Art.RemoveLand(id);
-                ControlEvents.FireLandTileChangeEvent(this, id);
+                _events.RaiseLandTileChanged(this, id);
 
                 if (!_showFreeSlots)
                 {
@@ -482,7 +486,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 // Each slot needs its own bitmap: the SDK keeps the instance it is handed.
                 Client.Art.ReplaceLand(id, ids.Count == 1 ? converted : (Bitmap)converted.Clone());
-                ControlEvents.FireLandTileChangeEvent(this, id);
+                _events.RaiseLandTileChanged(this, id);
             }
 
             if (ids.Count > 1)
@@ -541,7 +545,7 @@ namespace UoFiddler.Controls.UserControls
 
                     Client.Art.ReplaceLand(_selectedGraphicId, bitmap);
 
-                    ControlEvents.FireLandTileChangeEvent(this, _selectedGraphicId);
+                    _events.RaiseLandTileChanged(this, _selectedGraphicId);
 
                     LandTilesTileView.Invalidate();
 
@@ -624,7 +628,7 @@ namespace UoFiddler.Controls.UserControls
                 for (int i = 0; i < ids.Count; ++i)
                 {
                     Client.Art.ReplaceLand(ids[i], bitmaps[i]);
-                    ControlEvents.FireLandTileChangeEvent(this, ids[i]);
+                    _events.RaiseLandTileChanged(this, ids[i]);
                 }
 
                 LandTilesTileView.Invalidate();
@@ -698,7 +702,7 @@ namespace UoFiddler.Controls.UserControls
 
                     Client.Art.ReplaceLand(index, bitmap);
 
-                    ControlEvents.FireLandTileChangeEvent(this, index);
+                    _events.RaiseLandTileChanged(this, index);
 
                     _changes.SetChanged(FileChangeTracker.Art, true);
 
@@ -950,7 +954,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _settings.PreviewBackgroundColor = colorDialog.Color;
-            ControlEvents.FirePreviewBackgroundColorChangeEvent();
+            _events.RaisePreviewBackgroundColorChanged();
         }
 
         private void LandTilesTileView_DrawItem(object sender, TileView.TileViewControl.DrawTileListItemEventArgs e)
@@ -1219,7 +1223,7 @@ namespace UoFiddler.Controls.UserControls
 
                 Client.Art.ReplaceLand(index, bitmap);
 
-                ControlEvents.FireLandTileChangeEvent(this, index);
+                _events.RaiseLandTileChanged(this, index);
 
                 bool done = false;
 

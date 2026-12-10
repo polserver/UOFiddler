@@ -31,23 +31,27 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public TexturesControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
+        public TexturesControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
+            AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -160,8 +164,8 @@ namespace UoFiddler.Controls.UserControls
 
                 if (!_loaded)
                 {
-                    ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
-                    ControlEvents.TextureChangeEvent += OnTextureChangeEvent;
+                    _events.FilePathChanged += OnFilePathChangeEvent;
+                    _events.TextureChanged += OnTextureChangeEvent;
                 }
 
                 _loaded = true;
@@ -295,7 +299,7 @@ namespace UoFiddler.Controls.UserControls
             foreach (int id in ids)
             {
                 Client.Textures.Remove(id);
-                ControlEvents.FireTextureChangeEvent(this, id);
+                _events.RaiseTextureChanged(this, id);
 
                 if (!_showFreeSlots)
                 {
@@ -382,7 +386,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 // Each slot needs its own bitmap: the SDK keeps the instance it is handed.
                 Client.Textures.Replace(id, ids.Count == 1 ? converted : (Bitmap)converted.Clone());
-                ControlEvents.FireTextureChangeEvent(this, id);
+                _events.RaiseTextureChanged(this, id);
             }
 
             if (ids.Count > 1)
@@ -450,7 +454,7 @@ namespace UoFiddler.Controls.UserControls
 
                     Client.Textures.Replace(_selectedTextureId, bitmap);
 
-                    ControlEvents.FireTextureChangeEvent(this, _selectedTextureId);
+                    _events.RaiseTextureChanged(this, _selectedTextureId);
 
                     TextureTileView.Invalidate();
 
@@ -538,7 +542,7 @@ namespace UoFiddler.Controls.UserControls
                 for (int i = 0; i < ids.Count; ++i)
                 {
                     Client.Textures.Replace(ids[i], bitmaps[i]);
-                    ControlEvents.FireTextureChangeEvent(this, ids[i]);
+                    _events.RaiseTextureChanged(this, ids[i]);
                 }
 
                 TextureTileView.Invalidate();
@@ -603,7 +607,7 @@ namespace UoFiddler.Controls.UserControls
 
                         Client.Textures.Replace(index, bitmap);
 
-                        ControlEvents.FireTextureChangeEvent(this, index);
+                        _events.RaiseTextureChanged(this, index);
 
                         bool done = false;
                         for (int i = 0; i < _textureList.Count; ++i)
@@ -964,7 +968,7 @@ namespace UoFiddler.Controls.UserControls
 
                     Client.Textures.Replace(index, bitmap);
 
-                    ControlEvents.FireTextureChangeEvent(this, index);
+                    _events.RaiseTextureChanged(this, index);
 
                     bool done = false;
 

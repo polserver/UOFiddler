@@ -41,6 +41,7 @@ namespace UoFiddler.Controls.UserControls
 
         private System.Media.SoundPlayer _sp;
         private readonly Timer _spTimer;
+        private readonly AppEvents _events;
         private int _spTimerMax;
         private DateTime _spTimerStart;
 
@@ -54,17 +55,20 @@ namespace UoFiddler.Controls.UserControls
         // across all list items, recreated each reload (the control Font may change).
         private Font _underlineFont;
 
-        public SoundsControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
+        public SoundsControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
+            AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -165,7 +169,7 @@ namespace UoFiddler.Controls.UserControls
                 _sp = new System.Media.SoundPlayer();
                 if (!_loaded)
                 {
-                    ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
+                    _events.FilePathChanged += OnFilePathChangeEvent;
                 }
 
                 _loaded = true;

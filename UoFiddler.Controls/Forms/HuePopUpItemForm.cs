@@ -26,12 +26,12 @@ namespace UoFiddler.Controls.Forms
 
         /// <param name="client">The client whose hues are listed.</param>
         public HuePopUpItemForm(UltimaClient client, Action<int> updateSelectedHueAction, int hue, AppPaths paths,
-            AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
+            AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             InitializeComponent();
 
             // Created here rather than in the designer: it needs the client.
-            _control = new HuesControl(client, paths, appSettings, settings, changes)
+            _control = new HuesControl(client, paths, appSettings, settings, changes, events)
             {
                 Dock = DockStyle.Fill,
                 ForeColor = SystemColors.ControlText,

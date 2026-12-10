@@ -1,184 +1,204 @@
 ﻿/***************************************************************************
  *
  * $Author: Turley
- * 
+ *
  * "THE BEER-WARE LICENSE"
- * As long as you retain this notice you can do whatever you want with 
+ * As long as you retain this notice you can do whatever you want with
  * this stuff. If we meet some day, and you think this stuff is worth it,
  * you can buy me a beer in return.
  *
  ***************************************************************************/
 
+using System;
+using UoFiddler.Controls.Plugin;
+
 namespace UoFiddler.Controls.Classes
 {
-    public sealed class ControlEvents
+    /// <summary>
+    /// TEMPORARY BRIDGE for the plugins, which still use the static events: every event and Fire method forwards to
+    /// the open profile session's <see cref="AppEvents"/>. Nothing in UoFiddler.Controls or the app may use it; it is
+    /// deleted once the plugins take <see cref="AppEvents"/> in their constructors.
+    /// </summary>
+    /// <remarks>
+    /// While no session is bound, subscribing, unsubscribing and firing do nothing.
+    /// </remarks>
+    public static class ControlEvents
     {
-        public delegate void MapDiffChangeHandler();
-
-        public delegate void MapNameChangeHandler();
-
-        public delegate void MapSizeChangeHandler();
-
-        public delegate void FilePathChangeHandler();
-
-        public delegate void MultiChangeHandler(object sender, int id);
-
-        public delegate void HueChangeHandler();
-
-        public delegate void ItemChangeHandler(object sender, int id);
-
-        public delegate void LandTileChangeHandler(object sender, int id);
-
-        public delegate void TextureChangeHandler(object sender, int id);
-
-        public delegate void GumpChangeHandler(object sender, int id);
-
-        public delegate void TileDataChangeHandler(object sender, int id);
-
-        public delegate void AlwaysOnTopChangeHandler(bool value);
-
-        public delegate void ProgressChangeHandler();
-
-        public delegate void PreviewBackgroundColorChangeHandler();
+        private static AppEvents _events;
 
         /// <summary>
-        /// Fired when map diff file usage is switched
+        /// TEMPORARY BRIDGE: forwards this class and <see cref="PluginEvents"/> to the session that opened.
         /// </summary>
-        public static event MapDiffChangeHandler MapDiffChangeEvent;
+        public static void Bind(AppEvents events, PluginMenus menus)
+        {
+            ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(menus);
+
+            _events = events;
+            PluginEvents.Bind(menus);
+        }
 
         /// <summary>
-        /// Fired when map names where changed
+        /// TEMPORARY BRIDGE: detaches this class and <see cref="PluginEvents"/> from the session that closed.
         /// </summary>
-        public static event MapNameChangeHandler MapNameChangeEvent;
+        public static void Unbind()
+        {
+            _events = null;
+            PluginEvents.Bind(null);
+        }
 
-        /// <summary>
-        /// Fired when map size has changed
-        /// </summary>
-        public static event MapSizeChangeHandler MapSizeChangeEvent;
+        public static event MapDiffChangeHandler MapDiffChangeEvent
+        {
+            add { if (_events != null) { _events.MapDiffChanged += value; } }
+            remove { if (_events != null) { _events.MapDiffChanged -= value; } }
+        }
 
-        /// <summary>
-        /// Fired on reload files
-        /// </summary>
-        public static event FilePathChangeHandler FilePathChangeEvent;
+        public static event MapNameChangeHandler MapNameChangeEvent
+        {
+            add { if (_events != null) { _events.MapNameChanged += value; } }
+            remove { if (_events != null) { _events.MapNameChanged -= value; } }
+        }
 
-        /// <summary>
-        /// Fired when Multi Id changed
-        /// </summary>
-        public static event MultiChangeHandler MultiChangeEvent;
+        public static event MapSizeChangeHandler MapSizeChangeEvent
+        {
+            add { if (_events != null) { _events.MapSizeChanged += value; } }
+            remove { if (_events != null) { _events.MapSizeChanged -= value; } }
+        }
 
-        /// <summary>
-        /// Fired when Hues changed
-        /// </summary>
-        public static event HueChangeHandler HueChangeEvent;
+        public static event FilePathChangeHandler FilePathChangeEvent
+        {
+            add { if (_events != null) { _events.FilePathChanged += value; } }
+            remove { if (_events != null) { _events.FilePathChanged -= value; } }
+        }
 
-        /// <summary>
-        /// Fired when ArtItems changed
-        /// </summary>
-        public static event ItemChangeHandler ItemChangeEvent;
+        public static event MultiChangeHandler MultiChangeEvent
+        {
+            add { if (_events != null) { _events.MultiChanged += value; } }
+            remove { if (_events != null) { _events.MultiChanged -= value; } }
+        }
 
-        /// <summary>
-        /// Fired when LandTile changed
-        /// </summary>
-        public static event LandTileChangeHandler LandTileChangeEvent;
+        public static event HueChangeHandler HueChangeEvent
+        {
+            add { if (_events != null) { _events.HueChanged += value; } }
+            remove { if (_events != null) { _events.HueChanged -= value; } }
+        }
 
-        /// <summary>
-        /// Fired when Texture changed
-        /// </summary>
-        public static event TextureChangeHandler TextureChangeEvent;
+        public static event ItemChangeHandler ItemChangeEvent
+        {
+            add { if (_events != null) { _events.ItemChanged += value; } }
+            remove { if (_events != null) { _events.ItemChanged -= value; } }
+        }
 
-        /// <summary>
-        /// Fired when Gump changed
-        /// </summary>
-        public static event GumpChangeHandler GumpChangeEvent;
+        public static event LandTileChangeHandler LandTileChangeEvent
+        {
+            add { if (_events != null) { _events.LandTileChanged += value; } }
+            remove { if (_events != null) { _events.LandTileChanged -= value; } }
+        }
 
-        /// <summary>
-        /// Fired when Tiledata changed
-        /// </summary>
-        public static event TileDataChangeHandler TileDataChangeEvent;
+        public static event TextureChangeHandler TextureChangeEvent
+        {
+            add { if (_events != null) { _events.TextureChanged += value; } }
+            remove { if (_events != null) { _events.TextureChanged -= value; } }
+        }
 
-        /// <summary>
-        /// Fired when AlwaysOnTop changed
-        /// </summary>
-        public static event AlwaysOnTopChangeHandler AlwaysOnTopChangeEvent;
+        public static event GumpChangeHandler GumpChangeEvent
+        {
+            add { if (_events != null) { _events.GumpChanged += value; } }
+            remove { if (_events != null) { _events.GumpChanged -= value; } }
+        }
 
-        /// <summary>
-        /// Fired when Progressbar should be changed
-        /// </summary>
-        public static event ProgressChangeHandler ProgressChangeEvent;
+        public static event TileDataChangeHandler TileDataChangeEvent
+        {
+            add { if (_events != null) { _events.TileDataChanged += value; } }
+            remove { if (_events != null) { _events.TileDataChanged -= value; } }
+        }
 
-        /// <summary>
-        /// Fired when preview background color changed
-        /// </summary>
-        public static event PreviewBackgroundColorChangeHandler PreviewBackgroundColorChangeEvent;
+        public static event AlwaysOnTopChangeHandler AlwaysOnTopChangeEvent
+        {
+            add { if (_events != null) { _events.AlwaysOnTopChanged += value; } }
+            remove { if (_events != null) { _events.AlwaysOnTopChanged -= value; } }
+        }
+
+        public static event ProgressChangeHandler ProgressChangeEvent
+        {
+            add { if (_events != null) { _events.ProgressChanged += value; } }
+            remove { if (_events != null) { _events.ProgressChanged -= value; } }
+        }
+
+        public static event PreviewBackgroundColorChangeHandler PreviewBackgroundColorChangeEvent
+        {
+            add { if (_events != null) { _events.PreviewBackgroundColorChanged += value; } }
+            remove { if (_events != null) { _events.PreviewBackgroundColorChanged -= value; } }
+        }
 
         public static void FireMapDiffChangeEvent()
         {
-            MapDiffChangeEvent?.Invoke();
+            _events?.RaiseMapDiffChanged();
         }
 
         public static void FireMapNameChangeEvent()
         {
-            MapNameChangeEvent?.Invoke();
+            _events?.RaiseMapNameChanged();
         }
 
         public static void FireMapSizeChangeEvent()
         {
-            MapSizeChangeEvent?.Invoke();
+            _events?.RaiseMapSizeChanged();
         }
 
         public static void FireFilePathChangeEvent()
         {
-            FilePathChangeEvent?.Invoke();
+            _events?.RaiseFilePathChanged();
         }
 
         public static void FireMultiChangeEvent(object sender, int id)
         {
-            MultiChangeEvent?.Invoke(sender, id);
+            _events?.RaiseMultiChanged(sender, id);
         }
 
         public static void FireHueChangeEvent()
         {
-            HueChangeEvent?.Invoke();
+            _events?.RaiseHueChanged();
         }
 
         public static void FireItemChangeEvent(object sender, int id)
         {
-            ItemChangeEvent?.Invoke(sender, id);
+            _events?.RaiseItemChanged(sender, id);
         }
 
         public static void FireLandTileChangeEvent(object sender, int id)
         {
-            LandTileChangeEvent?.Invoke(sender, id);
+            _events?.RaiseLandTileChanged(sender, id);
         }
 
         public static void FireTextureChangeEvent(object sender, int id)
         {
-            TextureChangeEvent?.Invoke(sender, id);
+            _events?.RaiseTextureChanged(sender, id);
         }
 
         public static void FireGumpChangeEvent(object sender, int id)
         {
-            GumpChangeEvent?.Invoke(sender, id);
+            _events?.RaiseGumpChanged(sender, id);
         }
 
         public static void FireTileDataChangeEvent(object sender, int id)
         {
-            TileDataChangeEvent?.Invoke(sender, id);
+            _events?.RaiseTileDataChanged(sender, id);
         }
 
         public static void FireAlwaysOnTopChangeEvent(bool value)
         {
-            AlwaysOnTopChangeEvent?.Invoke(value);
+            _events?.RaiseAlwaysOnTopChanged(value);
         }
 
         public static void FireProgressChangeEvent()
         {
-            ProgressChangeEvent?.Invoke();
+            _events?.RaiseProgressChanged();
         }
 
         public static void FirePreviewBackgroundColorChangeEvent()
         {
-            PreviewBackgroundColorChangeEvent?.Invoke();
+            _events?.RaisePreviewBackgroundColorChanged();
         }
     }
 }

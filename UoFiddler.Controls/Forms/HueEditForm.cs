@@ -37,6 +37,7 @@ namespace UoFiddler.Controls.Forms
         private readonly Hue _hue;
         private readonly ushort[] _colors = new ushort[HueRamp.ColorCount];
         private readonly HueEditHistory _history;
+        private readonly AppEvents _events;
         private readonly IReadOnlyList<HuePreviewSubject> _presets;
         private ushort[] _savedColors;
         private string _savedName;
@@ -55,17 +56,19 @@ namespace UoFiddler.Controls.Forms
         private List<AnimatedFrame> _animSources = [];
 
         public HueEditForm(UltimaClient client, int index, AppPaths paths, AppSettings appSettings,
-            ProfileSettings settings, FileChangeTracker changes)
+            ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(paths);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _paths = paths;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
 
             InitializeComponent();
             colorPicker.DarkMode = _appSettings.DarkMode;
@@ -521,7 +524,7 @@ namespace UoFiddler.Controls.Forms
             _hue.Name = textBoxName.Text;
             _hue.TableStart = _colors[0];
             _hue.TableEnd = (ushort)(_colors[_hue.Colors.Length - 1] + 1057);
-            ControlEvents.FireHueChangeEvent();
+            _events.RaiseHueChanged();
             _changes.SetChanged(FileChangeTracker.Hues, true);
 
             _savedColors = (ushort[])_colors.Clone();

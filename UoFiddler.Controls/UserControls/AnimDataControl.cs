@@ -31,6 +31,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client this control reads from.
@@ -38,19 +39,21 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         public AnimDataControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes)
+            FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(paths);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _paths = paths;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -60,7 +63,7 @@ namespace UoFiddler.Controls.UserControls
         }
 
         private static AnimDataControl _refMarker;
-        private static bool _loaded;
+        private bool _loaded;
         private bool _eventsSubscribed;
         private AnimdataEntry _selAnimdataEntry;
         private int _currentSelect;
@@ -286,7 +289,7 @@ namespace UoFiddler.Controls.UserControls
 
                 if (!_eventsSubscribed)
                 {
-                    ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
+                    _events.FilePathChanged += OnFilePathChangeEvent;
                     _eventsSubscribed = true;
                 }
             }
@@ -730,8 +733,8 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _showForm = _customHue == 0
-                ? new HuePopUpForm(Client, ChangeHue, 1, _paths, _appSettings, _settings, _changes)
-                : new HuePopUpForm(Client, ChangeHue, _customHue - 1, _paths, _appSettings, _settings, _changes);
+                ? new HuePopUpForm(Client, ChangeHue, 1, _paths, _appSettings, _settings, _changes, _events)
+                : new HuePopUpForm(Client, ChangeHue, _customHue - 1, _paths, _appSettings, _settings, _changes, _events);
 
             _showForm.TopMost = true;
             _showForm.Show();
@@ -780,7 +783,7 @@ namespace UoFiddler.Controls.UserControls
                 return false;
             }
 
-            if (!_loaded)
+            if (!_refMarker._loaded)
             {
                 _refMarker.OnLoad(_refMarker, EventArgs.Empty);
             }

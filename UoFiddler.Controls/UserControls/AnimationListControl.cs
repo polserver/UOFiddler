@@ -37,6 +37,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client this control reads from.
@@ -44,19 +45,21 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         public AnimationListControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes)
+            FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(paths);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _paths = paths;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -250,7 +253,7 @@ namespace UoFiddler.Controls.UserControls
                 FacingBar.Value = (_facing + 3) & 7;
                 if (!_loaded)
                 {
-                    ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
+                    _events.FilePathChanged += OnFilePathChangeEvent;
                 }
 
                 _loaded = true;
@@ -884,8 +887,8 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _showForm = _customHue == 0
-                ? new HuePopUpForm(Client, ChangeHue, _defHue + 1, _paths, _appSettings, _settings, _changes)
-                : new HuePopUpForm(Client, ChangeHue, _customHue - 1, _paths, _appSettings, _settings, _changes);
+                ? new HuePopUpForm(Client, ChangeHue, _defHue + 1, _paths, _appSettings, _settings, _changes, _events)
+                : new HuePopUpForm(Client, ChangeHue, _customHue - 1, _paths, _appSettings, _settings, _changes, _events);
 
             _showForm.TopMost = true;
             _showForm.Show();
@@ -1004,7 +1007,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _animEditFormEntry = new AnimationEditForm(Client, _appSettings, _settings, _changes);
+            _animEditFormEntry = new AnimationEditForm(Client, _appSettings, _settings, _changes, _events);
             //animEditEntry.TopMost = true; // TODO: should it be topMost?
             _animEditFormEntry.Show();
         }
@@ -1333,11 +1336,11 @@ namespace UoFiddler.Controls.UserControls
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
             using (new WaitCursorScope(this))
-            using (new ProgressBarDialog(_listViewGraphics.Count, $"Export to {fileExtension}", false))
+            using (new ProgressBarDialog(_listViewGraphics.Count, $"Export to {fileExtension}", _events))
             {
                 for (int i = 0; i < _listViewGraphics.Count; ++i)
                 {
-                    ControlEvents.FireProgressChangeEvent();
+                    _events.RaiseProgressChanged();
                     Application.DoEvents();
 
                     int graphic = _listViewGraphics[i];
