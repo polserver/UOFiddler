@@ -21,12 +21,15 @@ namespace UoFiddler.Forms
     public partial class AboutBoxForm : Form
     {
         private readonly ProfileSettings _settings;
+        private readonly UpdateRunner _updateRunner;
 
-        public AboutBoxForm(ProfileSettings settings)
+        public AboutBoxForm(ProfileSettings settings, UpdateRunner updateRunner)
         {
             ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(updateRunner);
 
             _settings = settings;
+            _updateRunner = updateRunner;
             InitializeComponent();
             Icon = AppIcon.Get();
 
@@ -41,7 +44,7 @@ namespace UoFiddler.Forms
 
         private async void OnClickUpdate(object sender, EventArgs e)
         {
-            await UpdateRunner.RunAsync(AppInfo.RepositoryOwner, AppInfo.RepositoryName, AppInfo.Version).ConfigureAwait(false);
+            await _updateRunner.RunAsync(AppInfo.RepositoryOwner, AppInfo.RepositoryName, AppInfo.Version).ConfigureAwait(false);
         }
 
         private void OnClickLink(object sender, LinkLabelLinkClickedEventArgs e)

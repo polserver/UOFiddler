@@ -38,6 +38,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly UiMemory _uiMemory;
 
         /// <summary>
         /// The client this control reads from.
@@ -45,7 +46,7 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         public AnimationListControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes, AppEvents events)
+            FileChangeTracker changes, AppEvents events, UiMemory uiMemory)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(paths);
@@ -53,6 +54,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(uiMemory);
 
             _client = client;
             _paths = paths;
@@ -60,6 +62,7 @@ namespace UoFiddler.Controls.UserControls
             _settings = settings;
             _changes = changes;
             _events = events;
+            _uiMemory = uiMemory;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -1000,6 +1003,10 @@ namespace UoFiddler.Controls.UserControls
 
         private AnimationEditForm _animEditFormEntry;
 
+        // The animation editor's last add-frames file type and export size, carried over to the next editor.
+        private int _animEditAddFilterIndex = 1;
+        private int _animEditExportScale = 100;
+
         private void OnClickAnimationEdit(object sender, EventArgs e)
         {
             if (_animEditFormEntry?.IsDisposed == false)
@@ -1007,9 +1014,22 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _animEditFormEntry = new AnimationEditForm(Client, _appSettings, _settings, _changes, _events);
+            _animEditFormEntry = new AnimationEditForm(Client, _appSettings, _settings, _changes, _events)
+            {
+                AddFilterIndex = _animEditAddFilterIndex,
+                ExportScale = _animEditExportScale
+            };
+            _animEditFormEntry.FormClosed += OnAnimationEditFormClosed;
             //animEditEntry.TopMost = true; // TODO: should it be topMost?
             _animEditFormEntry.Show();
+        }
+
+        private void OnAnimationEditFormClosed(object sender, FormClosedEventArgs e)
+        {
+            AnimationEditForm form = (AnimationEditForm)sender;
+            _animEditAddFilterIndex = form.AddFilterIndex;
+            _animEditExportScale = form.ExportScale;
+            form.FormClosed -= OnAnimationEditFormClosed;
         }
 
         private AnimationListNewEntriesForm _animNewEntryForm;
@@ -1485,14 +1505,14 @@ namespace UoFiddler.Controls.UserControls
             {
                 Description = "Select the folder to save the packed sheets in",
                 ShowNewFolderButton = true,
-                SelectedPath = SpriteSheetPacker.GetLastFolder(_settings.OutputPath)
+                SelectedPath = _uiMemory.GetSpriteSheetFolder(_settings.OutputPath)
             };
             if (folderDialog.ShowDialog(this) != DialogResult.OK)
             {
                 return;
             }
 
-            SpriteSheetPacker.SetLastFolder(folderDialog.SelectedPath);
+            _uiMemory.SpriteSheetFolder = folderDialog.SelectedPath;
 
             string outDir = folderDialog.SelectedPath;
             int body = _currentSelect;
@@ -1735,7 +1755,7 @@ namespace UoFiddler.Controls.UserControls
 
             using var fileDialog = new OpenFileDialog
             {
-                InitialDirectory = SpriteSheetPacker.GetLastFolder(_settings.OutputPath),
+                InitialDirectory = _uiMemory.GetSpriteSheetFolder(_settings.OutputPath),
                 Filter = "Packed frames (*.json, *.xml)|*.json;*.xml|Packed sheet (*.json)|*.json|Frames XML (*.xml)|*.xml|All files (*.*)|*.*",
                 Title = "Select the Json file of a packed sheet or a frames XML file"
             };
@@ -1744,7 +1764,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            SpriteSheetPacker.SetLastFolder(Path.GetDirectoryName(fileDialog.FileName));
+            _uiMemory.SpriteSheetFolder = Path.GetDirectoryName(fileDialog.FileName);
 
             string what = $"Import {Path.GetFileName(fileDialog.FileName)} into body {body}, action {action}?";
             if (TryParsePackedAnimationName(fileDialog.FileName, out int packedBody, out int packedAction) &&
@@ -1793,14 +1813,14 @@ namespace UoFiddler.Controls.UserControls
             {
                 Description = $"Select the folder holding the packed sheets anim_{body}_<action>.json or frames XML files anim_{body}_<action>.xml",
                 ShowNewFolderButton = false,
-                SelectedPath = SpriteSheetPacker.GetLastFolder(_settings.OutputPath)
+                SelectedPath = _uiMemory.GetSpriteSheetFolder(_settings.OutputPath)
             };
             if (folderDialog.ShowDialog(this) != DialogResult.OK)
             {
                 return;
             }
 
-            SpriteSheetPacker.SetLastFolder(folderDialog.SelectedPath);
+            _uiMemory.SpriteSheetFolder = folderDialog.SelectedPath;
 
             // Only files of the selected body are imported; their actions come from the file names.
             // A sheet wins over a frames XML file of the same action.

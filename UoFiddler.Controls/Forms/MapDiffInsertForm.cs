@@ -32,6 +32,7 @@ namespace UoFiddler.Controls.Forms
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
+        private readonly ILogger _log;
         private readonly Map _workingMap;
 
         private CancellationTokenSource _cancellation;
@@ -39,14 +40,16 @@ namespace UoFiddler.Controls.Forms
         /// <summary>Guards the round trip between a drag on the panel and the spinners it writes to.</summary>
         private bool _syncingPreview;
 
-        public MapDiffInsertForm(UltimaClient client, Map currentMap, AppSettings appSettings, ProfileSettings settings)
+        public MapDiffInsertForm(UltimaClient client, Map currentMap, AppSettings appSettings, ProfileSettings settings, ILogger logger)
         {
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(logger);
 
             _appSettings = appSettings;
             _settings = settings;
 
+            _log = logger;
             InitializeComponent();
             preview.BackColor = _settings.PreviewBackgroundColor;
             preview.DarkMode = _appSettings.DarkMode;
@@ -337,7 +340,7 @@ namespace UoFiddler.Controls.Forms
         /// </summary>
         private void ShowError(string title, Exception error)
         {
-            AppLog.For(GetType()).LogError(error, "{Title} failed.", title);
+            _log.LogError(error, "{Title} failed.", title);
 
             var sb = new StringBuilder();
 

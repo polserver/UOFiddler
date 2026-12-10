@@ -16,7 +16,6 @@ using System.Text;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using Ultima;
-using Ultima.Helpers;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
@@ -27,16 +26,36 @@ namespace UoFiddler.Controls.Classes
     /// One save, from the format question through to the dialog that says where the files went.
     /// The five tabs whose file type the client ships in either container all go through here.
     /// </summary>
-    public static class ClientFileSaveCommand
+    public sealed class ClientFileSaveCommand
     {
+        private readonly UltimaClient _client;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
+        private readonly ILogger<ClientFileSaveCommand> _log;
+
+        /// <param name="client">The client whose files are saved.</param>
+        /// <param name="settings">The profile's settings: the output path and the save format option.</param>
+        /// <param name="changes">The session's change tracker, whose dirty keys are cleared on success.</param>
+        /// <param name="logger">Where failed saves are logged.</param>
+        public ClientFileSaveCommand(UltimaClient client, ProfileSettings settings, FileChangeTracker changes,
+            ILogger<ClientFileSaveCommand> logger)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(logger);
+
+            _client = client;
+            _settings = settings;
+            _changes = changes;
+            _log = logger;
+        }
+
         /// <summary>
         /// Resolves the container, writes the files and reports the outcome. Returns false when the
         /// user cancelled or the save failed, in which case the dirty flag is left alone.
         /// </summary>
         /// <param name="owner">Control the dialogs belong to.</param>
-        /// <param name="client">The client whose files are saved.</param>
-        /// <param name="settings">The profile's settings: the output path and the save format option.</param>
-        /// <param name="changes">The session's change tracker, whose <paramref name="dirtyKey"/> is cleared on success.</param>
         /// <param name="type">What is being saved.</param>
         /// <param name="writeMul">
         /// The domain's own save method. It is handed a directory to write its mul and idx into, which
@@ -47,31 +66,28 @@ namespace UoFiddler.Controls.Classes
         /// Optional progress dialog for the slow types. It is created before the save and disposed after,
         /// and its caption carries the pack percentage once the mul has been written.
         /// </param>
-        public static bool Run(Control owner, UltimaClient client, ProfileSettings settings, FileChangeTracker changes, FileType type,
-            Action<string> writeMul, string dirtyKey = null, int mapIndex = 0, Func<ProgressBarDialog> createProgress = null)
+        public bool Run(Control owner, FileType type, Action<string> writeMul, string dirtyKey = null, int mapIndex = 0,
+            Func<ProgressBarDialog> createProgress = null)
         {
-            return Run(owner, client, settings, changes, type, (path, _) => writeMul(path), dirtyKey, mapIndex, createProgress);
+            return Run(owner, type, (path, _) => writeMul(path), dirtyKey, mapIndex, createProgress);
         }
 
         /// <summary>
-        /// As <see cref="Run(Control, UltimaClient, ProfileSettings, FileChangeTracker, FileType, Action{string}, string, int, Func{ProgressBarDialog})"/>,
+        /// As <see cref="Run(Control, FileType, Action{string}, string, int, Func{ProgressBarDialog})"/>,
         /// with the progress dialog handed to the save method as its per-entry progress sink (null when
         /// there is no dialog).
         /// </summary>
-        public static bool Run(Control owner, UltimaClient client, ProfileSettings settings, FileChangeTracker changes, FileType type,
-            Action<string, IProgress<int>> writeMul, string dirtyKey = null, int mapIndex = 0, Func<ProgressBarDialog> createProgress = null)
+        public bool Run(Control owner, FileType type, Action<string, IProgress<int>> writeMul, string dirtyKey = null,
+            int mapIndex = 0, Func<ProgressBarDialog> createProgress = null)
         {
-            ArgumentNullException.ThrowIfNull(settings);
-            ArgumentNullException.ThrowIfNull(changes);
+            string outputDirectory = _settings.OutputPath;
 
-            string outputDirectory = settings.OutputPath;
-
-            if (!SaveFormatResolver.TryResolve(owner, client, settings.SaveFormat, type, outputDirectory, out ContainerFormat format, mapIndex))
+            if (!SaveFormatResolver.TryResolve(owner, _client, _settings.SaveFormat, type, outputDirectory, out ContainerFormat format, mapIndex))
             {
                 return false;
             }
 
-            if (!ConfirmPreflight(owner, client, type, format, mapIndex))
+            if (!ConfirmPreflight(owner, type, format, mapIndex))
             {
                 return false;
             }
@@ -91,7 +107,7 @@ namespace UoFiddler.Controls.Classes
                             ? null
                             : new CaptionProgress(progressDialog, uopName);
 
-                        result = ClientFileSaver.Save(client, type, outputDirectory, format, path => writeMul(path, progressDialog), mapIndex, packProgress);
+                        result = ClientFileSaver.Save(_client, type, outputDirectory, format, path => writeMul(path, progressDialog), mapIndex, packProgress);
                     }
                     finally
                     {
@@ -107,7 +123,7 @@ namespace UoFiddler.Controls.Classes
 
             if (!string.IsNullOrEmpty(dirtyKey))
             {
-                changes.SetChanged(dirtyKey, false);
+                _changes.SetChanged(dirtyKey, false);
             }
 
             FileSavedDialog.Show(owner?.FindForm(), outputDirectory, BuildMessage(result));
@@ -119,13 +135,13 @@ namespace UoFiddler.Controls.Classes
         /// Puts anything the save would quietly cost in front of the user before it runs. Answering no
         /// leaves the output folder untouched.
         /// </summary>
-        private static bool ConfirmPreflight(Control owner, UltimaClient client, FileType type, ContainerFormat format, int mapIndex)
+        private bool ConfirmPreflight(Control owner, FileType type, ContainerFormat format, int mapIndex)
         {
             IReadOnlyList<string> concerns;
 
             try
             {
-                concerns = ClientFileSaver.Preflight(client, type, format, mapIndex);
+                concerns = ClientFileSaver.Preflight(_client, type, format, mapIndex);
             }
             catch (Exception error)
             {
@@ -173,9 +189,9 @@ namespace UoFiddler.Controls.Classes
         /// <summary>
         /// Shows what actually went wrong rather than a bare framework message, and logs the rest.
         /// </summary>
-        private static void ShowError(Control owner, FileType type, Exception error)
+        private void ShowError(Control owner, FileType type, Exception error)
         {
-            AppLog.For(typeof(ClientFileSaveCommand)).LogError(error, "Saving {Type} failed.", type);
+            _log.LogError(error, "Saving {Type} failed.", type);
 
             var sb = new StringBuilder();
 

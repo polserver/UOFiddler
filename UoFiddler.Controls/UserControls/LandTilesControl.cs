@@ -34,6 +34,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly ClientFileSaveCommand _saveCommand;
         private readonly AppEvents _events;
         private readonly TabNavigator _navigator;
 
@@ -44,7 +45,7 @@ namespace UoFiddler.Controls.UserControls
 
         public LandTilesControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
             AppEvents events,
-            TabNavigator navigator)
+            TabNavigator navigator, ClientFileSaveCommand saveCommand)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
@@ -52,6 +53,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
             ArgumentNullException.ThrowIfNull(navigator);
+            ArgumentNullException.ThrowIfNull(saveCommand);
 
             _client = client;
             _appSettings = appSettings;
@@ -59,6 +61,7 @@ namespace UoFiddler.Controls.UserControls
             _changes = changes;
             _events = events;
             _navigator = navigator;
+            _saveCommand = saveCommand;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -745,7 +748,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ClientFileSaveCommand.Run(this, Client, _settings, _changes, FileType.ArtLegacyMul, path => Client.Art.Save(path), FileChangeTracker.Art);
+            _saveCommand.Run(this, FileType.ArtLegacyMul, path => Client.Art.Save(path), FileChangeTracker.Art);
         }
 
         private void OnClickExportBmp(object sender, EventArgs e)

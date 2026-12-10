@@ -31,6 +31,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly ClientFileSaveCommand _saveCommand;
 
         /// <summary>
         /// The client this control reads from.
@@ -56,19 +57,21 @@ namespace UoFiddler.Controls.UserControls
         private Font _underlineFont;
 
         public SoundsControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
-            AppEvents events)
+            AppEvents events, ClientFileSaveCommand saveCommand)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(saveCommand);
 
             _client = client;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
             _events = events;
+            _saveCommand = saveCommand;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -467,7 +470,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            ClientFileSaveCommand.Run(this, Client, _settings, _changes, FileType.SoundLegacyMul, Client.Sounds.Save, FileChangeTracker.Sound);
+            _saveCommand.Run(this, FileType.SoundLegacyMul, Client.Sounds.Save, FileChangeTracker.Sound);
         }
 
         private void OnClickRemove(object sender, EventArgs e)

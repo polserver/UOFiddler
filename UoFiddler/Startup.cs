@@ -65,6 +65,12 @@ namespace UoFiddler
             services.AddSingleton<IUltimaClientFactory, UltimaClientFactory>();
             services.AddSingleton<IGameClientProcess, GameClientProcess>();
 
+            // The GitHub release check of the start and the About box.
+            services.AddSingleton<UpdateRunner>();
+
+            // The ids of DynamicItems.xml, read from AppData once per process.
+            services.AddSingleton<DynamicItemsConfig>();
+
             // Transient: FiddlerAppContext disposes the profile dialog after use.
             services.AddTransient<LoadProfileForm>();
 
@@ -91,12 +97,15 @@ namespace UoFiddler
                 UltimaClient client = sp.GetRequiredService<ProfileSession>().ClientSettings.CreateClient(
                     sp.GetRequiredService<IUltimaClientFactory>(),
                     sp.GetRequiredService<IClientLocator>());
-                DynamicItemsConfig.ApplyTo(client, sp.GetRequiredService<AppPaths>());
+                sp.GetRequiredService<DynamicItemsConfig>().ApplyTo(client);
                 return client;
             });
 
             // Extra client installs opened by plugins (Compare).
             services.AddScoped<ClientSessions>();
+
+            // The save of the tabs whose files the client ships in either container.
+            services.AddScoped<ClientFileSaveCommand>();
 
             // The session's change notifications and the tabs' context-menu hooks for plugins.
             services.AddScoped<AppEvents>();
@@ -105,6 +114,9 @@ namespace UoFiddler
             // Jumps between tabs, attached to the tab controls by MainFormTabs; the map tab's markers.
             services.AddScoped<TabNavigator>();
             services.AddScoped<MapOverlayStore>();
+
+            // UI choices the session remembers across tabs (the last sprite sheet folder).
+            services.AddScoped<UiMemory>();
 
             // The tab controls, in tab order. MainForm docks them into its tab pages; they are disposed with it.
             services.AddScoped<MultisControl>();

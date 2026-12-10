@@ -17,7 +17,6 @@ using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Forms;
-using Ultima.Helpers;
 
 namespace UoFiddler
 {
@@ -36,7 +35,6 @@ namespace UoFiddler
 
         internal FiddlerAppContext(IServiceProvider services)
         {
-            AppLog.Initialize(services.GetRequiredService<ILoggerFactory>());
             _services = services;
             _logger = services.GetRequiredService<ILogger<FiddlerAppContext>>();
             _appSettings = services.GetRequiredService<AppSettings>();
@@ -69,7 +67,7 @@ namespace UoFiddler
             if (settings.UpdateCheckOnStart)
             {
                 _logger.LogInformation("Update check. Current version is {Version}", AppInfo.Version);
-                UpdateRunner.RunAsync(AppInfo.RepositoryOwner, AppInfo.RepositoryName, AppInfo.Version, false).GetAwaiter().GetResult();
+                services.GetRequiredService<UpdateRunner>().RunAsync(AppInfo.RepositoryOwner, AppInfo.RepositoryName, AppInfo.Version, false).GetAwaiter().GetResult();
             }
 
             ShowMainForm();

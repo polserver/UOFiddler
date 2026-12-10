@@ -38,6 +38,7 @@ namespace UoFiddler.Controls.Forms
         private readonly ushort[] _colors = new ushort[HueRamp.ColorCount];
         private readonly HueEditHistory _history;
         private readonly AppEvents _events;
+        private readonly RecentColors _recentColors;
         private readonly IReadOnlyList<HuePreviewSubject> _presets;
         private ushort[] _savedColors;
         private string _savedName;
@@ -56,13 +57,14 @@ namespace UoFiddler.Controls.Forms
         private List<AnimatedFrame> _animSources = [];
 
         public HueEditForm(UltimaClient client, int index, AppPaths paths, AppSettings appSettings,
-            ProfileSettings settings, FileChangeTracker changes, AppEvents events)
+            ProfileSettings settings, FileChangeTracker changes, AppEvents events, RecentColors recentColors)
         {
             ArgumentNullException.ThrowIfNull(paths);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(recentColors);
 
             _paths = paths;
             _appSettings = appSettings;
@@ -70,8 +72,10 @@ namespace UoFiddler.Controls.Forms
             _changes = changes;
             _events = events;
 
+            _recentColors = recentColors;
             InitializeComponent();
             colorPicker.DarkMode = _appSettings.DarkMode;
+            colorPicker.RecentColors = _recentColors;
             Icon = AppIcon.Get();
 
             _client = client;
@@ -282,7 +286,7 @@ namespace UoFiddler.Controls.Forms
 
         private void OnClickGradientStartSwatch(object sender, EventArgs e)
         {
-            HueColorPicker.ShowDropDown(gradientStartSwatch, _gradientFrom, _appSettings.DarkMode, color =>
+            HueColorPicker.ShowDropDown(gradientStartSwatch, _gradientFrom, _appSettings.DarkMode, _recentColors, color =>
             {
                 _gradientFrom = color;
                 _gradientFromCustom = true;
@@ -292,7 +296,7 @@ namespace UoFiddler.Controls.Forms
 
         private void OnClickGradientEndSwatch(object sender, EventArgs e)
         {
-            HueColorPicker.ShowDropDown(gradientEndSwatch, _gradientTo, _appSettings.DarkMode, color =>
+            HueColorPicker.ShowDropDown(gradientEndSwatch, _gradientTo, _appSettings.DarkMode, _recentColors, color =>
             {
                 _gradientTo = color;
                 _gradientToCustom = true;
@@ -302,7 +306,7 @@ namespace UoFiddler.Controls.Forms
 
         private void OnClickRampSwatch(object sender, EventArgs e)
         {
-            HueColorPicker.ShowDropDown(rampSwatch, _rampBase, _appSettings.DarkMode, color =>
+            HueColorPicker.ShowDropDown(rampSwatch, _rampBase, _appSettings.DarkMode, _recentColors, color =>
             {
                 _rampBase = color;
                 _rampBaseCustom = true;

@@ -17,6 +17,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Windows.Forms;
 using System.Xml;
+using Microsoft.Extensions.Logging;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
@@ -30,7 +31,7 @@ namespace UoFiddler.Controls.UserControls
     {
         public MapControl(UltimaClient client, IGameClientProcess gameClient, AppPaths paths, AppSettings appSettings,
             ProfileSettings settings, FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus,
-            MapOverlayStore overlays)
+            MapOverlayStore overlays, ILoggerFactory loggerFactory)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(gameClient);
@@ -41,6 +42,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(events);
             ArgumentNullException.ThrowIfNull(pluginMenus);
             ArgumentNullException.ThrowIfNull(overlays);
+            ArgumentNullException.ThrowIfNull(loggerFactory);
 
             _client = client;
             _gameClient = gameClient;
@@ -51,6 +53,7 @@ namespace UoFiddler.Controls.UserControls
             _events = events;
             _pluginMenus = pluginMenus;
             _overlays = overlays;
+            _loggerFactory = loggerFactory;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -136,6 +139,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppEvents _events;
         private readonly PluginMenus _pluginMenus;
         private readonly MapOverlayStore _overlays;
+        private readonly ILoggerFactory _loggerFactory;
 
         /// <summary>
         /// The client this control reads from.
@@ -1078,6 +1082,9 @@ namespace UoFiddler.Controls.UserControls
 
         private MapMarkerForm _mapMarkerForm;
 
+        // The colour last picked for a marker, offered by the next marker dialog.
+        private Color _lastMarkerColor = Color.FromArgb(180, Color.Yellow);
+
         private void OnClickInsertMarker(object sender, EventArgs e)
         {
             if (_mapMarkerForm?.IsDisposed == false)
@@ -1085,10 +1092,12 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _mapMarkerForm = new MapMarkerForm(AddOverlay, _currentPoint.X, _currentPoint.Y, _currentMapId, _settings)
+            _mapMarkerForm = new MapMarkerForm(AddOverlay, _currentPoint.X, _currentPoint.Y, _currentMapId, _settings,
+                _lastMarkerColor)
             {
                 TopMost = true
             };
+            _mapMarkerForm.FormClosed += (sender, _) => _lastMarkerColor = ((MapMarkerForm)sender).MarkerColor;
 
             _mapMarkerForm.Show();
         }
@@ -1350,7 +1359,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showForm = new MapReplaceForm(Client, CurrentMap, _appSettings, _settings)
+            _showForm = new MapReplaceForm(Client, CurrentMap, _appSettings, _settings, _loggerFactory.CreateLogger<MapReplaceForm>())
             {
                 TopMost = true
             };
@@ -1366,7 +1375,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showFormMapDiff = new MapDiffInsertForm(Client, CurrentMap, _appSettings, _settings)
+            _showFormMapDiff = new MapDiffInsertForm(Client, CurrentMap, _appSettings, _settings, _loggerFactory.CreateLogger<MapDiffInsertForm>())
             {
                 TopMost = true
             };

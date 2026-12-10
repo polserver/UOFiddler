@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
@@ -26,8 +27,8 @@ namespace UoFiddler.Controls.Forms
 {
     public partial class AnimationEditForm : Form
     {
-        private static readonly int[] _animCx = new int[5];
-        private static readonly int[] _animCy = new int[5];
+        private readonly int[] _animCx = new int[5];
+        private readonly int[] _animCy = new int[5];
         private bool _loaded;
         private int _fileType;
         private int _currentAction;
@@ -35,10 +36,8 @@ namespace UoFiddler.Controls.Forms
         private int _currentDir;
         private Point _framePoint;
         private bool _showOnlyValid;
-        private static bool _drawEmpty;
-        private static bool _drawFull;
-        private static int _lastAddFilterIndex = 1;
-        private static int _lastExportScale = 100;
+        private bool _drawEmpty;
+        private bool _drawFull;
 
         private float _zoomFactor = 1.0f;
 
@@ -71,17 +70,32 @@ namespace UoFiddler.Controls.Forms
 
         private static readonly Pen _blackUnDrawTransparent = new Pen(Color.FromArgb(0, 0, 0, 0), 1);
         private static readonly Pen _blackUnDrawOpaque = new Pen(Color.FromArgb(255, 0, 0, 0), 1);
-        private static Pen _blackUndraw = _blackUnDrawOpaque;
+        private Pen _blackUndraw = _blackUnDrawOpaque;
 
         private static readonly SolidBrush _whiteUnDrawTransparent = new SolidBrush(Color.FromArgb(0, 255, 255, 255));
         private static readonly SolidBrush _whiteUnDrawOpaque = new SolidBrush(Color.FromArgb(255, 255, 255, 255));
-        private static SolidBrush _whiteUnDraw = _whiteUnDrawOpaque;
+        private SolidBrush _whiteUnDraw = _whiteUnDrawOpaque;
 
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+
+        /// <summary>
+        /// The file type last picked in the add-frames dialog. The owner carries it over to the next editor it opens.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public int AddFilterIndex { get; set; } = 1;
+
+        /// <summary>
+        /// The frame size last used for a sprite sheet export, in percent. The owner carries it over to the next
+        /// editor it opens.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public int ExportScale { get; set; } = 100;
 
         public AnimationEditForm(UltimaClient client, AppSettings appSettings, ProfileSettings settings,
             FileChangeTracker changes, AppEvents events)
@@ -1681,11 +1695,11 @@ namespace UoFiddler.Controls.Forms
                     dialog.Title = "Choose image file to add";
                     dialog.CheckFileExists = true;
                     dialog.Filter = "Gif files (*.gif;)|*.gif; |Bitmap files (*.bmp;)|*.bmp; |Tiff files (*.tif;*.tiff)|*.tif;*.tiff; |Png files (*.png;)|*.png; |Jpeg files (*.jpeg;*.jpg;)|*.jpeg;*.jpg;";
-                    dialog.FilterIndex = _lastAddFilterIndex;
+                    dialog.FilterIndex = AddFilterIndex;
 
                     if (dialog.ShowDialog() == DialogResult.OK)
                     {
-                        _lastAddFilterIndex = dialog.FilterIndex;
+                        AddFilterIndex = dialog.FilterIndex;
                         FramesListView.BeginUpdate();
                         try
                         {
@@ -2125,7 +2139,7 @@ namespace UoFiddler.Controls.Forms
                 Minimum = 10,
                 Maximum = 400,
                 Increment = 10,
-                Value = _lastExportScale,
+                Value = ExportScale,
                 Location = new Point(130, 12),
                 Width = 70,
             };
@@ -2142,7 +2156,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             percent = (int)scale.Value;
-            _lastExportScale = percent;
+            ExportScale = percent;
             return true;
         }
 
@@ -2423,7 +2437,7 @@ namespace UoFiddler.Controls.Forms
             AnimationPictureBox.Invalidate();
         }
 
-        private static bool _lockButton;
+        private bool _lockButton;
 
         private void AnimationPictureBox_MouseClick(object sender, MouseEventArgs e)
         {

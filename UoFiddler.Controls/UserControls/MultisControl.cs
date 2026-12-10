@@ -33,6 +33,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly ClientFileSaveCommand _saveCommand;
 
         /// <summary>
         /// The client this control reads from.
@@ -45,7 +46,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppEvents _events;
 
         public MultisControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes, AppEvents events)
+            FileChangeTracker changes, AppEvents events, ClientFileSaveCommand saveCommand)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(paths);
@@ -53,6 +54,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(saveCommand);
 
             _client = client;
             _appSettings = appSettings;
@@ -60,6 +62,7 @@ namespace UoFiddler.Controls.UserControls
             _changes = changes;
             _events = events;
             _multiXmlFileName = Path.Combine(paths.AppDataPath, "Multilist.xml");
+            _saveCommand = saveCommand;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -720,7 +723,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            ClientFileSaveCommand.Run(this, Client, _settings, _changes, FileType.MultiCollection, Client.Multis.Save, FileChangeTracker.Multis);
+            _saveCommand.Run(this, FileType.MultiCollection, Client.Multis.Save, FileChangeTracker.Multis);
         }
 
         private void OnClickRemove(object sender, EventArgs e)

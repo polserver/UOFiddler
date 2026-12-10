@@ -31,6 +31,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly TileGroupCliloc _cliloc;
 
         /// <summary>
         /// The client this control reads from.
@@ -53,6 +54,7 @@ namespace UoFiddler.Controls.UserControls
             _settings = settings;
             _changes = changes;
             _events = events;
+            _cliloc = new TileGroupCliloc(client);
             InitializeComponent();
         }
 
@@ -131,7 +133,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ReloadFiles()
         {
-            TileGroupCliloc.Reset();
+            _cliloc.Reset();
             _files.Clear();
             _files.AddRange(TileGroupRegistry.LoadAll(Client, out List<string> errors));
             if (errors.Count > 0)
@@ -522,7 +524,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (file != null && file.HasTidColumn && category != null && category.Tid != 0)
             {
-                string clilocText = TileGroupCliloc.Lookup(Client, category.Tid);
+                string clilocText = _cliloc.Lookup(category.Tid);
                 if (!string.IsNullOrEmpty(clilocText))
                 {
                     sb.AppendLine();

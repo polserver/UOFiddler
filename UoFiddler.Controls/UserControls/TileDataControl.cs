@@ -2469,11 +2469,15 @@ namespace UoFiddler.Controls.UserControls
 
         // In-process clipboard for tiledata entries, one slot per table so item data can
         // never land on a land tile. Not the Windows clipboard - there is no sensible
-        // text form of a tiledata entry to hand to other applications.
-        private static ItemData? _copiedItem;
-        private static int _copiedItemGraphic = -1;
-        private static LandData? _copiedLand;
-        private static int _copiedLandGraphic = -1;
+        // text form of a tiledata entry to hand to other applications. It holds this
+        // session's client data, so it goes with the session.
+        private ItemData? _copiedItem;
+        private int _copiedItemGraphic = -1;
+        private LandData? _copiedLand;
+        private int _copiedLandGraphic = -1;
+
+        // The Paste Special dialog's choices of the last paste, for the next one.
+        private readonly TileDataPasteChoices _pasteChoices = new TileDataPasteChoices();
 
         private void OnClickCopyItemTileData(object sender, EventArgs e)
         {
@@ -2512,7 +2516,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            using (var dialog = new TileDataPasteSpecialForm(Client, _copiedItem.Value, _copiedItemGraphic, graphics.Length))
+            using (var dialog = new TileDataPasteSpecialForm(Client, _copiedItem.Value, _copiedItemGraphic, graphics.Length, _pasteChoices))
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                 {
@@ -2536,7 +2540,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            using (var dialog = new TileDataPasteSpecialForm(Client, _copiedLand.Value, _copiedLandGraphic, graphics.Length))
+            using (var dialog = new TileDataPasteSpecialForm(Client, _copiedLand.Value, _copiedLandGraphic, graphics.Length, _pasteChoices))
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                 {

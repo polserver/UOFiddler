@@ -40,7 +40,11 @@ namespace UoFiddler.Controls.Classes
         Legacy,
     }
 
-    public static class RadarColorAveraging
+    /// <summary>
+    /// Averages art into a radar colour. The palette strategies snap to the colours of a radarcol.mul; an instance
+    /// caches those palettes for the colours it was last asked about, so each owner keeps its own.
+    /// </summary>
+    public sealed class RadarColorAveraging
     {
         public static IReadOnlyList<RadarAveragingStrategy> All { get; } = new[]
         {
@@ -79,7 +83,7 @@ namespace UoFiddler.Controls.Classes
             _ => s.ToString(),
         };
 
-        public static ushort Compute(IRadarColorStore radarColors, Bitmap image, RadarAveragingStrategy strategy)
+        public ushort Compute(IRadarColorStore radarColors, Bitmap image, RadarAveragingStrategy strategy)
         {
             if (image == null)
             {
@@ -100,7 +104,7 @@ namespace UoFiddler.Controls.Classes
         private static bool IncludesTransparent(RadarAveragingStrategy strategy) =>
             strategy == RadarAveragingStrategy.Mean5RoundedIncludeAlpha;
 
-        private static ushort Dispatch(IRadarColorStore radarColors, ushort[] pixels, RadarAveragingStrategy strategy) => strategy switch
+        private ushort Dispatch(IRadarColorStore radarColors, ushort[] pixels, RadarAveragingStrategy strategy) => strategy switch
         {
             RadarAveragingStrategy.Mean5 => Mean5(pixels, rounded: false),
             RadarAveragingStrategy.Mean5Rounded => Mean5(pixels, rounded: true),
@@ -127,7 +131,7 @@ namespace UoFiddler.Controls.Classes
         /// <param name="images"></param>
         /// <param name="strategy"></param>
         /// <returns></returns>
-        public static ushort ComputeFromMany(IRadarColorStore radarColors, IEnumerable<Bitmap> images, RadarAveragingStrategy strategy)
+        public ushort ComputeFromMany(IRadarColorStore radarColors, IEnumerable<Bitmap> images, RadarAveragingStrategy strategy)
         {
             bool includeAlpha = IncludesTransparent(strategy);
             var pooled = new List<ushort>(4096);
@@ -571,11 +575,11 @@ namespace UoFiddler.Controls.Classes
         // Cached unique palettes built from the currently-loaded radarcol.mul. Invalidated
         // when the Colors array reference changes (load/import) — we compare references,
         // which is cheap and matches RadarCol's reassignment pattern.
-        private static ushort[] _landPalette = Array.Empty<ushort>();
-        private static ushort[] _itemPalette = Array.Empty<ushort>();
-        private static ushort[] _palettesBuiltFor;
+        private ushort[] _landPalette = Array.Empty<ushort>();
+        private ushort[] _itemPalette = Array.Empty<ushort>();
+        private ushort[] _palettesBuiltFor;
 
-        private static void RebuildPalettesIfStale(IRadarColorStore radarColors)
+        private void RebuildPalettesIfStale(IRadarColorStore radarColors)
         {
             ushort[] cur = radarColors.Colors;
             if (ReferenceEquals(cur, _palettesBuiltFor))
@@ -619,14 +623,14 @@ namespace UoFiddler.Controls.Classes
             itemSet.CopyTo(_itemPalette);
         }
 
-        private static ushort[] GetLandPalette(IRadarColorStore radarColors)
+        private ushort[] GetLandPalette(IRadarColorStore radarColors)
         {
             RebuildPalettesIfStale(radarColors);
 
             return _landPalette;
         }
 
-        private static ushort[] GetItemPalette(IRadarColorStore radarColors)
+        private ushort[] GetItemPalette(IRadarColorStore radarColors)
         {
             RebuildPalettesIfStale(radarColors);
 

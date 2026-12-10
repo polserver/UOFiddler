@@ -41,6 +41,19 @@ namespace UoFiddler.Controls.UserControls
         /// </summary>
         public UltimaClient Client => _client;
 
+        private EquipTable _equipTable;
+        private GumpTable _gumpTable;
+
+        /// <summary>
+        /// The client's equipconv.def, read on first use and again after a reload.
+        /// </summary>
+        private EquipTable EquipConv => _equipTable ??= EquipTable.Load(Client);
+
+        /// <summary>
+        /// The client's gump.def, read on first use and again after a reload.
+        /// </summary>
+        private GumpTable GumpDefs => _gumpTable ??= GumpTable.Load(Client);
+
         public DressControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
             FileChangeTracker changes, AppEvents events)
         {
@@ -253,8 +266,9 @@ namespace UoFiddler.Controls.UserControls
             _animation = null;
             _frameIndex = 0;
 
-            EquipTable.Initialize(Client);
-            GumpTable.Initialize(Client);
+            // Read again from scratch on the next use, so entries of the old files do not linger.
+            _equipTable = null;
+            _gumpTable = null;
 
             OnLoad(this, EventArgs.Empty);
         }
@@ -274,9 +288,9 @@ namespace UoFiddler.Controls.UserControls
                 _changes.SetLoaded(FileChangeTracker.Animations, true);
                 _changes.SetLoaded(FileChangeTracker.Gumps, true);
 
-                // The conversion tables are read once, from this control's client.
-                EquipTable.EnsureInitialized(Client);
-                GumpTable.EnsureInitialized(Client);
+                // The conversion tables of this control's client, read on first use.
+                _ = EquipConv;
+                _ = GumpDefs;
 
                 checkBoxGargoyle.Visible = Client.Art.IsUOAHS();
 
@@ -1230,14 +1244,14 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private static void ConvertGump(ref int gumpId, ref int hue)
+        private void ConvertGump(ref int gumpId, ref int hue)
         {
-            if (!GumpTable.Entries.ContainsKey(gumpId))
+            if (!GumpDefs.Entries.ContainsKey(gumpId))
             {
                 return;
             }
 
-            GumpTableEntry entry = GumpTable.Entries[gumpId];
+            GumpTableEntry entry = GumpDefs.Entries[gumpId];
             hue = entry.NewHue;
             gumpId = entry.NewId;
         }
@@ -1248,24 +1262,24 @@ namespace UoFiddler.Controls.UserControls
             {
                 if (!_female)
                 {
-                    if (!EquipTable.HumanMale.ContainsKey(animId))
+                    if (!EquipConv.HumanMale.ContainsKey(animId))
                     {
                         return;
                     }
 
-                    EquipTableEntry entry = EquipTable.HumanMale[animId];
+                    EquipTableEntry entry = EquipConv.HumanMale[animId];
                     gumpId = entry.NewId;
                     hue = entry.NewHue;
                     animId = entry.NewAnim;
                 }
                 else
                 {
-                    if (!EquipTable.HumanFemale.ContainsKey(animId))
+                    if (!EquipConv.HumanFemale.ContainsKey(animId))
                     {
                         return;
                     }
 
-                    EquipTableEntry entry = EquipTable.HumanFemale[animId];
+                    EquipTableEntry entry = EquipConv.HumanFemale[animId];
                     gumpId = entry.NewId;
                     hue = entry.NewHue;
                     animId = entry.NewAnim;
@@ -1275,24 +1289,24 @@ namespace UoFiddler.Controls.UserControls
             {
                 if (!_female)
                 {
-                    if (!EquipTable.ElvenMale.ContainsKey(animId))
+                    if (!EquipConv.ElvenMale.ContainsKey(animId))
                     {
                         return;
                     }
 
-                    EquipTableEntry entry = EquipTable.ElvenMale[animId];
+                    EquipTableEntry entry = EquipConv.ElvenMale[animId];
                     gumpId = entry.NewId;
                     hue = entry.NewHue;
                     animId = entry.NewAnim;
                 }
                 else
                 {
-                    if (!EquipTable.ElvenFemale.ContainsKey(animId))
+                    if (!EquipConv.ElvenFemale.ContainsKey(animId))
                     {
                         return;
                     }
 
-                    EquipTableEntry entry = EquipTable.ElvenFemale[animId];
+                    EquipTableEntry entry = EquipConv.ElvenFemale[animId];
                     gumpId = entry.NewId;
                     hue = entry.NewHue;
                     animId = entry.NewAnim;
@@ -1489,29 +1503,29 @@ namespace UoFiddler.Controls.UserControls
                     FirstGumpFemale = i + 60000
                 };
 
-                if (EquipTable.HumanMale.ContainsKey(i))
+                if (EquipConv.HumanMale.ContainsKey(i))
                 {
-                    animEntries[i].EquipTable[400] = EquipTable.HumanMale[i];
+                    animEntries[i].EquipTable[400] = EquipConv.HumanMale[i];
                 }
 
-                if (EquipTable.HumanFemale.ContainsKey(i))
+                if (EquipConv.HumanFemale.ContainsKey(i))
                 {
-                    animEntries[i].EquipTable[401] = EquipTable.HumanFemale[i];
+                    animEntries[i].EquipTable[401] = EquipConv.HumanFemale[i];
                 }
 
-                if (EquipTable.ElvenMale.ContainsKey(i))
+                if (EquipConv.ElvenMale.ContainsKey(i))
                 {
-                    animEntries[i].EquipTable[605] = EquipTable.ElvenMale[i];
+                    animEntries[i].EquipTable[605] = EquipConv.ElvenMale[i];
                 }
 
-                if (EquipTable.ElvenFemale.ContainsKey(i))
+                if (EquipConv.ElvenFemale.ContainsKey(i))
                 {
-                    animEntries[i].EquipTable[606] = EquipTable.ElvenFemale[i];
+                    animEntries[i].EquipTable[606] = EquipConv.ElvenFemale[i];
                 }
 
-                if (EquipTable.Misc.ContainsKey(i))
+                if (EquipConv.Misc.ContainsKey(i))
                 {
-                    foreach (var valuePair in EquipTable.Misc[i])
+                    foreach (var valuePair in EquipConv.Misc[i])
                     {
                         animEntries[i].EquipTable[valuePair.Key] = valuePair.Value;
                     }
@@ -1519,18 +1533,18 @@ namespace UoFiddler.Controls.UserControls
 
                 if (animEntries[i].EquipTable.Count == 0)
                 {
-                    if (GumpTable.Entries.ContainsKey(animEntries[i].FirstGump))
+                    if (GumpDefs.Entries.ContainsKey(animEntries[i].FirstGump))
                     {
-                        animEntries[i].GumpDef[0] = GumpTable.Entries[animEntries[i].FirstGump];
+                        animEntries[i].GumpDef[0] = GumpDefs.Entries[animEntries[i].FirstGump];
                     }
                 }
                 else
                 {
                     foreach (var kv in animEntries[i].EquipTable)
                     {
-                        if (GumpTable.Entries.ContainsKey(kv.Value.NewId))
+                        if (GumpDefs.Entries.ContainsKey(kv.Value.NewId))
                         {
-                            animEntries[i].GumpDef[kv.Key] = GumpTable.Entries[kv.Value.NewId];
+                            animEntries[i].GumpDef[kv.Key] = GumpDefs.Entries[kv.Value.NewId];
                         }
                     }
                 }
@@ -1910,220 +1924,6 @@ namespace UoFiddler.Controls.UserControls
             EquipTable = new Dictionary<int, EquipTableEntry>();
             GumpDef = new Dictionary<int, GumpTableEntry>();
             TranslateAnim = new Dictionary<int, TranslateAnimEntry>();
-        }
-    }
-
-
-    public static class GumpTable
-    {
-        private static bool _initialized;
-
-        public static Dictionary<int, GumpTableEntry> Entries { get; }
-
-        // Seems only used if Gump is invalid
-        static GumpTable()
-        {
-            Entries = new Dictionary<int, GumpTableEntry>();
-        }
-
-        /// <summary>
-        /// Loads the table from <paramref name="client"/> unless it is loaded already.
-        /// </summary>
-        public static void EnsureInitialized(UltimaClient client)
-        {
-            if (!_initialized)
-            {
-                Initialize(client);
-            }
-        }
-
-        public static void Initialize(UltimaClient client)
-        {
-            _initialized = true;
-
-            string path = client.Files.GetFilePath("gump.def");
-            if (path == null)
-            {
-                return;
-            }
-
-            using (StreamReader ip = new StreamReader(path))
-            {
-                string line;
-                while ((line = ip.ReadLine()) != null)
-                {
-                    if ((line = line.Trim()).Length == 0 || line.StartsWith("#"))
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        // <ORIG BODY> {<NEW BODY>} <NEW HUE>
-                        int index1 = line.IndexOf("{", StringComparison.Ordinal);
-                        int index2 = line.IndexOf("}", StringComparison.Ordinal);
-
-                        string param1 = line.Substring(0, index1);
-                        string param2 = line.Substring(index1 + 1, index2 - index1 - 1);
-                        string param3 = line.Substring(index2 + 1);
-
-                        int iParam1 = Convert.ToInt32(param1.Trim());
-                        int iParam2 = Convert.ToInt32(param2.Trim());
-                        int iParam3 = Convert.ToInt32(param3.Trim());
-
-                        Entries[iParam1] = new GumpTableEntry(iParam1, iParam2, iParam3);
-                    }
-                    catch
-                    {
-                        // ignored
-                    }
-                }
-            }
-        }
-    }
-
-    public class GumpTableEntry
-    {
-        public int OldId { get; }
-        public int NewId { get; }
-        public int NewHue { get; }
-
-        public GumpTableEntry(int oldId, int newId, int newHue)
-        {
-            OldId = oldId;
-            NewId = newId;
-            NewHue = newHue;
-        }
-    }
-
-    public static class EquipTable
-    {
-        private static bool _initialized;
-
-        public static Dictionary<int, EquipTableEntry> HumanMale { get; }
-        public static Dictionary<int, EquipTableEntry> HumanFemale { get; }
-        public static Dictionary<int, EquipTableEntry> ElvenMale { get; }
-        public static Dictionary<int, EquipTableEntry> ElvenFemale { get; }
-        public static Dictionary<int, EquipTableEntry> GargoyleMale { get; }
-        public static Dictionary<int, EquipTableEntry> GargoyleFemale { get; }
-        public static Dictionary<int, Dictionary<int, EquipTableEntry>> Misc { get; }
-
-        static EquipTable()
-        {
-            HumanMale = new Dictionary<int, EquipTableEntry>();
-            HumanFemale = new Dictionary<int, EquipTableEntry>();
-            ElvenMale = new Dictionary<int, EquipTableEntry>();
-            ElvenFemale = new Dictionary<int, EquipTableEntry>();
-            GargoyleMale = new Dictionary<int, EquipTableEntry>();
-            GargoyleFemale = new Dictionary<int, EquipTableEntry>();
-            Misc = new Dictionary<int, Dictionary<int, EquipTableEntry>>();
-        }
-
-        /// <summary>
-        /// Loads the table from <paramref name="client"/> unless it is loaded already.
-        /// </summary>
-        public static void EnsureInitialized(UltimaClient client)
-        {
-            if (!_initialized)
-            {
-                Initialize(client);
-            }
-        }
-
-        public static void Initialize(UltimaClient client)
-        {
-            _initialized = true;
-
-            string path = client.Files.GetFilePath("equipconv.def");
-            if (path == null)
-            {
-                return;
-            }
-
-            using (StreamReader ip = new StreamReader(path))
-            {
-                string line;
-                while ((line = ip.ReadLine()) != null)
-                {
-                    if ((line = line.Trim()).Length == 0
-                            || line.StartsWith("#")
-                            || line.StartsWith("\""))
-                    {
-                        continue;
-                    }
-                    //#bodyType	#equipmentID	#convertToID	#GumpIDToUse	#hue
-                    //GumpID (0 = equipmentID + 50000, -1 = convertToID + 50000, other numbers are the actual gumpID )
-
-                    try
-                    {
-                        string[] split = Regex.Split(line, @"\s+");
-
-                        int bodyType = Convert.ToInt32(split[0]);
-                        int animId = Convert.ToInt32(split[1]);
-                        int convertId = Convert.ToInt32(split[2]);
-                        int gumpId = Convert.ToInt32(split[3]);
-                        int hue = Convert.ToInt32(split[4]);
-
-                        if (gumpId == 0)
-                        {
-                            gumpId = animId + 50000;
-                        }
-                        else if (gumpId == -1)
-                        {
-                            gumpId = convertId + 50000;
-                        }
-
-                        EquipTableEntry entry = new EquipTableEntry(gumpId, hue, convertId);
-                        switch (bodyType)
-                        {
-                            case 400:
-                                HumanMale[animId] = entry;
-                                break;
-                            case 401:
-                                HumanFemale[animId] = entry;
-                                break;
-                            case 605:
-                                ElvenMale[animId] = entry;
-                                break;
-                            case 606:
-                                ElvenFemale[animId] = entry;
-                                break;
-                            case 666:
-                                GargoyleMale[animId] = entry;
-                                break;
-                            case 667:
-                                GargoyleFemale[animId] = entry;
-                                break;
-                            default:
-                                if (!Misc.ContainsKey(animId))
-                                {
-                                    Misc[animId] = new Dictionary<int, EquipTableEntry>();
-                                }
-
-                                Misc[animId][bodyType] = entry;
-                                break;
-                        }
-                    }
-                    catch
-                    {
-                        // ignored
-                    }
-                }
-            }
-        }
-    }
-
-    public class EquipTableEntry
-    {
-        public int NewId { get; }
-        public int NewHue { get; }
-        public int NewAnim { get; }
-
-        public EquipTableEntry(int newId, int newHue, int newAnim)
-        {
-            NewId = newId;
-            NewHue = newHue;
-            NewAnim = newAnim;
         }
     }
 }

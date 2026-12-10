@@ -54,6 +54,8 @@ namespace UoFiddler.Forms
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly ILoggerFactory _loggerFactory;
+        private readonly UpdateRunner _updateRunner;
 
         private StatusStrip _statusStrip;
         private ToolStripStatusLabel _statusLabel;
@@ -62,7 +64,7 @@ namespace UoFiddler.Forms
 
         public MainForm(ILogger<MainForm> logger, UltimaClient client, MainFormTabs tabs, PluginManager plugins,
             IClientLocator clientLocator, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
-            AppEvents events)
+            AppEvents events, ILoggerFactory loggerFactory, UpdateRunner updateRunner)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(tabs);
@@ -71,6 +73,8 @@ namespace UoFiddler.Forms
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(loggerFactory);
+            ArgumentNullException.ThrowIfNull(updateRunner);
 
             _log = logger;
             _client = client;
@@ -81,6 +85,8 @@ namespace UoFiddler.Forms
             _settings = settings;
             _changes = changes;
             _events = events;
+            _loggerFactory = loggerFactory;
+            _updateRunner = updateRunner;
             InitializeComponent();
             DockTabs();
 
@@ -722,7 +728,7 @@ namespace UoFiddler.Forms
                 return;
             }
 
-            _pluginsFormForm = new ManagePluginsForm(_plugins, _settings)
+            _pluginsFormForm = new ManagePluginsForm(_plugins, _settings, _loggerFactory.CreateLogger<ManagePluginsForm>())
             {
                 TopMost = true
             };
@@ -1016,7 +1022,7 @@ namespace UoFiddler.Forms
 
         private void ToolStripMenuItemAbout_Click(object sender, EventArgs e)
         {
-            using (AboutBoxForm aboutBoxForm = new AboutBoxForm(_settings))
+            using (AboutBoxForm aboutBoxForm = new AboutBoxForm(_settings, _updateRunner))
             {
                 aboutBoxForm.ShowDialog(this);
             }
