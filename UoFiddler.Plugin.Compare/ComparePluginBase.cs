@@ -82,6 +82,11 @@ namespace UoFiddler.Plugin.Compare
         /// </summary>
         private readonly AppEvents _events;
 
+        /// <summary>
+        /// The second clients of the tabs this plugin added, closed on unload.
+        /// </summary>
+        private CompareSessions _compareSessions;
+
         public ComparePluginBase(UltimaClient client, ClientSessions sessions, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
@@ -106,26 +111,30 @@ namespace UoFiddler.Plugin.Compare
         public override void Unload()
         {
             // The tabs' second clients hold their files open until closed.
-            CompareSession.CloseAll();
+            _compareSessions?.CloseAll();
+            _compareSessions = null;
         }
 
         public override void ModifyTabPages(TabControl tabControl)
         {
+            CompareSessions sessions = new CompareSessions(_sessions);
+            _compareSessions = sessions;
+
             ThemedTabControl compareTabs = new ThemedTabControl
             {
                 Dock = DockStyle.Fill,
                 DarkMode = _appSettings.DarkMode
             };
-            AddPage(compareTabs, "Items", new CompareItemControl(_client, _sessions, _appSettings, _settings, _changes, _events));
-            AddPage(compareTabs, "Land", new CompareLandControl(_client, _sessions, _appSettings, _settings, _changes, _events));
+            AddPage(compareTabs, "Items", new CompareItemControl(_client, sessions, _appSettings, _settings, _changes, _events));
+            AddPage(compareTabs, "Land", new CompareLandControl(_client, sessions, _appSettings, _settings, _changes, _events));
             AddPage(compareTabs, "CliLocs", new CompareCliLocControl(_appSettings));
-            AddPage(compareTabs, "Hues", new CompareHuesControl(_client, _sessions, _appSettings, _changes, _events));
-            AddPage(compareTabs, "Gumps", new CompareGumpControl(_client, _sessions, _appSettings, _settings, _changes, _events));
+            AddPage(compareTabs, "Hues", new CompareHuesControl(_client, sessions, _appSettings, _changes, _events));
+            AddPage(compareTabs, "Gumps", new CompareGumpControl(_client, sessions, _appSettings, _settings, _changes, _events));
             AddPage(compareTabs, "Map", new CompareMapControl(_client, _settings, _changes, _events));
-            AddPage(compareTabs, "Texture", new CompareTextureControl(_client, _sessions, _appSettings, _settings, _changes, _events));
-            AddPage(compareTabs, "AnimData", new CompareAnimDataControl(_client, _sessions, _appSettings, _settings, _changes, _events));
-            AddPage(compareTabs, "RadarCol", new CompareRadarColControl(_client, _sessions, _appSettings, _settings, _changes, _events));
-            AddPage(compareTabs, "TileData", new CompareTileDataControl(_client, _sessions, _appSettings, _settings, _changes, _events));
+            AddPage(compareTabs, "Texture", new CompareTextureControl(_client, sessions, _appSettings, _settings, _changes, _events));
+            AddPage(compareTabs, "AnimData", new CompareAnimDataControl(_client, sessions, _appSettings, _settings, _changes, _events));
+            AddPage(compareTabs, "RadarCol", new CompareRadarColControl(_client, sessions, _appSettings, _settings, _changes, _events));
+            AddPage(compareTabs, "TileData", new CompareTileDataControl(_client, sessions, _appSettings, _settings, _changes, _events));
 
             TabPage page = new TabPage
             {

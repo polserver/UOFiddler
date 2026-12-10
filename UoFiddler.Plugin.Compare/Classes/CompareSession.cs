@@ -10,7 +10,6 @@
  ***************************************************************************/
 
 using System;
-using System.Collections.Generic;
 using Ultima;
 using UoFiddler.Controls.Classes;
 
@@ -22,25 +21,22 @@ namespace UoFiddler.Plugin.Compare.Classes
     /// </summary>
     internal sealed class CompareSession : IDisposable
     {
-        private static readonly List<CompareSession> _all = new();
-
         private readonly ClientSessions _sessions;
         private readonly string _name;
+        private readonly CompareSessions _owner;
         private int _slot;
 
         /// <param name="sessions">Opens and closes the second client.</param>
         /// <param name="name">The session name prefix, unique per tab.</param>
-        public CompareSession(ClientSessions sessions, string name)
+        /// <param name="owner">The plugin's sessions, which forget this one when it is disposed.</param>
+        internal CompareSession(ClientSessions sessions, string name, CompareSessions owner)
         {
             ArgumentNullException.ThrowIfNull(sessions);
+            ArgumentNullException.ThrowIfNull(owner);
 
             _sessions = sessions;
             _name = name;
-
-            lock (_all)
-            {
-                _all.Add(this);
-            }
+            _owner = owner;
         }
 
         /// <summary>
@@ -88,10 +84,7 @@ namespace UoFiddler.Plugin.Compare.Classes
         /// </summary>
         public void Dispose()
         {
-            lock (_all)
-            {
-                _all.Remove(this);
-            }
+            _owner.Remove(this);
 
             if (Client == null)
             {
@@ -103,21 +96,12 @@ namespace UoFiddler.Plugin.Compare.Classes
         }
 
         /// <summary>
-        /// Closes every Compare client (the plugin is being unloaded).
+        /// Tells the tab to let go of the client's bitmaps, then closes it (the plugin is being unloaded).
         /// </summary>
-        public static void CloseAll()
+        public void Close()
         {
-            CompareSession[] sessions;
-            lock (_all)
-            {
-                sessions = _all.ToArray();
-            }
-
-            foreach (CompareSession session in sessions)
-            {
-                session.Closing?.Invoke();
-                session.Dispose();
-            }
+            Closing?.Invoke();
+            Dispose();
         }
 
         private string SlotName(int slot) => $"{_name}#{slot}";

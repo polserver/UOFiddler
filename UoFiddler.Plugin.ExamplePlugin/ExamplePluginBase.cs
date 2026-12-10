@@ -67,6 +67,11 @@ namespace UoFiddler.Plugin.ExamplePlugin
         private readonly PluginMenus _pluginMenus;
 
         /// <summary>
+        /// The windows this plugin opened and that are still open: closed on unload, so none outlives the session.
+        /// </summary>
+        private readonly List<Form> _openForms = new List<Form>();
+
+        /// <summary>
         /// The plugin's dependencies come in through its constructor; it only stores them.
         /// </summary>
         public ExamplePluginBase(IGameClientProcess gameClient, IItemsSelection items, ILogger<ExamplePluginBase> logger, ProfileSettings settings,
@@ -95,6 +100,11 @@ namespace UoFiddler.Plugin.ExamplePlugin
         public override void Unload()
         {
             _pluginMenus.ModifyItemsContextMenu -= EventsModifyItemsControlContextMenuEvent;
+
+            foreach (Form form in _openForms.ToArray())
+            {
+                form.Close();
+            }
         }
 
         public override void ModifyTabPages(TabControl tabControl)
@@ -118,9 +128,12 @@ namespace UoFiddler.Plugin.ExamplePlugin
             toolStrip.DropDownItems.Add(item);
         }
 
-        private static void ItemClick(object sender, EventArgs e)
+        private void ItemClick(object sender, EventArgs e)
         {
-            new ExampleForm().Show();
+            ExampleForm form = new ExampleForm();
+            form.FormClosed += (_, _) => _openForms.Remove(form);
+            _openForms.Add(form);
+            form.Show();
         }
 
         private void EventsModifyItemsControlContextMenuEvent(ContextMenuStrip strip)

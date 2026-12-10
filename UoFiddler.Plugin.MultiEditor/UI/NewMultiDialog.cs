@@ -9,7 +9,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 using Ultima;
 
@@ -23,7 +22,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// </summary>
     internal sealed partial class NewMultiDialog : Form
     {
-        private sealed record FoundationEntry(int Id, MultiComponentList Components)
+        /// <summary>One of the client's custom house foundations.</summary>
+        internal sealed record FoundationEntry(int Id, MultiComponentList Components)
         {
             public override string ToString() => $"{Components.Width} x {Components.Height}   (multi 0x{Id:X4})";
         }
@@ -53,14 +53,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// <summary>The floor of a custom house foundation.</summary>
         private const ushort _foundationDirt = 0x31F4;
 
-        // The foundations found in each client, so a client is scanned once.
-        private static readonly ConditionalWeakTable<UltimaClient, List<FoundationEntry>> _foundations = new();
-
-        public NewMultiDialog(UltimaClient client)
+        /// <param name="foundations">The client's custom house foundations, from <see cref="FindFoundations"/>.</param>
+        public NewMultiDialog(IReadOnlyList<FoundationEntry> foundations)
         {
+            ArgumentNullException.ThrowIfNull(foundations);
+
             InitializeComponent();
 
-            foreach (FoundationEntry entry in Foundations(client))
+            foreach (FoundationEntry entry in foundations)
             {
                 _foundationCombo.Items.Add(entry);
             }
@@ -149,23 +149,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
         }
 
-        /// <summary>Forgets the foundation list, after the client files changed.</summary>
-        public static void Reset()
-        {
-            _foundations.Clear();
-        }
-
         /// <summary>
         /// The client's custom house foundations: multis that are nothing but a low wall around a
-        /// dirt floor at Z 7. They are recognised by that shape, not by an id range.
+        /// dirt floor at Z 7. They are recognised by that shape, not by an id range. Scans every multi, so the
+        /// caller keeps the list until the client files change.
         /// </summary>
-        private static List<FoundationEntry> Foundations(UltimaClient client)
+        public static List<FoundationEntry> FindFoundations(UltimaClient client)
         {
-            if (_foundations.TryGetValue(client, out List<FoundationEntry> known))
-            {
-                return known;
-            }
-
             var found = new List<FoundationEntry>();
             for (int id = 0; id < MultiStore.MaximumMultiIndex; id++)
             {
@@ -179,7 +169,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             found.Sort((a, b) => a.Components.Width != b.Components.Width
                 ? a.Components.Width.CompareTo(b.Components.Width)
                 : a.Components.Height.CompareTo(b.Components.Height));
-            _foundations.AddOrUpdate(client, found);
             return found;
         }
 

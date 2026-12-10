@@ -356,7 +356,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             int ox = built.Min(t => t.X), oy = built.Min(t => t.Y), oz = built.Min(t => t.Z);
             List<ClipboardTile> tiles = built.Select(t => new ClipboardTile(t.Id, t.X - ox, t.Y - oy, t.Z - oz, false, 0)).ToList();
             var source = new BlueprintSource("House", tiles.Count, () => tiles);
-            if (BlueprintSaveDialog.Run(this, _paths, new[] { source }, out string showGroup) != null)
+            if (BlueprintSaveDialog.Run(this, _paths, _editorSettings, new[] { source }, out string showGroup) != null)
             {
                 BlueprintsSaved(showGroup);
             }

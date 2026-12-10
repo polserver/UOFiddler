@@ -17,9 +17,6 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
 {
     internal sealed partial class EditorSession
     {
-        // Shared by every open document, so a copy in one tab pastes into another.
-        private static List<ClipboardTile> _clipboard;
-
         // ---------------------------------------------------------------- clipboard
 
         /// <summary>
@@ -33,10 +30,10 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
                 return false;
             }
 
-            _clipboard = ToClipboard(_selection);
+            _clipboard.Tiles = ToClipboard(_selection);
             try
             {
-                Clipboard.SetText(ClipboardTile.Format(_clipboard));
+                Clipboard.SetText(ClipboardTile.Format(_clipboard.Tiles));
             }
             catch (ExternalException)
             {
@@ -60,7 +57,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             BeginPaste(ReadClipboard());
         }
 
-        public bool CanPaste => _clipboard != null || ClipboardHasTiles();
+        public bool CanPaste => _clipboard.Tiles != null || ClipboardHasTiles();
 
         /// <summary>Puts a copy of the selection on the cursor to place with the mouse. The clipboard is left alone.</summary>
         public void Duplicate()
@@ -93,7 +90,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
         }
 
         /// <summary>Tiles from the Windows clipboard when it holds multi text lines, else the editor's own copy.</summary>
-        private static List<ClipboardTile> ReadClipboard()
+        private List<ClipboardTile> ReadClipboard()
         {
             try
             {
@@ -107,7 +104,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
                 // Clipboard busy: fall back to the editor's own copy.
             }
 
-            return _clipboard;
+            return _clipboard.Tiles;
         }
 
         private static bool ClipboardHasTiles()

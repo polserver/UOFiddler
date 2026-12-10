@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Windows.Forms;
 using System.Xml;
@@ -25,6 +26,11 @@ namespace UoFiddler.Plugin.SendItem
     public class SendItemPluginBase : PluginBase
     {
         private bool _overrideClick;
+
+        /// <summary>
+        /// The options windows open now, closed with the session.
+        /// </summary>
+        private readonly List<SendItemOptionsForm> _optionsForms = new List<SendItemOptionsForm>();
 
         public string Cmd { get; set; } = ".create";
 
@@ -108,6 +114,18 @@ namespace UoFiddler.Plugin.SendItem
         public override void Unload()
         {
             _pluginMenus.ModifyItemsContextMenu -= EventsModifyItemsControlContextMenuEvent;
+
+            foreach (SendItemOptionsForm form in _optionsForms.ToArray())
+            {
+                form.Close();
+            }
+
+            // Gives the Items tab its own double click back.
+            if (OverrideClick)
+            {
+                ChangeOverrideClick(false, false);
+            }
+
             SaveXml();
         }
 
@@ -149,7 +167,10 @@ namespace UoFiddler.Plugin.SendItem
 
         private void ToolStripClick(object sender, EventArgs e)
         {
-            new SendItemOptionsForm(this).Show();
+            SendItemOptionsForm form = new SendItemOptionsForm(this);
+            form.FormClosed += (_, _) => _optionsForms.Remove(form);
+            _optionsForms.Add(form);
+            form.Show();
         }
 
         private void EventsModifyItemsControlContextMenuEvent(ContextMenuStrip strip)

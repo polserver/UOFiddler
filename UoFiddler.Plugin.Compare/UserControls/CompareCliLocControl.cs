@@ -36,12 +36,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _sortColumn = 0;
         }
 
-        private static StringList _cliloc1;
-        private static StringList _cliloc2;
-        private static BindingSource _source;
-        private static readonly Dictionary<int, CompareEntry> _compareList = new Dictionary<int, CompareEntry>();
-        private static List<CompareEntry> _list = new List<CompareEntry>();
-        private static bool _showOnlyDiff;
+        private StringList _cliloc1;
+        private StringList _cliloc2;
+        private BindingSource _source;
+        private readonly Dictionary<int, CompareEntry> _compareList = new Dictionary<int, CompareEntry>();
+        private List<CompareEntry> _list = new List<CompareEntry>();
+        private bool _showOnlyDiff;
 
         private SortOrder _sortOrder;
         private int _sortColumn;

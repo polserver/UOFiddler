@@ -179,8 +179,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 }
 
                 BlueprintSaveResult result = fileOf == null
-                    ? BlueprintSaveDialog.Run(dialog, _paths, sources, out string showGroup)
-                    : BlueprintSaveDialog.Run(dialog, _paths, sources, out showGroup, "One group per file", s => fileOf(entryOf[s]));
+                    ? BlueprintSaveDialog.Run(dialog, _paths, _editorSettings, sources, out string showGroup)
+                    : BlueprintSaveDialog.Run(dialog, _paths, _editorSettings, sources, out showGroup, "One group per file", s => fileOf(entryOf[s]));
                 if (result == null)
                 {
                     return null;

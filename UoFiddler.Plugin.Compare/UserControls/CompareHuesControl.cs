@@ -37,7 +37,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         /// <param name="primary">The app's loaded client.</param>
         /// <param name="sessions">Opens the tab's second client.</param>
-        public CompareHuesControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings, FileChangeTracker changes, AppEvents events)
+        public CompareHuesControl(UltimaClient primary, CompareSessions sessions, AppSettings appSettings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(primary);
             ArgumentNullException.ThrowIfNull(sessions);
@@ -49,7 +49,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _appSettings = appSettings;
             _changes = changes;
             _events = events;
-            _session = new CompareSession(sessions, "compare:hues");
+            _session = sessions.Create("compare:hues");
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 

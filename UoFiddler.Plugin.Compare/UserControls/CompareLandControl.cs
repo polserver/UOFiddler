@@ -43,7 +43,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         /// <param name="primary">The app's loaded client.</param>
         /// <param name="sessions">Opens the tab's second client.</param>
-        public CompareLandControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
+        public CompareLandControl(UltimaClient primary, CompareSessions sessions, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(primary);
             ArgumentNullException.ThrowIfNull(sessions);
@@ -57,7 +57,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _settings = settings;
             _changes = changes;
             _events = events;
-            _session = new CompareSession(sessions, "compare:land");
+            _session = sessions.Create("compare:land");
             InitializeComponent();
 
             // The second client's stores own the bitmaps shown in pictureBoxSec: let go before they close.

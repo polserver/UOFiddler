@@ -75,7 +75,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private Bitmap _renderBuffer;
         private Bitmap _zoomBuffer;
         private Graphics _zoomBufferGraphics;
-        private static double _zoom = 1;
+        private double _zoom = 1;
         // One ulong per 8x8 block: bit (xb<<3 | yb) is set when that tile differs.
         // Flat 1D, indexed as blockX * _diffHeightBlocks + blockY.
         private ulong[] _diffMasks;
