@@ -22,6 +22,11 @@ namespace UoFiddler.Plugin.MultiEditor
         private MultiEditorControl _editor;
 
         /// <summary>
+        /// The one-time OpenGL warm-up, until the application first goes idle.
+        /// </summary>
+        private EventHandler _warmUp;
+
+        /// <summary>
         /// The client the application has loaded.
         /// </summary>
         private readonly UltimaClient _client;
@@ -109,6 +114,16 @@ namespace UoFiddler.Plugin.MultiEditor
         {
             _pluginMenus.ModifyItemsContextMenu -= OnItemsContextMenu;
             _pluginMenus.ModifyMapContextMenu -= OnMapContextMenu;
+
+            // A session closed before the application went idle leaves no handler on the static event.
+            if (_warmUp != null)
+            {
+                Application.Idle -= _warmUp;
+                _warmUp = null;
+            }
+
+            // The form that holds the editor disposes it with its GL canvas.
+            _editor = null;
         }
 
         public override void ModifyPluginToolStrip(ToolStripDropDownButton toolStrip)
@@ -128,13 +143,15 @@ namespace UoFiddler.Plugin.MultiEditor
             tabControl.TabPages.Add(page);
 
             // Once, the first time the application has nothing to do.
-            EventHandler warmUp = null;
-            warmUp = (_, _) =>
-            {
-                Application.Idle -= warmUp;
-                MultiEditorControl.WarmUpOpenGl();
-            };
-            Application.Idle += warmUp;
+            _warmUp = OnFirstIdle;
+            Application.Idle += _warmUp;
+        }
+
+        private void OnFirstIdle(object sender, EventArgs e)
+        {
+            Application.Idle -= _warmUp;
+            _warmUp = null;
+            MultiEditorControl.WarmUpOpenGl();
         }
 
         private void OnItemsContextMenu(ContextMenuStrip strip)

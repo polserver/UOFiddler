@@ -77,7 +77,16 @@ namespace UoFiddler.Plugin.MassImport
         {
         }
 
-        public override void Unload() { }
+        public override void Unload()
+        {
+            // The import window has no owner, so it would outlive the session and its client.
+            if (_importForm?.IsDisposed == false)
+            {
+                _importForm.Close();
+            }
+
+            _importForm = null;
+        }
 
         public override void ModifyTabPages(TabControl tabControl) { }
 

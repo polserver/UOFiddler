@@ -135,9 +135,6 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
             }
         }
 
-        /// <summary>The group the last bulk save went to, offered first next time; empty for no group.</summary>
-        public static string LastGroup { get; set; } = string.Empty;
-
         /// <summary>A file name made safe from what the user typed.</summary>
         public static string SafeName(string name)
         {

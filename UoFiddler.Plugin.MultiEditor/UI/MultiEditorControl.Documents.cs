@@ -24,7 +24,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void NewDocumentPrompt()
         {
-            using var dialog = new NewMultiDialog(Client);
+            _foundations ??= NewMultiDialog.FindFoundations(Client);
+            using var dialog = new NewMultiDialog(_foundations);
             if (dialog.ShowDialog(this) != DialogResult.OK)
             {
                 return;
@@ -123,7 +124,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private EditorDocument CreateDocument(string title, int? clientId)
         {
-            var session = new EditorSession(Client, _masks, _houseStyles, _editorSettings, _paths) { Title = title };
+            var session = new EditorSession(Client, _masks, _houseStyles, _editorSettings, _clipboard, _rotationTable) { Title = title };
             EditorSettings settings = _editorSettings.Current;
             session.ShowWorkPlane = settings.StartWithWorkPlane;
             session.ShowGrid = settings.StartWithGrid;

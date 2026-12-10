@@ -290,7 +290,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 fileOf[source] = Path.GetFileNameWithoutExtension(row.File);
             }
 
-            if (BlueprintSaveDialog.Run(this, _paths, sources, out string showGroup, "One group per file", s => fileOf[s]) is { } result)
+            if (BlueprintSaveDialog.Run(this, _paths, _editorSettings, sources, out string showGroup, "One group per file", s => fileOf[s]) is { } result)
             {
                 _blueprintsSaved(showGroup);
                 _status.Text = BlueprintSaveDialog.Describe(result, showGroup);

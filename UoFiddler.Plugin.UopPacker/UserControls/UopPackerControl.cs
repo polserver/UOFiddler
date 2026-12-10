@@ -19,19 +19,22 @@ using Ultima;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using Ultima.Uop;
-using Ultima.Helpers;
 
 namespace UoFiddler.Plugin.UopPacker.UserControls
 {
     public partial class UopPackerControl : UserControl
     {
         private readonly LegacyMulFileConverter _conv;
+        private readonly ILogger<UopPackerControl> _logger;
 
-        private UopPackerControl(AppSettings appSettings)
+        private UopPackerControl(AppSettings appSettings, ILoggerFactory loggerFactory)
         {
+            ArgumentNullException.ThrowIfNull(loggerFactory);
+
             InitializeComponent();
 
-            _conv = new LegacyMulFileConverter(AppLog.For(typeof(LegacyMulFileConverter)));
+            _logger = loggerFactory.CreateLogger<UopPackerControl>();
+            _conv = new LegacyMulFileConverter(loggerFactory.CreateLogger<LegacyMulFileConverter>());
 
             var fileTypes = Enum.GetNames(typeof(FileType));
 
@@ -186,7 +189,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             outputFilesLabel.Text = "Will create: " + preview;
         }
 
-        public UopPackerControl(string version, AppSettings appSettings) : this(appSettings)
+        public UopPackerControl(string version, AppSettings appSettings, ILoggerFactory loggerFactory) : this(appSettings, loggerFactory)
         {
             VersionLabel.Text = version;
         }
@@ -673,11 +676,9 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             return prompt == DialogResult.Yes;
         }
 
-        private static void LogConverterError(Exception ex, string operation, string input, string output, FileType type)
+        private void LogConverterError(Exception ex, string operation, string input, string output, FileType type)
         {
-            ILogger logger = AppLog.For(typeof(UopPackerControl));
-
-            logger.LogError(ex, "UopPacker {Operation} failed (type={FileType}, input={Input}, output={Output})",
+            _logger.LogError(ex, "UopPacker {Operation} failed (type={FileType}, input={Input}, output={Output})",
                 operation, type, input, output);
         }
 

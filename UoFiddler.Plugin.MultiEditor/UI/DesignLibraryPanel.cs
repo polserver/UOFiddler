@@ -156,7 +156,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 designOf[source] = design;
             }
 
-            if (BlueprintSaveDialog.Run(FindForm(), _paths, sources, out string showGroup, "One group per design category (designs without one go to the group above)",
+            if (BlueprintSaveDialog.Run(FindForm(), _paths, _editorSettings, sources, out string showGroup, "One group per design category (designs without one go to the group above)",
                     s => CategoryGroup(designOf[s])) is { } result)
             {
                 _info.Text = BlueprintSaveDialog.Describe(result, showGroup);

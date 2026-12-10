@@ -61,6 +61,15 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private readonly AppEvents _events;
         private readonly DocumentIO _documentIO;
         private readonly FloorPatterns _floorPatterns;
+
+        // Shared by every open document, so a copy in one tab pastes into another.
+        private readonly EditorClipboard _clipboard = new EditorClipboard();
+
+        // Read on the first group transform.
+        private readonly Lazy<RotationTable> _rotationTable;
+
+        // The client's custom house foundations, found on the first New and kept until the client files change.
+        private List<NewMultiDialog.FoundationEntry> _foundations;
         private readonly GlCanvas _canvas;
         private readonly TileBrowserPanel _browser;
         private readonly InspectorPanel _inspector;
@@ -101,6 +110,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _events = events;
             _documentIO = new DocumentIO(editorSettings, paths, settings, changes, events);
             _floorPatterns = new FloorPatterns(paths);
+            _rotationTable = new Lazy<RotationTable>(() => RotationTable.LoadDefault(paths));
             InitializeComponent();
             _docTabs.DarkMode = appSettings.DarkMode;
 
@@ -424,7 +434,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void OnClientFilesChanged()
         {
-            NewMultiDialog.Reset();
+            _foundations = null;
             ResetArt();
             ReloadHouseStylesForClient();
         }

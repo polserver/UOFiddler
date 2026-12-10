@@ -39,6 +39,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             Current = EditorSettings.Read(_profile.PluginSettings);
         }
 
+        /// <summary>
+        /// The blueprint group the last bulk save went to, offered first next time; empty for no group. Kept for
+        /// the session only, not in the profile.
+        /// </summary>
+        public string LastBlueprintGroup { get; set; } = string.Empty;
+
         /// <summary>Makes <paramref name="settings"/> the current settings and puts them in the profile, which the application saves on exit.</summary>
         public void Apply(EditorSettings settings)
         {

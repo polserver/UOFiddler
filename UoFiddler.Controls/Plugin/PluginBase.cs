@@ -10,8 +10,6 @@
  ***************************************************************************/
 
 using System.Windows.Forms;
-using Microsoft.Extensions.Logging;
-using Ultima.Helpers;
 
 namespace UoFiddler.Controls.Plugin
 {
@@ -24,14 +22,19 @@ namespace UoFiddler.Controls.Plugin
     /// A plugin is created for one profile session by <see cref="PluginManager"/>, which fills its constructor
     /// parameters from the session's services: <see cref="Ultima.UltimaClient"/> (the loaded client),
     /// <see cref="Classes.ClientSessions"/> (extra clients), <see cref="Ultima.IGameClientProcess"/> (the running
-    /// game client), <see cref="IItemsSelection"/> (the Items tab's selection), <c>ILogger&lt;TPlugin&gt;</c>, and
-    /// anything else registered with the container. A plugin without such needs keeps a parameterless constructor.
+    /// game client), <see cref="IItemsSelection"/> (the Items tab's selection), <see cref="Classes.AppEvents"/> (the
+    /// session's change notifications), <see cref="PluginMenus"/> (the Items and Map context-menu hooks),
+    /// <c>ILogger&lt;TPlugin&gt;</c> or <c>ILoggerFactory</c>, and anything else registered with the container. A
+    /// plugin without such needs keeps a parameterless constructor. There is no static access to any of these: a
+    /// plugin passes on what it was given to the controls and forms it creates.
     /// </para>
     /// <para>
     /// The constructor only stores its dependencies. Event subscriptions, hooks and anything with side effects go
     /// into <see cref="Initialize"/>: the Manage Plugins form also constructs disabled plugins, only to read
     /// <see cref="Name"/>, <see cref="Description"/>, <see cref="Author"/> and <see cref="Version"/>, and never
-    /// initializes or unloads them.
+    /// initializes or unloads them. <see cref="Classes.AppEvents"/> and <see cref="PluginMenus"/> die with the
+    /// session, so a tab control that lives as long as the session need not unsubscribe; a window or dialog the
+    /// plugin opens on demand must unsubscribe when it closes.
     /// </para>
     /// </remarks>
     public abstract class PluginBase
@@ -40,12 +43,6 @@ namespace UoFiddler.Controls.Plugin
         public abstract string Description { get; }
         public abstract string Author { get; }
         public abstract string Version { get; }
-
-        /// <summary>
-        /// Per-plugin logger, categorized by the concrete plugin type. A plugin may take an
-        /// <c>ILogger&lt;TPlugin&gt;</c> constructor parameter instead.
-        /// </summary>
-        protected ILogger Logger => AppLog.For(GetType());
 
         /// <summary>
         /// Called once after construction for an enabled plugin, before <see cref="ModifyPluginToolStrip"/> and

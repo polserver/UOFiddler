@@ -24,8 +24,6 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
     /// </summary>
     internal sealed partial class EditorSession
     {
-        private static RotationTable _rotationTable;
-
         // ---------------------------------------------------------------- layers
 
         public IReadOnlyList<TileLayer> Layers => CompList.Layers;
@@ -397,14 +395,12 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
                 return null;
             }
 
-            _rotationTable ??= RotationTable.LoadDefault(_paths);
-
             // Turned layer by layer, so every new tile is on the layer of the tiles it came from,
             // all about the corner of the whole group.
             var add = new List<(ushort Id, int X, int Y, int Z, bool Invisible, int Extra, TileLayer Layer)>();
             foreach (IGrouping<TileLayer, MultiTile> layer in group.GroupBy(t => t.Layer))
             {
-                add.AddRange(GroupTransform.Apply(layer.ToList(), HouseStyles, _rotationTable, kind, group)
+                add.AddRange(GroupTransform.Apply(layer.ToList(), HouseStyles, _rotationTable.Value, kind, group)
                     .Select(t => (t.Id, t.X, t.Y, t.Z, t.Invisible, t.Extra, layer.Key)));
             }
             int width = CompList.Width;

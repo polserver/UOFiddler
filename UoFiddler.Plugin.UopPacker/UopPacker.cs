@@ -11,6 +11,7 @@
 
 using System;
 using System.Windows.Forms;
+using Microsoft.Extensions.Logging;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Plugin.UopPacker.UserControls;
@@ -23,11 +24,18 @@ namespace UoFiddler.Plugin.UopPacker
 
         private readonly AppSettings _appSettings;
 
-        public UopPacker(AppSettings appSettings)
+        /// <summary>
+        /// Gives the packer tab and its converter their loggers.
+        /// </summary>
+        private readonly ILoggerFactory _loggerFactory;
+
+        public UopPacker(AppSettings appSettings, ILoggerFactory loggerFactory)
         {
             ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(loggerFactory);
 
             _appSettings = appSettings;
+            _loggerFactory = loggerFactory;
             _ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
         }
 
@@ -66,7 +74,7 @@ namespace UoFiddler.Plugin.UopPacker
                 Tag = tabControl.TabCount + 1, // at end used for undock/dock feature to define the order
                 Text = "UOP Packer"
             };
-            page.Controls.Add(new UopPackerControl(Version, _appSettings));
+            page.Controls.Add(new UopPackerControl(Version, _appSettings, _loggerFactory));
             tabControl.TabPages.Add(page);
         }
     }
