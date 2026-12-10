@@ -16,7 +16,6 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using Ultima;
-using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Forms;
 using Ultima.Uop;

@@ -62,7 +62,6 @@ namespace UoFiddler.Controls.UserControls
             _multiXmlFileName = Path.Combine(paths.AppDataPath, "Multilist.xml");
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-            _refMarker = this;
 
             ApplyDarkModeIfNeeded();
 
@@ -78,7 +77,6 @@ namespace UoFiddler.Controls.UserControls
 
         private bool _loaded;
         private bool _showFreeSlots;
-        private readonly MultisControl _refMarker;
 
         // Virtual ListView backing: row index → multi id. _mulIds includes both
         // present and (when _showFreeSlots is on) empty slots; emptiness is
@@ -376,20 +374,20 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            int pos = Array.IndexOf(_refMarker._mulIds, id);
+            int pos = Array.IndexOf(_mulIds, id);
             if (pos < 0)
             {
                 // Not yet in the list — insert sorted.
-                _refMarker.OnMultiChangeEvent(null, id);
-                pos = Array.IndexOf(_refMarker._mulIds, id);
+                OnMultiChangeEvent(null, id);
+                pos = Array.IndexOf(_mulIds, id);
                 if (pos < 0)
                 {
                     return;
                 }
             }
 
-            _refMarker.SelectMulRow(pos);
-            _refMarker.AfterSelect_Multi(this, EventArgs.Empty);
+            SelectMulRow(pos);
+            AfterSelect_Multi(this, EventArgs.Empty);
             _events.RaiseMultiChanged(this, id);
         }
 
@@ -818,9 +816,9 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                for (int i = 0; i < _refMarker._mulIds.Length; i++)
+                for (int i = 0; i < _mulIds.Length; i++)
                 {
-                    int index = _refMarker._mulIds[i];
+                    int index = _mulIds[i];
                     if (index < 0)
                     {
                         continue;
@@ -853,9 +851,9 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                for (int i = 0; i < _refMarker._mulIds.Length; ++i)
+                for (int i = 0; i < _mulIds.Length; ++i)
                 {
-                    int index = _refMarker._mulIds[i];
+                    int index = _mulIds[i];
                     if (index < 0)
                     {
                         continue;
@@ -886,9 +884,9 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                for (int i = 0; i < _refMarker._mulIds.Length; ++i)
+                for (int i = 0; i < _mulIds.Length; ++i)
                 {
-                    int index = _refMarker._mulIds[i];
+                    int index = _mulIds[i];
                     if (index < 0)
                     {
                         continue;
@@ -919,9 +917,9 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                for (int i = 0; i < _refMarker._mulIds.Length; ++i)
+                for (int i = 0; i < _mulIds.Length; ++i)
                 {
-                    int index = _refMarker._mulIds[i];
+                    int index = _mulIds[i];
                     if (index < 0)
                     {
                         continue;
@@ -952,9 +950,9 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                for (int i = 0; i < _refMarker._mulIds.Length; ++i)
+                for (int i = 0; i < _mulIds.Length; ++i)
                 {
-                    int index = _refMarker._mulIds[i];
+                    int index = _mulIds[i];
                     if (index < 0)
                     {
                         continue;
@@ -985,9 +983,9 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                for (int i = 0; i < _refMarker._mulIds.Length; ++i)
+                for (int i = 0; i < _mulIds.Length; ++i)
                 {
-                    int index = _refMarker._mulIds[i];
+                    int index = _mulIds[i];
                     if (index < 0)
                     {
                         continue;
@@ -1696,9 +1694,9 @@ namespace UoFiddler.Controls.UserControls
                 groupWriter.WriteStartElement("Group");
                 groupWriter.WriteAttributeString("Name", "Exported Multis");
 
-                for (int i = 0; i < _refMarker._mulIds.Length; ++i)
+                for (int i = 0; i < _mulIds.Length; ++i)
                 {
-                    int index = _refMarker._mulIds[i];
+                    int index = _mulIds[i];
                     if (index < 0)
                     {
                         continue;
@@ -1712,11 +1710,11 @@ namespace UoFiddler.Controls.UserControls
 
                     groupWriter.WriteStartElement("Entry");
                     groupWriter.WriteAttributeString("ID", index.ToString());
-                    groupWriter.WriteAttributeString("Name", _refMarker.BuildNodeLabel(index).Trim());
+                    groupWriter.WriteAttributeString("Name", BuildNodeLabel(index).Trim());
 
                     writer.WriteStartElement("Entry");
                     writer.WriteAttributeString("ID", index.ToString());
-                    writer.WriteAttributeString("Name", _refMarker.BuildNodeLabel(index).Trim());
+                    writer.WriteAttributeString("Name", BuildNodeLabel(index).Trim());
 
                     for (int x = 0; x < multi.Width; x++)
                     {

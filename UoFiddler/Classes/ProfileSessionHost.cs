@@ -16,7 +16,6 @@ using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
-using UoFiddler.Controls.UserControls;
 
 namespace UoFiddler.Classes
 {
@@ -113,7 +112,7 @@ namespace UoFiddler.Classes
             {
                 ProfileSession session = scope.ServiceProvider.GetRequiredService<ProfileSession>();
                 _profileStore.Save(session.ProfileName, session.Settings, scope.ServiceProvider.GetRequiredService<UltimaClient>());
-                MapControl.SaveMapOverlays(scope.ServiceProvider.GetRequiredService<AppPaths>());
+                scope.ServiceProvider.GetRequiredService<MapOverlayStore>().Save();
 
                 _log.LogInformation("Profile session closed: {ProfileName}", session.ProfileName);
                 return session.ProfileName;

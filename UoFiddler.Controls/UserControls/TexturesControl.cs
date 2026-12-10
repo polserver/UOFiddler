@@ -32,6 +32,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly TabNavigator _navigator;
 
         /// <summary>
         /// The client this control reads from.
@@ -39,27 +40,27 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         public TexturesControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
-            AppEvents events)
+            AppEvents events,
+            TabNavigator navigator)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(navigator);
 
             _client = client;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
             _events = events;
+            _navigator = navigator;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-
-            _refMarker = this;
         }
 
-        private static TexturesControl _refMarker;
         private List<int> _textureList = new List<int>();
         private bool _showFreeSlots;
         private bool _loaded;
@@ -77,38 +78,33 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        public static bool Select(int textureId)
+        internal bool SelectTexture(int textureId)
         {
-            if (_refMarker == null)
+            if (!_loaded)
+            {
+                OnLoad(this, EventArgs.Empty);
+            }
+
+            if (!_textureList.Contains(textureId))
             {
                 return false;
             }
 
-            if (!_refMarker._loaded)
-            {
-                _refMarker.OnLoad(_refMarker, EventArgs.Empty);
-            }
+            TabPageNavigator.ActivateOwningTabPage(this);
 
-            if (!_refMarker._textureList.Contains(textureId))
+            if (IsHandleCreated)
             {
-                return false;
-            }
-
-            TabPageNavigator.ActivateOwningTabPage(_refMarker);
-
-            if (_refMarker.IsHandleCreated)
-            {
-                _refMarker.BeginInvoke(new Action(() =>
+                BeginInvoke(new Action(() =>
                 {
                     // Reset focus index to ensure the view scrolls to the selected texture
-                    _refMarker.TextureTileView.FocusIndex = -1;
-                    _refMarker.SelectedTextureId = textureId;
+                    TextureTileView.FocusIndex = -1;
+                    SelectedTextureId = textureId;
                 }));
             }
             else
             {
-                _refMarker.TextureTileView.FocusIndex = -1;
-                _refMarker.SelectedTextureId = textureId;
+                TextureTileView.FocusIndex = -1;
+                SelectedTextureId = textureId;
             }
 
             return true;
@@ -1061,7 +1057,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!LandTilesControl.SearchGraphic(_selectedTextureId))
+            if (!_navigator.ShowLandTile(_selectedTextureId))
             {
                 MessageBox.Show("You need to load the Land Tiles tab first.", "Information");
             }

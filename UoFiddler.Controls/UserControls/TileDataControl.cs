@@ -32,6 +32,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly TabNavigator _navigator;
 
         /// <summary>
         /// The client this control reads from.
@@ -39,24 +40,25 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         public TileDataControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
-            AppEvents events)
+            AppEvents events,
+            TabNavigator navigator)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(navigator);
 
             _client = client;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
             _events = events;
+            _navigator = navigator;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             AssignToolTipsToLabels();
-
-            _refMarker = this;
 
             saveDirectlyOnChangesToolStripMenuItem.Checked = _settings.TileDataDirectlySaveOnChange;
             saveDirectlyOnChangesToolStripMenuItem.CheckedChanged += SaveDirectlyOnChangesToolStripMenuItemOnCheckedChanged;
@@ -116,7 +118,6 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private static TileDataControl _refMarker;
         private bool _changingIndex;
 
         // Virtual ListView backing state. _itemIndices/_landIndices map each
@@ -352,22 +353,17 @@ namespace UoFiddler.Controls.UserControls
 
         public bool IsLoaded { get; private set; }
 
-        public static void Select(int graphic, bool land)
+        internal void SelectGraphic(int graphic, bool land)
         {
-            if (_refMarker == null)
-            {
-                return;
-            }
-
             // Activate the outer TileData TabPage so the virtual ListView is on
             // a visible tab before we set selection — assigning SelectedIndices
             // on a VirtualMode ListView whose parent TabPage hasn't been shown
             // does not stick across the later tab activation.
-            TabPageNavigator.ActivateOwningTabPage(_refMarker);
+            TabPageNavigator.ActivateOwningTabPage(this);
 
-            if (_refMarker.IsHandleCreated)
+            if (IsHandleCreated)
             {
-                _refMarker.BeginInvoke(new Action(() => SearchGraphic(graphic, land)));
+                BeginInvoke(new Action(() => SearchGraphic(graphic, land)));
             }
             else
             {
@@ -375,17 +371,17 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        public static bool SearchGraphic(int graphic, bool land)
+        private bool SearchGraphic(int graphic, bool land)
         {
             if (land)
             {
-                int pos = Array.IndexOf(_refMarker._landIndices, graphic);
+                int pos = Array.IndexOf(_landIndices, graphic);
                 if (pos < 0)
                 {
                     // Filter may have excluded the target — reset and retry so
                     // cross-tab "Select in TileData" navigation always lands.
-                    _refMarker.ResetLandView();
-                    pos = Array.IndexOf(_refMarker._landIndices, graphic);
+                    ResetLandView();
+                    pos = Array.IndexOf(_landIndices, graphic);
                 }
 
                 if (pos < 0)
@@ -393,17 +389,17 @@ namespace UoFiddler.Controls.UserControls
                     return false;
                 }
 
-                _refMarker.tabcontrol.SelectTab(1);
-                _refMarker.SelectLandRow(pos);
+                tabcontrol.SelectTab(1);
+                SelectLandRow(pos);
                 return true;
             }
             else
             {
-                int pos = Array.IndexOf(_refMarker._itemIndices, graphic);
+                int pos = Array.IndexOf(_itemIndices, graphic);
                 if (pos < 0)
                 {
-                    _refMarker.ResetItemView();
-                    pos = Array.IndexOf(_refMarker._itemIndices, graphic);
+                    ResetItemView();
+                    pos = Array.IndexOf(_itemIndices, graphic);
                 }
 
                 if (pos < 0)
@@ -411,35 +407,35 @@ namespace UoFiddler.Controls.UserControls
                     return false;
                 }
 
-                _refMarker.tabcontrol.SelectTab(0);
-                _refMarker.SelectItemRow(pos);
+                tabcontrol.SelectTab(0);
+                SelectItemRow(pos);
                 return true;
             }
         }
 
         /// <summary>
         /// Cross-tab entry point carrying a whole selection over, e.g. from the Items
-        /// tab's "Select in TileData tab". See <see cref="Select(int, bool)"/> for why
+        /// tab's "Select in TileData tab". See <see cref="SelectGraphic(int, bool)"/> for why
         /// the tab has to be activated before the selection is set.
         /// </summary>
-        public static void Select(IReadOnlyList<int> graphics, bool land)
+        internal void SelectGraphics(IReadOnlyList<int> graphics, bool land)
         {
-            if (_refMarker == null || graphics == null || graphics.Count == 0)
+            if (graphics == null || graphics.Count == 0)
             {
                 return;
             }
 
             if (graphics.Count == 1)
             {
-                Select(graphics[0], land);
+                SelectGraphic(graphics[0], land);
                 return;
             }
 
-            TabPageNavigator.ActivateOwningTabPage(_refMarker);
+            TabPageNavigator.ActivateOwningTabPage(this);
 
-            if (_refMarker.IsHandleCreated)
+            if (IsHandleCreated)
             {
-                _refMarker.BeginInvoke(new Action(() => SearchGraphics(graphics, land)));
+                BeginInvoke(new Action(() => SearchGraphics(graphics, land)));
             }
             else
             {
@@ -452,14 +448,14 @@ namespace UoFiddler.Controls.UserControls
         /// all; ids the current filter hides are reached by resetting the view once,
         /// the same way <see cref="SearchGraphic"/> does for a single id.
         /// </summary>
-        public static bool SearchGraphics(IReadOnlyList<int> graphics, bool land)
+        private bool SearchGraphics(IReadOnlyList<int> graphics, bool land)
         {
-            if (_refMarker == null || graphics == null || graphics.Count == 0)
+            if (graphics == null || graphics.Count == 0)
             {
                 return false;
             }
 
-            int[] indices = land ? _refMarker._landIndices : _refMarker._itemIndices;
+            int[] indices = land ? _landIndices : _itemIndices;
             List<int> rows = MapGraphicsToRows(graphics, indices);
 
             if (rows.Count < graphics.Count)
@@ -468,13 +464,13 @@ namespace UoFiddler.Controls.UserControls
                 // the navigation always lands on the full selection.
                 if (land)
                 {
-                    _refMarker.ResetLandView();
-                    indices = _refMarker._landIndices;
+                    ResetLandView();
+                    indices = _landIndices;
                 }
                 else
                 {
-                    _refMarker.ResetItemView();
-                    indices = _refMarker._itemIndices;
+                    ResetItemView();
+                    indices = _itemIndices;
                 }
 
                 rows = MapGraphicsToRows(graphics, indices);
@@ -487,13 +483,13 @@ namespace UoFiddler.Controls.UserControls
 
             if (land)
             {
-                _refMarker.tabcontrol.SelectTab(1);
-                _refMarker.SelectLandRows(rows);
+                tabcontrol.SelectTab(1);
+                SelectLandRows(rows);
             }
             else
             {
-                _refMarker.tabcontrol.SelectTab(0);
-                _refMarker.SelectItemRows(rows);
+                tabcontrol.SelectTab(0);
+                SelectItemRows(rows);
             }
 
             return true;
@@ -594,11 +590,11 @@ namespace UoFiddler.Controls.UserControls
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
-        public static bool SearchName(string name, bool next, bool land)
+        private bool SearchName(string name, bool next, bool land)
         {
             var searchMethod = SearchHelper.GetSearchMethod();
-            var indices = land ? _refMarker._landIndices : _refMarker._itemIndices;
-            var listView = land ? _refMarker.listViewLand : _refMarker.listViewItem;
+            var indices = land ? _landIndices : _itemIndices;
+            var listView = land ? listViewLand : listViewItem;
 
             int start = 0;
             if (next && listView.SelectedIndices.Count > 0)
@@ -614,21 +610,21 @@ namespace UoFiddler.Controls.UserControls
             {
                 int graphic = indices[i];
                 string candidate = land
-                    ? _refMarker.Client.TileData.LandTable[graphic].Name
-                    : _refMarker.Client.TileData.ItemTable[graphic].Name;
+                    ? Client.TileData.LandTable[graphic].Name
+                    : Client.TileData.ItemTable[graphic].Name;
                 if (!searchMethod(name, candidate).EntryFound)
                 {
                     continue;
                 }
 
-                _refMarker.tabcontrol.SelectTab(land ? 1 : 0);
+                tabcontrol.SelectTab(land ? 1 : 0);
                 if (land)
                 {
-                    _refMarker.SelectLandRow(i);
+                    SelectLandRow(i);
                 }
                 else
                 {
-                    _refMarker.SelectItemRow(i);
+                    SelectItemRow(i);
                 }
                 return true;
             }
@@ -636,11 +632,11 @@ namespace UoFiddler.Controls.UserControls
             return false;
         }
 
-        public static bool SearchNamePrevious(string name, bool land)
+        private bool SearchNamePrevious(string name, bool land)
         {
             var searchMethod = SearchHelper.GetSearchMethod();
-            var indices = land ? _refMarker._landIndices : _refMarker._itemIndices;
-            var listView = land ? _refMarker.listViewLand : _refMarker.listViewItem;
+            var indices = land ? _landIndices : _itemIndices;
+            var listView = land ? listViewLand : listViewItem;
 
             int start = indices.Length - 1;
             if (listView.SelectedIndices.Count > 0)
@@ -656,21 +652,21 @@ namespace UoFiddler.Controls.UserControls
             {
                 int graphic = indices[i];
                 string candidate = land
-                    ? _refMarker.Client.TileData.LandTable[graphic].Name
-                    : _refMarker.Client.TileData.ItemTable[graphic].Name;
+                    ? Client.TileData.LandTable[graphic].Name
+                    : Client.TileData.ItemTable[graphic].Name;
                 if (!searchMethod(name, candidate).EntryFound)
                 {
                     continue;
                 }
 
-                _refMarker.tabcontrol.SelectTab(land ? 1 : 0);
+                tabcontrol.SelectTab(land ? 1 : 0);
                 if (land)
                 {
-                    _refMarker.SelectLandRow(i);
+                    SelectLandRow(i);
                 }
                 else
                 {
-                    _refMarker.SelectItemRow(i);
+                    SelectItemRow(i);
                 }
                 return true;
             }
@@ -776,13 +772,13 @@ namespace UoFiddler.Controls.UserControls
                 matches.Add(i);
             }
 
-            _refMarker._landIndices = matches.ToArray();
-            _refMarker.listViewLand.VirtualListSize = _refMarker._landIndices.Length;
-            _refMarker.listViewLand.Invalidate();
+            _landIndices = matches.ToArray();
+            listViewLand.VirtualListSize = _landIndices.Length;
+            listViewLand.Invalidate();
 
-            if (_refMarker._landIndices.Length > 0)
+            if (_landIndices.Length > 0)
             {
-                _refMarker.SelectLandRow(0);
+                SelectLandRow(0);
             }
         }
 
@@ -2349,7 +2345,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            var found = ItemsControl.SearchGraphic(index);
+            var found = _navigator.ShowItem(index);
             if (!found)
             {
                 MessageBox.Show("You need to load Items tab first.", "Information");
@@ -2364,7 +2360,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            var found = LandTilesControl.SearchGraphic(index);
+            var found = _navigator.ShowLandTile(index);
             if (!found)
             {
                 MessageBox.Show("You need to load LandTiles tab first.", "Information");
@@ -2379,7 +2375,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            RadarColorControl.Select(index, false);
+            _navigator.ShowRadarColor(index, false);
         }
 
         private void OnClickSelectRadarLand(object sender, EventArgs e)
@@ -2390,7 +2386,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            RadarColorControl.Select(index, true);
+            _navigator.ShowRadarColor(index, true);
         }
 
         private void OnClickImport(object sender, EventArgs e)
@@ -2446,7 +2442,7 @@ namespace UoFiddler.Controls.UserControls
             int gumpOffset = female ? _femaleGumpOffset : _maleGumpOffset;
             var animation = Client.TileData.ItemTable[tiledataIndex].Animation;
 
-            GumpControl.Select(animation + gumpOffset);
+            _navigator.ShowGump(animation + gumpOffset);
         }
 
         private void SelectInGumpsTabMaleToolStripMenuItem_Click(object sender, EventArgs e)
@@ -2586,10 +2582,10 @@ namespace UoFiddler.Controls.UserControls
                 if (itemData.Animation > 0)
                 {
                     selectInGumpsTabMaleToolStripMenuItem.Enabled =
-                        GumpControl.HasGumpId(itemData.Animation + _maleGumpOffset);
+                        _navigator.HasGump(itemData.Animation + _maleGumpOffset);
 
                     selectInGumpsTabFemaleToolStripMenuItem.Enabled =
-                        GumpControl.HasGumpId(itemData.Animation + _femaleGumpOffset);
+                        _navigator.HasGump(itemData.Animation + _femaleGumpOffset);
                 }
                 else
                 {
@@ -2610,7 +2606,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            AnimDataControl.Select(graphic);
+            _navigator.ShowAnimData(graphic);
         }
 
         /// <summary>

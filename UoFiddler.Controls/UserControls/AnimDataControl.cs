@@ -58,11 +58,8 @@ namespace UoFiddler.Controls.UserControls
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             MainPictureBox.FrameChanged += MainPictureBox_FrameChanged;
-
-            _refMarker = this;
         }
 
-        private static AnimDataControl _refMarker;
         private bool _loaded;
         private bool _eventsSubscribed;
         private AnimdataEntry _selAnimdataEntry;
@@ -776,30 +773,25 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        public static bool Select(int graphic)
+        internal bool SelectAnimData(int graphic)
         {
-            if (_refMarker == null)
+            if (!_loaded)
             {
-                return false;
+                OnLoad(this, EventArgs.Empty);
             }
 
-            if (!_refMarker._loaded)
-            {
-                _refMarker.OnLoad(_refMarker, EventArgs.Empty);
-            }
+            TabPageNavigator.ActivateOwningTabPage(this);
 
-            TabPageNavigator.ActivateOwningTabPage(_refMarker);
-
-            foreach (TreeNode node in _refMarker.treeView1.Nodes)
+            foreach (TreeNode node in treeView1.Nodes)
             {
                 if ((int)node.Tag != graphic)
                 {
                     continue;
                 }
 
-                _refMarker.treeView1.SelectedNode = node;
+                treeView1.SelectedNode = node;
                 node.EnsureVisible();
-                _refMarker.treeView1.Focus();
+                treeView1.Focus();
                 return true;
             }
 

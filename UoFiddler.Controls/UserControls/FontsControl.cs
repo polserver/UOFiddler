@@ -54,14 +54,12 @@ namespace UoFiddler.Controls.UserControls
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
-            _refMarker = this;
             setOffsetsToolStripMenuItem.Visible = false;
 
             splitContainer2.SplitterDistance = splitContainer2.Height - 40;
         }
 
         private bool _loaded;
-        private static FontsControl _refMarker;
         private List<int> _fonts = new List<int>();
 
         /// <summary>
@@ -78,26 +76,26 @@ namespace UoFiddler.Controls.UserControls
         /// <summary>
         /// Refreshes view if Offset of Unicode char is changed
         /// </summary>
-        public static void RefreshOnCharChange()
+        private void RefreshOnCharChange()
         {
-            if ((int)_refMarker.treeView.SelectedNode.Parent.Tag != 1)
+            if ((int)treeView.SelectedNode.Parent.Tag != 1)
             {
                 return;
             }
 
-            _refMarker.FontsTileView.Invalidate();
+            FontsTileView.Invalidate();
 
-            if (_refMarker.FontsTileView.SelectedIndices.Count == 0)
+            if (FontsTileView.SelectedIndices.Count == 0)
             {
                 return;
             }
 
-            int i = _refMarker.FontsTileView.SelectedIndices[0];
-            _refMarker.toolStripStatusLabel1.Text =
+            int i = FontsTileView.SelectedIndices[0];
+            toolStripStatusLabel1.Text =
                 string.Format("'{0}' : {1} (0x{1:X}) XOffset: {2} YOffset: {3}",
                     (char)i, i,
-                    _refMarker.Client.UnicodeFonts.Fonts[(int)_refMarker.treeView.SelectedNode.Tag].Chars[i].XOffset,
-                    _refMarker.Client.UnicodeFonts.Fonts[(int)_refMarker.treeView.SelectedNode.Tag].Chars[i].YOffset);
+                    Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].XOffset,
+                    Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].YOffset);
         }
 
         private void OnLoad(object sender, EventArgs e)

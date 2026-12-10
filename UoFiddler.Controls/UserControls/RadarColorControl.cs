@@ -34,6 +34,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly TabNavigator _navigator;
 
         /// <summary>
         /// The client this control reads from.
@@ -41,23 +42,25 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         public RadarColorControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes, AppEvents events)
+            FileChangeTracker changes, AppEvents events,
+            TabNavigator navigator)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(navigator);
 
             _client = client;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
             _events = events;
+            _navigator = navigator;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-            _refMarker = this;
 
             // TileViewControl runtime config (TileSize/Margin/Padding/Border) +
             // checkbox-toggle sync into the canonical _selectedItems/_selectedLand
@@ -93,7 +96,6 @@ namespace UoFiddler.Controls.UserControls
         // tab's color to whatever index happens to be in _selectedIndex.)
         private bool _selectedIsItem;
         private ushort _currentColor;
-        private static RadarColorControl _refMarker;
         private bool _updating;
         private readonly Dictionary<int, ushort> _originalItemColors = [];
         private readonly Dictionary<int, ushort> _originalLandColors = [];
@@ -440,23 +442,18 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        public static void Select(int graphic, bool land)
+        internal void SelectGraphic(int graphic, bool land)
         {
-            if (_refMarker == null)
+            if (!IsLoaded)
             {
-                return;
+                OnLoad(this, EventArgs.Empty);
             }
 
-            if (!_refMarker.IsLoaded)
-            {
-                _refMarker.OnLoad(_refMarker, EventArgs.Empty);
-            }
+            TabPageNavigator.ActivateOwningTabPage(this);
 
-            TabPageNavigator.ActivateOwningTabPage(_refMarker);
-
-            if (_refMarker.IsHandleCreated)
+            if (IsHandleCreated)
             {
-                _refMarker.BeginInvoke(new Action(() => ApplySelect(graphic, land)));
+                BeginInvoke(new Action(() => ApplySelect(graphic, land)));
             }
             else
             {
@@ -464,17 +461,17 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private static void ApplySelect(int graphic, bool land)
+        private void ApplySelect(int graphic, bool land)
         {
             if (land)
             {
-                int pos = Array.IndexOf(_refMarker._landIndices, graphic);
+                int pos = Array.IndexOf(_landIndices, graphic);
                 if (pos < 0)
                 {
                     // Filter may exclude the target — reset and retry so
                     // cross-tab navigation always lands on the row.
-                    _refMarker.ResetLandView();
-                    pos = Array.IndexOf(_refMarker._landIndices, graphic);
+                    ResetLandView();
+                    pos = Array.IndexOf(_landIndices, graphic);
                 }
 
                 if (pos < 0)
@@ -482,16 +479,16 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                _refMarker.tabControl2.SelectTab(1);
-                _refMarker.SelectLandRow(pos);
+                tabControl2.SelectTab(1);
+                SelectLandRow(pos);
             }
             else
             {
-                int pos = Array.IndexOf(_refMarker._itemIndices, graphic);
+                int pos = Array.IndexOf(_itemIndices, graphic);
                 if (pos < 0)
                 {
-                    _refMarker.ResetItemView();
-                    pos = Array.IndexOf(_refMarker._itemIndices, graphic);
+                    ResetItemView();
+                    pos = Array.IndexOf(_itemIndices, graphic);
                 }
 
                 if (pos < 0)
@@ -499,8 +496,8 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                _refMarker.tabControl2.SelectTab(0);
-                _refMarker.SelectItemRow(pos);
+                tabControl2.SelectTab(0);
+                SelectItemRow(pos);
             }
         }
 
@@ -1252,7 +1249,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            var found = ItemsControl.SearchGraphic(index);
+            var found = _navigator.ShowItem(index);
             if (!found)
             {
                 MessageBox.Show("You need to load Items tab first.", "Information");
@@ -1267,7 +1264,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            TileDataControl.Select(index, false);
+            _navigator.ShowTileData(index, false);
         }
 
         private void OnClickSelectLandTilesTab(object sender, EventArgs e)
@@ -1278,7 +1275,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            var found = LandTilesControl.SearchGraphic(index);
+            var found = _navigator.ShowLandTile(index);
             if (!found)
             {
                 MessageBox.Show("You need to load LandTiles tab first.", "Information");
@@ -1293,7 +1290,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            TileDataControl.Select(index, true);
+            _navigator.ShowTileData(index, true);
         }
 
         private void OnClickImport(object sender, EventArgs e)

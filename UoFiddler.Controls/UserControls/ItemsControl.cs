@@ -38,6 +38,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly TabNavigator _navigator;
         private readonly PluginMenus _pluginMenus;
 
         /// <summary>
@@ -46,7 +47,8 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         public ItemsControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus)
+            FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus,
+            TabNavigator navigator)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(paths);
@@ -54,6 +56,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(navigator);
             ArgumentNullException.ThrowIfNull(pluginMenus);
 
             _client = client;
@@ -62,12 +65,12 @@ namespace UoFiddler.Controls.UserControls
             _settings = settings;
             _changes = changes;
             _events = events;
+            _navigator = navigator;
             _pluginMenus = pluginMenus;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
-            RefMarker = this;
             DetailTextBox.AddBasicContextMenu();
         }
 
@@ -93,8 +96,6 @@ namespace UoFiddler.Controls.UserControls
         }
 
         public IReadOnlyList<int> ItemList { get => _itemList.AsReadOnly(); }
-        public static ItemsControl RefMarker { get; private set; }
-        public static TileViewControl TileView => RefMarker.ItemsTileView;
 
         /// <summary>
         /// This control's tile view.
@@ -141,38 +142,33 @@ namespace UoFiddler.Controls.UserControls
         /// </summary>
         /// <param name="graphic"></param>
         /// <returns></returns>
-        public static bool SearchGraphic(int graphic)
+        internal bool SearchGraphic(int graphic)
         {
-            if (RefMarker == null)
+            if (!IsLoaded)
+            {
+                OnLoad(this, EventArgs.Empty);
+            }
+
+            if (_itemList.TrueForAll(t => t != graphic))
             {
                 return false;
             }
 
-            if (!RefMarker.IsLoaded)
-            {
-                RefMarker.OnLoad(RefMarker, EventArgs.Empty);
-            }
+            TabPageNavigator.ActivateOwningTabPage(this);
 
-            if (RefMarker._itemList.TrueForAll(t => t != graphic))
+            if (IsHandleCreated)
             {
-                return false;
-            }
-
-            TabPageNavigator.ActivateOwningTabPage(RefMarker);
-
-            if (RefMarker.IsHandleCreated)
-            {
-                RefMarker.BeginInvoke(new Action(() =>
+                BeginInvoke(new Action(() =>
                 {
                     // we have to invalidate focus so it will scroll to item
-                    RefMarker.ItemsTileView.FocusIndex = -1;
-                    RefMarker.SelectedGraphicId = graphic;
+                    ItemsTileView.FocusIndex = -1;
+                    SelectedGraphicId = graphic;
                 }));
             }
             else
             {
-                RefMarker.ItemsTileView.FocusIndex = -1;
-                RefMarker.SelectedGraphicId = graphic;
+                ItemsTileView.FocusIndex = -1;
+                SelectedGraphicId = graphic;
             }
 
             return true;
@@ -184,17 +180,17 @@ namespace UoFiddler.Controls.UserControls
         /// <param name="name"></param>
         /// <param name="next">starting from current selected</param>
         /// <returns></returns>
-        public static bool SearchName(string name, bool next)
+        private bool SearchName(string name, bool next)
         {
             int index = 0;
             if (next)
             {
-                if (RefMarker._selectedGraphicId >= 0)
+                if (_selectedGraphicId >= 0)
                 {
-                    index = RefMarker._itemList.IndexOf(RefMarker._selectedGraphicId) + 1;
+                    index = _itemList.IndexOf(_selectedGraphicId) + 1;
                 }
 
-                if (index >= RefMarker._itemList.Count)
+                if (index >= _itemList.Count)
                 {
                     index = 0;
                 }
@@ -202,9 +198,9 @@ namespace UoFiddler.Controls.UserControls
 
             var searchMethod = SearchHelper.GetSearchMethod();
 
-            for (int i = index; i < RefMarker._itemList.Count; ++i)
+            for (int i = index; i < _itemList.Count; ++i)
             {
-                var searchResult = searchMethod(name, RefMarker.Client.TileData.ItemTable[RefMarker._itemList[i]].Name);
+                var searchResult = searchMethod(name, Client.TileData.ItemTable[_itemList[i]].Name);
                 if (searchResult.HasErrors)
                 {
                     break;
@@ -216,8 +212,8 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 // we have to invalidate focus so it will scroll to item
-                RefMarker.ItemsTileView.FocusIndex = -1;
-                RefMarker.SelectedGraphicId = RefMarker._itemList[i];
+                ItemsTileView.FocusIndex = -1;
+                SelectedGraphicId = _itemList[i];
 
                 return true;
             }
@@ -1038,11 +1034,11 @@ namespace UoFiddler.Controls.UserControls
             List<int> ids = GetSelectedGraphicIds();
             if (ids.Count > 0)
             {
-                TileDataControl.Select(ids, false);
+                _navigator.ShowTileData(ids, false);
             }
             else if (_selectedGraphicId >= 0)
             {
-                TileDataControl.Select(_selectedGraphicId, false);
+                _navigator.ShowTileData(_selectedGraphicId, false);
             }
         }
 
@@ -1050,7 +1046,7 @@ namespace UoFiddler.Controls.UserControls
         {
             if (_selectedGraphicId >= 0)
             {
-                RadarColorControl.Select(_selectedGraphicId, false);
+                _navigator.ShowRadarColor(_selectedGraphicId, false);
             }
         }
 
@@ -1634,7 +1630,7 @@ namespace UoFiddler.Controls.UserControls
             int gumpOffset = female ? _femaleGumpOffset : _maleGumpOffset;
             var itemData = Client.TileData.ItemTable[graphicId];
 
-            GumpControl.Select(itemData.Animation + gumpOffset);
+            _navigator.ShowGump(itemData.Animation + gumpOffset);
         }
 
         private void SelectInGumpsTabMaleToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1688,10 +1684,10 @@ namespace UoFiddler.Controls.UserControls
                 if (itemData.Animation > 0)
                 {
                     selectInGumpsTabMaleToolStripMenuItem.Enabled =
-                        GumpControl.HasGumpId(itemData.Animation + _maleGumpOffset);
+                        _navigator.HasGump(itemData.Animation + _maleGumpOffset);
 
                     selectInGumpsTabFemaleToolStripMenuItem.Enabled =
-                        GumpControl.HasGumpId(itemData.Animation + _femaleGumpOffset);
+                        _navigator.HasGump(itemData.Animation + _femaleGumpOffset);
                 }
                 else
                 {
@@ -2016,23 +2012,23 @@ namespace UoFiddler.Controls.UserControls
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
-        public static bool SearchNamePrevious(string name)
+        private bool SearchNamePrevious(string name)
         {
             var searchMethod = SearchHelper.GetSearchMethod();
 
-            int index = RefMarker._itemList.Count - 1;
-            if (RefMarker._selectedGraphicId >= 0)
+            int index = _itemList.Count - 1;
+            if (_selectedGraphicId >= 0)
             {
-                index = RefMarker._itemList.IndexOf(RefMarker._selectedGraphicId) - 1;
+                index = _itemList.IndexOf(_selectedGraphicId) - 1;
                 if (index < 0)
                 {
-                    index = RefMarker._itemList.Count - 1;
+                    index = _itemList.Count - 1;
                 }
             }
 
             for (int i = index; i >= 0; --i)
             {
-                var searchResult = searchMethod(name, RefMarker.Client.TileData.ItemTable[RefMarker._itemList[i]].Name);
+                var searchResult = searchMethod(name, Client.TileData.ItemTable[_itemList[i]].Name);
                 if (searchResult.HasErrors)
                 {
                     break;
@@ -2043,8 +2039,8 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                RefMarker.ItemsTileView.FocusIndex = -1;
-                RefMarker.SelectedGraphicId = RefMarker._itemList[i];
+                ItemsTileView.FocusIndex = -1;
+                SelectedGraphicId = _itemList[i];
                 return true;
             }
 

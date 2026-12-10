@@ -63,7 +63,7 @@ namespace UoFiddler.Plugin.UopPacker
         {
             TabPage page = new TabPage
             {
-                Tag = 0, // at end used for undock/dock feature to define the order
+                Tag = tabControl.TabCount + 1, // at end used for undock/dock feature to define the order
                 Text = "UOP Packer"
             };
             page.Controls.Add(new UopPackerControl(Version, _appSettings));
