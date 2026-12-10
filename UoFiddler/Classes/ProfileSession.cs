@@ -39,6 +39,20 @@ namespace UoFiddler.Classes
         /// </summary>
         public ProfileClientSettings ClientSettings => (_data ?? throw NotOpen()).Client;
 
+        /// <summary>
+        /// True when building the session's client threw (a bad root path, no install found). Closing such a
+        /// session leaves the profile file as it is instead of building the client again to save it.
+        /// </summary>
+        public bool ClientFailed { get; private set; }
+
+        /// <summary>
+        /// Records that building the session's client threw.
+        /// </summary>
+        public void MarkClientFailed()
+        {
+            ClientFailed = true;
+        }
+
         /// <param name="profileName">The profile file the session is saved as.</param>
         /// <param name="data">The profile read for the session, possibly from another file (a new profile).</param>
         public void Open(string profileName, ProfileData data)

@@ -168,13 +168,43 @@ namespace UoFiddler.Tests
             await Assert.That(Problems(sink)).IsEmpty();
         }
 
-        private static ServiceProvider BuildProvider(AppPaths paths, CollectingSink sink)
+        [Test]
+        public async Task Closing_a_session_whose_client_failed_to_open_keeps_the_profile_and_does_not_throw()
+        {
+            using TestAppData appData = new TestAppData();
+            CollectingSink sink = new CollectingSink();
+            FailingClientFactory factory = new FailingClientFactory();
+            using ServiceProvider provider = BuildProvider(appData.Paths, sink, factory);
+            WriteProfiles(appData);
+            RecordingProfileStore store = new RecordingProfileStore(provider);
+            ProfileSessionHost host = CreateHost(provider, store);
+            string before = File.ReadAllText(appData.AppDataFile(FirstProfile));
+
+            host.Open(new ProfileChoice(FirstProfile, FirstProfile));
+            await Assert.That(() => host.Services.GetRequiredService<UltimaClient>()).Throws<InvalidOperationException>();
+
+            // The exit after a failed start: no second attempt to open the client, no exception.
+            host.Close();
+
+            await Assert.That(host.IsOpen).IsFalse();
+            await Assert.That(store.Saved).IsEmpty();
+            await Assert.That(factory.Calls).IsEqualTo(1);
+            await Assert.That(File.ReadAllText(appData.AppDataFile(FirstProfile))).IsEqualTo(before);
+        }
+
+        private static ServiceProvider BuildProvider(AppPaths paths, CollectingSink sink,
+            IUltimaClientFactory clientFactory = null)
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
             Serilog.Core.Logger serilog = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Sink(sink).CreateLogger();
 
             ServiceCollection services = new ServiceCollection();
             Startup.ConfigureServices(services, serilog, paths);
+            if (clientFactory != null)
+            {
+                services.AddSingleton(clientFactory);
+            }
+
             return Startup.BuildServiceProvider(services);
         }
 
@@ -226,6 +256,20 @@ namespace UoFiddler.Tests
                 .Where(e => e.Level >= LogEventLevel.Warning)
                 .Select(e => $"{e.Level}: {e.RenderMessage()} {e.Exception}")
                 .ToList();
+        }
+
+        /// <summary>
+        /// A client factory that fails as a bad root path does.
+        /// </summary>
+        private sealed class FailingClientFactory : IUltimaClientFactory
+        {
+            public int Calls { get; private set; }
+
+            public UltimaClient Create(ClientFiles files, ClientOptions options = null)
+            {
+                Calls++;
+                throw new InvalidOperationException("No client here.");
+            }
         }
 
         /// <summary>

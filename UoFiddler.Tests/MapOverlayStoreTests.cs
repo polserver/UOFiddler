@@ -54,6 +54,22 @@ namespace UoFiddler.Tests
         }
 
         [Test]
+        public async Task Markers_of_the_last_facet_are_saved_too()
+        {
+            using TestAppData appData = new TestAppData();
+            using (MapOverlayStore store = new MapOverlayStore(appData.Paths))
+            {
+                store.Add(900, 900, MapOverlayStore.MapCount - 1, Color.Yellow, "TerMur");
+                store.Save();
+            }
+
+            using MapOverlayStore loaded = new MapOverlayStore(appData.Paths);
+            loaded.Load();
+
+            await Assert.That(Describe(loaded, MapOverlayStore.MapCount - 1)).IsEquivalentTo(new[] { "900,900,5,-256,TerMur" });
+        }
+
+        [Test]
         public async Task A_store_that_never_read_the_file_does_not_write_it()
         {
             using TestAppData appData = new TestAppData();
@@ -109,7 +125,7 @@ namespace UoFiddler.Tests
             string file = appData.AppDataFile(MapOverlayStore.FileName);
             byte[] legacy = File.ReadAllBytes(LegacyFixture);
 
-            // The same markers the fixture was written from; the last facet's markers were never saved.
+            // The same markers the fixture was written from.
             using (MapOverlayStore store = new MapOverlayStore(appData.Paths))
             {
                 store.Add(100, 200, 0, Color.Red, "Britain bank");
@@ -118,7 +134,6 @@ namespace UoFiddler.Tests
                 store.Add(0, 0, 2, Color.Black, "");
                 store.Add(2560, 2048, 3, Color.White, "Luna é中");
                 store.Add(700, 800, 4, Color.Lime, "Zento");
-                store.Add(900, 900, 5, Color.Yellow, "TerMur");
                 store.Save();
             }
 

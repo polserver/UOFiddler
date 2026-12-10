@@ -94,11 +94,20 @@ namespace UoFiddler
             // The primary client, built from the profile's client settings.
             services.AddScoped(sp =>
             {
-                UltimaClient client = sp.GetRequiredService<ProfileSession>().ClientSettings.CreateClient(
-                    sp.GetRequiredService<IUltimaClientFactory>(),
-                    sp.GetRequiredService<IClientLocator>());
-                sp.GetRequiredService<DynamicItemsConfig>().ApplyTo(client);
-                return client;
+                ProfileSession session = sp.GetRequiredService<ProfileSession>();
+                try
+                {
+                    UltimaClient client = session.ClientSettings.CreateClient(
+                        sp.GetRequiredService<IUltimaClientFactory>(),
+                        sp.GetRequiredService<IClientLocator>());
+                    sp.GetRequiredService<DynamicItemsConfig>().ApplyTo(client);
+                    return client;
+                }
+                catch
+                {
+                    session.MarkClientFailed();
+                    throw;
+                }
             });
 
             // Extra client installs opened by plugins (Compare).
