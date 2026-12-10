@@ -461,6 +461,7 @@ namespace UoFiddler.Tests
                         UndockAndRedock(form, tabPanel, tabs.Items);
                         ToggleView(form, tabPanel);
                         CheckPluginMenu(form);
+                        NavigatorJumps(scope.ServiceProvider.GetRequiredService<TabNavigator>(), tabPanel, tabs, client);
                     }
 
                     SetStep("close");
@@ -940,6 +941,109 @@ namespace UoFiddler.Tests
                 {
                     Fail($"the Plugins menu has no '{expected}' item");
                 }
+            }
+
+            /// <summary>
+            /// The session's cross-tab jumps, after every tab was visited: each brings its tab page to the front and
+            /// selects the entry, as the context menus' "select in ... tab" items do.
+            /// </summary>
+            private void NavigatorJumps(TabNavigator navigator, TabControl tabPanel, MainFormTabs tabs, UltimaClient client)
+            {
+                if (!navigator.IsAttached)
+                {
+                    Fail("the session's tab navigator has no targets attached");
+                    return;
+                }
+
+                IReadOnlyList<int> items = tabs.Items.ItemList;
+                if (items.Count == 0)
+                {
+                    Fail("the Items tab lists no item to jump to");
+                    return;
+                }
+
+                int item = items[items.Count / 2] == tabs.Items.SelectedGraphicId ? items[(items.Count / 2) + 1] : items[items.Count / 2];
+                const int land = 3;
+
+                Jump("navigate: item", tabPanel, 3, () => navigator.ShowItem(item),
+                    () => tabs.Items.SelectedGraphicId == item, () => $"Items selection {tabs.Items.SelectedGraphicId}, expected {item}");
+
+                Jump("navigate: land tile", tabPanel, 4, () => navigator.ShowLandTile(land),
+                    () => tabs.LandTiles.SelectedGraphicId == land, () => $"Land Tiles selection {tabs.LandTiles.SelectedGraphicId}, expected {land}");
+
+                int gump = Enumerable.Range(100, 60000).FirstOrDefault(id => navigator.HasGump(id) && id != Private<int>(tabs.Gumps, "SelectedGumpId"), -1);
+                if (gump < 0)
+                {
+                    Fail("no gump id from 100 on to jump to");
+                }
+                else
+                {
+                    Jump("navigate: gump", tabPanel, 6, () => { navigator.ShowGump(gump); return true; },
+                        () => Private<int>(tabs.Gumps, "SelectedGumpId") == gump, () => $"Gumps selection, expected {gump}");
+                }
+
+                Jump("navigate: tiledata item", tabPanel, 18, () => { navigator.ShowTileData(item, false); return true; },
+                    () => Private<int>(tabs.TileData, "GetSelectedItemGraphic") == item, () => $"TileData item selection, expected {item}");
+
+                Jump("navigate: tiledata land", tabPanel, 18, () => { navigator.ShowTileData(land, true); return true; },
+                    () => Private<int>(tabs.TileData, "GetSelectedLandGraphic") == land, () => $"TileData land selection, expected {land}");
+
+                Jump("navigate: radar colour item", tabPanel, 19, () => { navigator.ShowRadarColor(item, false); return true; },
+                    () => Private<int>(tabs.RadarColor, "GetSelectedItemGraphic") == item, () => $"Radar Color item selection, expected {item}");
+
+                Jump("navigate: radar colour land", tabPanel, 19, () => { navigator.ShowRadarColor(land, true); return true; },
+                    () => Private<int>(tabs.RadarColor, "GetSelectedLandGraphic") == land, () => $"Radar Color land selection, expected {land}");
+
+                int texture = client.TileData.LandTable[land].TextureId;
+                Jump("navigate: texture", tabPanel, 5, () => navigator.ShowTexture(texture),
+                    () => Private<int>(tabs.Textures, "SelectedTextureId") == texture, () => $"Textures selection, expected {texture}");
+            }
+
+            private void Jump(string step, TabControl tabPanel, int expectedTabTag, Func<bool> jump, Func<bool> selected, Func<string> selectionText)
+            {
+                SetStep(step);
+                try
+                {
+                    if (!jump())
+                    {
+                        Fail($"{step}: the jump found no target");
+                        return;
+                    }
+
+                    PumpUntil(() => tabPanel.SelectedTab?.Tag is int tag && tag == expectedTabTag && selected(), 3000);
+                    Pump(100);
+                    if (tabPanel.SelectedTab?.Tag is not int shown || shown != expectedTabTag)
+                    {
+                        Fail($"{step}: tab page {tabPanel.SelectedTab?.Text} in front, expected tag {expectedTabTag}");
+                    }
+
+                    if (!selected())
+                    {
+                        Fail($"{step}: {selectionText()}");
+                    }
+                    else
+                    {
+                        _notes.Add($"{step}: done");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    RecordError(step, ex);
+                }
+            }
+
+            /// <summary>
+            /// A non-public property or parameterless method of <paramref name="target"/>.
+            /// </summary>
+            private static T Private<T>(object target, string name)
+            {
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+                PropertyInfo property = target.GetType().GetProperty(name, flags);
+                object value = property != null
+                    ? property.GetValue(target)
+                    : target.GetType().GetMethod(name, flags, Type.EmptyTypes)?.Invoke(target, null)
+                      ?? throw new MissingMemberException(target.GetType().Name, name);
+                return (T)value;
             }
 
             private void CheckNoStrayForms(MainForm form)

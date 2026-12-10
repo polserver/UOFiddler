@@ -64,14 +64,11 @@ namespace UoFiddler.Controls.UserControls
 
             ProgressBar.Visible = false;
 
-            _refMarker = this;
-
             pictureBox.BackColor = _settings.PreviewBackgroundColor;
         }
 
         private sealed record GumpEntry(string Name, string[] Tags);
 
-        private static GumpControl _refMarker;
         private bool _loaded;
         private bool _eventsSubscribed;
         private bool _showFreeSlots;
@@ -1040,31 +1037,26 @@ namespace UoFiddler.Controls.UserControls
             ProgressBar.Visible = false;
         }
 
-        internal static void Select(int gumpId)
+        internal void SelectGump(int gumpId)
         {
-            if (_refMarker == null)
+            if (!_loaded)
             {
-                return;
+                OnLoad(EventArgs.Empty);
             }
 
-            if (!_refMarker._loaded)
-            {
-                _refMarker.OnLoad(EventArgs.Empty);
-            }
-
-            TabPageNavigator.ActivateOwningTabPage(_refMarker);
+            TabPageNavigator.ActivateOwningTabPage(this);
 
             Search(gumpId);
         }
 
-        public static bool HasGumpId(int gumpId)
+        internal bool HasGumpId(int gumpId)
         {
-            if (!_refMarker._loaded)
+            if (!_loaded)
             {
-                _refMarker.OnLoad(EventArgs.Empty);
+                OnLoad(EventArgs.Empty);
             }
 
-            return _refMarker._ids.BinarySearch(gumpId) >= 0;
+            return _ids.BinarySearch(gumpId) >= 0;
         }
 
         private void JumpToMaleFemale_Click(object sender, EventArgs e)
@@ -1077,23 +1069,23 @@ namespace UoFiddler.Controls.UserControls
 
             gumpId = gumpId < 60000 ? (gumpId % 10000) + 60000 : (gumpId % 10000) + 50000;
 
-            Select(gumpId);
+            SelectGump(gumpId);
         }
 
-        public static bool Search(int graphic)
+        private bool Search(int graphic)
         {
-            if (!_refMarker._loaded)
+            if (!_loaded)
             {
-                _refMarker.OnLoad(EventArgs.Empty);
+                OnLoad(EventArgs.Empty);
             }
 
-            int position = _refMarker._ids.BinarySearch(graphic);
+            int position = _ids.BinarySearch(graphic);
             if (position < 0)
             {
                 return false;
             }
 
-            _refMarker.SelectPosition(position);
+            SelectPosition(position);
 
             return true;
         }

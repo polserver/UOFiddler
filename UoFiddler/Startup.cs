@@ -102,6 +102,10 @@ namespace UoFiddler
             services.AddScoped<AppEvents>();
             services.AddScoped<PluginMenus>();
 
+            // Jumps between tabs, attached to the tab controls by MainFormTabs; the map tab's markers.
+            services.AddScoped<TabNavigator>();
+            services.AddScoped<MapOverlayStore>();
+
             // The tab controls, in tab order. MainForm docks them into its tab pages; they are disposed with it.
             services.AddScoped<MultisControl>();
             services.AddScoped<AnimationListControl>();

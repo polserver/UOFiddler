@@ -1,0 +1,2 @@
+# Byte-compared against what the app writes: keep the CRLF line ends and BOM as generated.
+MapOverlays_legacy.xml -text

@@ -1,0 +1,9 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Overlays>
+  <Marker x="100" y="200" map="0" color="-65536" text="Britain bank" />
+  <Marker x="1" y="2" map="0" color="-2146823138" text="a &lt;b&gt; &amp; &quot;c&quot; 'd'" />
+  <Marker x="5000" y="3000" map="1" color="-16776961" text="Trammel" />
+  <Marker x="0" y="0" map="2" color="-16777216" text="" />
+  <Marker x="2560" y="2048" map="3" color="-1" text="Luna é中" />
+  <Marker x="700" y="800" map="4" color="-16711936" text="Zento" />
+</Overlays>

@@ -29,7 +29,8 @@ namespace UoFiddler.Controls.UserControls
     public partial class MapControl : UserControl
     {
         public MapControl(UltimaClient client, IGameClientProcess gameClient, AppPaths paths, AppSettings appSettings,
-            ProfileSettings settings, FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus)
+            ProfileSettings settings, FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus,
+            MapOverlayStore overlays)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(gameClient);
@@ -39,6 +40,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
             ArgumentNullException.ThrowIfNull(pluginMenus);
+            ArgumentNullException.ThrowIfNull(overlays);
 
             _client = client;
             _gameClient = gameClient;
@@ -48,11 +50,11 @@ namespace UoFiddler.Controls.UserControls
             _changes = changes;
             _events = events;
             _pluginMenus = pluginMenus;
+            _overlays = overlays;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
             ProgressBar.Visible = false;
-            _refMarker = this;
             panel1.Visible = false;
 
             pictureBox.MouseWheel += OnMouseWheel;
@@ -96,8 +98,7 @@ namespace UoFiddler.Controls.UserControls
             altitudeModeNormalWithAltitudeToolStripMenuItem.DropDownItems.Add(strongItem);
                     }
 
-        private static MapControl _refMarker;
-        public static double Zoom = 1;
+        private double _zoom = 1;
 
         private Bitmap _map;
         private Bitmap _renderBuffer;
@@ -134,6 +135,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
         private readonly PluginMenus _pluginMenus;
+        private readonly MapOverlayStore _overlays;
 
         /// <summary>
         /// The client this control reads from.
@@ -164,7 +166,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Zoom = 1;
+            _zoom = 1;
             _moving = false;
             OnLoad(this, EventArgs.Empty);
         }
@@ -190,7 +192,7 @@ namespace UoFiddler.Controls.UserControls
                 tokunoToolStripMenuItem.Checked = false;
                 PreloadMap.Visible = true;
                 ChangeMapNames();
-                ZoomLabel.Text = $"Zoom: {Zoom}";
+                ZoomLabel.Text = $"Zoom: {_zoom}";
                 SetScrollBarValues();
                 Refresh();
                 pictureBox.Invalidate();
@@ -268,7 +270,7 @@ namespace UoFiddler.Controls.UserControls
             pictureBox.Invalidate();
         }
 
-        public static int Round(int x)
+        private static int Round(int x)
         {
             return (x >> 3) << 3;
         }
@@ -345,26 +347,26 @@ namespace UoFiddler.Controls.UserControls
             }
 
             hScrollBar.Maximum = CurrentMap.Width;
-            hScrollBar.Maximum -= Round((int)(pictureBox.ClientSize.Width / Zoom) - 8);
-            if (Zoom >= 1)
+            hScrollBar.Maximum -= Round((int)(pictureBox.ClientSize.Width / _zoom) - 8);
+            if (_zoom >= 1)
             {
-                hScrollBar.Maximum += (int)(40 * Zoom);
+                hScrollBar.Maximum += (int)(40 * _zoom);
             }
-            else if (Zoom < 1)
+            else if (_zoom < 1)
             {
-                hScrollBar.Maximum += (int)(40 / Zoom);
+                hScrollBar.Maximum += (int)(40 / _zoom);
             }
 
             hScrollBar.Maximum = Math.Max(0, Round(hScrollBar.Maximum));
             vScrollBar.Maximum = CurrentMap.Height;
-            vScrollBar.Maximum -= Round((int)(pictureBox.ClientSize.Height / Zoom) - 8);
-            if (Zoom >= 1)
+            vScrollBar.Maximum -= Round((int)(pictureBox.ClientSize.Height / _zoom) - 8);
+            if (_zoom >= 1)
             {
-                vScrollBar.Maximum += (int)(40 * Zoom);
+                vScrollBar.Maximum += (int)(40 * _zoom);
             }
-            else if (Zoom < 1)
+            else if (_zoom < 1)
             {
-                vScrollBar.Maximum += (int)(40 / Zoom);
+                vScrollBar.Maximum += (int)(40 / _zoom);
             }
 
             vScrollBar.Maximum = Math.Max(0, Round(vScrollBar.Maximum));
@@ -530,8 +532,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnMouseMove(object sender, MouseEventArgs e)
         {
-            int xDelta = Math.Min(CurrentMap.Width, (int)(e.X / Zoom) + Round(hScrollBar.Value));
-            int yDelta = Math.Min(CurrentMap.Height, (int)(e.Y / Zoom) + Round(vScrollBar.Value));
+            int xDelta = Math.Min(CurrentMap.Width, (int)(e.X / _zoom) + Round(hScrollBar.Value));
+            int yDelta = Math.Min(CurrentMap.Height, (int)(e.Y / _zoom) + Round(vScrollBar.Value));
 
             CoordsLabel.Text = $"Coords: {xDelta},{yDelta}";
 
@@ -543,8 +545,8 @@ namespace UoFiddler.Controls.UserControls
             // Accumulate the fractional part of the drag so high-zoom drags (where 1 mouse pixel
             // is less than 1 tile) don't lose precision: at Zoom = 4, a 1px mouse move is 0.25
             // tiles and int-truncates to 0 without an accumulator.
-            _dragAccumX += -(e.X - _movingPoint.X) / Zoom;
-            _dragAccumY += -(e.Y - _movingPoint.Y) / Zoom;
+            _dragAccumX += -(e.X - _movingPoint.X) / _zoom;
+            _dragAccumY += -(e.Y - _movingPoint.Y) / _zoom;
 
             int deltaX = (int)_dragAccumX;
             int deltaY = (int)_dragAccumY;
@@ -637,8 +639,8 @@ namespace UoFiddler.Controls.UserControls
             _clientZ = z;
             _clientMap = mapClient;
             SetScrollBarValues();
-            hScrollBar.Value = (int)Math.Max(0, x - (pictureBox.Right / Zoom / 2));
-            vScrollBar.Value = (int)Math.Max(0, y - (pictureBox.Bottom / Zoom / 2));
+            hScrollBar.Value = (int)Math.Max(0, x - (pictureBox.Right / _zoom / 2));
+            vScrollBar.Value = (int)Math.Max(0, y - (pictureBox.Bottom / _zoom / 2));
             pictureBox.Invalidate();
             ClientLocLabel.Text = $"ClientLoc: {x},{y},{z},{_settings.MapNames[mapClient]}";
         }
@@ -716,8 +718,8 @@ namespace UoFiddler.Controls.UserControls
         private void OnOpenContext(object sender, CancelEventArgs e)  // Save for GetMapInfo
         {
             _currentPoint = pictureBox.PointToClient(MousePosition);
-            _currentPoint.X = (int)(_currentPoint.X / Zoom);
-            _currentPoint.Y = (int)(_currentPoint.Y / Zoom);
+            _currentPoint.X = (int)(_currentPoint.X / _zoom);
+            _currentPoint.Y = (int)(_currentPoint.Y / _zoom);
             _currentPoint.X += Round(hScrollBar.Value);
             _currentPoint.Y += Round(vScrollBar.Value);
         }
@@ -756,23 +758,23 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnZoomMinus(object sender, EventArgs e)
         {
-            if (Zoom / 2 < 0.25)
+            if (_zoom / 2 < 0.25)
             {
                 return;
             }
 
-            Zoom /= 2;
+            _zoom /= 2;
             DoZoom();
         }
 
         private void OnZoomPlus(object sender, EventArgs e)
         {
-            if (Zoom * 2 > 4)
+            if (_zoom * 2 > 4)
             {
                 return;
             }
 
-            Zoom *= 2;
+            _zoom *= 2;
             DoZoom();
         }
 
@@ -785,9 +787,9 @@ namespace UoFiddler.Controls.UserControls
 
             _renderingZoom = true;
             ChangeScrollBar();
-            ZoomLabel.Text = $"Zoom: {Zoom}";
-            int x = Math.Max(0, _currentPoint.X - ((int)(pictureBox.ClientSize.Width / Zoom) / 2));
-            int y = Math.Max(0, _currentPoint.Y - ((int)(pictureBox.ClientSize.Height / Zoom) / 2));
+            ZoomLabel.Text = $"Zoom: {_zoom}";
+            int x = Math.Max(0, _currentPoint.X - ((int)(pictureBox.ClientSize.Width / _zoom) / 2));
+            int y = Math.Max(0, _currentPoint.Y - ((int)(pictureBox.ClientSize.Height / _zoom) / 2));
             x = Math.Min(x, hScrollBar.Maximum);
             y = Math.Min(y, vScrollBar.Maximum);
             hScrollBar.Value = Round(x);
@@ -835,18 +837,18 @@ namespace UoFiddler.Controls.UserControls
             int blockY = vScrollBar.Value >> 3;
             // +16 (2 blocks of padding) so the sub-block scroll offset never reveals empty space
             // along the right/bottom edge of the viewport.
-            int widthBlocks = ((int)Math.Ceiling(e.ClipRectangle.Width / Zoom) + 16) >> 3;
-            int heightBlocks = ((int)Math.Ceiling(e.ClipRectangle.Height / Zoom) + 16) >> 3;
+            int widthBlocks = ((int)Math.Ceiling(e.ClipRectangle.Width / _zoom) + 16) >> 3;
+            int heightBlocks = ((int)Math.Ceiling(e.ClipRectangle.Height / _zoom) + 16) >> 3;
 
             // Mipmap selection: only kicks in for color modes (Normal / NormalWithAltitude),
             // not for pure 8bpp Altitude grayscale.
             bool colorMode = _altitudeMode != MapAltitudeMode.Altitude;
             int mipShift; // bits to shift block index to pixel size (3=full,2=half,1=quarter)
-            if (colorMode && Zoom <= 0.25)
+            if (colorMode && _zoom <= 0.25)
             {
                 mipShift = 1;
             }
-            else if (colorMode && Zoom <= 0.5)
+            else if (colorMode && _zoom <= 0.5)
             {
                 mipShift = 2;
             }
@@ -859,7 +861,7 @@ namespace UoFiddler.Controls.UserControls
             // zoom level; only the residual factor (1.0) needs to go through ZoomMap, so we skip it.
             // For zoom != mip-native and zoom > 0.5 (i.e. zoom 1, 2, 4), we still need ZoomMap.
             double mipScale = 1 << mipShift; // 8, 4, or 2 pixels per block at this resolution
-            double effectiveZoom = Zoom * 8.0 / mipScale;
+            double effectiveZoom = _zoom * 8.0 / mipScale;
 
             PixelFormat targetFormat = _altitudeMode == MapAltitudeMode.Altitude
                 ? PixelFormat.Format8bppIndexed
@@ -907,8 +909,8 @@ namespace UoFiddler.Controls.UserControls
             // 8-tile block boundaries.
             int subTileX = hScrollBar.Value - (blockX << 3);
             int subTileY = vScrollBar.Value - (blockY << 3);
-            int drawOffsetX = (int)Math.Round(subTileX * Zoom);
-            int drawOffsetY = (int)Math.Round(subTileY * Zoom);
+            int drawOffsetX = (int)Math.Round(subTileX * _zoom);
+            int drawOffsetY = (int)Math.Round(subTileY * _zoom);
 
             e.Graphics.DrawImageUnscaled(toDraw, -drawOffsetX, -drawOffsetY);
 
@@ -928,16 +930,16 @@ namespace UoFiddler.Controls.UserControls
             if (showClientCrossToolStripMenuItem.Checked && GameClient.Running)
             {
                 if (_clientX > hScrollBar.Value &&
-                    _clientX < hScrollBar.Value + (e.ClipRectangle.Width / Zoom) &&
+                    _clientX < hScrollBar.Value + (e.ClipRectangle.Width / _zoom) &&
                     _clientY > vScrollBar.Value &&
-                    _clientY < vScrollBar.Value + (e.ClipRectangle.Height / Zoom) &&
+                    _clientY < vScrollBar.Value + (e.ClipRectangle.Height / _zoom) &&
                     _clientMap == _currentMapId)
                 {
                     using (Brush brush = new SolidBrush(Color.FromArgb(180, Color.Yellow)))
                     using (Pen pen = new Pen(brush))
                     {
-                        int x = (int)((_clientX - hScrollBar.Value) * Zoom);
-                        int y = (int)((_clientY - vScrollBar.Value) * Zoom);
+                        int x = (int)((_clientX - hScrollBar.Value) * _zoom);
+                        int y = (int)((_clientY - vScrollBar.Value) * _zoom);
 
                         e.Graphics.DrawLine(pen, x - 4, y, x + 4, y);
                         e.Graphics.DrawLine(pen, x, y - 4, x, y + 4);
@@ -955,9 +957,9 @@ namespace UoFiddler.Controls.UserControls
             foreach (TreeNode obj in OverlayObjectTree.Nodes[_currentMapId].Nodes)
             {
                 OverlayObject o = (OverlayObject)obj.Tag;
-                if (o.IsVisible(e.ClipRectangle, _currentMapId, HScrollBar, VScrollBar, Zoom))
+                if (o.IsVisible(e.ClipRectangle, _currentMapId, HScrollBar, VScrollBar, _zoom))
                 {
-                    o.Draw(e.Graphics, HScrollBar, VScrollBar, Zoom, CurrentMap.Width);
+                    o.Draw(e.Graphics, HScrollBar, VScrollBar, _zoom, CurrentMap.Width);
                 }
             }
         }
@@ -983,8 +985,8 @@ namespace UoFiddler.Controls.UserControls
                     if (x >= 0 && y >= 0 && x <= CurrentMap.Width && x <= CurrentMap.Height)
                     {
                         contextMenuStrip1.Close();
-                        hScrollBar.Value = (int)Math.Max(0, x - (pictureBox.Right / Zoom / 2));
-                        vScrollBar.Value = (int)Math.Max(0, y - (pictureBox.Bottom / Zoom / 2));
+                        hScrollBar.Value = (int)Math.Max(0, x - (pictureBox.Right / _zoom / 2));
+                        vScrollBar.Value = (int)Math.Max(0, y - (pictureBox.Bottom / _zoom / 2));
                     }
                 }
             }
@@ -998,8 +1000,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            int x = Round((int)(pictureBox.Width / Zoom / 2));
-            int y = Round((int)(pictureBox.Height / Zoom / 2));
+            int x = Round((int)(pictureBox.Width / _zoom / 2));
+            int y = Round((int)(pictureBox.Height / _zoom / 2));
             x += Round(hScrollBar.Value);
             y += Round(vScrollBar.Value);
             SendCharTo(x, y);
@@ -1063,7 +1065,7 @@ namespace UoFiddler.Controls.UserControls
                         OverlayObject o = (OverlayObject)obj.Tag;
                         if (o.Visible)
                         {
-                            o.Draw(g, Round(HScrollBar), Round(VScrollBar), Zoom, CurrentMap.Width);
+                            o.Draw(g, Round(HScrollBar), Round(VScrollBar), _zoom, CurrentMap.Width);
                         }
                     }
                     g.Save();
@@ -1091,15 +1093,15 @@ namespace UoFiddler.Controls.UserControls
             _mapMarkerForm.Show();
         }
 
-        public static void AddOverlay(int x, int y, int mapId, Color color, string text)
+        private void AddOverlay(int x, int y, int mapId, Color color, string text)
         {
-            OverlayCursor o = new OverlayCursor(new Point(x, y), mapId, text, color);
+            OverlayCursor o = _overlays.Add(x, y, mapId, color, text);
             TreeNode node = new TreeNode(text)
             {
                 Tag = o
             };
-            _refMarker.OverlayObjectTree.Nodes[mapId].Nodes.Add(node);
-            _refMarker.pictureBox.Invalidate();
+            OverlayObjectTree.Nodes[mapId].Nodes.Add(node);
+            pictureBox.Invalidate();
         }
 
         private void LoadMapOverlays()
@@ -1111,31 +1113,14 @@ namespace UoFiddler.Controls.UserControls
 
                 AddOverlayGroups();
 
-                string fileName = Path.Combine(_paths.AppDataPath, "MapOverlays.xml");
-                if (!File.Exists(fileName))
+                _overlays.Load();
+                for (int m = 0; m < MapOverlayStore.MapCount; ++m)
                 {
-                    return;
-                }
-
-                XmlDocument dom = new XmlDocument();
-                dom.Load(fileName);
-                XmlElement xOptions = dom["Overlays"];
-                var markers = xOptions?.SelectNodes("Marker");
-                if (markers == null)
-                {
-                    return;
-                }
-
-                foreach (XmlElement element in markers)
-                {
-                    int x = int.Parse(element.GetAttribute("x"));
-                    int y = int.Parse(element.GetAttribute("y"));
-                    int m = int.Parse(element.GetAttribute("map"));
-                    int c = int.Parse(element.GetAttribute("color"));
-                    string text = element.GetAttribute("text");
-                    OverlayCursor o = new OverlayCursor(new Point(x, y), m, text, Color.FromArgb(c));
-                    TreeNode node = new TreeNode(text) {Tag = o};
-                    OverlayObjectTree.Nodes[m].Nodes.Add(node);
+                    foreach (OverlayObject o in _overlays.GetMarkers(m))
+                    {
+                        TreeNode node = new TreeNode(o.ToString()) {Tag = o};
+                        OverlayObjectTree.Nodes[m].Nodes.Add(node);
+                    }
                 }
             }
             finally
@@ -1181,46 +1166,6 @@ namespace UoFiddler.Controls.UserControls
                 Tag = 5
             };
             OverlayObjectTree.Nodes.Add(node);
-        }
-
-        /// <summary>
-        /// Writes the map tab's overlays to MapOverlays.xml in <paramref name="paths"/>' AppData folder.
-        /// </summary>
-        public static void SaveMapOverlays(AppPaths paths)
-        {
-            ArgumentNullException.ThrowIfNull(paths);
-
-            if (_refMarker == null || !_refMarker._loaded)
-            {
-                return;
-            }
-
-            string filepath = paths.AppDataPath;
-
-            string fileName = Path.Combine(filepath, "MapOverlays.xml");
-
-            XmlDocument dom = new XmlDocument();
-            XmlDeclaration decl = dom.CreateXmlDeclaration("1.0", "utf-8", null);
-            dom.AppendChild(decl);
-            XmlElement sr = dom.CreateElement("Overlays");
-            bool entries = false;
-            for (int i = 0; i < 5; ++i)
-            {
-                foreach (TreeNode obj in _refMarker.OverlayObjectTree.Nodes[i].Nodes)
-                {
-                    OverlayObject o = (OverlayObject)obj.Tag;
-                    XmlElement elem = dom.CreateElement("Marker");
-                    o.Save(elem);
-                    sr.AppendChild(elem);
-                    entries = true;
-                }
-            }
-            dom.AppendChild(sr);
-
-            if (entries)
-            {
-                dom.Save(fileName);
-            }
         }
 
         private void OnClickPreloadMap(object sender, EventArgs e)
@@ -1304,8 +1249,8 @@ namespace UoFiddler.Controls.UserControls
                 _currentMapId = o.DefMap;
             }
             SetScrollBarValues();
-            hScrollBar.Value = (int)Math.Max(0, o.Loc.X - (pictureBox.Right / Zoom / 2));
-            vScrollBar.Value = (int)Math.Max(0, o.Loc.Y - (pictureBox.Bottom / Zoom / 2));
+            hScrollBar.Value = (int)Math.Max(0, o.Loc.X - (pictureBox.Right / _zoom / 2));
+            vScrollBar.Value = (int)Math.Max(0, o.Loc.Y - (pictureBox.Bottom / _zoom / 2));
             pictureBox.Invalidate();
         }
 
@@ -1316,6 +1261,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
+            _overlays.Remove((OverlayObject)OverlayObjectTree.SelectedNode.Tag);
             OverlayObjectTree.SelectedNode.Remove();
             pictureBox.Invalidate();
         }

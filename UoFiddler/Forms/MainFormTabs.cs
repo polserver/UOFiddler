@@ -10,13 +10,14 @@
  ***************************************************************************/
 
 using System;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.UserControls;
 
 namespace UoFiddler.Forms
 {
     /// <summary>
     /// The controls of <see cref="MainForm"/>'s tab pages, built by the session's container. MainForm docks each
-    /// into its designer tab page.
+    /// into its designer tab page. Attaches the jump targets of the session's <see cref="TabNavigator"/>.
     /// </summary>
     public sealed class MainFormTabs
     {
@@ -42,8 +43,11 @@ namespace UoFiddler.Forms
             RadarColorControl radarColor,
             SkillGroupControl skillGroups,
             VerdataControl verdata,
-            TileGroupsControl tileGroups)
+            TileGroupsControl tileGroups,
+            TabNavigator navigator)
         {
+            ArgumentNullException.ThrowIfNull(navigator);
+
             Multis = multis ?? throw new ArgumentNullException(nameof(multis));
             Animations = animations ?? throw new ArgumentNullException(nameof(animations));
             Items = items ?? throw new ArgumentNullException(nameof(items));
@@ -66,6 +70,8 @@ namespace UoFiddler.Forms
             SkillGroups = skillGroups ?? throw new ArgumentNullException(nameof(skillGroups));
             Verdata = verdata ?? throw new ArgumentNullException(nameof(verdata));
             TileGroups = tileGroups ?? throw new ArgumentNullException(nameof(tileGroups));
+
+            navigator.Attach(Items, LandTiles, Gumps, TileData, RadarColor, Textures, AnimData);
         }
 
         /// <summary>Tab 1.</summary>
