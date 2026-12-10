@@ -49,7 +49,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private bool _houseLoaded;
 
         /// <summary>The height of the pieces grid from the settings, within what the page allows.</summary>
-        private static int SavedPiecesHeight => Math.Clamp(EditorSettings.Current.HousePiecesHeight, 80, 800);
+        private int SavedPiecesHeight => Math.Clamp(_editorSettings.Current.HousePiecesHeight, 80, 800);
 
         private static bool IsFoundationStyle(HouseStyle style) =>
             style.Kind == HousePartKind.Wall && style.Get("Post") == FoundationTool.FoundationPost;
@@ -139,9 +139,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void PiecesSplitter_SplitterMoved(object sender, SplitterEventArgs e)
         {
-            EditorSettings settings = EditorSettings.Current.Clone();
+            EditorSettings settings = _editorSettings.Current.Clone();
             settings.HousePiecesHeight = _housePieces.Height;
-            settings.Apply();
+            _editorSettings.Apply(settings);
         }
 
         /// <summary>
@@ -445,8 +445,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             EnsureHouse();
             _patternsShown = true;
             _foundationPicked = false;
-            FloorPatterns.Reset();
-            List<FloorPattern> all = FloorPatterns.All(Client.Art);
+            _floorPatterns.Reset();
+            List<FloorPattern> all = _floorPatterns.All(Client.Art);
             FloorPattern pick = select != null ? all.Find(p => p.Name == select.Name)
                 : _pattern != null ? all.Find(p => p.Name == _pattern.Name)
                 : null;
@@ -472,7 +472,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             TileBrowserQuery query = _query;
             var mine = new List<HouseGalleryItem>();
             var shipped = new List<HouseGalleryItem>();
-            foreach (FloorPattern pattern in FloorPatterns.All(Client.Art))
+            foreach (FloorPattern pattern in _floorPatterns.All(Client.Art))
             {
                 if (query != null && !query.Matches(pattern.Pieces(), pattern.Name))
                 {
@@ -517,7 +517,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return;
             }
 
-            FloorPatterns.Delete(_pattern);
+            _floorPatterns.Delete(_pattern);
             _pattern = null;
             ShowPatterns(null);
         }

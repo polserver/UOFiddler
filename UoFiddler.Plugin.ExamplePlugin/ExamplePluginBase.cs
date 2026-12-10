@@ -16,7 +16,7 @@ using System.Text;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using Ultima;
-using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Plugin.ExamplePlugin.Forms;
 using UoFiddler.Plugin.ExamplePlugin.UserControls;
@@ -59,17 +59,21 @@ namespace UoFiddler.Plugin.ExamplePlugin
 
         private readonly ILogger<ExamplePluginBase> _logger;
 
+        private readonly ProfileSettings _settings;
+
         /// <summary>
         /// The plugin's dependencies come in through its constructor; it only stores them.
         /// </summary>
-        public ExamplePluginBase(IGameClientProcess gameClient, IItemsSelection items, ILogger<ExamplePluginBase> logger)
+        public ExamplePluginBase(IGameClientProcess gameClient, IItemsSelection items, ILogger<ExamplePluginBase> logger, ProfileSettings settings)
         {
             ArgumentNullException.ThrowIfNull(gameClient);
             ArgumentNullException.ThrowIfNull(items);
+            ArgumentNullException.ThrowIfNull(settings);
 
             _gameClient = gameClient;
             _items = items;
             _logger = logger;
+            _settings = settings;
         }
 
         public override void Initialize()
@@ -139,7 +143,7 @@ namespace UoFiddler.Plugin.ExamplePlugin
             List<int> itemIds = new List<int>();
             itemIds.AddRange(_items.ItemsControl.ItemList);
 
-            string fileName = Path.Combine(Options.OutputPath, "offset.cfg");
+            string fileName = Path.Combine(_settings.OutputPath, "offset.cfg");
 
             string inputMessage = "Do you want to export all items to offset.cfg?\r\n"
                                   + "It may take some time (around 10-20 seconds).\r\n\r\n"
@@ -195,14 +199,14 @@ namespace UoFiddler.Plugin.ExamplePlugin
             ExportAllItems(client, selectedArtIds);
         }
 
-        private static void ExportAllItems(UltimaClient client, ICollection<int> items)
+        private void ExportAllItems(UltimaClient client, ICollection<int> items)
         {
             if (items.Count == 0)
             {
                 return;
             }
 
-            string path = Options.OutputPath;
+            string path = _settings.OutputPath;
             string fileName = Path.Combine(path, _itemDescFileName);
 
             using (StreamWriter streamWriter = new StreamWriter(new FileStream(fileName, FileMode.Append, FileAccess.Write), Encoding.GetEncoding(1252)))

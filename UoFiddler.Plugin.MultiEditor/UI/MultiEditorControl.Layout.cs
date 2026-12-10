@@ -150,8 +150,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             const int paletteWidth = 96;
             const int minCanvas = 200;
-            int browser = Math.Max(_minSidebar, EditorSettings.Current.TileBrowserWidth);
-            int inspector = Math.Max(_minSidebar, EditorSettings.Current.InspectorWidth);
+            int browser = Math.Max(_minSidebar, _editorSettings.Current.TileBrowserWidth);
+            int inspector = Math.Max(_minSidebar, _editorSettings.Current.InspectorWidth);
             bool both = _browserShown && _inspectorShown;
             int bar = both ? _sideSplit.SplitterWidth : 0;
 
@@ -235,7 +235,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             // Only a real drag is remembered: widths below the minimum come from a layout in
             // progress (the window still opening), not from the user.
-            EditorSettings settings = EditorSettings.Current.Clone();
+            EditorSettings settings = _editorSettings.Current.Clone();
             if (_browserShown && _inspectorShown)
             {
                 if (_sideSplit.Panel1.Width < _minSidebar || _sideSplit.Panel2.Width < _minSidebar)
@@ -268,7 +268,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _applyingOwnSettings = true;
             try
             {
-                settings.Apply();
+                _editorSettings.Apply(settings);
             }
             finally
             {
@@ -283,17 +283,17 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return;
             }
 
-            _emptyHint.BackColor = EditorSettings.Current.EffectiveBackground;
-            _emptyHint.ForeColor = EditorSettings.Current.BackgroundText;
+            _emptyHint.BackColor = _editorSettings.Current.EffectiveBackground;
+            _emptyHint.ForeColor = _editorSettings.Current.BackgroundText;
             _canvas.Invalidate();
         }
 
         private void ShowSettings()
         {
-            using var dialog = new EditorSettingsDialog(EditorSettings.Current);
+            using var dialog = new EditorSettingsDialog(_editorSettings.Current);
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
-                dialog.Result.Apply();
+                _editorSettings.Apply(dialog.Result);
             }
         }
 
@@ -308,7 +308,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 _inspectorShown = !_inspectorShown;
             }
 
-            EditorSettings settings = EditorSettings.Current.Clone();
+            EditorSettings settings = _editorSettings.Current.Clone();
             settings.ShowTileBrowser = _browserShown;
             settings.ShowInspector = _inspectorShown;
             ApplyOwnSettings(settings);

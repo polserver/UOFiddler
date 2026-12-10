@@ -7,6 +7,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls.TileView;
 using UoFiddler.Plugin.Compare.Classes;
 
@@ -15,6 +16,9 @@ namespace UoFiddler.Plugin.Compare.UserControls
     public partial class CompareAnimDataControl : UserControl
     {
         private readonly UltimaClient _primary;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
@@ -24,12 +28,18 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         /// <param name="primary">The app's loaded client.</param>
         /// <param name="sessions">Opens the tab's second client.</param>
-        public CompareAnimDataControl(UltimaClient primary, ClientSessions sessions)
+        public CompareAnimDataControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(primary);
             ArgumentNullException.ThrowIfNull(sessions);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _primary = primary;
+            _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             _session = new CompareSession(sessions, "compare:animdata");
             InitializeComponent();
 
@@ -52,9 +62,9 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void OnLoad(object sender, EventArgs e)
         {
             // Makes MainForm reload Animdata on a client path change.
-            Options.LoadedUltimaClass["Animdata"] = true;
+            _changes.SetLoaded(FileChangeTracker.AnimData, true);
 
-            if (Options.DarkMode)
+            if (_appSettings.DarkMode)
             {
                 legendSwatchDifferent.BackColor = Color.CornflowerBlue;
             }
@@ -76,14 +86,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         // TileViewControl exposes TileSize/Margin/Padding/Border with DesignerSerializationVisibility.Hidden,
         // so VS strips them when re-saving the .Designer.cs. Apply the intended values here so they survive.
-        private static void ConfigureTileView(TileViewControl tv)
+        private void ConfigureTileView(TileViewControl tv)
         {
             tv.TileSize = new Size(tv.TileSize.Width, 20);
             tv.TileMargin = new Padding(0);
             tv.TilePadding = new Padding(0);
             tv.TileBorderWidth = 0f;
             tv.TileFocusColor = Color.Transparent;
-            tv.TileHighlightColor = Options.TileSelectionColor;
+            tv.TileHighlightColor = _settings.TileSelectionColor;
             tv.TileHighLightOpacity = 0.4;
         }
 
@@ -176,7 +186,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             bool focused = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
             if (focused)
             {
-                using var highlightBrush = new SolidBrush(Options.TileSelectionColor);
+                using var highlightBrush = new SolidBrush(_settings.TileSelectionColor);
                 e.Graphics.FillRectangle(highlightBrush, e.Bounds);
             }
             else
@@ -186,7 +196,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             Brush fontBrush = focused
-                ? CompareColors.ContrastBrush(Options.TileSelectionColor)
+                ? CompareColors.ContrastBrush(_settings.TileSelectionColor)
                 : GetEntryBrush(id);
             string text = $"0x{id:X4} ({id})";
             float y = e.Bounds.Y + (e.Bounds.Height - e.Graphics.MeasureString(text, e.Font).Height) / 2f;
@@ -212,7 +222,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
                 if (inOrg && inSec && !Compare(id))
                 {
-                    return Options.DarkMode ? Brushes.CornflowerBlue : Brushes.Blue;
+                    return _appSettings.DarkMode ? Brushes.CornflowerBlue : Brushes.Blue;
                 }
             }
 
@@ -625,7 +635,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     src.FrameStart);
             }
 
-            Options.ChangedUltimaClass["Animdata"] = true;
+            _changes.SetChanged(FileChangeTracker.AnimData, true);
             _compare[id] = true;
             return true;
         }

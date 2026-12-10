@@ -448,7 +448,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private void SetPreviewTerrain(PreviewTerrain terrain)
         {
             Session.PreviewTerrain = terrain;
-            EditorSettings settings = EditorSettings.Current.Clone();
+            EditorSettings settings = _editorSettings.Current.Clone();
             settings.PreviewTerrain = (int)terrain;
             ApplyOwnSettings(settings);
         }
@@ -526,7 +526,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return;
             }
 
-            FloorPatterns.Save(pattern);
+            _floorPatterns.Save(pattern);
             _browser.ShowPatterns(pattern);
         }
 

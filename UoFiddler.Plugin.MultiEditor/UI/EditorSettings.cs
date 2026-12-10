@@ -11,13 +11,12 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
-using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
 {
     /// <summary>
-    /// What the user can customise in the multi editor. Kept in the profile
-    /// (<see cref="Options.PluginSettings"/>), so each profile has its own.
+    /// What the user can customise in the multi editor. Kept in the profile's plugin settings by
+    /// <see cref="EditorSettingsStore"/>, so each profile has its own.
     /// </summary>
     internal sealed class EditorSettings
     {
@@ -25,11 +24,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         /// <summary>Prefix the settings were saved under while the editor was a separate plugin.</summary>
         private const string _oldPrefix = "MultiEditorGL.";
-
-        public static EditorSettings Current { get; private set; } = new EditorSettings();
-
-        /// <summary>Raised after settings were changed and stored.</summary>
-        public static event Action Changed;
 
         /// <summary>The background the editor shipped with before it followed the theme.</summary>
         private static readonly Color _oldDefaultBackground = Color.FromArgb(30, 30, 34);
@@ -104,14 +98,16 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         public EditorSettings Clone() => (EditorSettings)MemberwiseClone();
 
-        /// <summary>Reads the profile's settings; anything missing or unreadable keeps its default.</summary>
-        public static void Load()
+        /// <summary>Reads the settings from a profile's plugin settings; anything missing or unreadable keeps its default.</summary>
+        public static EditorSettings Read(IReadOnlyDictionary<string, string> pluginSettings)
         {
+            ArgumentNullException.ThrowIfNull(pluginSettings);
+
             var settings = new EditorSettings();
             foreach (System.Reflection.PropertyInfo property in Properties())
             {
-                if (!Options.PluginSettings.TryGetValue(_prefix + property.Name, out string text) &&
-                    !Options.PluginSettings.TryGetValue(_oldPrefix + property.Name, out text))
+                if (!pluginSettings.TryGetValue(_prefix + property.Name, out string text) &&
+                    !pluginSettings.TryGetValue(_oldPrefix + property.Name, out text))
                 {
                     continue;
                 }
@@ -150,13 +146,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             settings.PreviewOpacity = Math.Clamp(settings.PreviewOpacity, 20, 100);
             settings.TileBrowserWidth = Math.Clamp(settings.TileBrowserWidth, 200, 900);
             settings.InspectorWidth = Math.Clamp(settings.InspectorWidth, 200, 600);
-            Current = settings;
+            return settings;
         }
 
-        /// <summary>Makes these the current settings and puts them in the profile, which the application saves on exit.</summary>
-        public void Apply()
+        /// <summary>Puts these settings in a profile's plugin settings.</summary>
+        public void WriteTo(IDictionary<string, string> pluginSettings)
         {
-            Current = this;
+            ArgumentNullException.ThrowIfNull(pluginSettings);
+
             foreach (System.Reflection.PropertyInfo property in Properties())
             {
                 object value = property.GetValue(this);
@@ -166,10 +163,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                     bool flag => flag.ToString(),
                     _ => Convert.ToString(value, CultureInfo.InvariantCulture)
                 };
-                Options.PluginSettings[_prefix + property.Name] = text;
+                pluginSettings[_prefix + property.Name] = text;
             }
-
-            Changed?.Invoke();
         }
 
         private static IEnumerable<System.Reflection.PropertyInfo> Properties()

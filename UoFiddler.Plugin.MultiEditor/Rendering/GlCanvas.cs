@@ -14,7 +14,6 @@ using System.Drawing;
 using System.Windows.Forms;
 using OpenTK.Graphics.OpenGL4;
 using Ultima;
-using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Editing;
 using UoFiddler.Rendering;
 
@@ -28,6 +27,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
     internal sealed class GlCanvas : GlHostControl
     {
         private readonly UltimaClient _client;
+        private readonly UI.EditorSettingsStore _settings;
         private bool _ready;
         private bool _failed;
         private SceneRenderer _renderer;
@@ -56,11 +56,13 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
         /// <summary>The client whose art the canvas draws.</summary>
         public UltimaClient Client => _client;
 
-        public GlCanvas(UltimaClient client)
+        public GlCanvas(UltimaClient client, UI.EditorSettingsStore settings)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(settings);
 
             _client = client;
+            _settings = settings;
         }
 
         /// <summary>The session shown. Each session keeps its own camera, passed in with it.</summary>
@@ -339,14 +341,14 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             GL.BlendFuncSeparate(BlendingFactorSrc.SrcAlpha, BlendingFactorDest.OneMinusSrcAlpha,
                 BlendingFactorSrc.One, BlendingFactorDest.OneMinusSrcAlpha);
 
-            _renderer = new SceneRenderer(Client);
+            _renderer = new SceneRenderer(Client, _settings);
             _ready = true;
         }
 
         private void Render(Size size)
         {
             GL.Viewport(0, 0, size.Width, size.Height);
-            Color background = UI.EditorSettings.Current.EffectiveBackground;
+            Color background = _settings.Current.EffectiveBackground;
             GL.ClearColor(background.R / 255f, background.G / 255f, background.B / 255f, 1f);
             GL.Clear(ClearBufferMask.ColorBufferBit);
 

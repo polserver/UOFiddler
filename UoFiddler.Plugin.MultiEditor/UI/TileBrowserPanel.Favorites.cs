@@ -118,7 +118,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return;
             }
 
-            _favorites = TileFavorites.Load();
+            _favorites = TileFavorites.Load(_paths);
             RebuildFavoriteIds();
             RefreshFavoritePageBox();
         }

@@ -12,7 +12,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
-using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Editing;
 using UoFiddler.Plugin.MultiEditor.House;
 
@@ -149,7 +148,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         }
 
         /// <summary>Draws a strip's separators so they show on the dark theme too, with some room on both sides.</summary>
-        private static void StyleSeparators(ToolStrip strip)
+        private void StyleSeparators(ToolStrip strip)
         {
             foreach (ToolStripSeparator separator in strip.Items.OfType<ToolStripSeparator>())
             {
@@ -159,11 +158,11 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         }
 
         /// <summary>A separator as a plain line in a colour that shows on the light and the dark theme.</summary>
-        private static void PaintSeparator(object sender, PaintEventArgs e)
+        private void PaintSeparator(object sender, PaintEventArgs e)
         {
             var separator = (ToolStripSeparator)sender;
             int x = separator.Width / 2;
-            using var pen = new Pen(Options.DarkMode ? Color.FromArgb(105, 105, 112) : SystemColors.ControlDark);
+            using var pen = new Pen(_appSettings.DarkMode ? Color.FromArgb(105, 105, 112) : SystemColors.ControlDark);
             e.Graphics.DrawLine(pen, x, 4, x, separator.Height - 5);
         }
 

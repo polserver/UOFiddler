@@ -10,6 +10,7 @@
 using System;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Plugin.MultiEditor.UI;
@@ -31,9 +32,29 @@ namespace UoFiddler.Plugin.MultiEditor
         private readonly IItemsSelection _items;
 
         /// <summary>
+        /// The app's folders: where the editor keeps its files.
+        /// </summary>
+        private readonly AppPaths _paths;
+
+        /// <summary>
         /// The app's settings: dark mode.
         /// </summary>
         private readonly AppSettings _appSettings;
+
+        /// <summary>
+        /// The profile's settings: the output folder.
+        /// </summary>
+        private readonly ProfileSettings _settings;
+
+        /// <summary>
+        /// The profile session's unsaved-changes flags, set when a multi is saved to the client.
+        /// </summary>
+        private readonly FileChangeTracker _changes;
+
+        /// <summary>
+        /// This profile session's editor settings, kept in the profile.
+        /// </summary>
+        private readonly EditorSettingsStore _editorSettings;
 
         public override string Author { get; } = "MuadDib & Turley";
 
@@ -43,15 +64,23 @@ namespace UoFiddler.Plugin.MultiEditor
 
         public override string Version { get; } = "3.0.0";
 
-        public MultiEditorPluginBase(UltimaClient client, IItemsSelection items, AppSettings appSettings)
+        public MultiEditorPluginBase(UltimaClient client, IItemsSelection items, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
+            FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(items);
+            ArgumentNullException.ThrowIfNull(paths);
             ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
             _items = items;
+            _paths = paths;
             _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
+            _editorSettings = new EditorSettingsStore(settings);
         }
 
         public override void Initialize()
@@ -80,7 +109,7 @@ namespace UoFiddler.Plugin.MultiEditor
                 Text = "Multi Editor"
             };
 
-            _editor = new MultiEditorControl(_client, _appSettings) { Dock = DockStyle.Fill };
+            _editor = new MultiEditorControl(_client, _editorSettings, _paths, _appSettings, _settings, _changes) { Dock = DockStyle.Fill };
             page.Controls.Add(_editor);
             tabControl.TabPages.Add(page);
 

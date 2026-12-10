@@ -192,7 +192,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// <summary>Reads the themes again after the user's copy of the style file changed.</summary>
         public void ReloadThemes()
         {
-            SetThemes(HouseStyleConfig.Load());
+            SetThemes(HouseStyleConfig.Load(UserPath));
         }
 
         private void SetThemes(HouseStyleConfig config)
@@ -228,12 +228,18 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// floor laid with a style does not mix them. The style file (<see cref="HouseStyleConfig"/>)
         /// then names, groups, orders and corrects what the tables give.
         /// </summary>
-        public static HouseStyles Load(UltimaClient client, bool splitFloorsByColour = false)
+        /// <param name="userPath">The user's copy of the style file (<see cref="HouseStyleConfig.UserPath"/>), or null.</param>
+        public static HouseStyles Load(UltimaClient client, string userPath, bool splitFloorsByColour = false)
         {
-            return Load(client, splitFloorsByColour, HouseStyleConfig.Load());
+            HouseStyles styles = Load(client, splitFloorsByColour, HouseStyleConfig.Load(userPath));
+            styles.UserPath = userPath;
+            return styles;
         }
 
         private bool _splitFloors;
+
+        /// <summary>The user's copy of the style file these were read with, or null.</summary>
+        public string UserPath { get; private set; }
 
         /// <summary>Raised after <see cref="Reload"/>: every style is a new object.</summary>
         public event Action Reloaded;
@@ -245,7 +251,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
         /// </summary>
         public void Reload()
         {
-            HouseStyles fresh = Load(Client, _splitFloors);
+            HouseStyles fresh = Load(Client, UserPath, _splitFloors);
             Facing = fresh.Facing;
             Styles.Clear();
             Styles.AddRange(fresh.Styles);

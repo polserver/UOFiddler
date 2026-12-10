@@ -12,6 +12,7 @@
 using System;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
 
@@ -49,13 +50,20 @@ namespace UoFiddler.Plugin.MassImport
         /// </summary>
         private readonly ProfileSettings _settings;
 
-        public MassImportPluginBase(UltimaClient client, ProfileSettings settings)
+        /// <summary>
+        /// The profile session's unsaved-changes flags, which the imports set.
+        /// </summary>
+        private readonly FileChangeTracker _changes;
+
+        public MassImportPluginBase(UltimaClient client, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
             _settings = settings;
+            _changes = changes;
         }
 
         public override void Initialize()
@@ -85,7 +93,7 @@ namespace UoFiddler.Plugin.MassImport
                 return;
             }
 
-            _importForm = new Forms.MassImportForm(_client, _settings)
+            _importForm = new Forms.MassImportForm(_client, _settings, _changes)
             {
                 TopMost = true
             };

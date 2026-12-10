@@ -54,6 +54,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private HouseStyles _houseStyles;
         private EditorDocument _active;
         private readonly UltimaClient _client;
+        private readonly EditorSettingsStore _editorSettings;
+        private readonly AppPaths _paths;
+        private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly DocumentIO _documentIO;
+        private readonly FloorPatterns _floorPatterns;
         private readonly GlCanvas _canvas;
         private readonly TileBrowserPanel _browser;
         private readonly InspectorPanel _inspector;
@@ -69,19 +75,34 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private readonly List<ToolStripButton> _floorButtons = new List<ToolStripButton>();
 
         /// <param name="client">The client the editor reads from.</param>
+        /// <param name="editorSettings">The profile session's editor settings.</param>
+        /// <param name="paths">The app's folders: where the editor keeps its files.</param>
         /// <param name="appSettings">The app's settings: dark mode.</param>
-        public MultiEditorControl(UltimaClient client, AppSettings appSettings)
+        /// <param name="settings">The profile's settings: the output folder.</param>
+        /// <param name="changes">The profile session's unsaved-changes flags.</param>
+        internal MultiEditorControl(UltimaClient client, EditorSettingsStore editorSettings, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
+            FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(editorSettings);
+            ArgumentNullException.ThrowIfNull(paths);
             ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _client = client;
+            _editorSettings = editorSettings;
+            _paths = paths;
+            _appSettings = appSettings;
+            _settings = settings;
+            _documentIO = new DocumentIO(editorSettings, paths, settings, changes);
+            _floorPatterns = new FloorPatterns(paths);
             InitializeComponent();
             _docTabs.DarkMode = appSettings.DarkMode;
 
             // The canvas and the side panels are created here rather than in the designer: they need the client.
             SuspendLayout();
-            _canvas = new GlCanvas(client)
+            _canvas = new GlCanvas(client, editorSettings)
             {
                 Dock = DockStyle.Fill,
                 Location = new Point(0, 24),
@@ -95,7 +116,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _centre.Controls.Add(_canvas);
             _centre.Controls.SetChildIndex(_canvas, 1);
 
-            _browser = new TileBrowserPanel(client)
+            _browser = new TileBrowserPanel(client, editorSettings, _floorPatterns, paths)
             {
                 Dock = DockStyle.Fill,
                 Location = new Point(0, 0),
@@ -230,15 +251,15 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return;
             }
 
-            EditorSettings.Load();
-            _browserShown = EditorSettings.Current.ShowTileBrowser;
-            _inspectorShown = EditorSettings.Current.ShowInspector;
-            EditorSettings.Changed += OnSettingsChanged;
-            Disposed += (_, _) => EditorSettings.Changed -= OnSettingsChanged;
+            _editorSettings.Load();
+            _browserShown = _editorSettings.Current.ShowTileBrowser;
+            _inspectorShown = _editorSettings.Current.ShowInspector;
+            _editorSettings.Changed += OnSettingsChanged;
+            Disposed += (_, _) => _editorSettings.Changed -= OnSettingsChanged;
 
             try
             {
-                _houseStyles = HouseStyles.Load(Client, splitFloorsByColour: true);
+                _houseStyles = HouseStyles.Load(Client, HouseStyleConfig.UserPath(_paths), splitFloorsByColour: true);
             }
             catch (Exception ex)
             {
@@ -255,8 +276,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             WireBrowser();
 
             // The hint takes its colours from the settings and its font from the host.
-            _emptyHint.ForeColor = EditorSettings.Current.BackgroundText;
-            _emptyHint.BackColor = EditorSettings.Current.EffectiveBackground;
+            _emptyHint.ForeColor = _editorSettings.Current.BackgroundText;
+            _emptyHint.BackColor = _editorSettings.Current.EffectiveBackground;
             _emptyHint.Font = new Font(Font.FontFamily, 11f);
 
             // The strips and the sidebars are laid out in the designer (docking runs from the last
@@ -268,7 +289,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             BuildStatusBar();
 
             // The performance box floats over the canvas's top right corner (F12).
-            _performancePanel = new PerformancePanel { Visible = false };
+            _performancePanel = new PerformancePanel(_appSettings.DarkMode) { Visible = false };
             _centre.Controls.Add(_performancePanel);
             _performancePanel.BringToFront();
             _performancePanel.Bind(_canvas.Stats, () => Session?.CompList.TileCount ?? 0);

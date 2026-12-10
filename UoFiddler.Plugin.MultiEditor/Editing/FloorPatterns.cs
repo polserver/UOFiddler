@@ -22,15 +22,25 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
     /// <summary>
     /// The floor patterns: a few shipped ones for tile sets whose border pieces are known, and the
     /// ones the user saved (MultiEditorFloorPatterns.xml next to the other multi editor files).
+    /// One per profile session.
     /// </summary>
-    internal static class FloorPatterns
+    internal sealed class FloorPatterns
     {
-        private static List<FloorPattern> _user;
+        private readonly AppPaths _paths;
 
-        public static string FilePath => Path.Combine(Options.AppDataPath ?? string.Empty, "plugins", "MultiEditorFloorPatterns.xml");
+        private List<FloorPattern> _user;
+
+        public FloorPatterns(AppPaths paths)
+        {
+            ArgumentNullException.ThrowIfNull(paths);
+
+            _paths = paths;
+        }
+
+        public string FilePath => Path.Combine(_paths.AppDataPath ?? string.Empty, "plugins", "MultiEditorFloorPatterns.xml");
 
         /// <summary>User patterns first (newest last), then the shipped ones this client has the art for.</summary>
-        public static List<FloorPattern> All(IArtStore art)
+        public List<FloorPattern> All(IArtStore art)
         {
             _user ??= LoadUser();
             var all = new List<FloorPattern>(_user);
@@ -45,7 +55,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             return all;
         }
 
-        public static void Save(FloorPattern pattern)
+        public void Save(FloorPattern pattern)
         {
             _user ??= LoadUser();
             _user.RemoveAll(p => string.Equals(p.Name, pattern.Name, StringComparison.OrdinalIgnoreCase));
@@ -53,7 +63,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             SaveUser();
         }
 
-        public static void Delete(FloorPattern pattern)
+        public void Delete(FloorPattern pattern)
         {
             _user ??= LoadUser();
             if (_user.Remove(pattern))
@@ -63,7 +73,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
         }
 
         /// <summary>Forgets what was read, after the profile or client changed.</summary>
-        public static void Reset()
+        public void Reset()
         {
             _user = null;
         }
@@ -94,7 +104,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             };
         }
 
-        private static List<FloorPattern> LoadUser()
+        private List<FloorPattern> LoadUser()
         {
             var result = new List<FloorPattern>();
             try
@@ -136,7 +146,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             return result;
         }
 
-        private static void SaveUser()
+        private void SaveUser()
         {
             try
             {

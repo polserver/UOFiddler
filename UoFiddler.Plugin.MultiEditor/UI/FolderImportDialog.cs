@@ -17,6 +17,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
+using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Storage;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
@@ -67,19 +68,26 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private int _failedCount;
         private bool _bulkSelecting;
         private readonly UltimaClient _client;
+        private readonly EditorSettingsStore _editorSettings;
+        private readonly AppPaths _paths;
         private readonly Action<string> _blueprintsSaved;
 
         /// <param name="blueprintsSaved">
         /// Adds a "Save as blueprints" button; after a save it gets the group to show (null for all).
         /// </param>
-        public FolderImportDialog(UltimaClient client, Action<string> blueprintsSaved)
+        public FolderImportDialog(UltimaClient client, Action<string> blueprintsSaved, EditorSettingsStore editorSettings, AppPaths paths)
         {
+            ArgumentNullException.ThrowIfNull(editorSettings);
+            ArgumentNullException.ThrowIfNull(paths);
+
             InitializeComponent();
             _client = client;
+            _editorSettings = editorSettings;
+            _paths = paths;
             _blueprintsSaved = blueprintsSaved;
             _saveBlueprints.Visible = blueprintsSaved != null;
 
-            EditorSettings settings = EditorSettings.Current;
+            EditorSettings settings = _editorSettings.Current;
             _folder.Text = settings.ImportFolder ?? string.Empty;
             _recursive.Checked = settings.ImportRecursive;
             RebuildFormatChoices();
@@ -282,7 +290,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 fileOf[source] = Path.GetFileNameWithoutExtension(row.File);
             }
 
-            if (BlueprintSaveDialog.Run(this, sources, out string showGroup, "One group per file", s => fileOf[s]) is { } result)
+            if (BlueprintSaveDialog.Run(this, _paths, sources, out string showGroup, "One group per file", s => fileOf[s]) is { } result)
             {
                 _blueprintsSaved(showGroup);
                 _status.Text = BlueprintSaveDialog.Describe(result, showGroup);
@@ -307,13 +315,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             bool recursive = _recursive.Checked;
-            EditorSettings settings = EditorSettings.Current;
+            EditorSettings settings = _editorSettings.Current;
             if (settings.ImportFolder != folder || settings.ImportRecursive != recursive)
             {
                 settings = settings.Clone();
                 settings.ImportFolder = folder;
                 settings.ImportRecursive = recursive;
-                settings.Apply();
+                _editorSettings.Apply(settings);
             }
 
             _all.Clear();

@@ -33,7 +33,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _client = client;
         }
 
-        public static string FilePath => System.IO.Path.Combine(Options.AppDataPath ?? string.Empty, "plugins", "multieditor.xml");
+        public static string FilePath(AppPaths paths) => System.IO.Path.Combine(paths.AppDataPath ?? string.Empty, "plugins", "multieditor.xml");
 
         public List<TileBrowserCategory> Groups { get; } = new List<TileBrowserCategory>();
 
@@ -62,10 +62,10 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
         }
 
-        public static TileBrowserCatalog Load(UltimaClient client)
+        public static TileBrowserCatalog Load(UltimaClient client, AppPaths paths)
         {
             var catalog = new TileBrowserCatalog(client);
-            string fileName = FilePath;
+            string fileName = FilePath(paths);
             try
             {
                 if (!File.Exists(fileName))

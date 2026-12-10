@@ -33,12 +33,12 @@ namespace UoFiddler.Plugin.MultiEditor.Model
 
         public int Count => _left.Count;
 
-        public static RotationTable LoadDefault()
+        public static RotationTable LoadDefault(AppPaths paths)
         {
             var candidates = new List<string>();
-            if (!string.IsNullOrEmpty(Options.AppDataPath))
+            if (!string.IsNullOrEmpty(paths.AppDataPath))
             {
-                candidates.Add(Path.Combine(Options.AppDataPath, "plugins", _fileName));
+                candidates.Add(Path.Combine(paths.AppDataPath, "plugins", _fileName));
             }
 
             string pluginDir = Path.GetDirectoryName(typeof(RotationTable).Assembly.Location);

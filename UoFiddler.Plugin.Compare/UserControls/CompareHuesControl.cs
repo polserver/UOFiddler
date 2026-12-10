@@ -17,6 +17,7 @@ using System.IO;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Plugin.Compare.Classes;
 
 namespace UoFiddler.Plugin.Compare.UserControls
@@ -24,6 +25,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
     public partial class CompareHuesControl : UserControl
     {
         private readonly UltimaClient _primary;
+        private readonly AppSettings _appSettings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
@@ -33,12 +36,16 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         /// <param name="primary">The app's loaded client.</param>
         /// <param name="sessions">Opens the tab's second client.</param>
-        public CompareHuesControl(UltimaClient primary, ClientSessions sessions)
+        public CompareHuesControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(primary);
             ArgumentNullException.ThrowIfNull(sessions);
+            ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _primary = primary;
+            _appSettings = appSettings;
+            _changes = changes;
             _session = new CompareSession(sessions, "compare:hues");
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -74,7 +81,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void OnLoad(object sender, EventArgs e)
         {
             // Makes MainForm reload Hues on a client path change.
-            Options.LoadedUltimaClass["Hues"] = true;
+            _changes.SetLoaded(FileChangeTracker.Hues, true);
 
             vScrollBar.Maximum = Primary.Hues.List.Length;
             vScrollBar.Minimum = 0;
@@ -154,7 +161,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
                     else if (!Compare(index))
                     {
-                        g.FillRectangle(Options.DarkMode ? Brushes.OrangeRed : Brushes.Red, rect);
+                        g.FillRectangle(_appSettings.DarkMode ? Brushes.OrangeRed : Brushes.Red, rect);
                     }
                     else
                     {
@@ -204,7 +211,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
                     else if (!Compare(index))
                     {
-                        g.FillRectangle(Options.DarkMode ? Brushes.OrangeRed : Brushes.Red, rect);
+                        g.FillRectangle(_appSettings.DarkMode ? Brushes.OrangeRed : Brushes.Red, rect);
                     }
                     else
                     {
@@ -531,7 +538,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 _multiSelected.Clear();
                 PaintBox1();
                 PaintBox2();
-                Options.ChangedUltimaClass["Hues"] = true;
+                _changes.SetChanged(FileChangeTracker.Hues, true);
                 ControlEvents.FireHueChangeEvent();
             }
         }

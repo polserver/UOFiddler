@@ -28,23 +28,26 @@ namespace UoFiddler.Plugin.MassImport.Forms
     {
         private readonly UltimaClient _client;
         private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
-        public MassImportForm(UltimaClient client, ProfileSettings settings)
+        public MassImportForm(UltimaClient client, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             InitializeComponent();
 
             _client = client;
             _settings = settings;
+            _changes = changes;
 
-            Icon = Options.GetFiddlerIcon();
+            Icon = AppIcon.Get();
             _importList = new List<ImportEntry>();
         }
 
         private void DefaultXMLOnClick(object sender, EventArgs e)
         {
-            string fileName = Path.Combine(Options.OutputPath, "MassImport.xml");
+            string fileName = Path.Combine(_settings.OutputPath, "MassImport.xml");
 
             XmlDocument dom = new XmlDocument();
             XmlDeclaration decl = dom.CreateXmlDeclaration("1.0", "utf-8", null);
@@ -198,31 +201,31 @@ namespace UoFiddler.Plugin.MassImport.Forms
                 switch (xNode.Name.ToLower())
                 {
                     case "item":
-                        entry = new ImportEntryItem(_client);
+                        entry = new ImportEntryItem(_client, _changes);
                         break;
                     case "landtile":
-                        entry = new ImportEntryLandTile(_client);
+                        entry = new ImportEntryLandTile(_client, _changes);
                         break;
                     case "texture":
-                        entry = new ImportEntryTexture(_client);
+                        entry = new ImportEntryTexture(_client, _changes);
                         break;
                     case "gump":
-                        entry = new ImportEntryGump(_client);
+                        entry = new ImportEntryGump(_client, _changes);
                         break;
                     case "tiledataland":
-                        entry = new ImportEntryTileDataLand(_client);
+                        entry = new ImportEntryTileDataLand(_client, _changes);
                         break;
                     case "tiledataitem":
-                        entry = new ImportEntryTileDataItem(_client);
+                        entry = new ImportEntryTileDataItem(_client, _changes);
                         break;
                     case "hue":
-                        entry = new ImportEntryHue(_client);
+                        entry = new ImportEntryHue(_client, _changes);
                         break;
                     case "multi":
-                        entry = new ImportEntryMulti(_client);
+                        entry = new ImportEntryMulti(_client, _changes);
                         break;
                     default:
-                        entry = new ImportEntryInvalid(_client);
+                        entry = new ImportEntryInvalid(_client, _changes);
                         break;
                 }
 
@@ -343,7 +346,7 @@ namespace UoFiddler.Plugin.MassImport.Forms
                     if (changedUltimaClass["Texture"])
                     {
                         OutputBox.AppendText($"Saving Textures..{Environment.NewLine}");
-                        _client.Textures.Save(Options.OutputPath);
+                        _client.Textures.Save(_settings.OutputPath);
                     }
 
                     if (changedUltimaClass["Gumps"])
@@ -355,13 +358,13 @@ namespace UoFiddler.Plugin.MassImport.Forms
                     if (changedUltimaClass["TileData"])
                     {
                         OutputBox.AppendText($"Saving TileData..{Environment.NewLine}");
-                        _client.TileData.SaveTileData(Path.Combine(Options.OutputPath, "tiledata.mul"));
+                        _client.TileData.SaveTileData(Path.Combine(_settings.OutputPath, "tiledata.mul"));
                     }
 
                     if (changedUltimaClass["Hues"])
                     {
                         OutputBox.AppendText($"Saving Hues..{Environment.NewLine}");
-                        _client.Hues.Save(Options.OutputPath);
+                        _client.Hues.Save(_settings.OutputPath);
                     }
 
                     if (changedUltimaClass["Multis"])
@@ -390,7 +393,7 @@ namespace UoFiddler.Plugin.MassImport.Forms
                     OutputBox.AppendText($"{concern}{Environment.NewLine}");
                 }
 
-                ClientFileSaveResult result = ClientFileSaver.Save(_client, type, Options.OutputPath, format, writeMul);
+                ClientFileSaveResult result = ClientFileSaver.Save(_client, type, _settings.OutputPath, format, writeMul);
 
                 foreach (string warning in result.Warnings)
                 {

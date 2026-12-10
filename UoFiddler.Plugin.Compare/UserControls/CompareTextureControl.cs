@@ -31,6 +31,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
     {
         private readonly UltimaClient _primary;
         private readonly AppSettings _appSettings;
+        private readonly ProfileSettings _settings;
+        private readonly FileChangeTracker _changes;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
@@ -40,14 +42,18 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         /// <param name="primary">The app's loaded client.</param>
         /// <param name="sessions">Opens the tab's second client.</param>
-        public CompareTextureControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings)
+        public CompareTextureControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
         {
             ArgumentNullException.ThrowIfNull(primary);
             ArgumentNullException.ThrowIfNull(sessions);
             ArgumentNullException.ThrowIfNull(appSettings);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(changes);
 
             _primary = primary;
             _appSettings = appSettings;
+            _settings = settings;
+            _changes = changes;
             _session = new CompareSession(sessions, "compare:textures");
             InitializeComponent();
 
@@ -98,14 +104,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         // TileViewControl exposes TileSize/Margin/Padding/Border with DesignerSerializationVisibility.Hidden,
         // so VS strips them when re-saving the .Designer.cs. Apply the intended values here so they survive.
-        private static void ConfigureTileView(TileViewControl tv)
+        private void ConfigureTileView(TileViewControl tv)
         {
             tv.TileSize = new Size(tv.TileSize.Width, 20);
             tv.TileMargin = new Padding(0);
             tv.TilePadding = new Padding(0);
             tv.TileBorderWidth = 0f;
             tv.TileFocusColor = Color.Transparent;
-            tv.TileHighlightColor = Options.TileSelectionColor;
+            tv.TileHighlightColor = _settings.TileSelectionColor;
             tv.TileHighLightOpacity = 0.4;
         }
 
@@ -200,7 +206,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             bool focused = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
             if (focused)
             {
-                using var highlightBrush = new SolidBrush(Options.TileSelectionColor);
+                using var highlightBrush = new SolidBrush(_settings.TileSelectionColor);
                 e.Graphics.FillRectangle(highlightBrush, e.Bounds);
             }
             else
@@ -214,16 +220,16 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             if (!valid)
             {
-                fontBrush = Options.DarkMode ? Brushes.OrangeRed : Brushes.Red;
+                fontBrush = _appSettings.DarkMode ? Brushes.OrangeRed : Brushes.Red;
             }
             else if (tileViewSec.VirtualListSize > 0 && !Compare(i))
             {
-                fontBrush = Options.DarkMode ? Brushes.CornflowerBlue : Brushes.Blue;
+                fontBrush = _appSettings.DarkMode ? Brushes.CornflowerBlue : Brushes.Blue;
             }
 
             if (focused)
             {
-                fontBrush = CompareColors.ContrastBrush(Options.TileSelectionColor);
+                fontBrush = CompareColors.ContrastBrush(_settings.TileSelectionColor);
             }
 
             string label = $"0x{i:X}";
@@ -394,7 +400,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            string fileName = Path.Combine(Options.OutputPath, $"Texture(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.bmp");
+            string fileName = Path.Combine(_settings.OutputPath, $"Texture(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.bmp");
             bmp.Save(fileName, ImageFormat.Bmp);
             FileSavedDialog.Show(FindForm(), fileName, "Texture saved successfully.");
         }
@@ -414,7 +420,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            string fileName = Path.Combine(Options.OutputPath, $"Texture(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.tiff");
+            string fileName = Path.Combine(_settings.OutputPath, $"Texture(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.tiff");
             bmp.Save(fileName, ImageFormat.Tiff);
             FileSavedDialog.Show(FindForm(), fileName, "Texture saved successfully.");
         }
@@ -434,7 +440,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            string fileName = Path.Combine(Options.OutputPath, $"Texture(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.jpg");
+            string fileName = Path.Combine(_settings.OutputPath, $"Texture(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.jpg");
             bmp.Save(fileName, ImageFormat.Jpeg);
             FileSavedDialog.Show(FindForm(), fileName, "Texture saved successfully.");
         }
@@ -454,7 +460,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            string fileName = Path.Combine(Options.OutputPath, $"Texture(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.png");
+            string fileName = Path.Combine(_settings.OutputPath, $"Texture(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.png");
             bmp.Save(fileName, ImageFormat.Png);
             FileSavedDialog.Show(FindForm(), fileName, "Texture saved successfully.");
         }
@@ -517,7 +523,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
                 if (changed)
                 {
-                    Options.ChangedUltimaClass["Texture"] = true;
+                    _changes.SetChanged(FileChangeTracker.Texture, true);
                 }
 
                 if (checkBoxShowDiff.Checked && changed)
@@ -587,7 +593,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             if (changed)
             {
-                Options.ChangedUltimaClass["Texture"] = true;
+                _changes.SetChanged(FileChangeTracker.Texture, true);
             }
             _compare.Clear();
 
@@ -644,7 +650,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             if (changed)
             {
-                Options.ChangedUltimaClass["Texture"] = true;
+                _changes.SetChanged(FileChangeTracker.Texture, true);
             }
             _compare.Clear();
 

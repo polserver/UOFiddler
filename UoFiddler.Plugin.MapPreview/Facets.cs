@@ -8,7 +8,6 @@
  ***************************************************************************/
 
 using Ultima;
-using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MapPreview
 {
@@ -49,9 +48,8 @@ namespace UoFiddler.Plugin.MapPreview
         }
 
         /// <summary>The name the map tab shows, which the user can change in the options.</summary>
-        public static string Name(int index, Map map)
+        public static string Name(int index, Map map, string[] names)
         {
-            string[] names = Options.MapNames;
             return index >= 0 && names != null && index < names.Length && !string.IsNullOrEmpty(names[index])
                 ? names[index]
                 : $"Map{map?.FileIndex}";

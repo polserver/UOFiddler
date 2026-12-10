@@ -15,6 +15,7 @@ using System.Globalization;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Plugin.MapPreview.Rendering;
 using UoFiddler.Plugin.MapPreview.Scene;
 
@@ -48,6 +49,10 @@ namespace UoFiddler.Plugin.MapPreview.UI
 
         private readonly UltimaClient _client;
 
+        private readonly PreviewSettingsStore _previewSettings;
+
+        private readonly ProfileSettings _settings;
+
         private Map _map;
 
         /// <summary>Which of the six facets <see cref="_map"/> is, or -1; found again after a client reload.</summary>
@@ -75,11 +80,17 @@ namespace UoFiddler.Plugin.MapPreview.UI
         public UltimaClient Client => _client;
 
         /// <param name="client">The client whose facets, art and hues the preview shows.</param>
-        public MapPreviewForm(UltimaClient client)
+        /// <param name="previewSettings">The profile session's preview settings.</param>
+        /// <param name="settings">The profile's settings, for the map names.</param>
+        public MapPreviewForm(UltimaClient client, PreviewSettingsStore previewSettings, ProfileSettings settings)
         {
             ArgumentNullException.ThrowIfNull(client);
+            ArgumentNullException.ThrowIfNull(previewSettings);
+            ArgumentNullException.ThrowIfNull(settings);
 
             _client = client;
+            _previewSettings = previewSettings;
+            _settings = settings;
             InitializeComponent();
 
             _canvas = new MapPreviewCanvas(client) { Dock = DockStyle.Fill };
@@ -160,22 +171,24 @@ namespace UoFiddler.Plugin.MapPreview.UI
                 _statusLabel.Text = message;
             };
 
-            PreviewSettings.Changed += OnSettingsChanged;
+            _previewSettings.Changed += OnSettingsChanged;
             ControlEvents.FilePathChangeEvent += OnClientReloaded;
             ControlEvents.MapSizeChangeEvent += OnClientReloaded;
-            ShowToggles(PreviewSettings.Current);
+            ShowToggles(_previewSettings.Current);
         }
 
         /// <summary>
         /// Opens the settings. A change of area size applies to the next preview and, when a window
         /// is open, to the spot it shows.
         /// </summary>
-        public static void EditSettings(IWin32Window owner)
+        public static void EditSettings(IWin32Window owner, PreviewSettingsStore previewSettings)
         {
-            using var dialog = new MapPreviewSettingsDialog(PreviewSettings.Current);
+            ArgumentNullException.ThrowIfNull(previewSettings);
+
+            using var dialog = new MapPreviewSettingsDialog(previewSettings.Current);
             if (dialog.ShowDialog(owner) == DialogResult.OK)
             {
-                dialog.Result.Apply();
+                previewSettings.Apply(dialog.Result);
             }
         }
 
@@ -218,8 +231,8 @@ namespace UoFiddler.Plugin.MapPreview.UI
 
         private void ShowCurrentArea(bool reloadArt, bool recut)
         {
-            _mapName = Facets.Name(_facet, _map);
-            _area = AreaAround(_map, _center, PreviewSettings.Current);
+            _mapName = Facets.Name(_facet, _map, _settings.MapNames);
+            _area = AreaAround(_map, _center, _previewSettings.Current);
 
             Text = $"In-game preview - {_mapName} {_center.X},{_center.Y} ({_area.Width} x {_area.Height})";
 
@@ -234,7 +247,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
             }
 
             // A cut made for one spot means little at a far one, so it is redone or dropped.
-            if (PreviewSettings.Current.AutoRoofCut)
+            if (_previewSettings.Current.AutoRoofCut)
             {
                 CutAtCenter();
             }
@@ -259,7 +272,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
             // After a button click, so the arrow keys carry on moving the area.
             _canvas.Focus();
 
-            int step = PreviewSettings.Current.MoveStep;
+            int step = _previewSettings.Current.MoveStep;
             int x = Math.Clamp(_center.X + ((screenX + screenY) * step), 0, _map.Width - 1);
             int y = Math.Clamp(_center.Y + ((screenY - screenX) * step), 0, _map.Height - 1);
             if (x == _center.X && y == _center.Y)
@@ -268,7 +281,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
             }
 
             // A step keeps the height being looked at; Auto, when set, follows the ground.
-            ShowArea(_map, new Point(x, y), PreviewSettings.Current.AutoRoofCut);
+            ShowArea(_map, new Point(x, y), _previewSettings.Current.AutoRoofCut);
         }
 
         /// <summary>Previews the area around the coordinates typed in the go-to box.</summary>
@@ -382,15 +395,15 @@ namespace UoFiddler.Plugin.MapPreview.UI
 
         private void EditSettings()
         {
-            EditSettings(this);
+            EditSettings(this, _previewSettings);
         }
 
         private void OnSettingsChanged()
         {
-            ShowToggles(PreviewSettings.Current);
+            ShowToggles(_previewSettings.Current);
 
             // A new size takes effect on the spot shown now, not only on the next click.
-            if (_map != null && AreaAround(_map, _center, PreviewSettings.Current) != _area)
+            if (_map != null && AreaAround(_map, _center, _previewSettings.Current) != _area)
             {
                 ShowCurrentArea(false, false);
             }
@@ -426,7 +439,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
                 return;
             }
 
-            PreviewSettings settings = PreviewSettings.Current.Clone();
+            PreviewSettings settings = _previewSettings.Current.Clone();
             settings.ShowLand = _landButton.Checked;
             settings.ShowStatics = _staticsButton.Checked;
             settings.Stretch = _stretchButton.Checked;
@@ -434,7 +447,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
             settings.Hues = _huesButton.Checked;
             settings.HideRoofs = _roofsButton.Checked;
             settings.CutLand = _cutLandButton.Checked;
-            settings.Apply();
+            _previewSettings.Apply(settings);
         }
 
         private void SaveStep()
@@ -444,9 +457,9 @@ namespace UoFiddler.Plugin.MapPreview.UI
                 return;
             }
 
-            PreviewSettings settings = PreviewSettings.Current.Clone();
+            PreviewSettings settings = _previewSettings.Current.Clone();
             settings.MoveStep = PreviewSettings.MoveSteps[_stepBox.SelectedIndex];
-            settings.Apply();
+            _previewSettings.Apply(settings);
 
             // Back to the preview, so the arrow keys move the area again.
             _canvas.Focus();
@@ -455,7 +468,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
         private void ApplyOptions()
         {
             _maxZLabel.Text = _cutZ is int z ? $"Max Z: {z}" : "Max Z: all";
-            _canvas.Options = PreviewSettings.Current.ToOptions(_cutZ);
+            _canvas.Options = _previewSettings.Current.ToOptions(_cutZ);
         }
 
         /// <summary>Cuts at a height, or at none, and puts the slider on the nearest notch.</summary>
@@ -573,7 +586,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            PreviewSettings.Changed -= OnSettingsChanged;
+            _previewSettings.Changed -= OnSettingsChanged;
             ControlEvents.FilePathChangeEvent -= OnClientReloaded;
             ControlEvents.MapSizeChangeEvent -= OnClientReloaded;
             base.OnFormClosed(e);

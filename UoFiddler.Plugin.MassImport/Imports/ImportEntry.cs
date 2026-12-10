@@ -18,15 +18,22 @@ namespace UoFiddler.Plugin.MassImport.Imports
     public abstract class ImportEntry
     {
         /// <param name="client">The client the entry imports into.</param>
-        protected ImportEntry(Ultima.UltimaClient client)
+        /// <param name="changes">The profile session's unsaved-changes flags, which an import sets.</param>
+        protected ImportEntry(Ultima.UltimaClient client, FileChangeTracker changes)
         {
             Client = client ?? throw new System.ArgumentNullException(nameof(client));
+            Changes = changes ?? throw new System.ArgumentNullException(nameof(changes));
         }
 
         /// <summary>
         /// The client the entry imports into.
         /// </summary>
         public Ultima.UltimaClient Client { get; }
+
+        /// <summary>
+        /// The profile session's unsaved-changes flags.
+        /// </summary>
+        protected FileChangeTracker Changes { get; }
 
         public virtual int MaxIndex => 0x3FFF;
 
