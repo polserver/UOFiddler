@@ -50,15 +50,14 @@ namespace UoFiddler.Controls.UserControls
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
-            _source = new BindingSource();
             FindEntry.TextBox.PreviewKeyDown += FindEntry_PreviewKeyDown;
         }
 
         private const string _searchNumberPlaceholder = "Enter Number";
         private const string _searchTextPlaceholder = "Enter Text";
 
-        private static StringList _cliloc;
-        private static BindingSource _source;
+        private readonly BindingSource _source = new BindingSource();
+        private StringList _cliloc;
         private int _lang;
         private SortOrder _sortOrder;
         private int _sortColumn;
@@ -797,7 +796,7 @@ namespace UoFiddler.Controls.UserControls
             return changes;
         }
 
-        private static void ApplyTileDataSyncPlan(IReadOnlyList<TileDataSyncChange> changes, out int added, out int updated, out int removed)
+        private void ApplyTileDataSyncPlan(IReadOnlyList<TileDataSyncChange> changes, out int added, out int updated, out int removed)
         {
             added = updated = removed = 0;
 

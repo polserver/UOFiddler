@@ -46,7 +46,6 @@ namespace UoFiddler.Controls.UserControls
             _events = events;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-            _source = new BindingSource();
             dataGridView1.CellValidating += OnCellValidating;
         }
 
@@ -70,7 +69,7 @@ namespace UoFiddler.Controls.UserControls
         }
 
         private bool _loaded;
-        private static BindingSource _source;
+        private readonly BindingSource _source = new BindingSource();
 
         /// <summary>
         /// ReLoads if loaded

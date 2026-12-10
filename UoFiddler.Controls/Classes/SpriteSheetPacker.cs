@@ -86,26 +86,6 @@ namespace UoFiddler.Controls.Classes
     {
         public const string ImageFormatName = "RGBA8888";
 
-        private static string _lastFolder;
-
-        /// <summary>
-        /// Folder of the last sheet saved or opened in this session, shared by all sheet dialogs so an
-        /// import starts where the export went; <paramref name="outputPath"/>, the profile's output path,
-        /// until a sheet has been saved or opened.
-        /// </summary>
-        public static string GetLastFolder(string outputPath)
-        {
-            return string.IsNullOrEmpty(_lastFolder) ? outputPath : _lastFolder;
-        }
-
-        /// <summary>
-        /// Remembers the folder a sheet was saved to or opened from, for <see cref="GetLastFolder"/>.
-        /// </summary>
-        public static void SetLastFolder(string folder)
-        {
-            _lastFolder = folder;
-        }
-
         private static readonly JsonSerializerOptions _writeOptions = new JsonSerializerOptions { WriteIndented = true };
 
         // Case-insensitive so item sheets written by the original PR (PascalCase names) still load

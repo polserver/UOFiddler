@@ -16,49 +16,74 @@ using System.IO;
 using System.Xml;
 using Microsoft.Extensions.Logging;
 using Ultima;
-using Ultima.Helpers;
 
 namespace UoFiddler.Controls.Classes
 {
-    public static class DynamicItemsConfig
+    /// <summary>
+    /// The item ids of the AppData folder's DynamicItems.xml, which WSC multi imports mark as dynamic. Read once,
+    /// on first use; AppData is the same for every profile, so one instance serves the whole process.
+    /// </summary>
+    public sealed class DynamicItemsConfig
     {
-        private static readonly ILogger _log = AppLog.For(typeof(DynamicItemsConfig));
-        private static bool _loaded;
-        private static HashSet<ushort> _ids;
+        private readonly AppPaths _paths;
+        private readonly ILogger<DynamicItemsConfig> _log;
+        private bool _loaded;
+        private HashSet<ushort> _ids;
+
+        public DynamicItemsConfig(AppPaths paths, ILogger<DynamicItemsConfig> logger)
+        {
+            ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(logger);
+
+            _paths = paths;
+            _log = logger;
+        }
+
+        /// <summary>
+        /// The ids read from the file; null when there was no file.
+        /// </summary>
+        public IReadOnlySet<ushort> Ids
+        {
+            get
+            {
+                EnsureLoaded();
+                return _ids;
+            }
+        }
 
         /// <summary>
         /// Makes <paramref name="client"/>'s WSC multi imports mark the ids of DynamicItems.xml as dynamic.
         /// Leaves the client alone when the file was missing.
         /// </summary>
-        public static void ApplyTo(UltimaClient client, AppPaths paths)
+        public void ApplyTo(UltimaClient client)
         {
             ArgumentNullException.ThrowIfNull(client);
 
-            EnsureLoaded(paths);
+            EnsureLoaded();
 
             if (_ids != null)
             {
-                client.Options.DynamicMultiItemIds = _ids;
+                // A copy per client: a client never shares a mutable set with another session's.
+                client.Options.DynamicMultiItemIds = new HashSet<ushort>(_ids);
             }
         }
 
         /// <summary>
-        /// Reads DynamicItems.xml of the AppData folder once per process.
+        /// Reads DynamicItems.xml of the AppData folder unless it was read already.
         /// </summary>
-        public static void EnsureLoaded(AppPaths paths)
+        public void EnsureLoaded()
         {
-            ArgumentNullException.ThrowIfNull(paths);
-
             if (_loaded)
             {
                 return;
             }
             _loaded = true;
 
-            string path = Path.Combine(paths.AppDataPath, "DynamicItems.xml");
+            string path = Path.Combine(_paths.AppDataPath, "DynamicItems.xml");
             if (!File.Exists(path))
             {
-                _log.LogWarning("DynamicItems.xml not found at {Path}", path);
+                // Optional: without it WSC imports mark nothing dynamic.
+                _log.LogInformation("DynamicItems.xml not found at {Path}", path);
                 return;
             }
 

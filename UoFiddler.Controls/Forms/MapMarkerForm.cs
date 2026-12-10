@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
 using UoFiddler.Controls.Classes;
@@ -20,12 +21,12 @@ namespace UoFiddler.Controls.Forms
     public partial class MapMarkerForm : Form
     {
         private readonly Action<int, int, int, Color, string> _addOverlayAction;
-        private static Color _lastColor = Color.FromArgb(180, Color.Yellow);
 
         private readonly ProfileSettings _settings;
 
+        /// <param name="color">The marker colour to start with; the owner passes the one last picked.</param>
         public MapMarkerForm(Action<int, int, int, Color, string> addOverlayAction, int x, int y, int map,
-            ProfileSettings settings)
+            ProfileSettings settings, Color color)
         {
             ArgumentNullException.ThrowIfNull(settings);
 
@@ -42,14 +43,21 @@ namespace UoFiddler.Controls.Forms
             comboBox1.Items.AddRange(_settings.MapNames);
             comboBox1.SelectedIndex = map;
 
-            pictureBox1.BackColor = _lastColor;
+            pictureBox1.BackColor = color;
         }
+
+        /// <summary>
+        /// The marker colour currently picked.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Color MarkerColor => pictureBox1.BackColor;
 
         private void OnClickColor(object sender, EventArgs e)
         {
             if (colorDialog1.ShowDialog() != DialogResult.Cancel)
             {
-                _lastColor = pictureBox1.BackColor = colorDialog1.Color;
+                pictureBox1.BackColor = colorDialog1.Color;
             }
         }
 

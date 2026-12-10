@@ -397,7 +397,6 @@ namespace UoFiddler.Tests
                     Application.ThreadException -= onThread;
                     AppDomain.CurrentDomain.UnhandledException -= onUnhandled;
                     TaskScheduler.UnobservedTaskException -= onUnobserved;
-                    AppLog.Initialize(null);
                     SetStep("done");
                 }
             }
@@ -410,8 +409,6 @@ namespace UoFiddler.Tests
                 Startup.ConfigureServices(services, serilog, _paths);
                 using ServiceProvider provider = Startup.BuildServiceProvider(services);
 
-                // As FiddlerAppContext does before the profile dialog.
-                AppLog.Initialize(provider.GetRequiredService<ILoggerFactory>());
                 AppSettings appSettings = provider.GetRequiredService<AppSettings>();
                 appSettings.Load();
                 provider.GetRequiredService<AppDataBootstrapper>().Run();

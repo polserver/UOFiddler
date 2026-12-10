@@ -25,7 +25,7 @@ namespace UoFiddler.Controls.Forms
     /// </summary>
     public partial class TileDataPasteSpecialForm : Form
     {
-        private enum FlagMode
+        internal enum FlagMode
         {
             Leave,
             Replace,
@@ -55,44 +55,45 @@ namespace UoFiddler.Controls.Forms
             TextureId
         }
 
-        // Remembered for the session so pasting the same subset onto batch after batch
-        // does not mean re-ticking the same boxes every time.
-        private static readonly HashSet<int> _rememberedItemFields = new HashSet<int>();
-        private static readonly HashSet<int> _rememberedLandFields = new HashSet<int>();
-        private static bool _hasRememberedItemFields;
-        private static bool _hasRememberedLandFields;
-        private static FlagMode _rememberedFlagMode = FlagMode.Replace;
-
         private readonly UltimaClient _client;
+        private readonly TileDataPasteChoices _remembered;
         private readonly bool _land;
         private readonly ItemData _sourceItem;
         private readonly LandData _sourceLand;
         private readonly List<int> _fieldKeys = new List<int>();
         private readonly List<TileFlag> _flagValues = new List<TileFlag>();
 
-        public TileDataPasteSpecialForm(UltimaClient client, ItemData source, int sourceGraphic, int targetCount)
-            : this(client, false, sourceGraphic, targetCount)
+        /// <param name="remembered">The choices of the last paste, restored here and updated on apply.</param>
+        public TileDataPasteSpecialForm(UltimaClient client, ItemData source, int sourceGraphic, int targetCount,
+            TileDataPasteChoices remembered)
+            : this(client, false, sourceGraphic, targetCount, remembered)
         {
             _sourceItem = source;
             BuildItemFields();
             BuildFlagList(source.Flags);
-            RestoreRemembered(_rememberedItemFields, _hasRememberedItemFields);
+            RestoreRemembered(_remembered.ItemFields, _remembered.HasItemFields);
         }
 
-        public TileDataPasteSpecialForm(UltimaClient client, LandData source, int sourceGraphic, int targetCount)
-            : this(client, true, sourceGraphic, targetCount)
+        /// <param name="remembered">The choices of the last paste, restored here and updated on apply.</param>
+        public TileDataPasteSpecialForm(UltimaClient client, LandData source, int sourceGraphic, int targetCount,
+            TileDataPasteChoices remembered)
+            : this(client, true, sourceGraphic, targetCount, remembered)
         {
             _sourceLand = source;
             BuildLandFields();
             BuildFlagList(source.Flags);
-            RestoreRemembered(_rememberedLandFields, _hasRememberedLandFields);
+            RestoreRemembered(_remembered.LandFields, _remembered.HasLandFields);
         }
 
-        private TileDataPasteSpecialForm(UltimaClient client, bool land, int sourceGraphic, int targetCount)
+        private TileDataPasteSpecialForm(UltimaClient client, bool land, int sourceGraphic, int targetCount,
+            TileDataPasteChoices remembered)
         {
+            ArgumentNullException.ThrowIfNull(remembered);
+
             InitializeComponent();
 
             _client = client;
+            _remembered = remembered;
 
             _land = land;
 
@@ -104,7 +105,7 @@ namespace UoFiddler.Controls.Forms
                 ? $"Paste from 0x{sourceGraphic:X4} ({sourceGraphic}) \"{sourceName}\" onto 1 selected entry."
                 : $"Paste from 0x{sourceGraphic:X4} ({sourceGraphic}) \"{sourceName}\" onto {targetCount} selected entries.";
 
-            switch (_rememberedFlagMode)
+            switch (_remembered.FlagMode)
             {
                 case FlagMode.Leave:
                     flagsLeaveRadioButton.Checked = true;
@@ -406,9 +407,9 @@ namespace UoFiddler.Controls.Forms
 
         private void Remember()
         {
-            _rememberedFlagMode = SelectedFlagMode;
+            _remembered.FlagMode = SelectedFlagMode;
 
-            HashSet<int> remembered = _land ? _rememberedLandFields : _rememberedItemFields;
+            HashSet<int> remembered = _land ? _remembered.LandFields : _remembered.ItemFields;
             remembered.Clear();
             for (int i = 0; i < _fieldKeys.Count; ++i)
             {
@@ -420,11 +421,11 @@ namespace UoFiddler.Controls.Forms
 
             if (_land)
             {
-                _hasRememberedLandFields = true;
+                _remembered.HasLandFields = true;
             }
             else
             {
-                _hasRememberedItemFields = true;
+                _remembered.HasItemFields = true;
             }
         }
     }

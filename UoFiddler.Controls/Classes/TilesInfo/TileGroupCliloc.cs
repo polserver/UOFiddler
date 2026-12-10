@@ -9,30 +9,40 @@
  *
  ***************************************************************************/
 
+using System;
 using Ultima;
 
 namespace UoFiddler.Controls.Classes.TilesInfo
 {
-    public static class TileGroupCliloc
+    /// <summary>
+    /// The English cliloc of one client, read on the first lookup for the tile groups' TID column.
+    /// </summary>
+    public sealed class TileGroupCliloc
     {
-        private static StringList _list;
-        private static UltimaClient _listClient;
-        private static bool _attempted;
+        private readonly UltimaClient _client;
+        private StringList _list;
+        private bool _attempted;
 
-        public static string Lookup(UltimaClient client, int tid)
+        public TileGroupCliloc(UltimaClient client)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+
+            _client = client;
+        }
+
+        public string Lookup(int tid)
         {
             if (tid == 0)
             {
                 return null;
             }
 
-            if (!_attempted || !ReferenceEquals(_listClient, client))
+            if (!_attempted)
             {
                 _attempted = true;
-                _listClient = client;
                 try
                 {
-                    _list = new StringList(client.Files, "enu", false);
+                    _list = new StringList(_client.Files, "enu", false);
                 }
                 catch
                 {
@@ -43,10 +53,12 @@ namespace UoFiddler.Controls.Classes.TilesInfo
             return _list?.GetString(tid);
         }
 
-        public static void Reset()
+        /// <summary>
+        /// Reads the file again on the next lookup.
+        /// </summary>
+        public void Reset()
         {
             _list = null;
-            _listClient = null;
             _attempted = false;
         }
     }

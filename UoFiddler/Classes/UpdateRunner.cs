@@ -4,15 +4,24 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using UoFiddler.Controls.Classes;
-using Ultima.Helpers;
 
 namespace UoFiddler.Classes
 {
-    internal static class UpdateRunner
+    /// <summary>
+    /// Asks GitHub for a newer release and offers to open its page.
+    /// </summary>
+    public sealed class UpdateRunner
     {
-        private static readonly ILogger _log = AppLog.For(typeof(UpdateRunner));
+        private readonly ILogger<UpdateRunner> _log;
 
-        public static async Task RunAsync(string repositoryOwner, string repositoryName, Version currentVersion, bool upToDateNotification = true)
+        public UpdateRunner(ILogger<UpdateRunner> logger)
+        {
+            ArgumentNullException.ThrowIfNull(logger);
+
+            _log = logger;
+        }
+
+        public async Task RunAsync(string repositoryOwner, string repositoryName, Version currentVersion, bool upToDateNotification = true)
         {
             const string updateCheckCaption = "Check for update";
 

@@ -36,6 +36,9 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppEvents _events;
         private readonly TabNavigator _navigator;
 
+        // Caches the palettes of this session's radarcol for the snapping strategies.
+        private readonly RadarColorAveraging _averaging = new RadarColorAveraging();
+
         /// <summary>
         /// The client this control reads from.
         /// </summary>
@@ -865,7 +868,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            CurrentColor = RadarColorAveraging.Compute(Client.RadarColors, image, CurrentStrategy);
+            CurrentColor = _averaging.Compute(Client.RadarColors, image, CurrentStrategy);
         }
 
         private void OnClickSaveFile(object sender, EventArgs e)
@@ -1138,7 +1141,7 @@ namespace UoFiddler.Controls.UserControls
                     }
                 }
             }
-            return RadarColorAveraging.ComputeFromMany(Client.RadarColors, Images(), CurrentStrategy);
+            return _averaging.ComputeFromMany(Client.RadarColors, Images(), CurrentStrategy);
         }
 
         private void OnClickCurrentToRangeAverage(object sender, EventArgs e)
@@ -1219,7 +1222,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                var color = RadarColorAveraging.Compute(Client.RadarColors, image, CurrentStrategy);
+                var color = _averaging.Compute(Client.RadarColors, image, CurrentStrategy);
 
                 SaveColor(i, color, isItemTile);
 
@@ -1373,7 +1376,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    var currentColor = RadarColorAveraging.Compute(Client.RadarColors, image, CurrentStrategy);
+                    var currentColor = _averaging.Compute(Client.RadarColors, image, CurrentStrategy);
                     Client.RadarColors.SetItemColor(i, currentColor);
                     _changes.SetChanged(FileChangeTracker.RadarColor, true);
                 }
@@ -1402,7 +1405,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    var currentColor = RadarColorAveraging.Compute(Client.RadarColors, image, CurrentStrategy);
+                    var currentColor = _averaging.Compute(Client.RadarColors, image, CurrentStrategy);
                     Client.RadarColors.SetLandColor(i, currentColor);
                     _changes.SetChanged(FileChangeTracker.RadarColor, true);
                 }
@@ -1609,7 +1612,7 @@ namespace UoFiddler.Controls.UserControls
                 }
                 for (int s = 0; s < n; ++s)
                 {
-                    ushort got = RadarColorAveraging.Compute(Client.RadarColors, image, strategies[s]);
+                    ushort got = _averaging.Compute(Client.RadarColors, image, strategies[s]);
                     land.Tally(target, got, s);
                 }
             }
@@ -1635,7 +1638,7 @@ namespace UoFiddler.Controls.UserControls
                 }
                 for (int s = 0; s < n; ++s)
                 {
-                    ushort got = RadarColorAveraging.Compute(Client.RadarColors, image, strategies[s]);
+                    ushort got = _averaging.Compute(Client.RadarColors, image, strategies[s]);
                     item.Tally(target, got, s);
                 }
             }

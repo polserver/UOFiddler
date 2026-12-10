@@ -30,10 +30,6 @@ namespace UoFiddler.Controls.UserControls
     [DesignerCategory("Code")]
     public sealed class HueColorPicker : UserControl
     {
-        private const int _recentCount = 12;
-        private static readonly List<Color> _recent = [];
-        private static event EventHandler RecentChanged;
-
         private enum Channel
         {
             Red,
@@ -72,6 +68,7 @@ namespace UoFiddler.Controls.UserControls
         private double _value;
         private bool _updating;
         private bool _darkMode;
+        private RecentColors _recent = new RecentColors();
 
         public HueColorPicker()
         {
@@ -210,7 +207,7 @@ namespace UoFiddler.Controls.UserControls
                 row.Slider.SetTrack(t => TrackColor(captured.Channel, t));
             }
 
-            RecentChanged += OnRecentChanged;
+            _recent.Changed += OnRecentChanged;
             ApplyUnits();
             SetColor(_color, true);
             RebuildRecent();
@@ -243,18 +240,24 @@ namespace UoFiddler.Controls.UserControls
             UpdateControls();
         }
 
-        /// <summary>Adds a color to the recent row shared by every picker.</summary>
-        public static void AddRecent(Color color)
+        /// <summary>
+        /// The recent row, shared by every picker given the same list. A list of its own until the owner sets the
+        /// shared one right after creating the picker.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public RecentColors RecentColors
         {
-            color = HueRamp.Snap(color);
-            _recent.Remove(color);
-            _recent.Insert(0, color);
-            if (_recent.Count > _recentCount)
+            get => _recent;
+            set
             {
-                _recent.RemoveAt(_recent.Count - 1);
-            }
+                ArgumentNullException.ThrowIfNull(value);
 
-            RecentChanged?.Invoke(null, EventArgs.Empty);
+                _recent.Changed -= OnRecentChanged;
+                _recent = value;
+                _recent.Changed += OnRecentChanged;
+                RebuildRecent();
+            }
         }
 
         /// <summary>
@@ -277,9 +280,11 @@ namespace UoFiddler.Controls.UserControls
         /// Opens a picker in a drop-down under <paramref name="owner"/>. <paramref name="changed"/>
         /// gets every change; the drop-down closes on a click outside it.
         /// </summary>
-        public static void ShowDropDown(Control owner, Color initial, bool darkMode, Action<Color> changed)
+        public static void ShowDropDown(Control owner, Color initial, bool darkMode, RecentColors recent, Action<Color> changed)
         {
-            var picker = new HueColorPicker { DarkMode = darkMode };
+            ArgumentNullException.ThrowIfNull(recent);
+
+            var picker = new HueColorPicker { DarkMode = darkMode, RecentColors = recent };
             picker.SetColor(initial, true);
             picker.ColorChanging += (_, color) => changed(color);
             picker.ColorCommitted += (_, color) => changed(color);
@@ -289,7 +294,7 @@ namespace UoFiddler.Controls.UserControls
             dropDown.Items.Add(host);
             dropDown.Closed += (_, _) =>
             {
-                AddRecent(picker.Color);
+                recent.Add(picker.Color);
                 dropDown.BeginInvoke(dropDown.Dispose);
             };
             dropDown.Show(owner, new Point(0, owner.Height));
@@ -343,7 +348,7 @@ namespace UoFiddler.Controls.UserControls
             if (commit)
             {
                 ColorCommitted?.Invoke(this, _color);
-                AddRecent(_color);
+                _recent.Add(_color);
             }
         }
 
@@ -586,7 +591,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _recentPanel.Controls.Clear();
-            foreach (Color color in _recent)
+            foreach (Color color in _recent.Colors)
             {
                 Color captured = color;
                 var swatch = new Panel
@@ -609,7 +614,7 @@ namespace UoFiddler.Controls.UserControls
         {
             if (disposing)
             {
-                RecentChanged -= OnRecentChanged;
+                _recent.Changed -= OnRecentChanged;
                 _toolTip.Dispose();
             }
 

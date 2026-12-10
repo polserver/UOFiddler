@@ -37,9 +37,11 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly ClientFileSaveCommand _saveCommand;
         private readonly AppEvents _events;
         private readonly TabNavigator _navigator;
         private readonly PluginMenus _pluginMenus;
+        private readonly UiMemory _uiMemory;
 
         /// <summary>
         /// The client this control reads from.
@@ -48,7 +50,7 @@ namespace UoFiddler.Controls.UserControls
 
         public ItemsControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
             FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus,
-            TabNavigator navigator)
+            TabNavigator navigator, ClientFileSaveCommand saveCommand, UiMemory uiMemory)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(paths);
@@ -58,6 +60,8 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(events);
             ArgumentNullException.ThrowIfNull(navigator);
             ArgumentNullException.ThrowIfNull(pluginMenus);
+            ArgumentNullException.ThrowIfNull(saveCommand);
+            ArgumentNullException.ThrowIfNull(uiMemory);
 
             _client = client;
             _paths = paths;
@@ -67,6 +71,8 @@ namespace UoFiddler.Controls.UserControls
             _events = events;
             _navigator = navigator;
             _pluginMenus = pluginMenus;
+            _saveCommand = saveCommand;
+            _uiMemory = uiMemory;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -908,7 +914,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ClientFileSaveCommand.Run(this, Client, _settings, _changes, FileType.ArtLegacyMul, (path, progress) => Client.Art.Save(path, progress), FileChangeTracker.Art,
+            _saveCommand.Run(this, FileType.ArtLegacyMul, (path, progress) => Client.Art.Save(path, progress), FileChangeTracker.Art,
                 createProgress: () => new ProgressBarDialog(Client.Art.GetIdxLength(), "Save"));
         }
 
@@ -1135,14 +1141,14 @@ namespace UoFiddler.Controls.UserControls
             {
                 Description = "Select the folder to save the packed sheet in",
                 ShowNewFolderButton = true,
-                SelectedPath = SpriteSheetPacker.GetLastFolder(_settings.OutputPath)
+                SelectedPath = _uiMemory.GetSpriteSheetFolder(_settings.OutputPath)
             };
             if (folderDialog.ShowDialog(this) != DialogResult.OK)
             {
                 return;
             }
 
-            SpriteSheetPacker.SetLastFolder(folderDialog.SelectedPath);
+            _uiMemory.SpriteSheetFolder = folderDialog.SelectedPath;
 
             string baseName;
             int count;
@@ -1245,7 +1251,7 @@ namespace UoFiddler.Controls.UserControls
 
             using var fileDialog = new OpenFileDialog
             {
-                InitialDirectory = SpriteSheetPacker.GetLastFolder(_settings.OutputPath),
+                InitialDirectory = _uiMemory.GetSpriteSheetFolder(_settings.OutputPath),
                 Filter = "Packed sheet (*.json)|*.json|All files (*.*)|*.*",
                 Title = "Select the Json file of a packed item sheet"
             };
@@ -1254,7 +1260,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            SpriteSheetPacker.SetLastFolder(Path.GetDirectoryName(fileDialog.FileName));
+            _uiMemory.SpriteSheetFolder = Path.GetDirectoryName(fileDialog.FileName);
 
             // Read and check the whole sheet before anything is replaced
             var items = new List<(int Id, Bitmap Bitmap)>();

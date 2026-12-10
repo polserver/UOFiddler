@@ -17,27 +17,28 @@ using Microsoft.Extensions.Logging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
-using Ultima.Helpers;
 
 namespace UoFiddler.Forms
 {
     public partial class ManagePluginsForm : Form
     {
-        private static readonly ILogger _log = AppLog.For(typeof(ManagePluginsForm));
-
         // Every plugin found with an instance to show its name and details: the loaded one, or one made only
         // for this form. Those are never initialized, so they are dropped again on close and never unloaded.
         private readonly List<(PluginDescriptor Descriptor, PluginBase Instance)> _plugins = new();
         private readonly ProfileSettings _settings;
+        private readonly ILogger _log;
 
         /// <param name="pluginManager">The session's plugins.</param>
         /// <param name="settings">The session's profile, whose plugin list the form edits.</param>
-        public ManagePluginsForm(PluginManager pluginManager, ProfileSettings settings)
+        /// <param name="logger">Where plugin changes are logged.</param>
+        public ManagePluginsForm(PluginManager pluginManager, ProfileSettings settings, ILogger logger)
         {
             ArgumentNullException.ThrowIfNull(pluginManager);
             ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(logger);
 
             _settings = settings;
+            _log = logger;
             InitializeComponent();
             Icon = AppIcon.Get();
 

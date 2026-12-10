@@ -33,6 +33,9 @@ namespace UoFiddler.Controls.UserControls
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
 
+        // The recent row of the hue editors this tab opens, kept while the session lasts.
+        private readonly RecentColors _recentColors = new RecentColors();
+
         /// <summary>
         /// The client this control reads from.
         /// </summary>
@@ -266,7 +269,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (Selected >= 0)
             {
-                new HueEditForm(Client, Selected, _paths, _appSettings, _settings, _changes, _events).Show();
+                new HueEditForm(Client, Selected, _paths, _appSettings, _settings, _changes, _events, _recentColors).Show();
             }
         }
 

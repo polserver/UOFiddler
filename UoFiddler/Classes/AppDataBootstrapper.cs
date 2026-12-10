@@ -33,14 +33,17 @@ namespace UoFiddler.Classes
         };
 
         private readonly AppPaths _paths;
+        private readonly DynamicItemsConfig _dynamicItems;
         private readonly ILogger<AppDataBootstrapper> _log;
 
-        public AppDataBootstrapper(AppPaths paths, ILogger<AppDataBootstrapper> logger)
+        public AppDataBootstrapper(AppPaths paths, DynamicItemsConfig dynamicItems, ILogger<AppDataBootstrapper> logger)
         {
             ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(dynamicItems);
             ArgumentNullException.ThrowIfNull(logger);
 
             _paths = paths;
+            _dynamicItems = dynamicItems;
             _log = logger;
         }
 
@@ -82,7 +85,7 @@ namespace UoFiddler.Classes
                 throw new FileNotFoundException($"Can't load default profile file {fileName}", "Options_default.xml");
             }
 
-            DynamicItemsConfig.EnsureLoaded(_paths);
+            _dynamicItems.EnsureLoaded();
         }
 
         private void CopyMissingFiles(IEnumerable<FileInfo> files, string path)

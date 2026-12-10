@@ -13,6 +13,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using UoFiddler.Classes;
+using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Tests
 {
@@ -33,7 +34,9 @@ namespace UoFiddler.Tests
 
         private static void Run(TestAppData appData)
         {
-            new AppDataBootstrapper(appData.Paths, NullLogger<AppDataBootstrapper>.Instance).Run();
+            new AppDataBootstrapper(appData.Paths,
+                new DynamicItemsConfig(appData.Paths, NullLogger<DynamicItemsConfig>.Instance),
+                NullLogger<AppDataBootstrapper>.Instance).Run();
         }
 
         private static void CopyBundledFiles(TestAppData appData)
