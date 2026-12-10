@@ -33,9 +33,8 @@ namespace UoFiddler.Tests
 {
     /// <summary>
     /// Each profile session has its own <see cref="AppEvents"/> and <see cref="PluginMenus"/>: after a switch the
-    /// new session's events reach only the new session's controls, the closed session's events hold none of them,
-    /// and the static bridge the plugins still use forwards to the open session only. Short-lived subscribers
-    /// detach when disposed.
+    /// new session's events reach only the new session's controls and plugins, and the closed session's events hold
+    /// none of them. Short-lived subscribers detach when disposed.
     /// </summary>
     [NotInParallel(TestAppData.StaticsKey)]
     public class SessionEventsTests
@@ -63,11 +62,11 @@ namespace UoFiddler.Tests
             // Raising on the second session does not reach a handler attached in the first one.
             await Assert.That(facts.FirstProbeCallsAfterSwitch).IsEqualTo(0);
 
-            // The static bridge forwards to the open session only, and to nothing once it closed.
-            await Assert.That(facts.BridgeCallsFromSecond).IsEqualTo(1);
-            await Assert.That(facts.BridgeProbeInFirst).IsFalse();
-            await Assert.That(facts.BridgeMenuCallsFromSecond).IsEqualTo(1);
-            await Assert.That(facts.BridgeCallsAfterClose).IsEqualTo(0);
+            // A plugin subscribes to the open session's events and hooks, which reach it; the closed session's hold it not.
+            await Assert.That(facts.PluginGivenOpenSession).IsTrue();
+            await Assert.That(facts.PluginCallsFromSecond).IsEqualTo(1);
+            await Assert.That(facts.PluginProbeInFirst).IsFalse();
+            await Assert.That(facts.PluginMenuCallsFromSecond).IsEqualTo(1);
 
             await Assert.That(Problems(sink)).IsEmpty();
         }
@@ -108,7 +107,7 @@ namespace UoFiddler.Tests
             Startup.ConfigureServices(services, serilog, appData.Paths);
             using ServiceProvider provider = Startup.BuildServiceProvider(services);
 
-            // No plugins: the bridge is exercised by a probe instead.
+            // No plugins: a probe stands in for one.
             Directory.CreateDirectory(Path.Combine(appData.Paths.StartupPath, "plugins"));
             WriteProfile(appData, FirstProfile, appData.CreateDirectory("client-first"));
             WriteProfile(appData, SecondProfile, appData.CreateDirectory("client-second"));
@@ -143,25 +142,24 @@ namespace UoFiddler.Tests
             secondEvents.RaisePreviewBackgroundColorChanged();
             facts.FirstProbeCallsAfterSwitch = firstProbeCalls;
 
-            // A plugin subscribing through the static bridge now.
-            BridgeProbe probe = new BridgeProbe();
-            ControlEvents.FilePathChangeEvent += probe.OnFilePathChanged;
-            PluginEvents.ModifyItemsControlContextMenuEvent += probe.OnItemsContextMenu;
-            facts.BridgeProbeInFirst = firstEvents.SubscriberTargets.Contains(probe) || firstMenus.SubscriberTargets.Contains(probe);
+            // A plugin of the open session: it is given that session's events and hooks and subscribes to them.
+            PluginProbe probe = new PluginProbe();
+            AppEvents pluginEvents = host.Services.GetRequiredService<AppEvents>();
+            PluginMenus pluginMenus = host.Services.GetRequiredService<PluginMenus>();
+            facts.PluginGivenOpenSession = ReferenceEquals(pluginEvents, secondEvents) && ReferenceEquals(pluginMenus, secondMenus);
+            pluginEvents.FilePathChanged += probe.OnFilePathChanged;
+            pluginMenus.ModifyItemsContextMenu += probe.OnItemsContextMenu;
+            facts.PluginProbeInFirst = firstEvents.SubscriberTargets.Contains(probe) || firstMenus.SubscriberTargets.Contains(probe);
 
             secondEvents.RaiseFilePathChanged();
             using (ContextMenuStrip menu = new ContextMenuStrip())
             {
                 secondMenus.RaiseModifyItemsContextMenu(menu);
             }
-            facts.BridgeCallsFromSecond = probe.FilePathCalls;
-            facts.BridgeMenuCallsFromSecond = probe.MenuCalls;
+            facts.PluginCallsFromSecond = probe.FilePathCalls;
+            facts.PluginMenuCallsFromSecond = probe.MenuCalls;
 
-            int callsBeforeClose = probe.FilePathCalls + probe.MenuCalls;
             host.Close();
-            ControlEvents.FireFilePathChangeEvent();
-            PluginEvents.FireModifyItemShowContextMenuEvent(null);
-            facts.BridgeCallsAfterClose = probe.FilePathCalls + probe.MenuCalls - callsBeforeClose;
 
             return facts;
         }
@@ -231,9 +229,9 @@ namespace UoFiddler.Tests
         }
 
         /// <summary>
-        /// A plugin's handlers, attached through the static bridge.
+        /// A plugin's handlers, attached to the events and hooks of its session.
         /// </summary>
-        private sealed class BridgeProbe
+        private sealed class PluginProbe
         {
             public int FilePathCalls { get; private set; }
             public int MenuCalls { get; private set; }
@@ -258,10 +256,10 @@ namespace UoFiddler.Tests
             public int FirstControlsInSecondEvents { get; set; }
             public int SecondControlsInFirstEvents { get; set; }
             public int FirstProbeCallsAfterSwitch { get; set; }
-            public bool BridgeProbeInFirst { get; set; }
-            public int BridgeCallsFromSecond { get; set; }
-            public int BridgeMenuCallsFromSecond { get; set; }
-            public int BridgeCallsAfterClose { get; set; }
+            public bool PluginGivenOpenSession { get; set; }
+            public bool PluginProbeInFirst { get; set; }
+            public int PluginCallsFromSecond { get; set; }
+            public int PluginMenuCallsFromSecond { get; set; }
         }
     }
 }

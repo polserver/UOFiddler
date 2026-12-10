@@ -33,6 +33,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
@@ -42,18 +43,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         /// <param name="primary">The app's loaded client.</param>
         /// <param name="sessions">Opens the tab's second client.</param>
-        public CompareTextureControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes)
+        public CompareTextureControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(primary);
             ArgumentNullException.ThrowIfNull(sessions);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _primary = primary;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
+            _events = events;
             _session = new CompareSession(sessions, "compare:textures");
             InitializeComponent();
 
@@ -98,8 +101,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     : "Copy Texture to left";
             };
 
-            ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
-            ControlEvents.TextureChangeEvent += OnTextureChangeEvent;
+            _events.FilePathChanged += OnFilePathChangeEvent;
+            _events.TextureChanged += OnTextureChangeEvent;
         }
 
         // TileViewControl exposes TileSize/Margin/Padding/Border with DesignerSerializationVisibility.Hidden,
@@ -514,7 +517,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
                     Bitmap copy = new Bitmap(source);
                     Primary.Textures.Replace(i, copy);
-                    ControlEvents.FireTextureChangeEvent(this, i);
+                    _events.RaiseTextureChanged(this, i);
                     _compare[i] = true;
                     lastCopiedId = i;
                     changed = true;
@@ -587,7 +590,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
                 Bitmap copy = new Bitmap(source);
                 Primary.Textures.Replace(i, copy);
-                ControlEvents.FireTextureChangeEvent(this, i);
+                _events.RaiseTextureChanged(this, i);
                 changed = true;
             }
 
@@ -644,7 +647,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
                 Bitmap copy = new Bitmap(source);
                 Primary.Textures.Replace(i, copy);
-                ControlEvents.FireTextureChangeEvent(this, i);
+                _events.RaiseTextureChanged(this, i);
                 changed = true;
             }
 

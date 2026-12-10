@@ -29,6 +29,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private readonly UltimaClient _primary;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
@@ -37,15 +38,17 @@ namespace UoFiddler.Plugin.Compare.UserControls
         public UltimaClient Primary => _primary;
 
         /// <param name="primary">The app's loaded client.</param>
-        public CompareMapControl(UltimaClient primary, ProfileSettings settings, FileChangeTracker changes)
+        public CompareMapControl(UltimaClient primary, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(primary);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _primary = primary;
             _settings = settings;
             _changes = changes;
+            _events = events;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             pictureBox.MouseWheel += OnMouseWheel;
@@ -106,10 +109,10 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             if (!_loaded)
             {
-                ControlEvents.MapDiffChangeEvent += OnMapDiffChangeEvent;
-                ControlEvents.MapNameChangeEvent += OnMapNameChangeEvent;
-                ControlEvents.MapSizeChangeEvent += OnMapSizeChangeEvent;
-                ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
+                _events.MapDiffChanged += OnMapDiffChangeEvent;
+                _events.MapNameChanged += OnMapNameChangeEvent;
+                _events.MapSizeChanged += OnMapSizeChangeEvent;
+                _events.FilePathChanged += OnFilePathChangeEvent;
             }
             _loaded = true;
         }

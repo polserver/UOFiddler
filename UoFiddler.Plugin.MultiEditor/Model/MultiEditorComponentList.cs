@@ -135,11 +135,12 @@ namespace UoFiddler.Plugin.MultiEditor.Model
         /// Export to given multi id
         /// </summary>
         /// <param name="changes">The profile session's unsaved-changes flags; Multis is marked changed.</param>
-        public void AddToSdkComponentList(int id, FileChangeTracker changes, bool includeHidden = true)
+        /// <param name="events">The profile session's change notifications; the multi's change is raised.</param>
+        public void AddToSdkComponentList(int id, FileChangeTracker changes, AppEvents events, bool includeHidden = true)
         {
             _client.Multis.Add(id, ConvertToSdk(includeHidden));
             changes.SetChanged(FileChangeTracker.Multis, true);
-            ControlEvents.FireMultiChangeEvent(this, id);
+            events.RaiseMultiChanged(this, id);
         }
 
         /// <summary>

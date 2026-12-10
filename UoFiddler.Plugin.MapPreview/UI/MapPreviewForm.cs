@@ -53,6 +53,8 @@ namespace UoFiddler.Plugin.MapPreview.UI
 
         private readonly ProfileSettings _settings;
 
+        private readonly AppEvents _events;
+
         private Map _map;
 
         /// <summary>Which of the six facets <see cref="_map"/> is, or -1; found again after a client reload.</summary>
@@ -82,15 +84,18 @@ namespace UoFiddler.Plugin.MapPreview.UI
         /// <param name="client">The client whose facets, art and hues the preview shows.</param>
         /// <param name="previewSettings">The profile session's preview settings.</param>
         /// <param name="settings">The profile's settings, for the map names.</param>
-        public MapPreviewForm(UltimaClient client, PreviewSettingsStore previewSettings, ProfileSettings settings)
+        /// <param name="events">The profile session's change notifications; the preview follows client reloads until closed.</param>
+        public MapPreviewForm(UltimaClient client, PreviewSettingsStore previewSettings, ProfileSettings settings, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(previewSettings);
             ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _previewSettings = previewSettings;
             _settings = settings;
+            _events = events;
             InitializeComponent();
 
             _canvas = new MapPreviewCanvas(client) { Dock = DockStyle.Fill };
@@ -172,8 +177,8 @@ namespace UoFiddler.Plugin.MapPreview.UI
             };
 
             _previewSettings.Changed += OnSettingsChanged;
-            ControlEvents.FilePathChangeEvent += OnClientReloaded;
-            ControlEvents.MapSizeChangeEvent += OnClientReloaded;
+            _events.FilePathChanged += OnClientReloaded;
+            _events.MapSizeChanged += OnClientReloaded;
             ShowToggles(_previewSettings.Current);
         }
 
@@ -587,8 +592,8 @@ namespace UoFiddler.Plugin.MapPreview.UI
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             _previewSettings.Changed -= OnSettingsChanged;
-            ControlEvents.FilePathChangeEvent -= OnClientReloaded;
-            ControlEvents.MapSizeChangeEvent -= OnClientReloaded;
+            _events.FilePathChanged -= OnClientReloaded;
+            _events.MapSizeChanged -= OnClientReloaded;
             base.OnFormClosed(e);
         }
     }

@@ -55,15 +55,22 @@ namespace UoFiddler.Plugin.MassImport
         /// </summary>
         private readonly FileChangeTracker _changes;
 
-        public MassImportPluginBase(UltimaClient client, ProfileSettings settings, FileChangeTracker changes)
+        /// <summary>
+        /// The profile session's change notifications, which the imports raise.
+        /// </summary>
+        private readonly AppEvents _events;
+
+        public MassImportPluginBase(UltimaClient client, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _client = client;
             _settings = settings;
             _changes = changes;
+            _events = events;
         }
 
         public override void Initialize()
@@ -93,7 +100,7 @@ namespace UoFiddler.Plugin.MassImport
                 return;
             }
 
-            _importForm = new Forms.MassImportForm(_client, _settings, _changes)
+            _importForm = new Forms.MassImportForm(_client, _settings, _changes, _events)
             {
                 TopMost = true
             };

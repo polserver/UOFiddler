@@ -15,7 +15,6 @@ using Microsoft.Extensions.Logging;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
-using UoFiddler.Controls.Plugin;
 
 namespace UoFiddler.Classes
 {
@@ -78,10 +77,6 @@ namespace UoFiddler.Classes
             try
             {
                 scope.ServiceProvider.GetRequiredService<ProfileSession>().Open(choice.ProfileName, data);
-
-                // TEMPORARY BRIDGE: the plugins still use the static ControlEvents/PluginEvents.
-                ControlEvents.Bind(scope.ServiceProvider.GetRequiredService<AppEvents>(),
-                    scope.ServiceProvider.GetRequiredService<PluginMenus>());
             }
             catch
             {
@@ -120,9 +115,6 @@ namespace UoFiddler.Classes
             finally
             {
                 scope.Dispose();
-
-                // TEMPORARY BRIDGE: detached after the plugins unsubscribed.
-                ControlEvents.Unbind();
             }
         }
 

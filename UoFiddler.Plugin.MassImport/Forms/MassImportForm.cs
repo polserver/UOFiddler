@@ -29,17 +29,20 @@ namespace UoFiddler.Plugin.MassImport.Forms
         private readonly UltimaClient _client;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
-        public MassImportForm(UltimaClient client, ProfileSettings settings, FileChangeTracker changes)
+        public MassImportForm(UltimaClient client, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             InitializeComponent();
 
             _client = client;
             _settings = settings;
             _changes = changes;
+            _events = events;
 
             Icon = AppIcon.Get();
             _importList = new List<ImportEntry>();
@@ -201,31 +204,31 @@ namespace UoFiddler.Plugin.MassImport.Forms
                 switch (xNode.Name.ToLower())
                 {
                     case "item":
-                        entry = new ImportEntryItem(_client, _changes);
+                        entry = new ImportEntryItem(_client, _changes, _events);
                         break;
                     case "landtile":
-                        entry = new ImportEntryLandTile(_client, _changes);
+                        entry = new ImportEntryLandTile(_client, _changes, _events);
                         break;
                     case "texture":
-                        entry = new ImportEntryTexture(_client, _changes);
+                        entry = new ImportEntryTexture(_client, _changes, _events);
                         break;
                     case "gump":
-                        entry = new ImportEntryGump(_client, _changes);
+                        entry = new ImportEntryGump(_client, _changes, _events);
                         break;
                     case "tiledataland":
-                        entry = new ImportEntryTileDataLand(_client, _changes);
+                        entry = new ImportEntryTileDataLand(_client, _changes, _events);
                         break;
                     case "tiledataitem":
-                        entry = new ImportEntryTileDataItem(_client, _changes);
+                        entry = new ImportEntryTileDataItem(_client, _changes, _events);
                         break;
                     case "hue":
-                        entry = new ImportEntryHue(_client, _changes);
+                        entry = new ImportEntryHue(_client, _changes, _events);
                         break;
                     case "multi":
-                        entry = new ImportEntryMulti(_client, _changes);
+                        entry = new ImportEntryMulti(_client, _changes, _events);
                         break;
                     default:
-                        entry = new ImportEntryInvalid(_client, _changes);
+                        entry = new ImportEntryInvalid(_client, _changes, _events);
                         break;
                 }
 

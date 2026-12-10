@@ -27,6 +27,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private readonly UltimaClient _primary;
         private readonly AppSettings _appSettings;
         private readonly FileChangeTracker _changes;
+        private readonly AppEvents _events;
 
         /// <summary>
         /// The client whose data this tab edits: the app's loaded client. The second client lives in
@@ -36,16 +37,18 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         /// <param name="primary">The app's loaded client.</param>
         /// <param name="sessions">Opens the tab's second client.</param>
-        public CompareHuesControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings, FileChangeTracker changes)
+        public CompareHuesControl(UltimaClient primary, ClientSessions sessions, AppSettings appSettings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(primary);
             ArgumentNullException.ThrowIfNull(sessions);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(changes);
+            ArgumentNullException.ThrowIfNull(events);
 
             _primary = primary;
             _appSettings = appSettings;
             _changes = changes;
+            _events = events;
             _session = new CompareSession(sessions, "compare:hues");
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -93,8 +96,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _bmp2 = new Bitmap(pictureBox2.Width, pictureBox2.Height);
             if (!_loaded)
             {
-                ControlEvents.HueChangeEvent += OnHueChangeEvent;
-                ControlEvents.FilePathChangeEvent += OnFilePathChangeEvent;
+                _events.HueChanged += OnHueChangeEvent;
+                _events.FilePathChanged += OnFilePathChangeEvent;
             }
 
             _loaded = true;
@@ -539,7 +542,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 PaintBox1();
                 PaintBox2();
                 _changes.SetChanged(FileChangeTracker.Hues, true);
-                ControlEvents.FireHueChangeEvent();
+                _events.RaiseHueChanged();
             }
         }
 

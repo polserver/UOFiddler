@@ -19,7 +19,6 @@ using UoFiddler.Controls.Plugin;
 using UoFiddler.Controls.UserControls;
 using UoFiddler.Controls.UserControls.TileView;
 using UoFiddler.Plugin.SendItem.Forms;
-using Events = UoFiddler.Controls.Plugin.PluginEvents;
 
 namespace UoFiddler.Plugin.SendItem
 {
@@ -74,21 +73,28 @@ namespace UoFiddler.Plugin.SendItem
 
         private readonly AppPaths _paths;
 
-        public SendItemPluginBase(IGameClientProcess gameClient, IItemsSelection items, AppPaths paths)
+        /// <summary>
+        /// The profile session's context-menu hooks: the Items tab's menu gets the send entry.
+        /// </summary>
+        private readonly PluginMenus _pluginMenus;
+
+        public SendItemPluginBase(IGameClientProcess gameClient, IItemsSelection items, AppPaths paths, PluginMenus pluginMenus)
         {
             ArgumentNullException.ThrowIfNull(gameClient);
             ArgumentNullException.ThrowIfNull(items);
             ArgumentNullException.ThrowIfNull(paths);
+            ArgumentNullException.ThrowIfNull(pluginMenus);
 
             _gameClient = gameClient;
             _items = items;
             _paths = paths;
+            _pluginMenus = pluginMenus;
         }
 
         public override void Initialize()
         {
             // Done here, not in the constructor: the Manage Plugins form constructs disabled plugins too.
-            Events.ModifyItemsControlContextMenuEvent += EventsModifyItemsControlContextMenuEvent;
+            _pluginMenus.ModifyItemsContextMenu += EventsModifyItemsControlContextMenuEvent;
 
             LoadXml();
             ChangeOverrideClick(OverrideClick, true);
@@ -101,7 +107,7 @@ namespace UoFiddler.Plugin.SendItem
 
         public override void Unload()
         {
-            Events.ModifyItemsControlContextMenuEvent -= EventsModifyItemsControlContextMenuEvent;
+            _pluginMenus.ModifyItemsContextMenu -= EventsModifyItemsControlContextMenuEvent;
             SaveXml();
         }
 
