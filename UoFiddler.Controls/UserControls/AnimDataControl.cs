@@ -242,11 +242,11 @@ namespace UoFiddler.Controls.UserControls
                     }
 
                     // TODO: find a better approach to this
-                    // we need to fix invalid entries as there cannot be more than 64 frames
+                    // we need to fix invalid entries as there cannot be more than 64 frames;
+                    // viewing does not mark the file unsaved, a save writes the clamped count
                     if (animdataEntry.FrameCount > 64)
                     {
                         animdataEntry.FrameCount = 64;
-                        _changes.SetChanged(FileChangeTracker.AnimData, true);
                     }
 
                     treeView1.Nodes.Add(node);
