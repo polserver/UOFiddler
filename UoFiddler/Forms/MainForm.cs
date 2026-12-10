@@ -794,6 +794,13 @@ namespace UoFiddler.Forms
                 return;
             }
 
+            if (!CloseOtherWindows())
+            {
+                _log.LogInformation("MainForm - OnClosing - a window refused to close");
+                e.Cancel = true;
+                return;
+            }
+
             // RestoreBounds holds the normal size and position while the form is maximized or minimized.
             Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
             _settings.MaximisedForm = WindowState == FormWindowState.Maximized;
@@ -804,6 +811,39 @@ namespace UoFiddler.Forms
             _plugins.Unload();
 
             _log.LogInformation("MainForm - OnClosing - done");
+        }
+
+        /// <summary>
+        /// Closes every other open window (dialogs, undocked tabs, tab and plugin windows) while the session
+        /// they work on is still alive; an undocked tab docks back on close. False when one refuses to close.
+        /// </summary>
+        private bool CloseOtherWindows()
+        {
+            List<Form> others = [];
+            foreach (Form form in Application.OpenForms)
+            {
+                if (form != this)
+                {
+                    others.Add(form);
+                }
+            }
+
+            bool allClosed = true;
+            foreach (Form form in others)
+            {
+                if (form.IsDisposed)
+                {
+                    continue;
+                }
+
+                form.Close();
+                if (!form.IsDisposed && form.Visible)
+                {
+                    allClosed = false;
+                }
+            }
+
+            return allClosed;
         }
 
         private static bool IsOkFormStateLocation(Point loc, Size size)

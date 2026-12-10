@@ -106,8 +106,33 @@ namespace UoFiddler.Classes
             try
             {
                 ProfileSession session = scope.ServiceProvider.GetRequiredService<ProfileSession>();
-                _profileStore.Save(session.ProfileName, session.Settings, scope.ServiceProvider.GetRequiredService<UltimaClient>());
-                scope.ServiceProvider.GetRequiredService<MapOverlayStore>().Save();
+
+                // The profile's paths come from the client: a session whose client failed to open keeps its file.
+                if (!session.ClientFailed)
+                {
+                    try
+                    {
+                        _profileStore.Save(session.ProfileName, session.Settings,
+                            scope.ServiceProvider.GetRequiredService<UltimaClient>());
+                    }
+                    catch (Exception ex)
+                    {
+                        _log.LogError(ex, "Saving profile {ProfileName} failed", session.ProfileName);
+                    }
+                }
+                else
+                {
+                    _log.LogWarning("Profile {ProfileName} not saved: its client failed to open", session.ProfileName);
+                }
+
+                try
+                {
+                    scope.ServiceProvider.GetRequiredService<MapOverlayStore>().Save();
+                }
+                catch (Exception ex)
+                {
+                    _log.LogError(ex, "Saving the map overlays failed");
+                }
 
                 _log.LogInformation("Profile session closed: {ProfileName}", session.ProfileName);
                 return session.ProfileName;

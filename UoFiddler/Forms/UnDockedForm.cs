@@ -42,7 +42,7 @@ namespace UoFiddler.Forms
                 TopMost = true;
             }
 
-            // The form closes before its session ends.
+            // MainForm closes every other window before its session ends (exit or profile switch).
             _events.AlwaysOnTopChanged += OnAlwaysOnTopChangeEvent;
             Disposed += (_, _) => _events.AlwaysOnTopChanged -= OnAlwaysOnTopChangeEvent;
         }

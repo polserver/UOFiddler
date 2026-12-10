@@ -30,11 +30,6 @@ namespace UoFiddler.Controls.Classes
         /// </summary>
         public const int MapCount = 6;
 
-        /// <summary>
-        /// Markers of the facets below this id are saved; the last facet's markers live for the session only.
-        /// </summary>
-        private const int SavedMapCount = 5;
-
         public const string FileName = "MapOverlays.xml";
 
         private readonly AppPaths _paths;
@@ -151,7 +146,7 @@ namespace UoFiddler.Controls.Classes
             dom.AppendChild(decl);
             XmlElement sr = dom.CreateElement("Overlays");
             bool entries = false;
-            for (int i = 0; i < SavedMapCount; ++i)
+            for (int i = 0; i < MapCount; ++i)
             {
                 foreach (OverlayObject o in _markers[i])
                 {
