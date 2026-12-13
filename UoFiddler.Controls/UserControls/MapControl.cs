@@ -172,6 +172,15 @@ namespace UoFiddler.Controls.UserControls
         {
             _loader?.Dispose();
             _loader = null;
+            CancelExtract();
+
+            _zoomBufferGraphics?.Dispose();
+            _zoomBufferGraphics = null;
+            _zoomBuffer?.Dispose();
+            _zoomBuffer = null;
+            _renderBuffer?.Dispose();
+            _renderBuffer = null;
+            _map = null;
         }
 
         /// <summary>
