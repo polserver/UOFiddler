@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using Ultima.Helpers;
 
 namespace Ultima
 {
@@ -35,13 +36,28 @@ namespace Ultima
         public readonly int Width;
         public readonly int Height;
 
+        /// <summary>
+        /// Reads the frame at the reader's position, leaving the reader right after its end marker.
+        /// </summary>
         public FrameEdit(BinaryReader bin)
+            : this(AnimationFrame.ReadFrameBytes(bin), 0)
         {
-            int xCenter = bin.ReadInt16();
-            int yCenter = bin.ReadInt16();
+        }
 
-            Width = bin.ReadUInt16();
-            Height = bin.ReadUInt16();
+        /// <summary>
+        /// Reads the frame that starts <paramref name="offset"/> bytes into <paramref name="data"/>.
+        /// Running past the end of <paramref name="data"/> throws <see cref="EndOfStreamException"/>.
+        /// </summary>
+        internal FrameEdit(ReadOnlySpan<byte> data, long offset)
+        {
+            SpanReader reader = new SpanReader(data);
+            reader.Seek(offset);
+
+            int xCenter = reader.ReadInt16();
+            int yCenter = reader.ReadInt16();
+
+            Width = reader.ReadUInt16();
+            Height = reader.ReadUInt16();
 
             if (Height == 0 || Width == 0)
             {
@@ -50,23 +66,16 @@ namespace Ultima
 
             int header;
 
-            var tmp = new List<Raw>();
+            List<Raw> tmp = new List<Raw>();
 
-            while ((header = bin.ReadInt32()) != 0x7FFF7FFF)
+            while ((header = reader.ReadInt32()) != 0x7FFF7FFF)
             {
-                var raw = new Raw();
+                Raw raw = new Raw();
                 header ^= _doubleXor;
                 raw.run = (header & 0xFFF);
                 raw.offsetY = ((header >> 12) & 0x3FF);
                 raw.offsetX = ((header >> 22) & 0x3FF);
-
-                int i = 0;
-                raw.data = new byte[raw.run];
-
-                while (i < raw.run)
-                {
-                    raw.data[i++] = bin.ReadByte();
-                }
+                raw.data = reader.ReadBytes(raw.run).ToArray();
 
                 tmp.Add(raw);
             }

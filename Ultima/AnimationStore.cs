@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Ultima.Caching;
+using Ultima.Helpers;
 
 namespace Ultima
 {
@@ -60,8 +61,6 @@ namespace Ultima
         private FileIndex _fileIndex6;
 
         private readonly AnimationsUopLoader _uop;
-
-        private byte[] _streamBuffer;
 
         private int[] _table;
 
@@ -191,47 +190,28 @@ namespace Ultima
 
             GetFileIndex(body, action, direction, fileType, out FileIndex fileIndex, out int index);
 
-            Stream stream = fileIndex.Seek(index, out int length, out int _, out bool _);
-            if (stream == null)
+            if (!fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
             {
                 return null;
             }
-
-            if (_streamBuffer == null || _streamBuffer.Length < length)
-            {
-                _streamBuffer = new byte[length];
-            }
-
-            int read = stream.ReadAtLeast(_streamBuffer.AsSpan(0, length), length, throwOnEndOfStream: false);
-
-            // Too short to hold a palette and a frame count: decoding it would read stale buffer bytes.
-            if (read < (PaletteCapacity * 2) + 4)
-            {
-                return null;
-            }
-
-            var memoryStream = new MemoryStream(_streamBuffer, 0, read, false);
 
             bool flip = direction > 4;
             AnimationFrame[] frames;
-            using (var bin = new BinaryReader(memoryStream))
+            using (entry)
             {
-                var palette = new ushort[PaletteCapacity];
+                // What a stream read gives: the entry cut short where the file or the patch ends.
+                ReadOnlySpan<byte> data = entry.GetAvailableBytes();
 
-                for (int i = 0; i < PaletteCapacity; ++i)
+                // Too short to hold a palette and a frame count.
+                if (data.Length < (PaletteCapacity * 2) + 4)
                 {
-                    palette[i] = (ushort)(bin.ReadUInt16() ^ 0x8000);
+                    return null;
                 }
 
-                var start = (int)bin.BaseStream.Position;
-                int frameCount = bin.ReadInt32();
-
-                var lookups = new int[frameCount];
-
-                for (int i = 0; i < frameCount; ++i)
-                {
-                    lookups[i] = start + bin.ReadInt32();
-                }
+                SpanReader reader = new SpanReader(data);
+                ushort[] palette = ReadPalette(ref reader);
+                int[] lookups = ReadFrameLookups(ref reader);
+                int frameCount = lookups.Length;
 
                 bool onlyHueGrayPixels = (hue & 0x8000) != 0;
 
@@ -258,8 +238,7 @@ namespace Ultima
 
                 for (int i = 0; i < frameCount; ++i)
                 {
-                    bin.BaseStream.Seek(lookups[i], SeekOrigin.Begin);
-                    frames[i] = new AnimationFrame(palette, bin, flip);
+                    frames[i] = new AnimationFrame(palette, data, lookups[i], flip);
 
                     if (hueObject != null && frames[i]?.Bitmap != null)
                     {
@@ -267,8 +246,6 @@ namespace Ultima
                     }
                 }
             }
-
-            memoryStream.Close();
 
             _cache.Set(cacheKey, frames);
 
@@ -281,46 +258,67 @@ namespace Ultima
 
             GetFileIndex(body, action, direction, fileType, out FileIndex fileIndex, out int index);
 
-            Stream stream = fileIndex.Seek(index, out int _, out int _, out bool _);
-            if (stream == null)
+            if (!fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
             {
                 return null;
             }
 
             bool flip = direction > 4;
 
-            // leaveOpen: stream is owned by the shared FileIndex; disposing the
-            // BinaryReader must not close it, or the next FileIndex.Seek pays a
-            // full re-open.
-            using (var bin = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+            using (entry)
             {
-                var palette = new ushort[PaletteCapacity];
+                // Frame offsets were followed on the shared file stream without bounding them to the
+                // entry, so the reader sees what that stream could reach, positioned at the entry.
+                ReadOnlySpan<byte> data = entry.GetReachableBytes(out int entryOffset);
+                SpanReader reader = new SpanReader(data);
+                reader.Seek(entryOffset);
 
-                for (int i = 0; i < PaletteCapacity; ++i)
+                ushort[] palette = ReadPalette(ref reader);
+                int[] lookups = ReadFrameLookups(ref reader);
+
+                AnimationFrame[] frames = new AnimationFrame[lookups.Length];
+
+                for (int i = 0; i < frames.Length; ++i)
                 {
-                    palette[i] = (ushort)(bin.ReadUInt16() ^ 0x8000);
-                }
-
-                var start = (int)bin.BaseStream.Position;
-                int frameCount = bin.ReadInt32();
-
-                var lookups = new int[frameCount];
-
-                for (int i = 0; i < frameCount; ++i)
-                {
-                    lookups[i] = start + bin.ReadInt32();
-                }
-
-                var frames = new AnimationFrame[frameCount];
-
-                for (int i = 0; i < frameCount; ++i)
-                {
-                    bin.BaseStream.Seek(lookups[i], SeekOrigin.Begin);
-                    frames[i] = new AnimationFrame(palette, bin, flip);
+                    frames[i] = new AnimationFrame(palette, data, lookups[i], flip);
                 }
 
                 return frames;
             }
+        }
+
+        /// <summary>
+        /// The 256-colour palette at the start of a MUL animation entry, with the alpha bit set.
+        /// </summary>
+        private static ushort[] ReadPalette(ref SpanReader reader)
+        {
+            ushort[] palette = new ushort[PaletteCapacity];
+
+            for (int i = 0; i < PaletteCapacity; ++i)
+            {
+                palette[i] = (ushort)(reader.ReadUInt16() ^ 0x8000);
+            }
+
+            return palette;
+        }
+
+        /// <summary>
+        /// The frame count after the palette and the frame offsets that follow it, made relative to the
+        /// start of the reader's span.
+        /// </summary>
+        private static int[] ReadFrameLookups(ref SpanReader reader)
+        {
+            int start = reader.Position;
+            int frameCount = reader.ReadInt32();
+
+            int[] lookups = new int[frameCount];
+
+            for (int i = 0; i < frameCount; ++i)
+            {
+                lookups[i] = start + reader.ReadInt32();
+            }
+
+            return lookups;
         }
 
         /// <summary>

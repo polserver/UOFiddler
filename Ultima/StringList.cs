@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Ultima.Helpers;
 
@@ -63,10 +64,29 @@ namespace Ultima
                 return;
             }
 
-            using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            byte[] buffer = new byte[fileStream.Length];
-            _ = fileStream.Read(buffer, 0, buffer.Length);
+            // The file is parsed once and dropped: read it into a pooled buffer rather than a new one.
+            byte[] rented;
+            int fileLength;
+            using (FileStream fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                fileLength = checked((int)fileStream.Length);
+                rented = ArrayPool<byte>.Shared.Rent(fileLength);
+                int read = fileStream.ReadAtLeast(rented.AsSpan(0, fileLength), fileLength, throwOnEndOfStream: false);
+                rented.AsSpan(read, fileLength - read).Clear();
+            }
 
+            try
+            {
+                LoadEntry(path, rented.AsSpan(0, fileLength));
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
+
+        private void LoadEntry(string path, ReadOnlySpan<byte> buffer)
+        {
             // Try the format the file looks like first: a plain file starts with header 2, which reads
             // as a length of about 2.4 GB, while a compressed one's length is just below the file size.
             // The other format is still tried when this one fails.
@@ -135,7 +155,9 @@ namespace Ultima
             public string ErrorMessage;
         }
 
-        private static ParseResult TryParse(byte[] buffer, bool decompress)
+        // Runs once per load over 100k+ entries: compile it optimized on the first call instead of tiering up.
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private static ParseResult TryParse(ReadOnlySpan<byte> buffer, bool decompress)
         {
             var result = new ParseResult
             {
@@ -181,6 +203,12 @@ namespace Ultima
 
                 result.Header1 = BinaryPrimitives.ReadInt32LittleEndian(data);
                 result.Header2 = BinaryPrimitives.ReadInt16LittleEndian(data.Slice(4));
+
+                // Sized up front: growing three collections of 100k+ entries costs more than this walk.
+                int capacity = CountEntries(data);
+                result.Entries = new List<StringEntry>(capacity);
+                result.StringTable = new Dictionary<int, string>(capacity);
+                result.EntryTable = new Dictionary<int, StringEntry>(capacity);
 
                 int cursor = 6;
                 int lastNumber = -1;
@@ -245,6 +273,30 @@ namespace Ultima
                     ArrayPool<byte>.Shared.Return(rented);
                 }
             }
+        }
+
+        /// <summary>
+        /// How many whole entries follow the 6-byte header, up to the first one the data cuts short.
+        /// Only sizes the collections; <see cref="TryParse"/> still checks every entry.
+        /// </summary>
+        private static int CountEntries(ReadOnlySpan<byte> data)
+        {
+            int count = 0;
+            int cursor = 6;
+            while (data.Length - cursor >= 7)
+            {
+                int length = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(cursor + 5));
+                cursor += 7;
+                if (length > data.Length - cursor)
+                {
+                    break;
+                }
+
+                cursor += length;
+                count++;
+            }
+
+            return count;
         }
 
         /// <summary>

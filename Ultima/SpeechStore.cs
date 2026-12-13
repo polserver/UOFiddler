@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using Ultima.Helpers;
 
 namespace Ultima
 {
@@ -48,24 +49,23 @@ namespace Ultima
 
             Entries = new List<SpeechEntry>(capacity);
 
-            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var bin = new BinaryReader(fs))
+            byte[] file = File.ReadAllBytes(path);
+            SpanReader reader = new SpanReader(file);
+            int order = 0;
+
+            while (reader.Remaining > 0)
             {
-                int order = 0;
+                short id = BinaryPrimitives.ReverseEndianness(reader.ReadInt16());
+                int length = BinaryPrimitives.ReverseEndianness(reader.ReadUInt16());
 
-                while (bin.BaseStream.Length != bin.BaseStream.Position)
-                {
-                    var id = BinaryPrimitives.ReverseEndianness(bin.ReadInt16());
-                    int length = BinaryPrimitives.ReverseEndianness(bin.ReadUInt16());
+                // A keyword cut short by the end of the file keeps what is there, and ends the list.
+                ReadOnlySpan<byte> text = reader.ReadBytes(Math.Min(length, reader.Remaining));
 
-                    byte[] text = bin.ReadBytes(length);
+                string keyword = Encoding.UTF8.GetString(text);
 
-                    string keyword = Encoding.UTF8.GetString(text);
+                Entries.Add(new SpeechEntry(id, keyword, order));
 
-                    Entries.Add(new SpeechEntry(id, keyword, order));
-
-                    ++order;
-                }
+                ++order;
             }
         }
 

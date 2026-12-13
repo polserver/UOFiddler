@@ -9,9 +9,12 @@
  *
  ***************************************************************************/
 
+using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Ultima.Helpers;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -82,6 +85,46 @@ namespace Ultima.Tests.Synthetic
             list.SaveStringList(saved);
 
             await Assert.That(Pixels.Diff(File.ReadAllBytes(saved), source)).IsEqualTo("identical");
+        }
+
+        [Test]
+        public async Task A_cliloc_cut_short_keeps_the_entries_before_the_cut_and_warns()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            byte[] source = Cliloc((1000, 0, "one"), (1001, 2, "two"), (1002, 1, "three"));
+            dir.Write("cliloc.enu", source[..^2]);
+
+            StringList list = new StringList("enu", dir.FilePath("cliloc.enu"), false);
+
+            await Assert.That(list.Entries.Count).IsEqualTo(2);
+            await Assert.That(list.GetString(1001)).IsEqualTo("two");
+            await Assert.That(list.GetString(1002)).IsNull();
+            await Assert.That(list.LoadWarning).Contains("parsed partially as uncompressed");
+        }
+
+        [Test]
+        public async Task A_large_compressed_cliloc_reads_the_same_entries_as_its_plain_file()
+        {
+            (int, byte, string)[] entries = new (int, byte, string)[5000];
+            for (int i = 0; i < entries.Length; ++i)
+            {
+                entries[i] = (500000 + (i * 3), (byte)(i % 3), $"Entry {i} \u00e4 {new string('x', i % 50)}");
+            }
+
+            byte[] plain = Cliloc(entries);
+            byte[] compressed = BitConverter.GetBytes((uint)plain.Length ^ 0x8E2C9A3D).Concat(MythicDecompress.Transform(plain)).ToArray();
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            dir.Write("cliloc.enu", plain);
+            dir.Write("cliloc.deu", compressed);
+
+            StringList fromPlain = new StringList("enu", dir.FilePath("cliloc.enu"), false);
+            StringList fromCompressed = new StringList("deu", dir.FilePath("cliloc.deu"), false);
+
+            await Assert.That(fromCompressed.LoadWarning).IsNull();
+            await Assert.That(fromCompressed.Entries.Count).IsEqualTo(entries.Length);
+            await Assert.That(string.Join("|", fromCompressed.Entries.Select(e => $"{e.Number}:{(int)e.Flag}:{e.Text}")))
+                .IsEqualTo(string.Join("|", fromPlain.Entries.Select(e => $"{e.Number}:{(int)e.Flag}:{e.Text}")));
+            await Assert.That(fromCompressed.GetString(500000 + (4999 * 3))).IsEqualTo(entries[4999].Item3);
         }
 
         [Test]

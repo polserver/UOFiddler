@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Ultima.Helpers
@@ -140,6 +141,8 @@ namespace Ultima.Helpers
         /// bytes, writing into <paramref name="destination"/>. Returns false
         /// if the destination is too small or the input is malformed.
         /// </summary>
+        // Runs once per cliloc load over megabytes: compile it optimized on the first call instead of tiering up.
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public static bool TryInternalDecompress(ReadOnlySpan<byte> input, Span<byte> destination, out int written)
         {
             written = 0;

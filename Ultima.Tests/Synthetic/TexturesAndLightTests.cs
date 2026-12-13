@@ -11,6 +11,7 @@
 
 using System;
 using System.Drawing;
+using System.IO;
 using System.Threading.Tasks;
 using Ultima.Tests.Fixtures;
 
@@ -69,6 +70,19 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(client.Textures.TestTexture(3)).IsFalse();
             // an entry shorter than the 64x64 it claims to be: listed as valid, but it does not decode
             await Assert.That(client.Textures.GetTexture(2)).IsNull();
+        }
+
+        [Test]
+        public async Task A_texture_cut_short_by_the_end_of_the_file_throws_end_of_stream()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            (byte[] index, byte[] data) = Build(Texture(64, 1), Texture(64, 2));
+            // texture 0 keeps 100 of its 8192 bytes; texture 1 starts past the end of the file
+            using UltimaClient client = Write(dir, (index, data[..100]));
+
+            await Assert.That(() => client.Textures.GetTexture(0)).Throws<EndOfStreamException>();
+            await Assert.That(client.Textures.GetTexture(1, out bool patched)).IsNull();
+            await Assert.That(patched).IsFalse();
         }
 
         [Test]
@@ -199,6 +213,39 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(width).IsEqualTo(3);
             await Assert.That(height).IsEqualTo(2);
             await Assert.That(Convert.ToHexString(raw)).IsEqualTo(Convert.ToHexString(LightFixture.Payload(_values)));
+        }
+
+        [Test]
+        public async Task A_light_shorter_than_its_size_decodes_the_missing_pixels_as_level_zero()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            MulEntry[] slots = new MulEntry[100];
+            slots[0] = new MulEntry(LightFixture.Payload(new sbyte[] { -1, -2, -3, -4 }), LightFixture.Extra(3, 2));
+            using UltimaClient client = Write(dir, MulFixture.Build(slots, -1, 0, 0));
+
+            ushort[] expected =
+            {
+                LightFixture.Pixel(-1), LightFixture.Pixel(-2), LightFixture.Pixel(-3),
+                LightFixture.Pixel(-4), LightFixture.Pixel(0), LightFixture.Pixel(0)
+            };
+
+            await Assert.That(Pixels.Format(Pixels.Read(client.Light.GetLight(0)))).IsEqualTo(Pixels.Format(expected));
+            await Assert.That(client.Light.GetRawLight(0, out int _, out int _).Length).IsEqualTo(4);
+        }
+
+        [Test]
+        public async Task A_light_cut_short_by_the_end_of_the_file_throws_end_of_stream()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            (byte[] index, byte[] data) = Build();
+            // light 0 keeps 3 of its 6 bytes; light 7 starts past the end of the file
+            using UltimaClient client = Write(dir, (index, data[..3]));
+
+            await Assert.That(client.Light.TestLight(0)).IsTrue();
+            await Assert.That(() => client.Light.GetLight(0)).Throws<EndOfStreamException>();
+            await Assert.That(() => client.Light.GetRawLight(0, out int _, out int _)).Throws<EndOfStreamException>();
+            await Assert.That(client.Light.TestLight(7)).IsFalse();
+            await Assert.That(client.Light.GetLight(7)).IsNull();
         }
 
         [Test]

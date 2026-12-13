@@ -44,38 +44,29 @@ namespace Ultima
                 (hue & 0x1f) * scale);
         }
 
-        private static readonly byte[] _stringBuffer = new byte[20];
-
+        /// <summary>
+        /// Reads one 88-byte hue record at the reader's position, colours as stored (not clamped).
+        /// A stream that ends first throws <see cref="EndOfStreamException"/>.
+        /// </summary>
         public Hue(int index, BinaryReader bin)
         {
+            ArgumentNullException.ThrowIfNull(bin);
+
             Index = index;
             Colors = new ushort[32];
 
-            byte[] buffer = bin.ReadBytes(88);
-            unsafe
-            {
-                fixed (byte* bufferPtr = buffer)
-                {
-                    var buf = (ushort*)bufferPtr;
-                    for (int i = 0; i < 32; ++i)
-                    {
-                        Colors[i] = *buf++;
-                    }
+            Span<byte> buffer = stackalloc byte[88];
+            bin.BaseStream.ReadExactly(buffer);
 
-                    TableStart = *buf++;
-                    TableEnd = *buf++;
+            SpanReader reader = new SpanReader(buffer);
+            reader.ReadArray<ushort>(Colors);
+            TableStart = reader.ReadUInt16();
+            TableEnd = reader.ReadUInt16();
 
-                    var stringBuffer = (byte*)buf;
-                    int count;
-                    for (count = 0; count < 20 && *stringBuffer != 0; ++count)
-                    {
-                        _stringBuffer[count] = *stringBuffer++;
-                    }
-
-                    Name = Encoding.ASCII.GetString(_stringBuffer, 0, count);
-                    Name = Name.Replace("\n", " ");
-                }
-            }
+            ReadOnlySpan<byte> name = reader.ReadBytes(20);
+            int count = name.IndexOf((byte)0);
+            Name = Encoding.ASCII.GetString(count < 0 ? name : name.Slice(0, count));
+            Name = Name.Replace("\n", " ");
         }
 
         public Hue(int index, HueDataMul mulStruct)
