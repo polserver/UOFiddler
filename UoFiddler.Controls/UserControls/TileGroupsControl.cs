@@ -42,6 +42,9 @@ namespace UoFiddler.Controls.UserControls
         private readonly HashSet<string> _hiddenFileNames = new(StringComparer.OrdinalIgnoreCase);
         private TileSlot _currentSlot;
 
+        /// <summary>The tag of the placeholder child of a node whose children have not been made yet.</summary>
+        private readonly object _childrenPending = new object();
+
         public TileGroupsControl(UltimaClient client, ProfileSettings settings, FileChangeTracker changes,
             AppEvents events)
         {
@@ -179,47 +182,31 @@ namespace UoFiddler.Controls.UserControls
             object selected = GroupsTreeView.SelectedNode?.Tag;
             object top = GroupsTreeView.TopNode?.Tag;
 
+            // Only the file nodes go in now, in one call; a node's children are made when it is first
+            // expanded or searched (EnsureChildNodes), until then a placeholder gives it its expand button.
+            var fileNodes = new List<TreeNode>(_files.Count);
+            foreach (var file in _files)
+            {
+                if (!_hiddenFileNames.Contains(file.DisplayName))
+                {
+                    fileNodes.Add(BuildNode(file, file.DisplayName));
+                }
+            }
+
             GroupsTreeView.BeginUpdate();
             try
             {
                 GroupsTreeView.Nodes.Clear();
-                foreach (var file in _files)
-                {
-                    if (_hiddenFileNames.Contains(file.DisplayName))
-                    {
-                        continue;
-                    }
-
-                    var fileNode = new TreeNode(file.DisplayName) { Tag = file };
-                    foreach (var category in file.Categories)
-                    {
-                        var catNode = new TreeNode(FormatCategoryName(category)) { Tag = category };
-                        if (file.HasStyleColumn)
-                        {
-                            foreach (var style in category.Styles)
-                            {
-                                var styleNode = new TreeNode(FormatStyleName(style)) { Tag = style };
-                                AddSlotNodes(styleNode, style);
-                                catNode.Nodes.Add(styleNode);
-                            }
-                        }
-                        else if (category.Styles.Count > 0)
-                        {
-                            AddSlotNodes(catNode, category.Styles[0]);
-                        }
-                        fileNode.Nodes.Add(catNode);
-                    }
-                    GroupsTreeView.Nodes.Add(fileNode);
-                }
+                GroupsTreeView.Nodes.AddRange(fileNodes.ToArray());
 
                 ExpandRemembered(GroupsTreeView.Nodes, expanded);
-                TreeNode topNode = top == null ? null : FindNodeByTag(GroupsTreeView.Nodes, top);
+                TreeNode topNode = top == null ? null : FindNodeByTag(top);
                 if (topNode != null)
                 {
                     GroupsTreeView.TopNode = topNode;
                 }
 
-                TreeNode selectedNode = selected == null ? null : FindNodeByTag(GroupsTreeView.Nodes, selected);
+                TreeNode selectedNode = selected == null ? null : FindNodeByTag(selected);
                 if (selectedNode != null)
                 {
                     GroupsTreeView.SelectedNode = selectedNode;
@@ -243,29 +230,100 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private static void ExpandRemembered(TreeNodeCollection nodes, HashSet<object> expanded)
+        private void ExpandRemembered(TreeNodeCollection nodes, HashSet<object> expanded)
         {
             foreach (TreeNode node in nodes)
             {
                 if (node.Tag != null && expanded.Contains(node.Tag))
                 {
+                    EnsureChildNodes(node);
                     node.Expand();
                     ExpandRemembered(node.Nodes, expanded);
                 }
             }
         }
 
-        private static void AddSlotNodes(TreeNode parent, TileStyle style)
+        private void OnTreeBeforeExpand(object sender, TreeViewCancelEventArgs e)
         {
-            foreach (var slot in style.Slots)
+            EnsureChildNodes(e.Node);
+        }
+
+        /// <summary>
+        /// Replaces the placeholder of a node whose children have not been made yet with its child nodes.
+        /// </summary>
+        private void EnsureChildNodes(TreeNode node)
+        {
+            if (node.Nodes.Count != 1 || node.Nodes[0].Tag != _childrenPending)
             {
-                parent.Nodes.Add(BuildSlotNode(slot));
+                return;
+            }
+
+            var children = new List<TreeNode>();
+            switch (node.Tag)
+            {
+                case TileGroupFile file:
+                    foreach (var category in file.Categories)
+                    {
+                        children.Add(BuildNode(category, FormatCategoryName(category)));
+                    }
+                    break;
+                case TileCategory category when category.File.HasStyleColumn:
+                    foreach (var style in category.Styles)
+                    {
+                        children.Add(BuildNode(style, FormatStyleName(style)));
+                    }
+                    break;
+                case TileCategory category:
+                    AddSlotNodes(children, category.Styles[0]);
+                    break;
+                case TileStyle style:
+                    AddSlotNodes(children, style);
+                    break;
+            }
+
+            GroupsTreeView.BeginUpdate();
+            try
+            {
+                node.Nodes.Clear();
+                node.Nodes.AddRange(children.ToArray());
+            }
+            finally
+            {
+                GroupsTreeView.EndUpdate();
             }
         }
 
-        private static TreeNode BuildSlotNode(TileSlot slot)
+        /// <summary>
+        /// A node for a file, category or style, with a placeholder child if the model object has children.
+        /// </summary>
+        private TreeNode BuildNode(object tag, string text)
         {
-            return new TreeNode(FormatSlotText(slot)) { Tag = slot };
+            var node = new TreeNode(text) { Tag = tag };
+            if (HasChildNodes(tag))
+            {
+                node.Nodes.Add(new TreeNode { Tag = _childrenPending });
+            }
+            return node;
+        }
+
+        private static bool HasChildNodes(object tag)
+        {
+            return tag switch
+            {
+                TileGroupFile file => file.Categories.Count > 0,
+                TileCategory category when category.File.HasStyleColumn => category.Styles.Count > 0,
+                TileCategory category => category.Styles.Count > 0 && category.Styles[0].Slots.Count > 0,
+                TileStyle style => style.Slots.Count > 0,
+                _ => false
+            };
+        }
+
+        private static void AddSlotNodes(List<TreeNode> nodes, TileStyle style)
+        {
+            foreach (var slot in style.Slots)
+            {
+                nodes.Add(new TreeNode(FormatSlotText(slot)) { Tag = slot });
+            }
         }
 
         private static string FormatSlotText(TileSlot slot)
@@ -455,7 +513,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void SelectByTag(object tag)
         {
-            var node = FindNodeByTag(GroupsTreeView.Nodes, tag);
+            var node = FindNodeByTag(tag);
             if (node != null)
             {
                 GroupsTreeView.SelectedNode = node;
@@ -463,13 +521,58 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private static TreeNode FindNodeByTag(TreeNodeCollection nodes, object tag)
+        /// <summary>
+        /// The node of a file, category, style or slot, found along its model path; the children of the
+        /// nodes on the way are made if they have not been yet.
+        /// </summary>
+        private TreeNode FindNodeByTag(object tag)
+        {
+            var path = new List<object>(4);
+            for (object item = tag; item != null; item = ModelParent(item))
+            {
+                path.Insert(0, item);
+            }
+
+            TreeNodeCollection nodes = GroupsTreeView.Nodes;
+            TreeNode node = null;
+            foreach (object item in path)
+            {
+                if (node != null)
+                {
+                    EnsureChildNodes(node);
+                    nodes = node.Nodes;
+                }
+
+                node = FindChildByTag(nodes, item);
+                if (node == null)
+                {
+                    return null;
+                }
+            }
+            return node;
+        }
+
+        /// <summary>
+        /// The model object whose node holds the node of <paramref name="item"/>: in files without a style
+        /// column slots sit directly under their category.
+        /// </summary>
+        private static object ModelParent(object item)
+        {
+            return item switch
+            {
+                TileSlot slot when slot.Style?.Category?.File is { HasStyleColumn: false } => slot.Style.Category,
+                TileSlot slot => slot.Style,
+                TileStyle style => style.Category,
+                TileCategory category => category.File,
+                _ => null
+            };
+        }
+
+        private static TreeNode FindChildByTag(TreeNodeCollection nodes, object tag)
         {
             foreach (TreeNode n in nodes)
             {
                 if (ReferenceEquals(n.Tag, tag)) return n;
-                var found = FindNodeByTag(n.Nodes, tag);
-                if (found != null) return found;
             }
             return null;
         }
