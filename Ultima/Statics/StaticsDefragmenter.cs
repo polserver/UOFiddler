@@ -39,6 +39,9 @@ namespace Ultima.Statics
 
         private readonly StaticsDefragOptions _options;
         private readonly List<StaticTile> _tiles = new List<StaticTile>(256);
+
+        // The land block of DropBelowTerrain, reused: a whole-facet run must not cache every block.
+        private readonly Tile[] _land = new Tile[64];
         private readonly Dictionary<uint, int> _stackIndex = new Dictionary<uint, int>();
         private readonly StaticsTileFilter _filter = new StaticsTileFilter();
 
@@ -417,9 +420,9 @@ namespace Ultima.Statics
                 return null;
             }
 
-            Tile[] land = _options.Map.Tiles.GetLandBlock(bx, by);
+            _options.Map.Tiles.ReadLandBlock(bx, by, true, _land);
 
-            return land != null && land.Length >= 64 ? land : null;
+            return _land;
         }
 
         /// <summary>

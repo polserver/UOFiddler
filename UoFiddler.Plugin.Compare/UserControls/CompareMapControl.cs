@@ -899,71 +899,84 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             int width = _currentMap.Width >> 3;
             int height = _currentMap.Height >> 3;
-            var masks = new ulong[width * height];
 
             using (new WaitCursorScope(this))
             {
-                for (int x = 0; x < width; ++x)
-                {
-                    for (int y = 0; y < height; ++y)
-                    {
-                        Tile[] customTiles = _currentMap.Tiles.GetLandBlock(x, y);
-                        Tile[] origTiles = OriginalMap.Tiles.GetLandBlock(x, y);
-
-                        HuedTile[][][] customStatics = _currentMap.Tiles.GetStaticBlock(x, y);
-                        HuedTile[][][] origStatics = OriginalMap.Tiles.GetStaticBlock(x, y);
-
-                        ulong mask = 0;
-                        for (int xb = 0; xb < 8; xb++)
-                        {
-                            HuedTile[][] customCol = customStatics[xb];
-                            HuedTile[][] origCol = origStatics[xb];
-                            for (int yb = 0; yb < 8; yb++)
-                            {
-                                int tileIdx = (yb << 3) + xb;
-                                bool isDiff;
-
-                                if (customTiles[tileIdx].Id != origTiles[tileIdx].Id
-                                 || customTiles[tileIdx].Z != origTiles[tileIdx].Z)
-                                {
-                                    isDiff = true;
-                                }
-                                else if (customCol[yb].Length != origCol[yb].Length)
-                                {
-                                    isDiff = true;
-                                }
-                                else
-                                {
-                                    isDiff = false;
-                                    HuedTile[] cs = customCol[yb];
-                                    HuedTile[] os = origCol[yb];
-                                    for (int i = 0; i < cs.Length; i++)
-                                    {
-                                        if (cs[i].Id != os[i].Id
-                                            || cs[i].Z != os[i].Z
-                                            || cs[i].Hue != os[i].Hue)
-                                        {
-                                            isDiff = true;
-                                            break;
-                                        }
-                                    }
-                                }
-
-                                if (isDiff)
-                                {
-                                    mask |= 1UL << ((xb << 3) | yb);
-                                }
-                            }
-                        }
-
-                        masks[x * height + y] = mask;
-                    }
-                }
-
-                _diffMasks = masks;
+                _diffMasks = CalculateDiffMasks(_currentMap.Tiles, OriginalMap.Tiles, width, height);
                 _diffWidthBlocks = width;
                 _diffHeightBlocks = height;
             }
+        }
+
+        /// <summary>
+        /// One mask per block of <paramref name="custom"/> (index x * height + y), bit (x &lt;&lt; 3 | y)
+        /// set for each cell whose land tile or statics differ from <paramref name="original"/>'s.
+        /// Reads the blocks without caching them, so the two facets are not left in memory.
+        /// </summary>
+        internal static ulong[] CalculateDiffMasks(TileMatrix custom, TileMatrix original, int width, int height)
+        {
+            var masks = new ulong[width * height];
+            Span<Tile> customTiles = stackalloc Tile[64];
+            Span<Tile> origTiles = stackalloc Tile[64];
+
+            for (int x = 0; x < width; ++x)
+            {
+                for (int y = 0; y < height; ++y)
+                {
+                    custom.ReadLandBlock(x, y, true, customTiles);
+                    original.ReadLandBlock(x, y, true, origTiles);
+
+                    HuedTile[][][] customStatics = custom.ReadStaticBlock(x, y, true);
+                    HuedTile[][][] origStatics = original.ReadStaticBlock(x, y, true);
+
+                    ulong mask = 0;
+                    for (int xb = 0; xb < 8; xb++)
+                    {
+                        HuedTile[][] customCol = customStatics[xb];
+                        HuedTile[][] origCol = origStatics[xb];
+                        for (int yb = 0; yb < 8; yb++)
+                        {
+                            int tileIdx = (yb << 3) + xb;
+                            bool isDiff;
+
+                            if (customTiles[tileIdx].Id != origTiles[tileIdx].Id
+                             || customTiles[tileIdx].Z != origTiles[tileIdx].Z)
+                            {
+                                isDiff = true;
+                            }
+                            else if (customCol[yb].Length != origCol[yb].Length)
+                            {
+                                isDiff = true;
+                            }
+                            else
+                            {
+                                isDiff = false;
+                                HuedTile[] cs = customCol[yb];
+                                HuedTile[] os = origCol[yb];
+                                for (int i = 0; i < cs.Length; i++)
+                                {
+                                    if (cs[i].Id != os[i].Id
+                                        || cs[i].Z != os[i].Z
+                                        || cs[i].Hue != os[i].Hue)
+                                    {
+                                        isDiff = true;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            if (isDiff)
+                            {
+                                mask |= 1UL << ((xb << 3) | yb);
+                            }
+                        }
+                    }
+
+                    masks[x * height + y] = mask;
+                }
+            }
+
+            return masks;
         }
 
         private void HandleScroll(object sender, ScrollEventArgs e)
