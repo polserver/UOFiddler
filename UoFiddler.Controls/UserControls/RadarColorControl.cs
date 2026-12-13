@@ -1356,11 +1356,12 @@ namespace UoFiddler.Controls.UserControls
             {
                 int itemsLength = Client.Art.GetMaxItemId();
                 progressBar1.Maximum = itemsLength;
+                bool[] validStatics = Client.Art.GetValidStatics();
 
                 for (int i = 0; i < itemsLength; ++i)
                 {
                     progressBar1.Value++;
-                    if (!Client.Art.IsValidStatic(i))
+                    if (!validStatics[i])
                     {
                         continue;
                     }

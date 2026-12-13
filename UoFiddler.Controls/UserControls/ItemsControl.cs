@@ -258,11 +258,11 @@ namespace UoFiddler.Controls.UserControls
 
                 var prevSelected = SelectedGraphicId;
 
-                int staticLength = Client.Art.GetMaxItemId();
-                _itemList = new List<int>(staticLength);
-                for (int i = 0; i <= staticLength; ++i)
+                bool[] validStatics = Client.Art.GetValidStatics();
+                _itemList = new List<int>(validStatics.Length);
+                for (int i = 0; i < validStatics.Length; ++i)
                 {
-                    if (Client.Art.IsValidStatic(i))
+                    if (validStatics[i])
                     {
                         _itemList.Add(i);
                     }

@@ -119,10 +119,10 @@ namespace UoFiddler.Controls.Forms
         private List<int> ListItems()
         {
             var ids = new List<int>();
-            int max = _client.Art.GetMaxItemId();
-            for (int i = 0; i <= max; i++)
+            bool[] validStatics = _client.Art.GetValidStatics();
+            for (int i = 0; i < validStatics.Length; i++)
             {
-                if (_client.Art.IsValidStatic(i))
+                if (validStatics[i])
                 {
                     ids.Add(i);
                 }

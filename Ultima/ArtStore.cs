@@ -308,6 +308,131 @@ namespace Ultima
             }
         }
 
+        // GetValidStatics reads the width/height of many entries per file read: sorted entries closer than
+        // the gap share one read of at most the window size.
+        private const int _validScanWindow = 1 << 20;
+        private const int _validScanGap = 64 * 1024;
+
+        /// <summary>
+        /// <see cref="IsValidStatic"/> for every item id from 0 to <see cref="GetMaxItemId"/> at once:
+        /// element <c>i</c> is <c>IsValidStatic(i)</c>. Entries in the art file are read in file order,
+        /// several per read; verdata patches and entries the file cuts short take the per-id path.
+        /// </summary>
+        public bool[] GetValidStatics()
+        {
+            int max = GetMaxItemId();
+            bool[] valid = new bool[max + 1];
+
+            lock (_readLock)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+
+                long[] offsets = new long[valid.Length];
+                int[] ids = new int[valid.Length];
+                int count = 0;
+                List<int> perId = null;
+
+                for (int id = 0; id <= max; ++id)
+                {
+                    int index = id + 0x4000;
+
+                    if (_removed[index])
+                    {
+                        continue;
+                    }
+
+                    if (_replaced.ContainsKey(index) || _cache.TryGet(index, out _))
+                    {
+                        valid[id] = true;
+                        continue;
+                    }
+
+                    switch (_fileIndex.Locate(index, out IEntry entry))
+                    {
+                        case FileIndex.EntrySource.File:
+                            offsets[count] = entry.Lookup;
+                            ids[count] = id;
+                            ++count;
+                            break;
+                        case FileIndex.EntrySource.Verdata:
+                            (perId ??= new List<int>()).Add(id);
+                            break;
+                    }
+                }
+
+                if (count > 0)
+                {
+                    ReadValidStatics(offsets, ids, count, valid, ref perId);
+                }
+
+                if (perId != null)
+                {
+                    foreach (int id in perId)
+                    {
+                        valid[id] = IsValidStatic(id);
+                    }
+                }
+            }
+
+            return valid;
+        }
+
+        /// <summary>
+        /// Sets <paramref name="valid"/> for the art file entries at <paramref name="offsets"/> (the first
+        /// <paramref name="count"/>, reordered here) by reading each width/height at offset 4. Entries
+        /// whose header runs past the end of the file go to <paramref name="perId"/>. Call under _readLock.
+        /// </summary>
+        private void ReadValidStatics(long[] offsets, int[] ids, int count, bool[] valid, ref List<int> perId)
+        {
+            Array.Sort(offsets, ids, 0, count);
+
+            long fileLength = _fileIndex.GetDataLength();
+            Stream stream = _fileIndex.FileAccessor.Stream;
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(_validScanWindow);
+            try
+            {
+                int k = 0;
+                while (k < count)
+                {
+                    long start = offsets[k];
+                    if (start + 8 > fileLength)
+                    {
+                        // IsValidStatic fails on these the way it always has.
+                        (perId ??= new List<int>()).Add(ids[k]);
+                        ++k;
+                        continue;
+                    }
+
+                    int end = k + 1;
+                    while (end < count
+                           && offsets[end] + 8 <= fileLength
+                           && offsets[end] + 8 - start <= _validScanWindow
+                           && offsets[end] - offsets[end - 1] <= _validScanGap)
+                    {
+                        ++end;
+                    }
+
+                    int length = (int)(offsets[end - 1] + 8 - start);
+                    stream.Seek(start, SeekOrigin.Begin);
+                    stream.ReadExactly(buffer, 0, length);
+
+                    for (int i = k; i < end; ++i)
+                    {
+                        int at = (int)(offsets[i] - start) + 4;
+                        short width = (short)(buffer[at] | (buffer[at + 1] << 8));
+                        short height = (short)(buffer[at + 2] | (buffer[at + 3] << 8));
+                        valid[ids[i]] = width > 0 && height > 0;
+                    }
+
+                    k = end;
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+
         /// <summary>
         /// Tests if LandTile is defined
         /// </summary>
