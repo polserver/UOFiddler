@@ -118,7 +118,17 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="richTextBox1.Text" xml:space="preserve">
-    <value>Version 4.29.0
+    <value>Version 4.30.0
+- Migrate to .NET 11.0
+- Settings: Switch Profile.. in the Settings menu opens another profile without restarting; unsaved changes are asked about first
+- Closing the main window closes undocked tabs, dialogs and plugin windows too
+- Animdata: viewing the tab no longer marks Animdata as changed
+- Map: markers placed on TerMur are saved
+- Window position and the hue editor preview ids are saved the same way under every regional setting
+- Compare: the second client is read by the same code as the main one
+- Plugins: plugins get their dependencies through the constructor; third-party plugins have to be updated and rebuilt (see the example plugin)
+
+Version 4.29.0
 - Map Preview: new plugin; "In-game preview here" in the map context menu shows the area as the client draws it, with stretched and lit land, hues and hidden roofs
 - Map Preview: a Max Z slider cuts statics at a height, and Auto cuts them above the ground at the centre as the client does under a roof; Cut land hides the land above it too, to show statics under the terrain
 - Map Preview: fit, 1:1 and mouse zoom; the area exports to PNG
