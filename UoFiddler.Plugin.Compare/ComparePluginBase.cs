@@ -87,6 +87,11 @@ namespace UoFiddler.Plugin.Compare
         /// </summary>
         private CompareSessions _compareSessions;
 
+        /// <summary>
+        /// The Compare tab page; its sub-tabs are built the first time it is shown.
+        /// </summary>
+        private TabPage _page;
+
         public ComparePluginBase(UltimaClient client, ClientSessions sessions, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
             ArgumentNullException.ThrowIfNull(client);
@@ -110,6 +115,12 @@ namespace UoFiddler.Plugin.Compare
 
         public override void Unload()
         {
+            if (_page != null)
+            {
+                _page.VisibleChanged -= OnPageVisibleChanged;
+                _page = null;
+            }
+
             // The tabs' second clients hold their files open until closed.
             _compareSessions?.CloseAll();
             _compareSessions = null;
@@ -117,6 +128,37 @@ namespace UoFiddler.Plugin.Compare
 
         public override void ModifyTabPages(TabControl tabControl)
         {
+            _page = new TabPage
+            {
+                Tag = tabControl.TabCount + 1,
+                Text = "Compare"
+            };
+
+            // The sub-tabs are built when the page is first shown, not at startup.
+            _page.VisibleChanged += OnPageVisibleChanged;
+            tabControl.TabPages.Add(_page);
+        }
+
+        private void OnPageVisibleChanged(object sender, EventArgs e)
+        {
+            if (_page.Visible)
+            {
+                EnsureContent();
+            }
+        }
+
+        /// <summary>
+        /// Builds the sub-tabs into the Compare page, once.
+        /// </summary>
+        private void EnsureContent()
+        {
+            if (_compareSessions != null || _page == null)
+            {
+                return;
+            }
+
+            _page.VisibleChanged -= OnPageVisibleChanged;
+
             CompareSessions sessions = new CompareSessions(_sessions);
             _compareSessions = sessions;
 
@@ -136,13 +178,7 @@ namespace UoFiddler.Plugin.Compare
             AddPage(compareTabs, "RadarCol", new CompareRadarColControl(_client, sessions, _appSettings, _settings, _changes, _events));
             AddPage(compareTabs, "TileData", new CompareTileDataControl(_client, sessions, _appSettings, _settings, _changes, _events));
 
-            TabPage page = new TabPage
-            {
-                Tag = tabControl.TabCount + 1,
-                Text = "Compare"
-            };
-            page.Controls.Add(compareTabs);
-            tabControl.TabPages.Add(page);
+            _page.Controls.Add(compareTabs);
         }
 
         private static void AddPage(TabControl tabs, string text, Control content)

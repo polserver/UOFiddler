@@ -29,6 +29,11 @@ namespace UoFiddler.Plugin.UopPacker
         /// </summary>
         private readonly ILoggerFactory _loggerFactory;
 
+        /// <summary>
+        /// The packer's tab page; its control is built the first time it is shown.
+        /// </summary>
+        private TabPage _page;
+
         public UopPacker(AppSettings appSettings, ILoggerFactory loggerFactory)
         {
             ArgumentNullException.ThrowIfNull(appSettings);
@@ -65,17 +70,35 @@ namespace UoFiddler.Plugin.UopPacker
 
         public override void Unload()
         {
+            if (_page != null)
+            {
+                _page.VisibleChanged -= OnPageVisibleChanged;
+                _page = null;
+            }
         }
 
         public override void ModifyTabPages(TabControl tabControl)
         {
-            TabPage page = new TabPage
+            _page = new TabPage
             {
                 Tag = tabControl.TabCount + 1, // at end used for undock/dock feature to define the order
                 Text = "UOP Packer"
             };
-            page.Controls.Add(new UopPackerControl(Version, _appSettings, _loggerFactory));
-            tabControl.TabPages.Add(page);
+
+            // The packer is built when the page is first shown, not at startup.
+            _page.VisibleChanged += OnPageVisibleChanged;
+            tabControl.TabPages.Add(_page);
+        }
+
+        private void OnPageVisibleChanged(object sender, EventArgs e)
+        {
+            if (!_page.Visible)
+            {
+                return;
+            }
+
+            _page.VisibleChanged -= OnPageVisibleChanged;
+            _page.Controls.Add(new UopPackerControl(Version, _appSettings, _loggerFactory));
         }
     }
 }

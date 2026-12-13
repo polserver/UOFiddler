@@ -540,14 +540,34 @@ namespace UoFiddler.Tests
             /// <summary>
             /// OpenTK's GLControl (Multi Editor, Map Preview) refuses to start GLFW off the process's main thread,
             /// which the app's UI thread is and this test's STA thread is not. The check is switched off for the
-            /// test only, through OpenTK's own <c>GLFWProvider.CheckForMainThread</c> switch.
+            /// test only, through OpenTK's own <c>GLFWProvider.CheckForMainThread</c> switch. Plugins build their GL
+            /// tabs on first show, so OpenTK may load only later: the switch is then set as it loads.
             /// </summary>
             private void AllowGlfwOffMainThread()
             {
-                Type provider = AppDomain.CurrentDomain.GetAssemblies()
-                    .Where(a => a.GetName().Name == "OpenTK.Windowing.Desktop")
-                    .Select(a => a.GetType("OpenTK.Windowing.Desktop.GLFWProvider"))
-                    .FirstOrDefault(t => t != null);
+                Assembly openTk = AppDomain.CurrentDomain.GetAssemblies()
+                    .FirstOrDefault(a => a.GetName().Name == "OpenTK.Windowing.Desktop");
+                if (openTk == null)
+                {
+                    AppDomain.CurrentDomain.AssemblyLoad += OnAssemblyLoad;
+                    return;
+                }
+
+                SetGlfwMainThreadCheck(openTk);
+            }
+
+            private void OnAssemblyLoad(object sender, AssemblyLoadEventArgs e)
+            {
+                if (e.LoadedAssembly.GetName().Name == "OpenTK.Windowing.Desktop")
+                {
+                    AppDomain.CurrentDomain.AssemblyLoad -= OnAssemblyLoad;
+                    SetGlfwMainThreadCheck(e.LoadedAssembly);
+                }
+            }
+
+            private void SetGlfwMainThreadCheck(Assembly openTk)
+            {
+                Type provider = openTk.GetType("OpenTK.Windowing.Desktop.GLFWProvider");
                 PropertyInfo check = provider?.GetProperty("CheckForMainThread", BindingFlags.Public | BindingFlags.Static);
                 if (check == null)
                 {
@@ -610,6 +630,13 @@ namespace UoFiddler.Tests
                     }
                     else
                     {
+                        // Plugin tabs may build their content the first time they are shown.
+                        if (page.Controls.Count == 0)
+                        {
+                            tabPanel.SelectedTab = page;
+                            PumpUntil(() => page.Controls.Count > 0, 5000);
+                        }
+
                         content = page.Controls.Count == 1 ? page.Controls[0] : null;
                     }
 
