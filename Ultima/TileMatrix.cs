@@ -269,20 +269,110 @@ namespace Ultima
                         _staticTiles[x] = new HuedTile[BlockHeight][][][];
                     }
 
-                    tiles = _staticTiles[x][y] ?? (_staticTiles[x][y] = ReadStaticBlock(x, y));
+                    tiles = _staticTiles[x][y] ?? (_staticTiles[x][y] = DecodeStaticBlock(x, y));
                 }
                 else
                 {
-                    tiles = _staticTiles[x]?[y] ?? ReadStaticBlock(x, y);
+                    tiles = _staticTiles[x]?[y] ?? DecodeStaticBlock(x, y);
                 }
             }
 
-            if (patch && Patch.StaticBlocksCount > 0 && UseDiff && Patch.StaticBlocks[x]?[y] != null)
+            return PatchedStaticBlock(x, y, patch) ?? tiles;
+        }
+
+        /// <summary>
+        /// Reads a static block without caching it: the same cells as
+        /// <see cref="GetStaticBlock(int, int, bool)"/>, for a caller that walks many blocks once (a
+        /// whole-facet diff, say) and should not leave them all in memory. A block that is cached
+        /// anyway - edited, removed or read before - is returned as it is, so treat the result as
+        /// read-only.
+        /// </summary>
+        /// <param name="x">Block x</param>
+        /// <param name="y">Block y</param>
+        /// <param name="patch">Apply the diff files</param>
+        /// <exception cref="EndOfStreamException">The block runs past the end of the statics file.</exception>
+        public HuedTile[][][] ReadStaticBlock(int x, int y, bool patch)
+        {
+            return GetStaticBlock(x, y, patch, false);
+        }
+
+        /// <summary>
+        /// Hands every static of block (<paramref name="x"/>, <paramref name="y"/>) to
+        /// <paramref name="folder"/>, in the order of each cell's array in
+        /// <see cref="GetStaticBlock(int, int, bool)"/>, without building those arrays or caching the
+        /// block. A cached, removed or diff-patched block is walked as it is held; any other block
+        /// straight from the statics file, with ids made legal as <see cref="DecodeStaticBlock"/> does.
+        /// </summary>
+        /// <exception cref="EndOfStreamException">The block runs past the end of the statics file.</exception>
+        internal void FoldStatics<TFolder>(int x, int y, bool patch, ref TFolder folder)
+            where TFolder : struct, IStaticFolder
+        {
+            if (x < 0 || y < 0 || x >= BlockWidth || y >= BlockHeight)
             {
-                tiles = Patch.StaticBlocks[x][y];
+                Fold(_emptyStaticBlock, ref folder);
+                return;
             }
 
-            return tiles;
+            lock (_sync)
+            {
+                // The file is read even for a patched block, as GetStaticBlock does: a block running
+                // past the end throws either way.
+                HuedTile[][][] tiles = _staticTiles[x]?[y];
+                ReadOnlySpan<StaticTile> raw = default;
+
+                if (tiles == null && !TryGetStaticSpan(x, y, out raw))
+                {
+                    tiles = _emptyStaticBlock;
+                }
+
+                tiles = PatchedStaticBlock(x, y, patch) ?? tiles;
+
+                if (tiles != null)
+                {
+                    Fold(tiles, ref folder);
+                    return;
+                }
+
+                IArtStore art = Owner.Art;
+
+                foreach (StaticTile cur in raw)
+                {
+                    folder.Add(cur.X & 0x7, cur.Y & 0x7, art.GetLegalItemId(cur.Id), cur.Hue, cur.Z);
+                }
+            }
+        }
+
+        private static void Fold<TFolder>(HuedTile[][][] block, ref TFolder folder)
+            where TFolder : struct, IStaticFolder
+        {
+            for (int cellX = 0; cellX < 8; ++cellX)
+            {
+                HuedTile[][] column = block[cellX];
+
+                for (int cellY = 0; cellY < 8; ++cellY)
+                {
+                    foreach (HuedTile tile in column[cellY])
+                    {
+                        folder.Add(cellX, cellY, tile.Id, tile.Hue, tile.Z);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The diff-file block that replaces block (x, y), or null when none does.
+        /// </summary>
+        private HuedTile[][][] PatchedStaticBlock(int x, int y, bool patch)
+        {
+            return patch && Patch.StaticBlocksCount > 0 && UseDiff ? Patch.StaticBlocks[x]?[y] : null;
+        }
+
+        /// <summary>
+        /// The diff-file land block that replaces block (x, y), or null when none does.
+        /// </summary>
+        private Tile[] PatchedLandBlock(int x, int y, bool patch)
+        {
+            return patch && Patch.LandBlocksCount > 0 && UseDiff ? Patch.LandBlocks[x]?[y] : null;
         }
 
         public HuedTile[] GetStaticTiles(int x, int y, bool patch)
@@ -342,20 +432,71 @@ namespace Ultima
                         _landTiles[x] = new Tile[BlockHeight][];
                     }
 
-                    tiles = _landTiles[x][y] ?? (_landTiles[x][y] = ReadLandBlock(x, y));
+                    tiles = _landTiles[x][y] ?? (_landTiles[x][y] = DecodeLandBlock(x, y));
                 }
                 else
                 {
-                    tiles = _landTiles[x]?[y] ?? ReadLandBlock(x, y);
+                    tiles = _landTiles[x]?[y] ?? DecodeLandBlock(x, y);
                 }
             }
 
-            if (patch && Patch.LandBlocksCount > 0 && UseDiff && Patch.LandBlocks[x]?[y] != null)
+            return PatchedLandBlock(x, y, patch) ?? tiles;
+        }
+
+        /// <summary>
+        /// Copies the 64 tiles of land block (<paramref name="x"/>, <paramref name="y"/>) into
+        /// <paramref name="destination"/> without caching the block: the same tiles as
+        /// <see cref="GetLandBlock(int, int, bool)"/>, for a caller that walks many blocks once. An
+        /// edited, cached or diff-patched block is copied; any other block is read straight from the
+        /// map file. A block outside the grid or past the end of the file reads as empty tiles.
+        /// </summary>
+        /// <param name="x">Block x</param>
+        /// <param name="y">Block y</param>
+        /// <param name="patch">Apply the diff files</param>
+        /// <param name="destination">64 tiles, row by row (index y * 8 + x).</param>
+        public void ReadLandBlock(int x, int y, bool patch, Span<Tile> destination)
+        {
+            if (destination.Length != 64)
             {
-                tiles = Patch.LandBlocks[x][y];
+                throw new ArgumentException("A land block is 64 tiles.", nameof(destination));
             }
 
-            return tiles;
+            if (x < 0 || y < 0 || x >= BlockWidth || y >= BlockHeight)
+            {
+                CopyLandBlock(_invalidLandBlock, destination);
+                return;
+            }
+
+            lock (_sync)
+            {
+                Tile[] tiles = _landTiles[x]?[y];
+                Tile[] patched = PatchedLandBlock(x, y, patch);
+
+                if (tiles == null)
+                {
+                    // Opens the map even for a patched block, as GetLandBlock does.
+                    EnsureMapStream();
+
+                    if (patched == null)
+                    {
+                        DecodeLandBlock(x, y, destination);
+                        return;
+                    }
+                }
+
+                CopyLandBlock(patched ?? tiles, destination);
+            }
+        }
+
+        /// <summary>
+        /// Copies a held block; an edited block of another length gives up to 64 tiles, the rest empty.
+        /// </summary>
+        private static void CopyLandBlock(Tile[] source, Span<Tile> destination)
+        {
+            int length = Math.Min(source.Length, destination.Length);
+
+            source.AsSpan(0, length).CopyTo(destination);
+            destination.Slice(length).Clear();
         }
         public Tile GetLandTile(int x, int y, bool patch)
         {
@@ -408,9 +549,16 @@ namespace Ultima
             return client.Maps;
         }
 
-        private unsafe HuedTile[][][] ReadStaticBlock(int x, int y)
+        /// <summary>
+        /// The raw statics of block (x, y) in the mapped statics file; false for a block without any.
+        /// The span is only valid under <see cref="_sync"/>.
+        /// </summary>
+        /// <exception cref="EndOfStreamException">The block runs past the end of the statics file.</exception>
+        private unsafe bool TryGetStaticSpan(int x, int y, out ReadOnlySpan<StaticTile> tiles)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
+
+            tiles = default;
 
             if (!StaticIndexInit)
             {
@@ -424,7 +572,7 @@ namespace Ultima
 
             if (_statics == null)
             {
-                return _emptyStaticBlock;
+                return false;
             }
 
             int lookup = _staticIndex[(x * BlockHeight) + y].Lookup;
@@ -432,13 +580,24 @@ namespace Ultima
 
             if (lookup < 0 || length <= 0)
             {
-                return _emptyStaticBlock;
+                return false;
             }
 
             int count = length / 7;
 
             // A block running past the end of the file throws EndOfStreamException, as ReadExactly did.
             ReadOnlySpan<byte> data = _statics.GetSpan(lookup, length);
+
+            tiles = MemoryMarshal.Cast<byte, StaticTile>(data.Slice(0, count * sizeof(StaticTile)));
+            return true;
+        }
+
+        private HuedTile[][][] DecodeStaticBlock(int x, int y)
+        {
+            if (!TryGetStaticSpan(x, y, out ReadOnlySpan<StaticTile> staticTiles))
+            {
+                return _emptyStaticBlock;
+            }
 
             if (_lists == null)
             {
@@ -458,12 +617,8 @@ namespace Ultima
             HuedTileList[][] lists = _lists;
             IArtStore art = Owner.Art;
 
-            ReadOnlySpan<StaticTile> staticTiles = MemoryMarshal.Cast<byte, StaticTile>(
-                data.Slice(0, count * sizeof(StaticTile)));
-
-            for (int i = 0; i < count; ++i)
+            foreach (StaticTile cur in staticTiles)
             {
-                StaticTile cur = staticTiles[i];
                 lists[cur.X & 0x7][cur.Y & 0x7].Add(art.GetLegalItemId(cur.Id), cur.Hue, cur.Z);
             }
 
@@ -595,14 +750,26 @@ namespace Ultima
             IsUOPAlreadyRead = true;
         }
 
-        private Tile[] ReadLandBlock(int x, int y)
+        private Tile[] DecodeLandBlock(int x, int y)
         {
             EnsureMapStream();
 
             var tiles = new Tile[64];
+            DecodeLandBlock(x, y, tiles);
+            return tiles;
+        }
+
+        /// <summary>
+        /// Reads land block (x, y) from the map file into 64 tiles; empty tiles when there is no file
+        /// or the block lies past its end. <see cref="EnsureMapStream"/> must have run.
+        /// </summary>
+        private void DecodeLandBlock(int x, int y, Span<Tile> tiles)
+        {
+            tiles.Clear();
+
             if (_map == null)
             {
-                return tiles;
+                return;
             }
 
             long offset = (((x * BlockHeight) + y) * (long)MapBlockSize) + BlockHeaderSize;
@@ -612,7 +779,7 @@ namespace Ultima
                 offset = CalculateOffsetFromUOP(offset);
             }
 
-            Span<byte> destination = MemoryMarshal.AsBytes(tiles.AsSpan());
+            Span<byte> destination = MemoryMarshal.AsBytes(tiles);
 
             // The configured map size can cover more blocks than the file actually holds - a client
             // whose map0 is the pre-T2A 6144 wide one read as the modern 7168 grid, say - and the
@@ -622,8 +789,6 @@ namespace Ultima
             {
                 source.CopyTo(destination);
             }
-
-            return tiles;
         }
 
         public void RemoveStaticBlock(int blockX, int blockY)

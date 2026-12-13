@@ -633,144 +633,79 @@ namespace Ultima
             };
         }
 
+        /// <summary>
+        /// Reads land block (x, y) into <paramref name="land"/> and, when <paramref name="drawStatics"/>
+        /// is set, folds its statics and then its pending statics into <paramref name="top"/>: the
+        /// shared first half of <see cref="RenderBlock"/> and <see cref="GetAltitudeBlock"/>, so the two
+        /// pick the same static. Nothing is cached in the matrix: the rendered block is, and the raw
+        /// tiles of a whole facet would hold several times its memory.
+        /// </summary>
+        private static void ReadBlockTops(TileMatrix matrix, int x, int y, bool drawStatics, bool diff, Span<Tile> land,
+            ref TopStaticFolder top)
+        {
+            matrix.ReadLandBlock(x, y, diff, land);
+
+            if (drawStatics)
+            {
+                matrix.FoldStatics(x, y, diff, ref top);
+                top.AddPending(matrix.GetPendingStatics(x, y));
+            }
+        }
+
         private unsafe ushort[] RenderBlock(TileMatrix matrix, int x, int y, bool drawStatics, bool diff)
         {
             var data = new ushort[64];
 
-            // Not kept in the matrix: the rendered block is cached, and the raw tiles of a whole
-            // facet would hold several times its memory.
-            Tile[] tiles = matrix.GetLandBlock(x, y, diff, false);
-
             MapStore store = Store;
             IHueStore hues = store.Hues;
+            int[] heights = store.TileData.HeightTable;
+
+            Span<Tile> tiles = stackalloc Tile[64];
+            TopStaticFolder top = new TopStaticFolder(heights);
+            ReadBlockTops(matrix, x, y, drawStatics, diff, tiles, ref top);
 
             fixed (ushort* pColors = store.RadarColors.Colors)
             {
-                fixed (int* pHeight = store.TileData.HeightTable)
+                fixed (ushort* pData = data)
                 {
-                    fixed (Tile* ptTiles = tiles)
+                    ushort* pvData = pData;
+
+                    if (drawStatics)
                     {
-                        Tile* pTiles = ptTiles;
-
-                        fixed (ushort* pData = data)
+                        for (int i = 0; i < 64; ++i)
                         {
-                            ushort* pvData = pData;
+                            bool highStatic = top.GetTop(i, tiles[i], out int highId, out int highHue, out _);
 
-                            if (drawStatics)
+                            if (highHue == 0)
                             {
-                                HuedTile[][][] statics = matrix.GetStaticBlock(x, y, diff, false);
-
-                                for (int k = 0; k < 8; ++k)
+                                try
                                 {
-                                    for (int p = 0; p < 8; ++p)
+                                    if (highStatic)
                                     {
-                                        int highTop = -255;
-                                        int highZ = -255;
-                                        int highId = 0;
-                                        int highHue = 0;
-                                        int z, top;
-                                        bool highStatic = false;
-
-                                        HuedTile[] curStatics = statics[p][k];
-
-                                        if (curStatics.Length > 0)
-                                        {
-                                            fixed (HuedTile* phtStatics = curStatics)
-                                            {
-                                                HuedTile* pStatics = phtStatics;
-                                                HuedTile* pStaticsEnd = pStatics + curStatics.Length;
-
-                                                while (pStatics < pStaticsEnd)
-                                                {
-                                                    z = pStatics->Z;
-                                                    top = z + pHeight[pStatics->Id];
-
-                                                    if (top > highTop || (z > highZ && top >= highTop))
-                                                    {
-                                                        highTop = top;
-                                                        highZ = z;
-                                                        highId = pStatics->Id;
-                                                        highHue = pStatics->Hue;
-                                                        highStatic = true;
-                                                    }
-
-                                                    ++pStatics;
-                                                }
-                                            }
-                                        }
-
-                                        StaticTile[] pending = matrix.GetPendingStatics(x, y);
-                                        if (pending != null)
-                                        {
-                                            foreach (StaticTile penS in pending)
-                                            {
-                                                if (penS.X != p || penS.Y != k)
-                                                {
-                                                    continue;
-                                                }
-
-                                                z = penS.Z;
-                                                top = z + pHeight[penS.Id];
-
-                                                if (top <= highTop && (z <= highZ || top < highTop))
-                                                {
-                                                    continue;
-                                                }
-
-                                                highTop = top;
-                                                highZ = z;
-                                                highId = penS.Id;
-                                                highHue = penS.Hue;
-                                                highStatic = true;
-                                            }
-                                        }
-
-                                        top = pTiles->Z;
-
-                                        if (top > highTop)
-                                        {
-                                            highId = pTiles->Id;
-                                            highHue = 0;
-                                            highStatic = false;
-                                        }
-
-                                        if (highHue == 0)
-                                        {
-                                            try
-                                            {
-                                                if (highStatic)
-                                                {
-                                                    *pvData++ = pColors[highId + 0x4000];
-                                                }
-                                                else
-                                                {
-                                                    *pvData++ = pColors[highId];
-                                                }
-                                            }
-                                            catch
-                                            {
-                                                // TODO: ignored?
-                                                // ignored
-                                            }
-                                        }
-                                        else
-                                        {
-                                            *pvData++ = hues.GetHue(highHue - 1).Colors[(pColors[highId + 0x4000] >> 10) & 0x1F];
-                                        }
-
-                                        ++pTiles;
+                                        *pvData++ = pColors[highId + 0x4000];
                                     }
+                                    else
+                                    {
+                                        *pvData++ = pColors[highId];
+                                    }
+                                }
+                                catch
+                                {
+                                    // TODO: ignored?
+                                    // ignored
                                 }
                             }
                             else
                             {
-                                Tile* pEnd = pTiles + 64;
-
-                                while (pTiles < pEnd)
-                                {
-                                    *pvData++ = pColors[(pTiles++)->Id];
-                                }
+                                *pvData++ = hues.GetHue(highHue - 1).Colors[(pColors[highId + 0x4000] >> 10) & 0x1F];
                             }
+                        }
+                    }
+                    else
+                    {
+                        for (int i = 0; i < 64; ++i)
+                        {
+                            *pvData++ = pColors[tiles[i].Id];
                         }
                     }
                 }
@@ -1072,22 +1007,17 @@ namespace Ultima
             {
                 tex.WriteLine("x;y;z;Static");
 
-                for (int x = 0; x < Width; ++x)
+                WalkTiles((x, y, currentTile, statics) =>
                 {
-                    for (int y = 0; y < Height; ++y)
+                    foreach (CellStatic currentStatic in statics)
                     {
-                        Tile currentTile = Tiles.GetLandTile(x, y);
-
-                        foreach (HuedTile currentStatic in Tiles.GetStaticTiles(x, y))
+                        if (currentStatic.Z < currentTile.Z &&
+                            items[currentStatic.Id].Height + currentStatic.Z < currentTile.Z)
                         {
-                            if (currentStatic.Z < currentTile.Z &&
-                                items[currentStatic.Id].Height + currentStatic.Z < currentTile.Z)
-                            {
-                                tex.WriteLine("{0};{1};{2};0x{3:X}", x, y, currentStatic.Z, currentStatic.Id);
-                            }
+                            tex.WriteLine("{0};{1};{2};0x{3:X}", x, y, currentStatic.Z, currentStatic.Id);
                         }
                     }
-                }
+                });
             }
         }
 
@@ -1101,26 +1031,144 @@ namespace Ultima
             {
                 tex.WriteLine("x;y;z;Static;LandTile");
 
-                for (int x = 0; x < Width; ++x)
+                WalkTiles((x, y, currentTile, statics) =>
                 {
-                    for (int y = 0; y < Height; ++y)
+                    if (!art.IsValidLand(currentTile.Id))
                     {
-                        Tile currentTile = Tiles.GetLandTile(x, y);
+                        tex.WriteLine("{0};{1};{2};0;0x{3:X}", x, y, currentTile.Z, currentTile.Id);
+                    }
 
-                        if (!art.IsValidLand(currentTile.Id))
+                    foreach (CellStatic currentStatics in statics)
+                    {
+                        if (!art.IsValidStatic(currentStatics.Id))
                         {
-                            tex.WriteLine("{0};{1};{2};0;0x{3:X}", x, y, currentTile.Z, currentTile.Id);
-                        }
-
-                        foreach (HuedTile currentStatics in Tiles.GetStaticTiles(x, y))
-                        {
-                            if (!art.IsValidStatic(currentStatics.Id))
-                            {
-                                tex.WriteLine("{0};{1};{2};0x{3:X};0", x, y, currentStatics.Z, currentStatics.Id);
-                            }
+                            tex.WriteLine("{0};{1};{2};0x{3:X};0", x, y, currentStatics.Z, currentStatics.Id);
                         }
                     }
+                });
+            }
+        }
+
+        /// <summary>
+        /// One tile of <see cref="WalkTiles"/>: its land tile and its statics in cell order.
+        /// </summary>
+        private delegate void TileVisitor(int x, int y, Tile land, ReadOnlySpan<CellStatic> statics);
+
+        /// <summary>
+        /// Visits every tile of the facet, x-major and then y, as <see cref="TileMatrix.GetLandTile(int, int)"/>
+        /// and <see cref="TileMatrix.GetStaticTiles(int, int)"/> give it (diff files applied), without
+        /// caching the blocks in the matrix: a whole-facet walk would otherwise keep every block.
+        /// Reads one column of blocks at a time.
+        /// </summary>
+        private void WalkTiles(TileVisitor visit)
+        {
+            TileMatrix matrix = Tiles;
+
+            // Tiles past the last whole block read as the matrix's out-of-grid block, as GetLandTile does.
+            int columns = (Width + 7) >> 3;
+            int rows = (Height + 7) >> 3;
+            int columnHeight = rows << 3;
+
+            var land = new Tile[rows * 64];
+            var statics = new List<CellStatic>();
+            var starts = new int[(8 * columnHeight) + 1];
+            var next = new int[8 * columnHeight];
+            CellStatic[] sorted = Array.Empty<CellStatic>();
+
+            for (int bx = 0; bx < columns; ++bx)
+            {
+                statics.Clear();
+                var folder = new ColumnFolder(statics, columnHeight);
+
+                for (int by = 0; by < rows; ++by)
+                {
+                    matrix.ReadLandBlock(bx, by, true, land.AsSpan(by << 6, 64));
+                    folder.BlockY = by;
+                    matrix.FoldStatics(bx, by, true, ref folder);
                 }
+
+                // A stable counting sort by cell keeps each cell's statics in file order.
+                Array.Clear(starts);
+                foreach (CellStatic cellStatic in statics)
+                {
+                    ++starts[cellStatic.Cell + 1];
+                }
+
+                for (int i = 1; i < starts.Length; ++i)
+                {
+                    starts[i] += starts[i - 1];
+                }
+
+                if (sorted.Length < statics.Count)
+                {
+                    sorted = new CellStatic[statics.Count];
+                }
+
+                Array.Copy(starts, next, next.Length);
+                foreach (CellStatic cellStatic in statics)
+                {
+                    sorted[next[cellStatic.Cell]++] = cellStatic;
+                }
+
+                for (int cellX = 0; cellX < 8; ++cellX)
+                {
+                    int x = (bx << 3) + cellX;
+                    if (x >= Width)
+                    {
+                        break;
+                    }
+
+                    for (int y = 0; y < Height; ++y)
+                    {
+                        int cell = (cellX * columnHeight) + y;
+                        Tile tile = land[((y >> 3) << 6) + ((y & 0x7) << 3) + cellX];
+
+                        visit(x, y, tile, sorted.AsSpan(starts[cell], starts[cell + 1] - starts[cell]));
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// A static of a block column for the reports. <see cref="Cell"/> orders the column's cells
+        /// x-major, then by tile y.
+        /// </summary>
+        private readonly struct CellStatic
+        {
+            public CellStatic(int cell, ushort id, sbyte z)
+            {
+                Cell = cell;
+                Id = id;
+                Z = z;
+            }
+
+            public int Cell { get; }
+
+            public ushort Id { get; }
+
+            public sbyte Z { get; }
+        }
+
+        /// <summary>
+        /// Collects the statics of one column of blocks; <see cref="BlockY"/> is the block being folded.
+        /// </summary>
+        private struct ColumnFolder : IStaticFolder
+        {
+            private readonly List<CellStatic> _statics;
+            private readonly int _columnHeight;
+
+            public ColumnFolder(List<CellStatic> statics, int columnHeight)
+            {
+                _statics = statics;
+                _columnHeight = columnHeight;
+                BlockY = 0;
+            }
+
+            public int BlockY { get; set; }
+
+            public readonly void Add(int cellX, int cellY, ushort id, int hue, sbyte z)
+            {
+                _statics.Add(new CellStatic((cellX * _columnHeight) + (BlockY << 3) + cellY, id, z));
             }
         }
 
@@ -1207,91 +1255,15 @@ namespace Ultima
                 return altitudeData;
             }
 
-            // Not kept in the matrix: the rendered block is cached, and the raw tiles of a whole
-            // facet would hold several times its memory.
-            Tile[] tiles = matrix.GetLandBlock(x, y, diff, false);
-            HuedTile[][][] staticBlock = drawStatics ? matrix.GetStaticBlock(x, y, diff, false) : null;
+            Span<Tile> tiles = stackalloc Tile[64];
+            TopStaticFolder top = new TopStaticFolder(Store.TileData.HeightTable);
+            ReadBlockTops(matrix, x, y, drawStatics, diff, tiles, ref top);
 
-            unsafe
+            for (int i = 0; i < 64; ++i)
             {
-                fixed (int* pHeight = Store.TileData.HeightTable)
-                {
-                    fixed (Tile* ptTiles = tiles)
-                    {
-                        Tile* pTiles = ptTiles;
-
-                        for (int k = 0; k < 8; ++k)
-                        {
-                            for (int p = 0; p < 8; ++p)
-                            {
-                                int idx = k * 8 + p;
-                                int highTop = -255;
-                                int highZ = -255;
-                                int highId = 0;
-
-                                if (drawStatics)
-                                {
-                                    HuedTile[] curStatics = staticBlock[p][k];
-
-                                    if (curStatics.Length > 0)
-                                    {
-                                        fixed (HuedTile* phtStatics = curStatics)
-                                        {
-                                            HuedTile* pStatics = phtStatics;
-                                            HuedTile* pStaticsEnd = pStatics + curStatics.Length;
-
-                                            while (pStatics < pStaticsEnd)
-                                            {
-                                                int z = pStatics->Z;
-                                                int top = z + pHeight[pStatics->Id];
-
-                                                if (top > highTop || (z > highZ && top >= highTop))
-                                                {
-                                                    highTop = top;
-                                                    highZ = z;
-                                                    highId = pStatics->Id;
-                                                }
-
-                                                ++pStatics;
-                                            }
-                                        }
-                                    }
-
-                                    StaticTile[] pending = matrix.GetPendingStatics(x, y);
-                                    if (pending != null)
-                                    {
-                                        foreach (StaticTile penS in pending)
-                                        {
-                                            if (penS.X != p || penS.Y != k)
-                                            {
-                                                continue;
-                                            }
-
-                                            int z = penS.Z;
-                                            int top = z + pHeight[penS.Id];
-
-                                            if (top > highTop || (z > highZ && top >= highTop))
-                                            {
-                                                highTop = top;
-                                                highZ = z;
-                                                highId = penS.Id;
-                                            }
-                                        }
-                                    }
-                                }
-
-                                int landTop = pTiles->Z;
-                                if (landTop > highTop || !drawStatics)
-                                {
-                                    highZ = landTop;
-                                }
-
-                                altitudeData[idx] = (sbyte)Math.Clamp(highZ, -128, 127);
-                                ++pTiles;
-                            }
-                        }
-                    }
-                }
+                // Without statics nothing was folded, so the land is on top.
+                top.GetTop(i, tiles[i], out _, out _, out int highZ);
+                altitudeData[i] = (sbyte)Math.Clamp(highZ, -128, 127);
             }
 
             return altitudeData;
