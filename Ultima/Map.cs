@@ -167,7 +167,7 @@ namespace Ultima
             // The matrix goes before the caches: a renderer that sees the new caches then reads the new
             // matrix (EnsureBlock captures the caches first).
             Interlocked.Exchange(ref _tiles, null)?.CloseStreams();
-            Volatile.Write(ref _caches, new RenderCaches());
+            ResetCache();
         }
 
         /// <summary>
@@ -178,6 +178,9 @@ namespace Ultima
         {
             _disposed = true;
             Volatile.Read(ref _tiles)?.Dispose();
+
+            // Freed even if something still holds the closed client.
+            ResetCache();
         }
 
         /// <summary>
@@ -634,7 +637,9 @@ namespace Ultima
         {
             var data = new ushort[64];
 
-            Tile[] tiles = matrix.GetLandBlock(x, y, diff);
+            // Not kept in the matrix: the rendered block is cached, and the raw tiles of a whole
+            // facet would hold several times its memory.
+            Tile[] tiles = matrix.GetLandBlock(x, y, diff, false);
 
             MapStore store = Store;
             IHueStore hues = store.Hues;
@@ -653,7 +658,7 @@ namespace Ultima
 
                             if (drawStatics)
                             {
-                                HuedTile[][][] statics = matrix.GetStaticBlock(x, y, diff);
+                                HuedTile[][][] statics = matrix.GetStaticBlock(x, y, diff, false);
 
                                 for (int k = 0; k < 8; ++k)
                                 {
@@ -1202,7 +1207,10 @@ namespace Ultima
                 return altitudeData;
             }
 
-            Tile[] tiles = matrix.GetLandBlock(x, y, diff);
+            // Not kept in the matrix: the rendered block is cached, and the raw tiles of a whole
+            // facet would hold several times its memory.
+            Tile[] tiles = matrix.GetLandBlock(x, y, diff, false);
+            HuedTile[][][] staticBlock = drawStatics ? matrix.GetStaticBlock(x, y, diff, false) : null;
 
             unsafe
             {
@@ -1223,8 +1231,7 @@ namespace Ultima
 
                                 if (drawStatics)
                                 {
-                                    HuedTile[][][] statics = matrix.GetStaticBlock(x, y, diff);
-                                    HuedTile[] curStatics = statics[p][k];
+                                    HuedTile[] curStatics = staticBlock[p][k];
 
                                     if (curStatics.Length > 0)
                                     {

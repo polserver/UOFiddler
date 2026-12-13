@@ -238,6 +238,19 @@ namespace Ultima
 
         public HuedTile[][][] GetStaticBlock(int x, int y, bool patch = true)
         {
+            return GetStaticBlock(x, y, patch, true);
+        }
+
+        /// <param name="x">Block x</param>
+        /// <param name="y">Block y</param>
+        /// <param name="patch">Apply the diff files</param>
+        /// <param name="keepInCache">
+        /// False reads a block that is not cached without caching it, for a caller that keeps its
+        /// own result (the map renderer). A cached block - edited, removed or read before - is still
+        /// returned.
+        /// </param>
+        public HuedTile[][][] GetStaticBlock(int x, int y, bool patch, bool keepInCache)
+        {
             if (x < 0 || y < 0 || x >= BlockWidth || y >= BlockHeight)
             {
                 return _emptyStaticBlock;
@@ -246,12 +259,19 @@ namespace Ultima
             HuedTile[][][] tiles;
             lock (_sync)
             {
-                if (_staticTiles[x] == null)
+                if (keepInCache)
                 {
-                    _staticTiles[x] = new HuedTile[BlockHeight][][][];
-                }
+                    if (_staticTiles[x] == null)
+                    {
+                        _staticTiles[x] = new HuedTile[BlockHeight][][][];
+                    }
 
-                tiles = _staticTiles[x][y] ?? (_staticTiles[x][y] = ReadStaticBlock(x, y));
+                    tiles = _staticTiles[x][y] ?? (_staticTiles[x][y] = ReadStaticBlock(x, y));
+                }
+                else
+                {
+                    tiles = _staticTiles[x]?[y] ?? ReadStaticBlock(x, y);
+                }
             }
 
             if (patch && Patch.StaticBlocksCount > 0 && UseDiff && Patch.StaticBlocks[x]?[y] != null)
@@ -292,6 +312,18 @@ namespace Ultima
 
         public Tile[] GetLandBlock(int x, int y, bool patch = true)
         {
+            return GetLandBlock(x, y, patch, true);
+        }
+
+        /// <param name="x">Block x</param>
+        /// <param name="y">Block y</param>
+        /// <param name="patch">Apply the diff files</param>
+        /// <param name="keepInCache">
+        /// False reads a block that is not cached without caching it, for a caller that keeps its
+        /// own result (the map renderer). A cached block - edited or read before - is still returned.
+        /// </param>
+        public Tile[] GetLandBlock(int x, int y, bool patch, bool keepInCache)
+        {
             if (x < 0 || y < 0 || x >= BlockWidth || y >= BlockHeight)
             {
                 return _invalidLandBlock;
@@ -300,12 +332,19 @@ namespace Ultima
             Tile[] tiles;
             lock (_sync)
             {
-                if (_landTiles[x] == null)
+                if (keepInCache)
                 {
-                    _landTiles[x] = new Tile[BlockHeight][];
-                }
+                    if (_landTiles[x] == null)
+                    {
+                        _landTiles[x] = new Tile[BlockHeight][];
+                    }
 
-                tiles = _landTiles[x][y] ?? (_landTiles[x][y] = ReadLandBlock(x, y));
+                    tiles = _landTiles[x][y] ?? (_landTiles[x][y] = ReadLandBlock(x, y));
+                }
+                else
+                {
+                    tiles = _landTiles[x]?[y] ?? ReadLandBlock(x, y);
+                }
             }
 
             if (patch && Patch.LandBlocksCount > 0 && UseDiff && Patch.LandBlocks[x]?[y] != null)
