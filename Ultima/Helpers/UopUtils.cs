@@ -28,6 +28,17 @@ namespace Ultima.Helpers
         /// </summary>
         public static ulong HashFileName(string input)
         {
+            ArgumentNullException.ThrowIfNull(input);
+
+            return HashFileName(input.AsSpan());
+        }
+
+        /// <summary>
+        /// <see cref="HashFileName(string)"/> over a span of characters, e.g. a name built into a reused
+        /// buffer, so hashing many names does not allocate a string per name.
+        /// </summary>
+        public static ulong HashFileName(ReadOnlySpan<char> input)
+        {
             uint a, b, c;
             a = b = c = (uint)input.Length + 0xDEADBEEF;
 
