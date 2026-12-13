@@ -266,9 +266,10 @@ namespace Ultima
                 while (true);
 
                 // Scan all plausible body IDs for sequence entries
+                UopNameHasher sequenceNames = new UopNameHasher("build/animationsequence/", 8, ".bin");
                 for (int animId = 0; animId < AnimationStore.MaxAnimationValue; animId++)
                 {
-                    ulong hash = UopUtils.HashFileName($"build/animationsequence/{animId:D8}.bin");
+                    ulong hash = sequenceNames.Hash(animId);
                     if (!seqEntries.TryGetValue(hash, out var entry))
                     {
                         continue;

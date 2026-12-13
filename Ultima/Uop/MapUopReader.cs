@@ -67,12 +67,7 @@ namespace Ultima.Uop
             int count = reader.ReadInt32();
 
             var entries = new MapUopEntry[count];
-            var hashes = new Dictionary<ulong, int>(count);
-
-            for (int i = 0; i < count; i++)
-            {
-                hashes.TryAdd(UopUtils.HashFileName($"build/{pattern}/{i:D8}.dat"), i);
-            }
+            Dictionary<ulong, int> hashes = new UopNameHasher($"build/{pattern}/", 8, ".dat").HashIds(count);
 
             stream.Seek(nextBlock, SeekOrigin.Begin);
 
