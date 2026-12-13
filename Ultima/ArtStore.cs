@@ -44,8 +44,6 @@ namespace Ultima
         // Replace/Remove methods use (land = index & 0x3FFF, static = legal item id + 0x4000).
         private readonly ModifiedIndexTracker _modified = new ModifiedIndexTracker();
 
-        private readonly byte[] _validBuffer = new byte[4];
-
         private readonly object _readLock = new object();
         private bool _disposed;
 
@@ -286,37 +284,32 @@ namespace Ultima
                 return true;
             }
 
-            // The file stream is shared; seek and read must not interleave with another thread.
+            // Serializes against Reload and Dispose, which replace and close _fileIndex.
             lock (_readLock)
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
 
-                Stream stream = _fileIndex.Seek(index, out int _, out int _, out bool _);
-
-                if (stream == null)
+                if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
                 {
                     return false;
                 }
 
-                stream.Seek(4, SeekOrigin.Current);
-                stream.ReadExactly(_validBuffer, 0, 4);
+                using (entry)
+                {
+                    ReadOnlySpan<byte> size = entry.GetBytes(4, 4);
 
-                short width = (short)(_validBuffer[0] | (_validBuffer[1] << 8));
-                short height = (short)(_validBuffer[2] | (_validBuffer[3] << 8));
+                    short width = (short)(size[0] | (size[1] << 8));
+                    short height = (short)(size[2] | (size[3] << 8));
 
-                return width > 0 && height > 0;
+                    return width > 0 && height > 0;
+                }
             }
         }
-
-        // GetValidStatics reads the width/height of many entries per file read: sorted entries closer than
-        // the gap share one read of at most the window size.
-        private const int _validScanWindow = 1 << 20;
-        private const int _validScanGap = 64 * 1024;
 
         /// <summary>
         /// <see cref="IsValidStatic"/> for every item id from 0 to <see cref="GetMaxItemId"/> at once:
         /// element <c>i</c> is <c>IsValidStatic(i)</c>. Entries in the art file are read in file order,
-        /// several per read; verdata patches and entries the file cuts short take the per-id path.
+        /// straight from the mapped file; verdata patches and entries the file cuts short take the per-id path.
         /// </summary>
         public bool[] GetValidStatics()
         {
@@ -347,7 +340,7 @@ namespace Ultima
                         continue;
                     }
 
-                    switch (_fileIndex.Locate(index, out IEntry entry))
+                    switch (_fileIndex.Locate(index, out Entry6D entry))
                     {
                         case FileIndex.EntrySource.File:
                             offsets[count] = entry.Lookup;
@@ -384,52 +377,29 @@ namespace Ultima
         /// </summary>
         private void ReadValidStatics(long[] offsets, int[] ids, int count, bool[] valid, ref List<int> perId)
         {
+            // File order touches each page of the mapping once.
             Array.Sort(offsets, ids, 0, count);
 
-            long fileLength = _fileIndex.GetDataLength();
-            Stream stream = _fileIndex.FileAccessor.Stream;
-            byte[] buffer = ArrayPool<byte>.Shared.Rent(_validScanWindow);
-            try
+            if (!_fileIndex.TryAcquireData(out MappedFile.Lease data))
             {
-                int k = 0;
-                while (k < count)
+                return;
+            }
+
+            using (data)
+            {
+                for (int i = 0; i < count; ++i)
                 {
-                    long start = offsets[k];
-                    if (start + 8 > fileLength)
+                    if (!data.TryGetSpan(offsets[i], 8, out ReadOnlySpan<byte> header))
                     {
                         // IsValidStatic fails on these the way it always has.
-                        (perId ??= new List<int>()).Add(ids[k]);
-                        ++k;
+                        (perId ??= new List<int>()).Add(ids[i]);
                         continue;
                     }
 
-                    int end = k + 1;
-                    while (end < count
-                           && offsets[end] + 8 <= fileLength
-                           && offsets[end] + 8 - start <= _validScanWindow
-                           && offsets[end] - offsets[end - 1] <= _validScanGap)
-                    {
-                        ++end;
-                    }
-
-                    int length = (int)(offsets[end - 1] + 8 - start);
-                    stream.Seek(start, SeekOrigin.Begin);
-                    stream.ReadExactly(buffer, 0, length);
-
-                    for (int i = k; i < end; ++i)
-                    {
-                        int at = (int)(offsets[i] - start) + 4;
-                        short width = (short)(buffer[at] | (buffer[at + 1] << 8));
-                        short height = (short)(buffer[at + 2] | (buffer[at + 3] << 8));
-                        valid[ids[i]] = width > 0 && height > 0;
-                    }
-
-                    k = end;
+                    short width = (short)(header[4] | (header[5] << 8));
+                    short height = (short)(header[6] | (header[7] << 8));
+                    valid[ids[i]] = width > 0 && height > 0;
                 }
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(buffer);
             }
         }
 
@@ -495,18 +465,24 @@ namespace Ultima
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
 
-                Stream stream = _fileIndex.Seek(index, out int length, out int _, out patched);
-                if (stream == null)
+                if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
                 {
+                    patched = false;
                     return null;
                 }
 
-                if (patched)
+                Bitmap bmp;
+                using (entry)
                 {
-                    _patched[index] = true;
+                    patched = entry.Patched;
+                    if (patched)
+                    {
+                        _patched[index] = true;
+                    }
+
+                    bmp = LoadLand(entry);
                 }
 
-                Bitmap bmp = LoadLand(stream, length);
                 if (_options.CacheData && bmp != null)
                 {
                     _cache.Set(index, bmp);
@@ -525,15 +501,15 @@ namespace Ultima
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
 
-                Stream stream = _fileIndex.Seek(index, out int length, out int _, out bool _);
-                if (stream == null)
+                if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
                 {
                     return null;
                 }
 
-                byte[] buffer = new byte[length];
-                stream.ReadExactly(buffer, 0, length);
-                return buffer;
+                using (entry)
+                {
+                    return entry.GetBytes().ToArray();
+                }
             }
         }
 
@@ -582,18 +558,24 @@ namespace Ultima
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
 
-                Stream stream = _fileIndex.Seek(index, out int length, out int _, out patched);
-                if (stream == null)
+                if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
                 {
+                    patched = false;
                     return null;
                 }
 
-                if (patched)
+                Bitmap bmp;
+                using (entry)
                 {
-                    _patched[index] = true;
+                    patched = entry.Patched;
+                    if (patched)
+                    {
+                        _patched[index] = true;
+                    }
+
+                    bmp = ArtCodec.DecodeStaticBitmap(entry.GetBytes());
                 }
 
-                Bitmap bmp = LoadStatic(stream, length);
                 if (_options.CacheData && bmp != null)
                 {
                     _cache.Set(index, bmp);
@@ -613,15 +595,15 @@ namespace Ultima
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
 
-                Stream stream = _fileIndex.Seek(index, out int length, out int _, out bool _);
-                if (stream == null)
+                if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
                 {
                     return null;
                 }
 
-                byte[] buffer = new byte[length];
-                stream.ReadExactly(buffer, 0, length);
-                return buffer;
+                using (entry)
+                {
+                    return entry.GetBytes().ToArray();
+                }
             }
         }
 
@@ -659,24 +641,21 @@ namespace Ultima
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
 
-                Stream stream = _fileIndex.Seek(index, out int length, out _, out patched);
-                if (stream == null)
+                if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
                 {
                     return false;
                 }
 
-                if (patched)
+                using (entry)
                 {
-                    _patched[index] = true;
-                }
+                    patched = entry.Patched;
+                    if (patched)
+                    {
+                        _patched[index] = true;
+                    }
 
-                byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
-                try
-                {
-                    stream.ReadExactly(buffer, 0, length);
-
-                    ReadOnlySpan<byte> entry = buffer.AsSpan(0, length);
-                    if (!ArtCodec.TryReadStaticSize(entry, out width, out height))
+                    ReadOnlySpan<byte> data = entry.GetBytes();
+                    if (!ArtCodec.TryReadStaticSize(data, out width, out height))
                     {
                         return false;
                     }
@@ -688,12 +667,8 @@ namespace Ultima
 
                     fixed (ushort* destPtr = destination)
                     {
-                        return ArtCodec.DecodeStatic(entry, destPtr, width, height, width);
+                        return ArtCodec.DecodeStatic(data, destPtr, width, height, width);
                     }
-                }
-                finally
-                {
-                    ArrayPool<byte>.Shared.Return(buffer);
                 }
             }
         }
@@ -723,25 +698,29 @@ namespace Ultima
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
 
-                Stream stream = _fileIndex.Seek(index, out int length, out _, out patched);
-                if (stream == null || length < ArtCodec.LandTileBytes)
+                if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
                 {
                     return false;
                 }
 
-                if (patched)
+                using (entry)
                 {
-                    _patched[index] = true;
-                }
+                    patched = entry.Patched;
+                    if (entry.Length < ArtCodec.LandTileBytes)
+                    {
+                        return false;
+                    }
 
-                byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
-                try
-                {
-                    stream.ReadExactly(buffer, 0, length);
+                    if (patched)
+                    {
+                        _patched[index] = true;
+                    }
+
+                    ReadOnlySpan<byte> data = entry.GetBytes();
 
                     destination.Slice(0, 44 * 44).Clear();
 
-                    fixed (byte* binData = buffer)
+                    fixed (byte* binData = data)
                     fixed (ushort* destPtr = destination)
                     {
                         ushort* bdata = (ushort*)binData;
@@ -774,10 +753,6 @@ namespace Ultima
 
                     return true;
                 }
-                finally
-                {
-                    ArrayPool<byte>.Shared.Return(buffer);
-                }
             }
         }
 
@@ -802,49 +777,39 @@ namespace Ultima
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
 
-                Stream stream = _fileIndex.Seek(index, out int length, out _, out _);
-                if (stream == null || length < 8)
+                if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
                 {
                     return false;
                 }
 
-                // Header layout: 4 unknown ushorts then width, height as ushorts at offset 4 and 6.
-                Span<byte> header = stackalloc byte[8];
-                stream.ReadExactly(header);
-                width = header[4] | (header[5] << 8);
-                height = header[6] | (header[7] << 8);
-                return width > 0 && height > 0;
+                using (entry)
+                {
+                    if (entry.Length < 8)
+                    {
+                        return false;
+                    }
+
+                    // Header layout: 4 unknown ushorts then width, height as ushorts at offset 4 and 6.
+                    ReadOnlySpan<byte> header = entry.GetBytes(0, 8);
+                    width = header[4] | (header[5] << 8);
+                    height = header[6] | (header[7] << 8);
+                    return width > 0 && height > 0;
+                }
             }
         }
 
-        private static Bitmap LoadStatic(Stream stream, int length)
+        private static unsafe Bitmap LoadLand(in FileIndex.EntryBytes entry)
         {
-            byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
-            try
-            {
-                stream.ReadExactly(buffer, 0, length);
-                return ArtCodec.DecodeStaticBitmap(buffer.AsSpan(0, length));
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(buffer);
-            }
-        }
-
-        private static unsafe Bitmap LoadLand(Stream stream, int length)
-        {
-            if (length < ArtCodec.LandTileBytes)
+            if (entry.Length < ArtCodec.LandTileBytes)
             {
                 return null;
             }
 
             Bitmap bmp = new Bitmap(44, 44, PixelFormat.Format16bppArgb1555);
             BitmapData bd = bmp.LockBits(new Rectangle(0, 0, 44, 44), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-            byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
             try
             {
-                stream.ReadExactly(buffer, 0, length);
-                fixed (byte* binData = buffer)
+                fixed (byte* binData = entry.GetBytes())
                 {
                     ushort* bdata = (ushort*)binData;
                     int xOffset = 21;
@@ -882,7 +847,6 @@ namespace Ultima
             finally
             {
                 bmp.UnlockBits(bd);
-                ArrayPool<byte>.Shared.Return(buffer);
             }
 
             return bmp;

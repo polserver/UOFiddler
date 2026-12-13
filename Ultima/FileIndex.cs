@@ -212,9 +212,78 @@ namespace Ultima
         /// the verdata stream - which, with no verdata.mul present, is Stream.Null.
         /// A real patch never reaches 0x7FFFFFFF bytes, so the two cases cannot be confused.
         /// </remarks>
-        private static bool IsVerdataPatched(IEntry e)
+        private static bool IsVerdataPatched(int length)
         {
-            return e.Length != -1 && (e.Length & (1 << 31)) != 0;
+            return length != -1 && (length & (1 << 31)) != 0;
+        }
+
+        /// <summary>
+        /// Entry <paramref name="index"/> (in range) by value. The accessors' indexer and
+        /// <see cref="IFileAccessor.GetEntry"/> box the struct on every call; the hot read paths use this
+        /// instead. A MUL entry is widened to <see cref="Entry6D"/> with the same Lookup, Length, Extra,
+        /// Extra1 and Extra2, DecompressedLength equal to Length and no compression, as
+        /// <see cref="Entry3D"/> reports them.
+        /// </summary>
+        private Entry6D GetEntryValue(int index)
+        {
+            switch (FileAccessor)
+            {
+                case UopFileAccessor uop:
+                    return uop.Index[index];
+                case MulFileAccessor mul:
+                {
+                    Entry3D e = mul.Index[index];
+                    return new Entry6D { Lookup = e.lookup, Length = e.length, DecompressedLength = e.length, Extra = e.extra };
+                }
+                default:
+                {
+                    IEntry e = FileAccessor.GetEntry(index);
+                    return new Entry6D
+                    {
+                        Lookup = e.Lookup,
+                        Length = e.Length,
+                        DecompressedLength = e.DecompressedLength,
+                        Extra1 = e.Extra1,
+                        Extra2 = e.Extra2,
+                        Flag = e.Flag
+                    };
+                }
+            }
+        }
+
+        /// <summary>
+        /// Entry <paramref name="index"/> by value, without the boxing of the indexer; false when there is
+        /// no index or the id is outside it. See <see cref="GetEntryValue"/> for how a MUL entry reads.
+        /// </summary>
+        internal bool TryGetEntry(int index, out Entry6D entry)
+        {
+            if (FileAccessor is null || index < 0 || index >= FileAccessor.IndexLength)
+            {
+                entry = default;
+                return false;
+            }
+
+            entry = GetEntryValue(index);
+            return true;
+        }
+
+        /// <summary>
+        /// Where entry <paramref name="e"/> reads from, before the data file's length is checked:
+        /// <see cref="EntrySource.File"/> still needs <c>Lookup</c> inside the file.
+        /// </summary>
+        private static EntrySource Classify(in Entry6D e)
+        {
+            if (e.Lookup < 0 || (e.Lookup > 0 && e.Length == -1))
+            {
+                return EntrySource.None;
+            }
+
+            if (IsVerdataPatched(e.Length))
+            {
+                return EntrySource.Verdata;
+            }
+
+            return e.Length < 0 ? EntrySource.None : EntrySource.File;
         }
 
         /// <summary>
@@ -239,9 +308,9 @@ namespace Ultima
         /// <see cref="EntrySource.File"/> its <see cref="IEntry.Lookup"/> is the offset in <see cref="MulPath"/>.
         /// Opens the data file stream when it is closed, as Seek does.
         /// </summary>
-        internal EntrySource Locate(int index, out IEntry entry)
+        internal EntrySource Locate(int index, out Entry6D entry)
         {
-            entry = null;
+            entry = default;
 
             if (FileAccessor is null)
             {
@@ -253,22 +322,18 @@ namespace Ultima
                 return EntrySource.None;
             }
 
-            IEntry e = FileAccessor.GetEntry(index);
+            Entry6D e = GetEntryValue(index);
 
-            if (e.Lookup < 0 || (e.Lookup > 0 && e.Length == -1))
+            EntrySource source = Classify(in e);
+            if (source == EntrySource.None)
             {
                 return EntrySource.None;
             }
 
-            if (IsVerdataPatched(e))
+            if (source == EntrySource.Verdata)
             {
                 entry = e;
                 return EntrySource.Verdata;
-            }
-
-            if (e.Length < 0)
-            {
-                return EntrySource.None;
             }
 
             FileStream stream = EnsureOpen();
@@ -303,7 +368,7 @@ namespace Ultima
 
         public Stream Seek(int index, out int length, out int extra, out bool patched)
         {
-            EntrySource source = Locate(index, out IEntry e);
+            EntrySource source = Locate(index, out Entry6D e);
             if (source == EntrySource.None)
             {
                 length = extra = 0;
@@ -343,7 +408,7 @@ namespace Ultima
                 return null;
             }
 
-            IEntry e = FileAccessor.GetEntry(index);
+            Entry6D e = GetEntryValue(index);
 
             if (e.Lookup < 0)
             {
@@ -351,16 +416,17 @@ namespace Ultima
                 return null;
             }
 
-            var length = e.Length & 0x7FFFFFFF;
+            int length = e.Length & 0x7FFFFFFF;
             if (length < 0)
             {
                 patched = false;
                 return null;
             }
 
-            entry = e;
+            // The caller gets the accessor's own boxed entry (Entry3D or Entry6D), as it always has.
+            entry = FileAccessor.GetEntry(index);
 
-            if (IsVerdataPatched(e))
+            if (IsVerdataPatched(e.Length))
             {
                 patched = true;
 
@@ -391,6 +457,177 @@ namespace Ultima
 
             stream.Seek(e.Lookup, SeekOrigin.Begin);
             return stream;
+        }
+
+        // The data file mapped for TryRead, opened on first use. Dispose takes it out and disposes it; the
+        // next read maps the file afresh. Read and replaced with Volatile/Interlocked: there is no lock.
+        private MappedFile _mapped;
+
+        /// <summary>
+        /// Takes a lease on the mapped data file behind <see cref="EntrySource.File"/> entries, mapping it
+        /// when it is not. The lease keeps the mapping alive even if <see cref="Dispose"/> runs on another
+        /// thread meanwhile; dispose it when done. False when there is no data file.
+        /// </summary>
+        internal bool TryAcquireData(out MappedFile.Lease lease)
+        {
+            lease = default;
+
+            if (FileAccessor is null || _mulPath == null)
+            {
+                return false;
+            }
+
+            MappedFile mapped = Volatile.Read(ref _mapped);
+            if (mapped != null && mapped.TryAcquire(out lease))
+            {
+                return true;
+            }
+
+            // No mapping, or one a Dispose on another thread closed between the read and the lease. Map the
+            // file afresh and lease it before publishing it: once it is in the field it can be closed at any
+            // moment, and the lease keeps this reader's view mapped either way.
+            MappedFile created = new MappedFile(_mulPath);
+            if (!created.TryAcquire(out lease))
+            {
+                created.Dispose();
+                throw new ObjectDisposedException(nameof(FileIndex));
+            }
+
+            if (Interlocked.CompareExchange(ref _mapped, created, null) != null)
+            {
+                // Another reader published its mapping first. This one serves this read only: closing it
+                // now defers the unmap until the lease is released.
+                created.Dispose();
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// The bytes of entry <paramref name="index"/> without a stream: a span over the mapped data file,
+        /// or the private copy of a verdata patch. False where
+        /// <see cref="Seek(int, out int, out int, out bool)"/> returns null. Safe to call from several
+        /// threads at once and against <see cref="Dispose"/>; dispose <paramref name="bytes"/> when done.
+        /// </summary>
+        internal bool TryRead(int index, out EntryBytes bytes)
+        {
+            bytes = default;
+
+            if (FileAccessor is null || index < 0 || index >= FileAccessor.IndexLength)
+            {
+                return false;
+            }
+
+            Entry6D e = GetEntryValue(index);
+
+            switch (Classify(in e))
+            {
+                case EntrySource.None:
+                    return false;
+                case EntrySource.Verdata:
+                {
+                    // A private copy: the verdata stream is shared by every client file and every thread.
+                    int length = e.Length & 0x7FFFFFFF;
+                    byte[] patch = _verdata().ReadPatchBytes(e.Lookup, length, out int read);
+                    bytes = new EntryBytes(e, length, patch, read);
+                    return true;
+                }
+            }
+
+            if (!TryAcquireData(out MappedFile.Lease lease))
+            {
+                return false;
+            }
+
+            if (lease.Length < e.Lookup)
+            {
+                lease.Dispose();
+                return false;
+            }
+
+            bytes = new EntryBytes(e, e.Length, lease, e.Lookup);
+            return true;
+        }
+
+        /// <summary>
+        /// An entry read by <see cref="TryRead"/>: its index entry by value and its bytes. Spans from
+        /// <see cref="GetBytes(int, int)"/> are valid until <see cref="Dispose"/>, which releases the lease
+        /// on the mapped file.
+        /// </summary>
+        internal ref struct EntryBytes
+        {
+            private MappedFile.Lease _lease;
+            private readonly byte[] _patch;
+            private readonly int _patchLength;
+            private readonly long _lookup;
+
+            internal EntryBytes(Entry6D entry, int length, MappedFile.Lease lease, long lookup)
+            {
+                Entry = entry;
+                Length = length;
+                _lease = lease;
+                _lookup = lookup;
+                _patch = null;
+                _patchLength = 0;
+            }
+
+            internal EntryBytes(Entry6D entry, int length, byte[] patch, int patchLength)
+            {
+                Entry = entry;
+                Length = length;
+                _lease = default;
+                _lookup = 0;
+                _patch = patch;
+                _patchLength = patchLength;
+            }
+
+            /// <summary>
+            /// The index entry, as <see cref="Seek(int, ref IEntry, out bool)"/> would hand it out.
+            /// </summary>
+            public Entry6D Entry { get; }
+
+            /// <summary>
+            /// Payload length in bytes, without the verdata marker bit.
+            /// </summary>
+            public int Length { get; }
+
+            /// <summary>
+            /// True when the bytes come from verdata.
+            /// </summary>
+            public readonly bool Patched => _patch != null;
+
+            /// <summary>
+            /// <paramref name="count"/> bytes from <paramref name="start"/> into the entry. Bytes past the
+            /// end of the file throw <see cref="EndOfStreamException"/>, as ReadExactly on the stream
+            /// <see cref="Seek(int, out int, out int, out bool)"/> returns does.
+            /// </summary>
+            public readonly ReadOnlySpan<byte> GetBytes(int start, int count)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegative(start);
+                ArgumentOutOfRangeException.ThrowIfNegative(count);
+
+                if (_patch == null)
+                {
+                    return _lease.GetSpan(_lookup + start, count);
+                }
+
+                if (start > _patchLength - count)
+                {
+                    throw new EndOfStreamException();
+                }
+
+                return _patch.AsSpan(start, count);
+            }
+
+            /// <summary>
+            /// The whole payload, <see cref="Length"/> bytes.
+            /// </summary>
+            public readonly ReadOnlySpan<byte> GetBytes() => GetBytes(0, Length);
+
+            public void Dispose()
+            {
+                _lease.Dispose();
+            }
         }
 
         /// <summary>
@@ -426,6 +663,9 @@ namespace Ultima
         /// </summary>
         public void Dispose()
         {
+            // A reader holding a lease keeps the view mapped until it releases it; see MappedFile.
+            Interlocked.Exchange(ref _mapped, null)?.Dispose();
+
             FileAccessor?.Stream?.Dispose();
             if (FileAccessor != null)
             {
@@ -449,7 +689,7 @@ namespace Ultima
                 return false;
             }
 
-            IEntry e = FileAccessor.GetEntry(index);
+            Entry6D e = GetEntryValue(index);
 
             if (e.Lookup < 0)
             {
@@ -461,7 +701,7 @@ namespace Ultima
             length = e.Length & 0x7FFFFFFF;
             extra = e.Extra;
 
-            if (IsVerdataPatched(e))
+            if (IsVerdataPatched(e.Length))
             {
                 patched = true;
                 return true;

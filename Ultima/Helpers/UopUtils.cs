@@ -207,7 +207,40 @@ namespace Ultima.Helpers
             try
             {
                 using var compressedStream = new MemoryStream(compressedData, compressedOffset, compressedLength, writable: false);
-                using var zlibStream = new ZLibStream(compressedStream, CompressionMode.Decompress, leaveOpen: false);
+                return TryDecompressInto(compressedStream, destinationBuffer, out decompressedLength);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// <see cref="TryDecompressInto(byte[], int, int, byte[], out int)"/> reading the compressed bytes
+        /// straight from <paramref name="compressedData"/>, e.g. a memory-mapped entry, without copying them.
+        /// </summary>
+        internal static unsafe bool TryDecompressInto(ReadOnlySpan<byte> compressedData, byte[] destinationBuffer, out int decompressedLength)
+        {
+            decompressedLength = 0;
+            if (compressedData.IsEmpty || destinationBuffer == null)
+            {
+                return false;
+            }
+
+            fixed (byte* source = compressedData)
+            {
+                using var compressedStream = new UnmanagedMemoryStream(source, compressedData.Length);
+                return TryDecompressInto(compressedStream, destinationBuffer, out decompressedLength);
+            }
+        }
+
+        private static bool TryDecompressInto(Stream compressedStream, byte[] destinationBuffer, out int decompressedLength)
+        {
+            decompressedLength = 0;
+
+            try
+            {
+                using var zlibStream = new ZLibStream(compressedStream, CompressionMode.Decompress, leaveOpen: true);
 
                 int total = 0;
                 int read;

@@ -14,8 +14,6 @@ namespace Ultima
         /// <summary>Size of the per-block header the renderer ignores.</summary>
         public const int BlockHeaderSize = 4;
 
-        private const int MapStreamBufferSize = 1 << 20;
-
         private readonly HuedTile[][][][][] _staticTiles;
         private readonly Tile[][][] _landTiles;
         private bool[][] _removedStaticBlock;
@@ -34,12 +32,11 @@ namespace Ultima
 
         // Scratch space of ReadStaticBlock, per matrix so two maps can be read on two threads.
         private HuedTileList[][] _lists;
-        private byte[] _buffer;
 
         private bool _disposed;
 
-        // Guards the shared file streams, the scratch buffers and the lazily filled block arrays, so a
-        // background renderer and the UI thread can read the same matrix at once.
+        // Guards the mapped files (no span over them leaves the lock), the scratch lists and the lazily
+        // filled block arrays, so a background renderer and the UI thread can read the same matrix at once.
         private readonly object _sync = new object();
 
         /// <summary>
@@ -52,8 +49,8 @@ namespace Ultima
         /// </summary>
         public static HuedTile[][][] EmptyStaticBlock { get; } = CreateEmptyStaticBlock();
 
-        private FileStream _map;
-        private FileStream _statics;
+        private MappedFile _map;
+        private MappedFile _statics;
         private Entry3D[] _staticIndex;
 
         public bool StaticIndexInit { get; set; }
@@ -88,8 +85,7 @@ namespace Ultima
         {
             lock (_sync)
             {
-                _map?.Close();
-                _statics?.Close();
+                CloseFiles();
             }
         }
 
@@ -101,9 +97,16 @@ namespace Ultima
             lock (_sync)
             {
                 _disposed = true;
-                _map?.Close();
-                _statics?.Close();
+                CloseFiles();
             }
+        }
+
+        private void CloseFiles()
+        {
+            _map?.Dispose();
+            _map = null;
+            _statics?.Dispose();
+            _statics = null;
         }
 
         private static HuedTile[][][] CreateEmptyStaticBlock()
@@ -374,7 +377,8 @@ namespace Ultima
 
             using (var index = new FileStream(_indexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                _statics = new FileStream(_staticsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                _statics?.Dispose();
+                _statics = new MappedFile(_staticsPath);
 
                 int readLen = (int)Math.Min(index.Length, (long)BlockHeight * BlockWidth * 12);
                 index.ReadExactly(MemoryMarshal.AsBytes(_staticIndex.AsSpan()).Slice(0, readLen));
@@ -413,11 +417,9 @@ namespace Ultima
                 InitStatics();
             }
 
-            if (_statics?.CanRead != true || !_statics.CanSeek)
+            if (_statics == null && _staticsPath != null)
             {
-                _statics = _staticsPath == null
-                    ? null
-                    : new FileStream(_staticsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                _statics = new MappedFile(_staticsPath);
             }
 
             if (_statics == null)
@@ -435,14 +437,8 @@ namespace Ultima
 
             int count = length / 7;
 
-            _statics.Seek(lookup, SeekOrigin.Begin);
-
-            if (_buffer == null || _buffer.Length < length)
-            {
-                _buffer = new byte[length];
-            }
-
-            _statics.ReadExactly(_buffer, 0, length);
+            // A block running past the end of the file throws EndOfStreamException, as ReadExactly did.
+            ReadOnlySpan<byte> data = _statics.GetSpan(lookup, length);
 
             if (_lists == null)
             {
@@ -463,7 +459,7 @@ namespace Ultima
             IArtStore art = Owner.Art;
 
             ReadOnlySpan<StaticTile> staticTiles = MemoryMarshal.Cast<byte, StaticTile>(
-                _buffer.AsSpan(0, count * sizeof(StaticTile)));
+                data.Slice(0, count * sizeof(StaticTile)));
 
             for (int i = 0; i < count; ++i)
             {
@@ -499,7 +495,10 @@ namespace Ultima
 
         private void ReadUOPFiles(string pattern)
         {
-            UOPFiles = MapUopReader.ReadEntryTable(_map, pattern);
+            using (Stream stream = _map.CreateStream())
+            {
+                UOPFiles = MapUopReader.ReadEntryTable(stream, pattern);
+            }
 
             _uopFullChunk = 0;
             foreach (MapUopEntry t in UOPFiles)
@@ -567,13 +566,10 @@ namespace Ultima
                     offset = CalculateOffsetFromUOP(offset);
                 }
 
-                if (offset < 0 || offset + destination.Length > _map.Length)
+                if (_map.TryGetSpan(offset, destination.Length, out ReadOnlySpan<byte> source))
                 {
-                    return;
+                    source.CopyTo(destination);
                 }
-
-                _map.Seek(offset, SeekOrigin.Begin);
-                _map.ReadExactly(destination);
             }
         }
 
@@ -581,17 +577,14 @@ namespace Ultima
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            if (_map?.CanRead == true && _map.CanSeek)
+            if (_map != null || _mapPath == null)
             {
                 return;
             }
 
-            // Land blocks are 196 bytes and are normally walked in index order, so the default
-            // 4 KB buffer means one physical read per twenty blocks. A megabyte turns a full-facet
-            // pass from hundreds of thousands of reads into a few hundred.
-            _map = _mapPath == null
-                ? null
-                : new FileStream(_mapPath, FileMode.Open, FileAccess.Read, FileShare.Read, MapStreamBufferSize);
+            // Mapped rather than streamed: a 196-byte block is then a copy out of the page cache
+            // instead of a Seek and a Read through a stream buffer.
+            _map = new MappedFile(_mapPath);
 
             if (!IsUOPFormat || _mapPath == null || IsUOPAlreadyRead)
             {
@@ -625,14 +618,10 @@ namespace Ultima
             // whose map0 is the pre-T2A 6144 wide one read as the modern 7168 grid, say - and the
             // tail blocks are then simply absent. Reading them as empty is what the statics index
             // already does with a short staidx, and it beats throwing at whoever asked to draw them.
-            if (offset < 0 || offset + destination.Length > _map.Length)
+            if (_map.TryGetSpan(offset, destination.Length, out ReadOnlySpan<byte> source))
             {
-                return tiles;
+                source.CopyTo(destination);
             }
-
-            _map.Seek(offset, SeekOrigin.Begin);
-
-            _map.ReadExactly(destination);
 
             return tiles;
         }

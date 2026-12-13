@@ -11,6 +11,7 @@
 
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Ultima.Helpers;
 using Ultima.Tests.Fixtures;
@@ -274,6 +275,138 @@ namespace Ultima.Tests.Synthetic
 
             await Assert.That(index[0].Extra1).IsEqualTo(30);
             await Assert.That(index[0].Extra2).IsEqualTo(20);
+        }
+
+        // TryRead's answer for one id, flattened so async tests can compare it: null when it finds nothing.
+        private static (byte[] Bytes, bool Patched, int Extra)? MappedRead(FileIndex index, int id)
+        {
+            if (!index.TryRead(id, out FileIndex.EntryBytes entry))
+            {
+                return null;
+            }
+
+            using (entry)
+            {
+                return (entry.GetBytes().ToArray(), entry.Patched, entry.Entry.Extra);
+            }
+        }
+
+        private static (byte[] Bytes, bool Patched, int Extra)? StreamRead(FileIndex index, int id)
+        {
+            Stream stream = index.Seek(id, out int length, out int extra, out bool patched);
+            return stream == null ? null : (ReadAll(stream, length), patched, extra);
+        }
+
+        [Test]
+        public async Task Mapped_reads_match_seek_for_file_verdata_unused_and_missing_entries()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            MulFixture.Write(dir, IdxName, MulName, new[]
+            {
+                new MulEntry(new byte[] { 1, 2, 3, 4 }, 7),
+                null,
+                new MulEntry(Array.Empty<byte>(), 3),
+                new MulEntry(new byte[] { 9, 8, 7 }, unchecked((int)0xFFFF0002)),
+                new MulEntry(new byte[] { 5 }, 1)
+            });
+            dir.Write("verdata.mul", VerdataFixture.Build((VerdataFixture.ArtFile, 4, 0x00050006, new byte[] { 0xAA, 0xBB })));
+            using UltimaClient client = dir.OpenClient();
+
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 6, VerdataFixture.ArtFile);
+
+            for (int id = -1; id <= 6; ++id)
+            {
+                (byte[] Bytes, bool Patched, int Extra)? mapped = MappedRead(index, id);
+                (byte[] Bytes, bool Patched, int Extra)? seek = StreamRead(index, id);
+
+                await Assert.That(mapped.HasValue).IsEqualTo(seek.HasValue);
+                if (mapped.HasValue)
+                {
+                    await Assert.That(mapped.Value.Bytes).IsEquivalentTo(seek!.Value.Bytes);
+                    await Assert.That(mapped.Value.Patched).IsEqualTo(seek.Value.Patched);
+                    await Assert.That(mapped.Value.Extra).IsEqualTo(seek.Value.Extra);
+                }
+            }
+
+            await Assert.That(MappedRead(index, 4)!.Value.Patched).IsTrue();
+            await Assert.That(index.TryGetEntry(3, out Entry6D entry)).IsTrue();
+            await Assert.That(entry.Extra1).IsEqualTo(index[3].Extra1);
+            await Assert.That(entry.Extra2).IsEqualTo(index[3].Extra2);
+        }
+
+        [Test]
+        public async Task An_entry_running_past_the_end_of_the_file_throws_like_read_exactly()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            dir.Write(IdxName, RawIdx((0, 10, 0), (2, 2, 0)));
+            dir.Write(MulName, new byte[] { 1, 2, 3, 4 });
+            using UltimaClient client = dir.OpenClient();
+
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, 2, -1);
+
+            await Assert.That(() => MappedRead(index, 0)).Throws<EndOfStreamException>();
+            await Assert.That(() => StreamRead(index, 0)).Throws<EndOfStreamException>();
+            await Assert.That(MappedRead(index, 1)!.Value.Bytes).IsEquivalentTo(new byte[] { 3, 4 });
+        }
+
+        [Test]
+        public async Task Mapped_reads_on_several_threads_survive_a_concurrent_dispose_loop()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            MulEntry[] entries = new MulEntry[64];
+            for (int i = 0; i < entries.Length; ++i)
+            {
+                byte[] payload = new byte[512 + i];
+                Array.Fill(payload, (byte)i);
+                entries[i] = new MulEntry(payload, i);
+            }
+
+            MulFixture.Write(dir, IdxName, MulName, entries);
+            using UltimaClient client = dir.OpenClient();
+            using FileIndex index = new FileIndex(client.Files, () => client.Verdata, IdxName, MulName, entries.Length, -1);
+
+            using CancellationTokenSource stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(800));
+            int wrong = 0;
+            long reads = 0;
+            int disposals = 0;
+
+            Task[] readers = new Task[4];
+            for (int t = 0; t < readers.Length; ++t)
+            {
+                int seed = t;
+                readers[t] = Task.Run(() =>
+                {
+                    int id = seed;
+                    while (!stop.IsCancellationRequested)
+                    {
+                        id = (id + 7) % entries.Length;
+                        (byte[] Bytes, bool Patched, int Extra)? read = MappedRead(index, id);
+                        Interlocked.Increment(ref reads);
+                        if (read == null || read.Value.Bytes.Length != 512 + id
+                            || Array.Exists(read.Value.Bytes, b => b != id))
+                        {
+                            Interlocked.Increment(ref wrong);
+                        }
+                    }
+                });
+            }
+
+            Task churn = Task.Run(() =>
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    index.Dispose();
+                    ++disposals;
+                    Thread.Yield();
+                }
+            });
+
+            await Task.WhenAll(readers);
+            await churn;
+
+            await Assert.That(wrong).IsEqualTo(0);
+            await Assert.That(reads).IsGreaterThan(0L);
+            await Assert.That(disposals).IsGreaterThan(0);
         }
     }
 }
