@@ -22,7 +22,7 @@ namespace UoFiddler.Controls.Classes
     /// <summary>
     /// Renders map blocks into a <see cref="Map"/>'s caches on one background thread, for a view that draws
     /// with <see cref="Map.DrawCached"/>. Three kinds of work, highest priority first: the blocks the view
-    /// found missing (the latest request replaces the earlier one, nearest the view centre first), a prefetch
+    /// found missing (the latest request replaces the earlier one, whole columns nearest the centre first), a prefetch
     /// ring of half a viewport (at most 32 blocks) around the view, and a whole-facet sweep (Preload map).
     /// </summary>
     /// <remarks>
@@ -155,8 +155,8 @@ namespace UoFiddler.Controls.Classes
         }
 
         /// <summary>
-        /// Replaces the visible work with <paramref name="missing"/>, rendered nearest the centre of
-        /// <paramref name="view"/> first, then prefetches a ring around the view.
+        /// Replaces the visible work with <paramref name="missing"/>, rendered in whole columns nearest the
+        /// centre of <paramref name="view"/> first, then prefetches a ring around the view.
         /// </summary>
         /// <param name="map">The facet drawn</param>
         /// <param name="statics">Include statics</param>
@@ -201,8 +201,7 @@ namespace UoFiddler.Controls.Classes
                 }
 
                 int centreX = view.X + (view.Width / 2);
-                int centreY = view.Y + (view.Height / 2);
-                blocks.Sort((a, b) => DistanceSquared(a, centreX, centreY).CompareTo(DistanceSquared(b, centreX, centreY)));
+                blocks.Sort((a, b) => CompareFileOrder(a, b, centreX));
 
                 _visible = blocks.Count > 0 ? blocks.ToArray() : null;
                 _visibleIndex = 0;
@@ -337,56 +336,45 @@ namespace UoFiddler.Controls.Classes
             _thread.Start();
         }
 
-        private static long DistanceSquared(Point block, int centreX, int centreY)
+        /// <summary>
+        /// Whole columns, nearest the centre column first, each top to bottom. Blocks sit on disk
+        /// column by column, so this reads sequentially; a centre-out circle seeks on nearly every
+        /// block and is over ten times slower on a zoomed-out view.
+        /// </summary>
+        private static int CompareFileOrder(Point a, Point b, int centreX)
         {
-            long dx = block.X - centreX;
-            long dy = block.Y - centreY;
-            return (dx * dx) + (dy * dy);
+            int byDistance = Math.Abs(a.X - centreX).CompareTo(Math.Abs(b.X - centreX));
+            if (byDistance != 0)
+            {
+                return byDistance;
+            }
+
+            int byColumn = a.X.CompareTo(b.X);
+            return byColumn != 0 ? byColumn : a.Y.CompareTo(b.Y);
         }
 
         /// <summary>
-        /// The blocks around <paramref name="view"/>, ring by ring outwards, up to half a viewport (at most <see cref="MaxPrefetchReach"/> blocks) away,
-        /// inside the facet.
+        /// The blocks around <paramref name="view"/>, up to half a viewport (at most
+        /// <see cref="MaxPrefetchReach"/> blocks) away, inside the facet, in file order.
         /// </summary>
         private static IEnumerable<Point> Ring(Rectangle view, int blockWidth, int blockHeight)
         {
             // Half a viewport, capped: zoomed out, a full viewport would quietly load most of the facet.
             int reach = Math.Min(MaxPrefetchReach, Math.Max(view.Width, view.Height) / 2);
-            for (int k = 1; k <= reach; ++k)
+            int left = Math.Max(0, view.Left - reach);
+            int top = Math.Max(0, view.Top - reach);
+            int right = Math.Min(blockWidth, view.Right + reach);
+            int bottom = Math.Min(blockHeight, view.Bottom + reach);
+
+            // Column by column, in file order, skipping the view itself.
+            for (int x = left; x < right; ++x)
             {
-                int left = view.Left - k;
-                int top = view.Top - k;
-                int right = view.Right - 1 + k;
-                int bottom = view.Bottom - 1 + k;
-
-                if (left < 0 && top < 0 && right >= blockWidth && bottom >= blockHeight)
+                bool besideView = x < view.Left || x >= view.Right;
+                for (int y = top; y < bottom; ++y)
                 {
-                    yield break;
-                }
-
-                for (int x = Math.Max(0, left); x <= Math.Min(right, blockWidth - 1); ++x)
-                {
-                    if (top >= 0)
+                    if (besideView || y < view.Top || y >= view.Bottom)
                     {
-                        yield return new Point(x, top);
-                    }
-
-                    if (bottom < blockHeight)
-                    {
-                        yield return new Point(x, bottom);
-                    }
-                }
-
-                for (int y = Math.Max(0, top + 1); y <= Math.Min(bottom - 1, blockHeight - 1); ++y)
-                {
-                    if (left >= 0)
-                    {
-                        yield return new Point(left, y);
-                    }
-
-                    if (right < blockWidth)
-                    {
-                        yield return new Point(right, y);
+                        yield return new Point(x, y);
                     }
                 }
             }
