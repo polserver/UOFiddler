@@ -464,7 +464,7 @@ namespace UoFiddler.Tests
 
         private static List<string> Problems(CollectingSink sink)
         {
-            return sink.Events
+            return sink.GetEvents()
                 .Where(e => e.Level >= LogEventLevel.Warning)
                 .Select(e => $"{e.Level}: {e.RenderMessage()} {e.Exception}")
                 .ToList();

@@ -40,7 +40,7 @@ $ErrorActionPreference = 'Stop'
 
 $configuration = 'Release'
 $project = Join-Path $PSScriptRoot 'Ultima.GoldenTests.csproj'
-$exe = Join-Path $PSScriptRoot "bin\$configuration\net10.0-windows\Ultima.GoldenTests.exe"
+$exe = Join-Path $PSScriptRoot "bin\$configuration\net11.0-windows\Ultima.GoldenTests.exe"
 $logRoot = Join-Path ([System.IO.Path]::GetTempPath()) 'UOFiddler.Golden'
 
 function Find-DataDirectory([string] $root) {

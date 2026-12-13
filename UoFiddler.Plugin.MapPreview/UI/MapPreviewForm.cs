@@ -193,7 +193,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
             using var dialog = new MapPreviewSettingsDialog(previewSettings.Current);
             if (dialog.ShowDialog(owner) == DialogResult.OK)
             {
-                previewSettings.Apply(dialog.Result);
+                previewSettings.Apply(dialog.GetResult());
             }
         }
 

@@ -154,7 +154,7 @@ namespace UoFiddler.Tests
 
         private static List<string> Problems(CollectingSink sink)
         {
-            return sink.Events
+            return sink.GetEvents()
                 .Where(e => e.Level >= LogEventLevel.Warning)
                 .Select(e => $"{e.Level}: {e.RenderMessage()} {e.Exception}")
                 .ToList();
@@ -256,7 +256,7 @@ namespace UoFiddler.Tests
                     facts.PreviewNames.Add(plugins.CreatePreview(plugin).Name);
                 }
 
-                facts.ExampleInitializedCount = sink.Events.Count(e => e.MessageTemplate.Text == "{Plugin} initialized");
+                facts.ExampleInitializedCount = sink.GetEvents().Count(e => e.MessageTemplate.Text == "{Plugin} initialized");
 
                 FileChangeTracker changes = scope.ServiceProvider.GetRequiredService<FileChangeTracker>();
                 changes.SetChanged(FileChangeTracker.RadarColor, true);

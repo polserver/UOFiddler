@@ -42,20 +42,23 @@ namespace UoFiddler.Plugin.MapPreview.UI
         }
 
         /// <summary>The settings as edited. Not applied; the caller does that on OK.</summary>
-        public PreviewSettings Result => new PreviewSettings
+        public PreviewSettings GetResult()
         {
-            AreaWidth = SelectedSize,
-            AreaHeight = SelectedSize,
-            ShowLand = _landBox.Checked,
-            ShowStatics = _staticsBox.Checked,
-            Stretch = _stretchBox.Checked,
-            Lighting = _lightingBox.Checked,
-            Hues = _huesBox.Checked,
-            HideRoofs = _roofsBox.Checked,
-            AutoRoofCut = _autoCutBox.Checked,
-            MoveStep = _original.MoveStep,
-            CutLand = _original.CutLand
-        };
+            return new PreviewSettings
+            {
+                AreaWidth = SelectedSize,
+                AreaHeight = SelectedSize,
+                ShowLand = _landBox.Checked,
+                ShowStatics = _staticsBox.Checked,
+                Stretch = _stretchBox.Checked,
+                Lighting = _lightingBox.Checked,
+                Hues = _huesBox.Checked,
+                HideRoofs = _roofsBox.Checked,
+                AutoRoofCut = _autoCutBox.Checked,
+                MoveStep = _original.MoveStep,
+                CutLand = _original.CutLand
+            };
+        }
 
         private int SelectedSize => _sizeBox.SelectedItem is AreaSize size ? size.Tiles : PreviewSettings.AreaSizes[0];
 

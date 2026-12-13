@@ -8,7 +8,13 @@ We have dedicated channel on POL Discord: https://discord.gg/4JbC8hA
 
 ## Requirements
 
-Starting from version 4.20.0:
+Starting from version 4.30.0:
+
+- Requires .NET Desktop Runtime 11.0.x (or SDK) installed to run the application.
+- You can download .NET 11.0 at: <https://dotnet.microsoft.com/en-us/download/dotnet/11.0>
+- Minimum supported Windows version is Windows 10.
+
+Versions between 4.20.0 and 4.29.0:
 
 - Requires .NET Desktop Runtime 10.0.x (or SDK) installed to run the application.
 - You can download .NET 10.0 at: <https://dotnet.microsoft.com/en-us/download/dotnet/10.0>
@@ -30,7 +36,7 @@ Older versions, 4.9.28 and lower use .Net Framework 4.8
 
 ## Building
 
-You'll need Visual Studio 2026 v18.0 or newer, .NET 10.0 SDK and .NET desktop development workload.
+You'll need Visual Studio 2026 v18.11 or newer, .NET 11.0 SDK and .NET desktop development workload.
 
 ## Reporting bugs and issues
 

@@ -595,7 +595,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
         {
             if (_planMode)
             {
-                return Plan.TilesInRect(worldRect, EditMaxHeight, EditMinZ);
+                return GetPlan().TilesInRect(worldRect, EditMaxHeight, EditMinZ);
             }
 
             var result = new List<MultiTile>();

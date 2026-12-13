@@ -71,7 +71,7 @@ namespace UoFiddler.Tests
             await Assert.That(facts.SameUiMemory).IsFalse();
             await Assert.That(facts.SecondSpriteSheetFolder).IsNull();
 
-            await Assert.That(sink.Events.Where(e => e.Level >= LogEventLevel.Warning).Select(e => e.RenderMessage()).ToList()).IsEmpty();
+            await Assert.That(sink.GetEvents().Where(e => e.Level >= LogEventLevel.Warning).Select(e => e.RenderMessage()).ToList()).IsEmpty();
         }
 
         [Test]

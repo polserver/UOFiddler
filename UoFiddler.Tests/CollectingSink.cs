@@ -32,14 +32,11 @@ namespace UoFiddler.Tests
             }
         }
 
-        public List<LogEvent> Events
+        public List<LogEvent> GetEvents()
         {
-            get
+            lock (_lock)
             {
-                lock (_lock)
-                {
-                    return new List<LogEvent>(_events);
-                }
+                return new List<LogEvent>(_events);
             }
         }
     }
