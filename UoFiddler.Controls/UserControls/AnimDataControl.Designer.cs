@@ -152,6 +152,7 @@ namespace UoFiddler.Controls.UserControls
             treeView1.Size = new System.Drawing.Size(235, 562);
             treeView1.TabIndex = 0;
             treeView1.AfterSelect += AfterNodeSelect;
+            treeView1.BeforeExpand += OnBeforeExpand;
             treeView1.NodeMouseClick += OnClickNode;
             // 
             // contextMenuStrip1
