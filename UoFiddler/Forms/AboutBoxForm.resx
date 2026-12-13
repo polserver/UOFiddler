@@ -118,7 +118,14 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="richTextBox1.Text" xml:space="preserve">
-    <value>Version 4.30.0
+    <value>Version 4.30.1
+- Map: the map is drawn in the background, so zooming, scrolling and switching facets no longer freeze the window; missing areas fill in as they load
+- Map: zoomed-out views load many times faster
+- Map: Preload map runs in the background with a progress bar, and the map stays usable meanwhile
+- Map: Extract map saves the image in the background
+- Map: much less memory is used once large areas have been viewed
+
+Version 4.30.0
 - Migrate to .NET 11.0
 - Settings: Switch Profile.. in the Settings menu opens another profile without restarting; unsaved changes are asked about first
 - Closing the main window closes undocked tabs, dialogs and plugin windows too
