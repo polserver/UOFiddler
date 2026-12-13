@@ -372,76 +372,75 @@ namespace Ultima
                     }
                 case MultiImportType.UOAB:
                     {
-                        using (var fs = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.Read))
-                        using (var reader = new BinaryReader(fs))
+                        SpanReader reader = new SpanReader(File.ReadAllBytes(fileName));
+                        Decoder decoder = Encoding.UTF8.GetDecoder();
+
+                        // Version 1 holds one design; version 2 is a batch, of which the first
+                        // design is read here (UoaDesignFile reads them all).
+                        short uoaVersion = reader.ReadInt16();
+                        if (uoaVersion == 2)
                         {
-                            // Version 1 holds one design; version 2 is a batch, of which the first
-                            // design is read here (UoaDesignFile reads them all).
-                            short uoaVersion = reader.ReadInt16();
-                            if (uoaVersion == 2)
-                            {
-                                if (reader.ReadInt16() < 1)
-                                {
-                                    return;
-                                }
-                            }
-                            else if (uoaVersion != 1)
+                            if (reader.ReadInt16() < 1)
                             {
                                 return;
                             }
+                        }
+                        else if (uoaVersion != 1)
+                        {
+                            return;
+                        }
 
-                            _ = MultiHelpers.ReadUOAString(reader);
-                            _ = MultiHelpers.ReadUOAString(reader); // Category
-                            _ = MultiHelpers.ReadUOAString(reader); // Subsection
+                        _ = MultiHelpers.ReadUOAString(ref reader, decoder);
+                        _ = MultiHelpers.ReadUOAString(ref reader, decoder); // Category
+                        _ = MultiHelpers.ReadUOAString(ref reader, decoder); // Subsection
 
-                            _ = reader.ReadInt32();
-                            _ = reader.ReadInt32();
-                            _ = reader.ReadInt32();
-                            _ = reader.ReadInt32();
+                        _ = reader.ReadInt32();
+                        _ = reader.ReadInt32();
+                        _ = reader.ReadInt32();
+                        _ = reader.ReadInt32();
 
-                            int count = reader.ReadInt32();
-                            itemCount = count;
-                            SortedTiles = new MultiTileEntry[itemCount];
-                            itemCount = 0;
-                            _min.X = 10000;
-                            _min.Y = 10000;
-                            for (; itemCount < count; ++itemCount)
+                        int count = reader.ReadInt32();
+                        itemCount = count;
+                        SortedTiles = new MultiTileEntry[itemCount];
+                        itemCount = 0;
+                        _min.X = 10000;
+                        _min.Y = 10000;
+                        for (; itemCount < count; ++itemCount)
+                        {
+                            SortedTiles[itemCount].ItemId = (ushort)reader.ReadInt16();
+                            SortedTiles[itemCount].OffsetX = reader.ReadInt16();
+                            SortedTiles[itemCount].OffsetY = reader.ReadInt16();
+                            SortedTiles[itemCount].OffsetZ = reader.ReadInt16();
+                            reader.ReadInt16(); // level
+                            SortedTiles[itemCount].Flags = 1;
+                            reader.ReadInt16(); // hue
+                            SortedTiles[itemCount].Unk1 = 0;
+
+                            MultiTileEntry e = SortedTiles[itemCount];
+
+                            if (e.OffsetX < _min.X)
                             {
-                                SortedTiles[itemCount].ItemId = (ushort)reader.ReadInt16();
-                                SortedTiles[itemCount].OffsetX = reader.ReadInt16();
-                                SortedTiles[itemCount].OffsetY = reader.ReadInt16();
-                                SortedTiles[itemCount].OffsetZ = reader.ReadInt16();
-                                reader.ReadInt16(); // level
-                                SortedTiles[itemCount].Flags = 1;
-                                reader.ReadInt16(); // hue
-                                SortedTiles[itemCount].Unk1 = 0;
+                                _min.X = e.OffsetX;
+                            }
 
-                                MultiTileEntry e = SortedTiles[itemCount];
+                            if (e.OffsetY < _min.Y)
+                            {
+                                _min.Y = e.OffsetY;
+                            }
 
-                                if (e.OffsetX < _min.X)
-                                {
-                                    _min.X = e.OffsetX;
-                                }
+                            if (e.OffsetX > _max.X)
+                            {
+                                _max.X = e.OffsetX;
+                            }
 
-                                if (e.OffsetY < _min.Y)
-                                {
-                                    _min.Y = e.OffsetY;
-                                }
+                            if (e.OffsetY > _max.Y)
+                            {
+                                _max.Y = e.OffsetY;
+                            }
 
-                                if (e.OffsetX > _max.X)
-                                {
-                                    _max.X = e.OffsetX;
-                                }
-
-                                if (e.OffsetY > _max.Y)
-                                {
-                                    _max.Y = e.OffsetY;
-                                }
-
-                                if (e.OffsetZ > MaxHeight)
-                                {
-                                    MaxHeight = e.OffsetZ;
-                                }
+                            if (e.OffsetZ > MaxHeight)
+                            {
+                                MaxHeight = e.OffsetZ;
                             }
                         }
                         break;

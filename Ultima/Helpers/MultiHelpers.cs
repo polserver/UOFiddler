@@ -10,6 +10,7 @@
 //  ***************************************************************************/
 
 using System.IO;
+using System.Text;
 
 namespace Ultima.Helpers
 {
@@ -20,6 +21,18 @@ namespace Ultima.Helpers
             byte flag = bin.ReadByte();
 
             return flag == 0 ? null : bin.ReadString();
+        }
+
+        /// <summary>
+        /// A UO Architect string: a flag byte, then, unless it is 0, a <see cref="BinaryReader.ReadString"/>
+        /// string. <paramref name="decoder"/> is the one UTF-8 decoder of the whole file (see
+        /// <see cref="SpanReaderExtensions.ReadLengthPrefixedString"/>).
+        /// </summary>
+        internal static string ReadUOAString(ref SpanReader reader, Decoder decoder)
+        {
+            byte flag = reader.ReadByte();
+
+            return flag == 0 ? null : reader.ReadLengthPrefixedString(decoder);
         }
     }
 }

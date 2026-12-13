@@ -9,6 +9,7 @@
  *
  ***************************************************************************/
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 
@@ -44,6 +45,12 @@ namespace Ultima
         void LoadFromVD(int fileType, int body, BinaryReader bin);
 
         /// <summary>
+        /// Reads a body .vd, the whole file in <paramref name="vd"/> with its entries at <paramref name="position"/>
+        /// (after the 4-byte header), into <paramref name="body"/>.
+        /// </summary>
+        void LoadFromVD(int fileType, int body, ReadOnlySpan<byte> vd, int position);
+
+        /// <summary>
         /// Writes the body as a .vd file, resized by <paramref name="scale"/> in the file only.
         /// </summary>
         void ExportToVD(int fileType, int body, string file, double scale = 1.0);
@@ -67,6 +74,12 @@ namespace Ultima
         /// Reads a single-action .vd, positioned after its 4-byte header, into the given action.
         /// </summary>
         void LoadActionFromVD(int fileType, int body, int action, BinaryReader bin);
+
+        /// <summary>
+        /// Reads a single-action .vd, the whole file in <paramref name="vd"/> with its entries at
+        /// <paramref name="position"/> (after the 4-byte header), into the given action.
+        /// </summary>
+        void LoadActionFromVD(int fileType, int body, int action, ReadOnlySpan<byte> vd, int position);
 
         /// <summary>
         /// Copies the frames and palettes of all 5 directions of an action to another action.

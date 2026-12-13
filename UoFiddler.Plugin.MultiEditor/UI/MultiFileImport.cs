@@ -8,6 +8,7 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -398,14 +399,18 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return false;
             }
 
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (stream.Length < 8)
+            Span<byte> header = stackalloc byte[8];
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                return false;
+                if (stream.Length < header.Length)
+                {
+                    return false;
+                }
+
+                stream.ReadExactly(header);
             }
 
-            using var reader = new BinaryReader(stream);
-            return reader.ReadInt32() >= 0 && reader.ReadInt32() == 0;
+            return BinaryPrimitives.ReadInt32LittleEndian(header) >= 0 && BinaryPrimitives.ReadInt32LittleEndian(header[4..]) == 0;
         }
     }
 }
