@@ -118,6 +118,7 @@ namespace UoFiddler.Controls.UserControls
             GroupsTreeView.Size = new System.Drawing.Size(320, 575);
             GroupsTreeView.TabIndex = 0;
             GroupsTreeView.AfterSelect += new System.Windows.Forms.TreeViewEventHandler(OnTreeAfterSelect);
+            GroupsTreeView.BeforeExpand += new System.Windows.Forms.TreeViewCancelEventHandler(OnTreeBeforeExpand);
             GroupsTreeView.NodeMouseClick += new System.Windows.Forms.TreeNodeMouseClickEventHandler(OnTreeNodeMouseClick);
             //
             // nodeContextMenu
