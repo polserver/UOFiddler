@@ -118,7 +118,14 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="richTextBox1.Text" xml:space="preserve">
-    <value>Version 4.30.2
+    <value>Version 4.30.3
+- Items, Land Tiles, Hues, TileData: a Filter toggle next to the name search shows only entries whose name matches
+- Name search waits for a short pause in typing before searching
+- Dress: the search toolbar matches the other tabs (index, name, Find next, Filter)
+- Dress: a Layers menu filters the item list by one or more layers
+- Dress: a click on a layer only selects it; double click or Space shows or hides it
+
+Version 4.30.2
 - Faster startup: the Multi Editor, Compare and UOP Packer tabs are built the first time they are opened
 - Items: the tab opens faster
 - Gumps: the tab opens faster
