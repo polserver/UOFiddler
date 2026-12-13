@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -547,6 +548,299 @@ namespace Ultima.Tests.Synthetic
         {
             using Bitmap bmp = map.GetImageWithAltitude(0, 0, _blocks, _blocks, false, MapAltitudeMode.NormalWithAltitude);
             return Pixels.Read(bmp);
+        }
+
+        private static readonly (MapAltitudeMode Mode, int MipShift)[] _drawModes =
+        {
+            (MapAltitudeMode.Normal, 3), (MapAltitudeMode.Normal, 2), (MapAltitudeMode.Normal, 1),
+            (MapAltitudeMode.Altitude, 3),
+            (MapAltitudeMode.NormalWithAltitude, 3), (MapAltitudeMode.NormalWithAltitude, 2),
+            (MapAltitudeMode.NormalWithAltitude, 1),
+        };
+
+        // A region one block wider than the facet on every side, so out-of-range blocks are drawn too.
+        private const int _regionBlocks = _blocks + 2;
+
+        private static Bitmap NewTarget(MapAltitudeMode mode, int mipShift)
+        {
+            PixelFormat format = mode == MapAltitudeMode.Altitude
+                ? PixelFormat.Format8bppIndexed
+                : PixelFormat.Format16bppRgb555;
+            return new Bitmap(_regionBlocks << mipShift, _regionBlocks << mipShift, format);
+        }
+
+        /// <summary>
+        /// The bitmap's pixel bytes, row by row without the stride padding.
+        /// </summary>
+        private static unsafe byte[] RawBytes(Bitmap bmp)
+        {
+            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, bmp.PixelFormat);
+            try
+            {
+                int rowBytes = bmp.Width * (Image.GetPixelFormatSize(bmp.PixelFormat) / 8);
+                byte[] result = new byte[rowBytes * bmp.Height];
+                for (int y = 0; y < bmp.Height; ++y)
+                {
+                    new ReadOnlySpan<byte>((byte*)bd.Scan0 + ((long)y * bd.Stride), rowBytes).CopyTo(result.AsSpan(y * rowBytes));
+                }
+
+                return result;
+            }
+            finally
+            {
+                bmp.UnlockBits(bd);
+            }
+        }
+
+        /// <summary>
+        /// What the Map tab drew before cache-only drawing, for the same mode and mip.
+        /// </summary>
+        private static byte[] DrawSynchronously(Map map, bool statics, MapAltitudeMode mode, int mipShift)
+        {
+            using Bitmap bmp = NewTarget(mode, mipShift);
+            switch (mipShift)
+            {
+                case 3 when mode == MapAltitudeMode.Normal:
+                    map.GetImage(-1, -1, _regionBlocks, _regionBlocks, bmp, statics);
+                    break;
+                case 3:
+                    map.GetImageWithAltitude(-1, -1, _regionBlocks, _regionBlocks, bmp, statics, mode);
+                    break;
+                case 2:
+                    map.GetImageHalf(-1, -1, _regionBlocks, _regionBlocks, bmp, statics);
+                    break;
+                default:
+                    map.GetImageQuarter(-1, -1, _regionBlocks, _regionBlocks, bmp, statics);
+                    break;
+            }
+
+            return RawBytes(bmp);
+        }
+
+        private static byte[] DrawCached(Map map, bool statics, MapAltitudeMode mode, int mipShift, List<Point> missing)
+        {
+            using Bitmap bmp = NewTarget(mode, mipShift);
+            map.DrawCached(-1, -1, _regionBlocks, _regionBlocks, bmp, statics, mode, mipShift, missing);
+            return RawBytes(bmp);
+        }
+
+        private static void EnsureAll(Map map, bool statics, MapAltitudeMode mode, int mipShift)
+        {
+            for (int by = -1; by <= _blocks; ++by)
+            {
+                for (int bx = -1; bx <= _blocks; ++bx)
+                {
+                    map.EnsureBlock(bx, by, statics, mode, mipShift);
+                }
+            }
+        }
+
+        private static IEnumerable<Point> AllBlocks()
+        {
+            for (int by = 0; by < _blocks; ++by)
+            {
+                for (int bx = 0; bx < _blocks; ++bx)
+                {
+                    yield return new Point(bx, by);
+                }
+            }
+        }
+
+        [Test]
+        public async Task Draw_cached_on_a_cold_map_reports_every_block_missing_and_paints_placeholders()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 30);
+            using UltimaClient client = Open(dir);
+            Map map = client.Maps.Felucca;
+
+            foreach ((MapAltitudeMode mode, int mipShift) in _drawModes)
+            {
+                List<Point> missing = new List<Point>();
+                byte[] raw = DrawCached(map, true, mode, mipShift, missing);
+
+                await Assert.That(missing.OrderBy(p => p.Y).ThenBy(p => p.X).ToArray()).IsEquivalentTo(AllBlocks().ToArray());
+
+                int size = _regionBlocks << mipShift;
+                int wrong = 0;
+                for (int py = 0; py < size; ++py)
+                {
+                    for (int px = 0; px < size; ++px)
+                    {
+                        int bx = (px >> mipShift) - 1;
+                        int by = (py >> mipShift) - 1;
+                        bool inFacet = bx >= 0 && by >= 0 && bx < _blocks && by < _blocks;
+                        int pixel = mode == MapAltitudeMode.Altitude
+                            ? raw[(py * size) + px]
+                            : BitConverter.ToUInt16(raw, ((py * size) + px) * 2);
+                        int placeholder = mode == MapAltitudeMode.Altitude ? Map.PlaceholderAltitudeIndex : Map.PlaceholderColor;
+                        // Outside the facet: black, which in the Altitude mode is altitude 0, index 128.
+                        int outside = mode == MapAltitudeMode.Altitude ? 128 : 0;
+                        if (pixel != (inFacet ? placeholder : outside))
+                        {
+                            ++wrong;
+                        }
+                    }
+                }
+
+                await Assert.That(wrong).IsEqualTo(0);
+            }
+        }
+
+        [Test]
+        public async Task Draw_cached_after_ensure_block_matches_the_synchronous_images()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 31);
+            using UltimaClient cachedClient = Open(dir);
+            using UltimaClient syncClient = Open(dir);
+
+            foreach (bool diff in new[] { false, true })
+            {
+                cachedClient.Maps.UseDiff = diff;
+                syncClient.Maps.UseDiff = diff;
+
+                foreach (bool statics in new[] { false, true })
+                {
+                    foreach ((MapAltitudeMode mode, int mipShift) in _drawModes)
+                    {
+                        Map map = cachedClient.Maps.Felucca;
+                        map.ResetCache();
+                        EnsureAll(map, statics, mode, mipShift);
+
+                        List<Point> missing = new List<Point>();
+                        byte[] cached = DrawCached(map, statics, mode, mipShift, missing);
+                        byte[] expected = DrawSynchronously(syncClient.Maps.Felucca, statics, mode, mipShift);
+
+                        await Assert.That(missing.Count).IsEqualTo(0);
+                        await Assert.That(cached).IsEquivalentTo(expected);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public async Task Draw_cached_derives_the_mips_of_cached_full_blocks()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 32);
+            using UltimaClient cachedClient = Open(dir);
+            using UltimaClient syncClient = Open(dir);
+            Map map = cachedClient.Maps.Felucca;
+            EnsureAll(map, true, MapAltitudeMode.Normal, 3);
+
+            foreach (int mipShift in new[] { 2, 1 })
+            {
+                List<Point> missing = new List<Point>();
+                byte[] cached = DrawCached(map, true, MapAltitudeMode.Normal, mipShift, missing);
+
+                await Assert.That(missing.Count).IsEqualTo(0);
+                await Assert.That(cached).IsEquivalentTo(DrawSynchronously(syncClient.Maps.Felucca, true, MapAltitudeMode.Normal, mipShift));
+            }
+        }
+
+        [Test]
+        public async Task Altitude_has_no_mips()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 33);
+            using UltimaClient client = Open(dir);
+            Map map = client.Maps.Felucca;
+            using Bitmap bmp = new Bitmap(_blocks << 2, _blocks << 2, PixelFormat.Format8bppIndexed);
+
+            await Assert.That(() => map.EnsureBlock(0, 0, true, MapAltitudeMode.Altitude, 2)).Throws<ArgumentException>();
+            await Assert.That(() => map.DrawCached(0, 0, _blocks, _blocks, bmp, true, MapAltitudeMode.Altitude, 2, null))
+                .Throws<ArgumentException>();
+            await Assert.That(() => map.EnsureBlock(0, 0, true, MapAltitudeMode.Normal, 4)).Throws<ArgumentOutOfRangeException>();
+        }
+
+        private static Tile[] FlatBlock(ushort id)
+        {
+            Tile[] tiles = new Tile[64];
+            for (int i = 0; i < tiles.Length; ++i)
+            {
+                tiles[i] = new Tile(id, 0);
+            }
+
+            return tiles;
+        }
+
+        [Test]
+        public async Task Ensure_block_after_an_edit_and_reset_renders_the_new_land()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 34);
+            using UltimaClient client = Open(dir);
+            Map map = client.Maps.Felucca;
+            EnsureAll(map, false, MapAltitudeMode.Normal, 3);
+
+            const ushort editedId = 0x123;
+            map.Tiles.SetLandBlock(2, 3, FlatBlock(editedId));
+            map.ResetCache();
+            map.EnsureBlock(2, 3, false, MapAltitudeMode.Normal, 3);
+
+            List<Point> missing = new List<Point>();
+            byte[] raw = DrawCached(map, false, MapAltitudeMode.Normal, 3, missing);
+            int size = _regionBlocks << 3;
+            ushort pixel = BitConverter.ToUInt16(raw, ((((3 + 1) * 8) * size) + ((2 + 1) * 8)) * 2);
+
+            await Assert.That(missing.Contains(new Point(2, 3))).IsFalse();
+            await Assert.That(missing.Count).IsEqualTo((_blocks * _blocks) - 1);
+            await Assert.That((ushort)(pixel & 0x7FFF)).IsEqualTo((ushort)(RadarColFixture.Color(editedId) & 0x7FFF));
+        }
+
+        [Test]
+        public async Task Reset_cache_racing_ensure_block_leaves_no_stale_block()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 35);
+            using UltimaClient client = Open(dir);
+            Map map = client.Maps.Felucca;
+            TileMatrix tiles = map.Tiles;
+
+            using CancellationTokenSource stop = new CancellationTokenSource();
+            Task worker = Task.Factory.StartNew(() =>
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    EnsureAll(map, false, MapAltitudeMode.Normal, 3);
+                }
+            }, TaskCreationOptions.LongRunning);
+
+            // Every edit is followed by a reset, as the map editors do.
+            for (int round = 0; round < 200; ++round)
+            {
+                int block = round % (_blocks * _blocks);
+                tiles.SetLandBlock(block % _blocks, block / _blocks, FlatBlock((ushort)(0x100 + round)));
+                map.ResetCache();
+                Thread.Yield();
+            }
+
+            stop.Cancel();
+            await worker;
+
+            // Whatever the worker left in the cache must be what a fresh render gives.
+            List<Point> missing = new List<Point>();
+            byte[] cached = DrawCached(map, false, MapAltitudeMode.Normal, 3, missing);
+            map.ResetCache();
+            byte[] fresh = DrawSynchronously(map, false, MapAltitudeMode.Normal, 3);
+
+            int size = _regionBlocks << 3;
+            int stale = 0;
+            foreach (Point block in AllBlocks().Where(p => !missing.Contains(p)))
+            {
+                for (int py = 0; py < 8; ++py)
+                {
+                    int offset = (((((block.Y + 1) * 8) + py) * size) + ((block.X + 1) * 8)) * 2;
+                    if (!cached.AsSpan(offset, 16).SequenceEqual(fresh.AsSpan(offset, 16)))
+                    {
+                        ++stale;
+                        break;
+                    }
+                }
+            }
+
+            await Assert.That(stale).IsEqualTo(0);
         }
     }
 }

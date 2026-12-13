@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Text;
+using System.Threading;
 using Ultima.Statics;
 
 namespace Ultima
@@ -11,24 +13,101 @@ namespace Ultima
     /// One facet: its block grid (<see cref="Tiles"/>) and the radar-colour renderings drawn from it.
     /// Facets are made by a <see cref="MapStore"/> and read that store's client.
     /// </summary>
+    /// <remarks>
+    /// The rendered block caches can be filled by one thread (<see cref="EnsureBlock"/>) while another
+    /// draws from them (<see cref="DrawCached"/>). Resets replace the whole cache set rather than clear
+    /// it, so a block rendered from data read before a reset lands in the discarded set.
+    /// </remarks>
     public sealed class Map : IDisposable
     {
+        /// <summary>
+        /// The Rgb555 colour <see cref="DrawCached"/> paints a block with that is not rendered yet: dark grey.
+        /// </summary>
+        public const ushort PlaceholderColor = 0x2108;
+
+        /// <summary>
+        /// The 8bpp palette index <see cref="DrawCached"/> paints an altitude block with that is not
+        /// rendered yet: mid grey, the index of altitude 0.
+        /// </summary>
+        public const byte PlaceholderAltitudeIndex = 128;
+
         private TileMatrix _tiles;
         private readonly int _mapId;
         private readonly string _path;
         private readonly MapStore _store;
         private bool _disposed;
 
-        // The shading options and generation the lit cache was built under; either changing drops it.
-        private MapShadingOptions _litShading;
-        private int _litGeneration;
+        // Every rendered block cache, replaced as a whole by resets.
+        private RenderCaches _caches = new RenderCaches();
 
-        private void ClearLitCache()
+        // Out-of-range blocks draw black.
+        private readonly ushort[] _black = new ushort[64];
+        private readonly ushort[] _blackHalf = new ushort[16];
+        private readonly ushort[] _blackQuarter = new ushort[4];
+        private readonly sbyte[] _blackAltitude = new sbyte[64];
+
+        // Blocks DrawCached finds missing draw these.
+        private readonly ushort[] _placeholder = Filled(64, PlaceholderColor);
+        private readonly ushort[] _placeholderHalf = Filled(16, PlaceholderColor);
+        private readonly ushort[] _placeholderQuarter = Filled(4, PlaceholderColor);
+        private readonly sbyte[] _placeholderAltitude = new sbyte[64]; // altitude 0 = index 128
+
+        private volatile bool _isCachedDefault;
+        private volatile bool _isCachedNoStatics;
+        private volatile bool _isCachedNoPatch;
+        private volatile bool _isCachedNoStaticsNoPatch;
+
+        /// <summary>
+        /// The rendered block caches. Each array holds one cache per <see cref="Variant"/>, created on
+        /// first use, indexed [blockY][blockX]. The lit (NormalWithAltitude) caches belong to the
+        /// shading options and generation they were made under; a change gets a set with fresh lit caches
+        /// that shares the others.
+        /// </summary>
+        private sealed class RenderCaches
         {
-            _litCache = null;
-            _litCacheNoStatics = null;
-            _litCacheNoPatch = null;
-            _litCacheNoStaticsNoPatch = null;
+            public RenderCaches()
+            {
+                Color = new ushort[4][][][];
+                Half = new ushort[4][][][];
+                Quarter = new ushort[4][][][];
+                Altitude = new sbyte[4][][][];
+                Lit = new ushort[4][][][];
+            }
+
+            private RenderCaches(RenderCaches source, MapShadingOptions shading, int generation)
+            {
+                Color = source.Color;
+                Half = source.Half;
+                Quarter = source.Quarter;
+                Altitude = source.Altitude;
+                Lit = new ushort[4][][][];
+                LitShading = shading;
+                LitGeneration = generation;
+            }
+
+            // Full resolution, 8x8 px per block (64 ushorts).
+            public ushort[][][][] Color { get; }
+
+            // Half resolution, 4x4 px per block (16 ushorts).
+            public ushort[][][][] Half { get; }
+
+            // Quarter resolution, 2x2 px per block (4 ushorts).
+            public ushort[][][][] Quarter { get; }
+
+            // Per-block altitude data (sbyte[64]).
+            public sbyte[][][][] Altitude { get; }
+
+            // Pre-shaded colour blocks of the NormalWithAltitude mode (ushort[64]).
+            public ushort[][][][] Lit { get; }
+
+            public MapShadingOptions LitShading { get; }
+
+            public int LitGeneration { get; }
+
+            public RenderCaches WithFreshLit(MapShadingOptions shading, int generation)
+            {
+                return new RenderCaches(this, shading, generation);
+            }
         }
 
         /// <summary>
@@ -64,12 +143,19 @@ namespace Ultima
         /// </summary>
         private bool DiffOn => Store.UseDiff;
 
+        private static ushort[] Filled(int length, ushort value)
+        {
+            ushort[] block = new ushort[length];
+            Array.Fill(block, value);
+            return block;
+        }
+
         /// <summary>
         /// Closes the map and statics files if they were opened, without creating the tile matrix.
         /// </summary>
         public void CloseStreams()
         {
-            _tiles?.CloseStreams();
+            Volatile.Read(ref _tiles)?.CloseStreams();
         }
 
         /// <summary>
@@ -78,17 +164,10 @@ namespace Ultima
         /// </summary>
         internal void Unload()
         {
-            _tiles?.CloseStreams();
-            _tiles = null;
-
-            _cache = null;
-            _cacheNoStatics = null;
-            _cacheNoPatch = null;
-            _cacheNoStaticsNoPatch = null;
-
-            ClearMipCaches();
-            ClearAltitudeCaches();
-            ClearLitCache();
+            // The matrix goes before the caches: a renderer that sees the new caches then reads the new
+            // matrix (EnsureBlock captures the caches first).
+            Interlocked.Exchange(ref _tiles, null)?.CloseStreams();
+            Volatile.Write(ref _caches, new RenderCaches());
         }
 
         /// <summary>
@@ -98,39 +177,17 @@ namespace Ultima
         public void Dispose()
         {
             _disposed = true;
-            _tiles?.Dispose();
+            Volatile.Read(ref _tiles)?.Dispose();
         }
 
-        private void ClearMipCaches()
-        {
-            _cacheHalf = null;
-            _cacheHalfNoStatics = null;
-            _cacheHalfNoPatch = null;
-            _cacheHalfNoStaticsNoPatch = null;
-            _cacheQuarter = null;
-            _cacheQuarterNoStatics = null;
-            _cacheQuarterNoPatch = null;
-            _cacheQuarterNoStaticsNoPatch = null;
-        }
-
-        private void ClearAltitudeCaches()
-        {
-            _altitudeCache = null;
-            _altitudeCacheNoStatics = null;
-            _altitudeCacheNoPatch = null;
-            _altitudeCacheNoStaticsNoPatch = null;
-        }
-
+        /// <summary>
+        /// Drops every rendered block. Call after editing the blocks (for example
+        /// <see cref="TileMatrix.SetLandBlock"/>), not before: a renderer still running writes into the
+        /// dropped caches.
+        /// </summary>
         public void ResetCache()
         {
-            _cache = null;
-            _cacheNoPatch = null;
-            _cacheNoStatics = null;
-            _cacheNoStaticsNoPatch = null;
-
-            ClearMipCaches();
-            ClearAltitudeCaches();
-            ClearLitCache();
+            Volatile.Write(ref _caches, new RenderCaches());
 
             _isCachedDefault = false;
             _isCachedNoStatics = false;
@@ -144,7 +201,21 @@ namespace Ultima
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
 
-                return _tiles ??= new TileMatrix(_store, FileIndex, _mapId, Width, Height, _path);
+                TileMatrix tiles = Volatile.Read(ref _tiles);
+                if (tiles != null)
+                {
+                    return tiles;
+                }
+
+                TileMatrix created = new TileMatrix(_store, FileIndex, _mapId, Width, Height, _path);
+                TileMatrix existing = Interlocked.CompareExchange(ref _tiles, created, null);
+                if (existing == null)
+                {
+                    return created;
+                }
+
+                created.Dispose();
+                return existing;
             }
         }
 
@@ -153,20 +224,6 @@ namespace Ultima
         public int Height { get; }
 
         public int FileIndex { get; }
-
-        ///// <summary>
-        ///// Returns Bitmap with Statics
-        ///// </summary>
-        ///// <param name="x">8x8 Block</param>
-        ///// <param name="y">8x8 Block</param>
-        ///// <param name="width">8x8 Block</param>
-        ///// <param name="height">8x8 Block</param>
-        ///// <returns></returns>
-        // TODO: unused?
-        //public Bitmap GetImage(int x, int y, int width, int height)
-        //{
-        //    return GetImage(x, y, width, height, true);
-        //}
 
         /// <summary>
         /// Returns Bitmap
@@ -186,44 +243,6 @@ namespace Ultima
             return bmp;
         }
 
-        private bool _isCachedDefault;
-        private bool _isCachedNoStatics;
-        private bool _isCachedNoPatch;
-        private bool _isCachedNoStaticsNoPatch;
-
-        private ushort[][][] _cache;
-        private ushort[][][] _cacheNoStatics;
-        private ushort[][][] _cacheNoPatch;
-        private ushort[][][] _cacheNoStaticsNoPatch;
-        private ushort[] _black;
-
-        // Half-resolution mipmap (4x4 px per block, 16 ushorts)
-        private ushort[][][] _cacheHalf;
-        private ushort[][][] _cacheHalfNoStatics;
-        private ushort[][][] _cacheHalfNoPatch;
-        private ushort[][][] _cacheHalfNoStaticsNoPatch;
-        private ushort[] _blackHalf;
-
-        // Quarter-resolution mipmap (2x2 px per block, 4 ushorts)
-        private ushort[][][] _cacheQuarter;
-        private ushort[][][] _cacheQuarterNoStatics;
-        private ushort[][][] _cacheQuarterNoPatch;
-        private ushort[][][] _cacheQuarterNoStaticsNoPatch;
-        private ushort[] _blackQuarter;
-
-        // Per-block altitude data (sbyte[64])
-        private sbyte[][][] _altitudeCache;
-        private sbyte[][][] _altitudeCacheNoStatics;
-        private sbyte[][][] _altitudeCacheNoPatch;
-        private sbyte[][][] _altitudeCacheNoStaticsNoPatch;
-        private sbyte[] _blackAltitude;
-
-        // Pre-shaded color blocks for NormalWithAltitude mode (ushort[64])
-        private ushort[][][] _litCache;
-        private ushort[][][] _litCacheNoStatics;
-        private ushort[][][] _litCacheNoPatch;
-        private ushort[][][] _litCacheNoStaticsNoPatch;
-
         public bool IsCached(bool statics)
         {
             if (DiffOn)
@@ -236,49 +255,7 @@ namespace Ultima
 
         public void PreloadRenderedBlock(int x, int y, bool statics)
         {
-            TileMatrix matrix = Tiles;
-
-            if (x < 0 || y < 0 || x >= matrix.BlockWidth || y >= matrix.BlockHeight)
-            {
-                _black ??= new ushort[64];
-                return;
-            }
-
-            ushort[][][] cache = EnsureColorCacheArray(statics);
-
-            if (cache[y] == null)
-            {
-                cache[y] = new ushort[_tiles.BlockWidth][];
-            }
-
-            if (cache[y][x] == null)
-            {
-                cache[y][x] = RenderBlock(x, y, statics, DiffOn);
-            }
-        }
-
-        private ushort[][][] EnsureColorCacheArray(bool statics)
-        {
-            ushort[][][] cache;
-            if (DiffOn)
-            {
-                cache = statics ? _cache : _cacheNoStatics;
-                if (cache == null)
-                {
-                    cache = new ushort[_tiles.BlockHeight][][];
-                    if (statics) _cache = cache; else _cacheNoStatics = cache;
-                }
-            }
-            else
-            {
-                cache = statics ? _cacheNoPatch : _cacheNoStaticsNoPatch;
-                if (cache == null)
-                {
-                    cache = new ushort[_tiles.BlockHeight][][];
-                    if (statics) _cacheNoPatch = cache; else _cacheNoStaticsNoPatch = cache;
-                }
-            }
-            return cache;
+            EnsureBlock(x, y, statics, MapAltitudeMode.Normal, 3);
         }
 
         /// <summary>
@@ -299,288 +276,365 @@ namespace Ultima
             }
         }
 
-        private ushort[] GetRenderedBlock(int x, int y, bool statics)
+        /// <summary>
+        /// Renders into the caches whatever <see cref="DrawCached"/> needs for block
+        /// (<paramref name="x"/>, <paramref name="y"/>) in <paramref name="mode"/> at
+        /// <paramref name="mipShift"/>: the colour block and its half or quarter mip, the altitude block,
+        /// or the colour, altitude and lit blocks. Blocks already cached are kept; a block outside the
+        /// facet does nothing. Safe to call from a background thread while another thread draws.
+        /// </summary>
+        /// <param name="x">Block X</param>
+        /// <param name="y">Block Y</param>
+        /// <param name="statics">Include statics</param>
+        /// <param name="mode">Rendering mode</param>
+        /// <param name="mipShift">3 full (8 px per block), 2 half, 1 quarter; Altitude takes 3 only</param>
+        public void EnsureBlock(int x, int y, bool statics, MapAltitudeMode mode, int mipShift)
         {
+            ValidateMip(mode, mipShift);
+
+            bool lit = mode == MapAltitudeMode.NormalWithAltitude && mipShift == 3;
+
+            // The caches before the matrix and the diff flag: after a reset or an unload, either this
+            // renders into the old caches (dropped) or it reads the new matrix.
+            RenderCaches caches = CurrentCaches(lit);
             TileMatrix matrix = Tiles;
 
-            if (x < 0 || y < 0 || x >= matrix.BlockWidth || y >= matrix.BlockHeight)
+            if (!InRange(matrix, x, y))
             {
-                return _black ??= new ushort[64];
+                return;
             }
 
             bool diff = DiffOn;
-            ushort[][][] cache;
-            if (diff)
+
+            if (mode == MapAltitudeMode.Altitude)
             {
-                cache = (statics ? _cache : _cacheNoStatics);
-            }
-            else
-            {
-                cache = (statics ? _cacheNoPatch : _cacheNoStaticsNoPatch);
+                AltitudeBlock(caches, matrix, x, y, statics, diff);
+                return;
             }
 
-            if (cache == null)
+            switch (mipShift)
             {
-                if (diff)
-                {
-                    if (statics)
-                    {
-                        _cache = cache = new ushort[_tiles.BlockHeight][][];
-                    }
-                    else
-                    {
-                        _cacheNoStatics = cache = new ushort[_tiles.BlockHeight][][];
-                    }
-                }
-                else
-                {
-                    if (statics)
-                    {
-                        _cacheNoPatch = cache = new ushort[_tiles.BlockHeight][][];
-                    }
-                    else
-                    {
-                        _cacheNoStaticsNoPatch = cache = new ushort[_tiles.BlockHeight][][];
-                    }
-                }
+                case 3 when lit:
+                    LitBlock(caches, matrix, x, y, statics, diff);
+                    break;
+                case 3:
+                    ColorBlock(caches, matrix, x, y, statics, diff);
+                    break;
+                case 2:
+                    HalfBlock(caches, matrix, x, y, statics, diff);
+                    break;
+                default:
+                    QuarterBlock(caches, matrix, x, y, statics, diff);
+                    break;
             }
-
-            if (cache[y] == null)
-            {
-                cache[y] = new ushort[_tiles.BlockWidth][];
-            }
-
-            ushort[] data = cache[y][x];
-
-            if (data == null)
-            {
-                cache[y][x] = data = RenderBlock(x, y, statics, diff);
-            }
-
-            return data;
         }
 
-        private sbyte[] GetAltitudeBlockCached(int x, int y, bool statics)
+        /// <summary>
+        /// Draws the cached blocks of a region into <paramref name="bmp"/> without reading any file.
+        /// A half or quarter block whose full block is cached is derived on the spot. A block that is not
+        /// cached is painted <see cref="PlaceholderColor"/> (<see cref="PlaceholderAltitudeIndex"/> in the
+        /// Altitude mode) and its block coordinate added to <paramref name="missing"/>; render it with
+        /// <see cref="EnsureBlock"/> and draw again. Blocks outside the facet draw black and are not missing.
+        /// </summary>
+        /// <remarks>
+        /// The bitmap is what the matching synchronous call takes: mip 3 Normal as <see cref="GetImage(int, int, int, int, Bitmap, bool)"/>,
+        /// mip 3 Altitude or NormalWithAltitude as <see cref="GetImageWithAltitude(int, int, int, int, Bitmap, bool, MapAltitudeMode)"/>
+        /// (Altitude is 8bpp indexed), mip 2 as <see cref="GetImageHalf"/> and mip 1 as <see cref="GetImageQuarter"/>.
+        /// NormalWithAltitude has no shaded mips: at mip 2 and 1 it draws the unshaded colour mips, as
+        /// the Map tab always has. Altitude takes mip 3 only.
+        /// </remarks>
+        /// <param name="x">Block X</param>
+        /// <param name="y">Block Y</param>
+        /// <param name="width">Width in blocks</param>
+        /// <param name="height">Height in blocks</param>
+        /// <param name="bmp">Target bitmap, (width, height) &lt;&lt; mipShift pixels</param>
+        /// <param name="statics">Include statics</param>
+        /// <param name="mode">Rendering mode</param>
+        /// <param name="mipShift">3 full (8 px per block), 2 half, 1 quarter</param>
+        /// <param name="missing">Receives the absolute block coordinates not cached yet; may be null</param>
+        public void DrawCached(int x, int y, int width, int height, Bitmap bmp, bool statics, MapAltitudeMode mode,
+            int mipShift, List<Point> missing)
         {
-            TileMatrix matrix = Tiles;
+            ArgumentNullException.ThrowIfNull(bmp);
+            ValidateMip(mode, mipShift);
+            ObjectDisposedException.ThrowIf(_disposed, this);
 
-            if (x < 0 || y < 0 || x >= matrix.BlockWidth || y >= matrix.BlockHeight)
+            bool lit = mode == MapAltitudeMode.NormalWithAltitude && mipShift == 3;
+            RenderCaches caches = CurrentCaches(lit);
+
+            // Never creates the matrix: that reads the diff files.
+            TileMatrix matrix = Volatile.Read(ref _tiles);
+            int blockWidth = matrix?.BlockWidth ?? Width >> 3;
+            int blockHeight = matrix?.BlockHeight ?? Height >> 3;
+            int variant = Variant(statics, DiffOn);
+
+            bool InFacet(int bx, int by) => bx >= 0 && by >= 0 && bx < blockWidth && by < blockHeight;
+
+            T Missing<T>(int bx, int by, T placeholder)
             {
-                return _blackAltitude ??= new sbyte[64];
+                missing?.Add(new Point(bx, by));
+                return placeholder;
             }
 
-            sbyte[][][] cache;
-            if (DiffOn)
+            if (mode == MapAltitudeMode.Altitude)
             {
-                cache = statics ? _altitudeCache : _altitudeCacheNoStatics;
-            }
-            else
-            {
-                cache = statics ? _altitudeCacheNoPatch : _altitudeCacheNoStaticsNoPatch;
+                CopyFull8(bmp, x, y, width, height, (bx, by) => !InFacet(bx, by)
+                    ? _blackAltitude
+                    : Peek(caches.Altitude, variant, bx, by) ?? Missing(bx, by, _placeholderAltitude));
+                return;
             }
 
-            if (cache == null)
+            switch (mipShift)
             {
-                cache = new sbyte[_tiles.BlockHeight][][];
-                if (DiffOn)
-                {
-                    if (statics) _altitudeCache = cache; else _altitudeCacheNoStatics = cache;
-                }
-                else
-                {
-                    if (statics) _altitudeCacheNoPatch = cache; else _altitudeCacheNoStaticsNoPatch = cache;
-                }
+                case 3:
+                    ushort[][][][] source = lit ? caches.Lit : caches.Color;
+                    CopyFull16(bmp, x, y, width, height, (bx, by) => !InFacet(bx, by)
+                        ? _black
+                        : Peek(source, variant, bx, by) ?? Missing(bx, by, _placeholder));
+                    break;
+                case 2:
+                    CopyHalf16(bmp, x, y, width, height, (bx, by) => !InFacet(bx, by)
+                        ? _blackHalf
+                        : CachedMip(caches.Half, caches.Color, variant, bx, by, blockWidth, blockHeight, HalfOf)
+                          ?? Missing(bx, by, _placeholderHalf));
+                    break;
+                default:
+                    CopyQuarter16(bmp, x, y, width, height, (bx, by) => !InFacet(bx, by)
+                        ? _blackQuarter
+                        : CachedMip(caches.Quarter, caches.Color, variant, bx, by, blockWidth, blockHeight, QuarterOf)
+                          ?? Missing(bx, by, _placeholderQuarter));
+                    break;
             }
-
-            if (cache[y] == null)
-            {
-                cache[y] = new sbyte[_tiles.BlockWidth][];
-            }
-
-            sbyte[] data = cache[y][x];
-
-            if (data == null)
-            {
-                cache[y][x] = data = GetAltitudeBlock(x, y, statics);
-            }
-
-            return data;
         }
 
-        private ushort[] GetLitBlock(int x, int y, bool statics)
+        private static void ValidateMip(MapAltitudeMode mode, int mipShift)
         {
-            TileMatrix matrix = Tiles;
+            if (mipShift < 1 || mipShift > 3)
+            {
+                throw new ArgumentOutOfRangeException(nameof(mipShift), mipShift, "The mip shift is 3 (full), 2 (half) or 1 (quarter).");
+            }
+
+            if (mode == MapAltitudeMode.Altitude && mipShift != 3)
+            {
+                throw new ArgumentException("The Altitude mode is drawn at full resolution only.", nameof(mipShift));
+            }
+        }
+
+        private static bool InRange(TileMatrix matrix, int x, int y)
+        {
+            return x >= 0 && y >= 0 && x < matrix.BlockWidth && y < matrix.BlockHeight;
+        }
+
+        /// <summary>
+        /// Cache index of a statics/diff combination.
+        /// </summary>
+        private static int Variant(bool statics, bool diff)
+        {
+            return (diff ? 0 : 2) + (statics ? 0 : 1);
+        }
+
+        /// <summary>
+        /// The current caches; for <paramref name="lit"/> use, first replaces them with a set of fresh lit
+        /// caches if the shading changed since the lit caches were made. Generation is bumped after a
+        /// shading value changes, so a block shaded with new values under an old generation lands in a set
+        /// the next call replaces.
+        /// </summary>
+        private RenderCaches CurrentCaches(bool lit)
+        {
+            RenderCaches caches = Volatile.Read(ref _caches);
+            if (!lit)
+            {
+                return caches;
+            }
 
             MapShadingOptions shading = Store.Shading;
             int generation = shading.Generation;
-            if (_litShading != shading || _litGeneration != generation)
+            while (caches.LitShading != shading || caches.LitGeneration != generation)
             {
-                ClearLitCache();
-                _litShading = shading;
-                _litGeneration = generation;
+                RenderCaches fresh = caches.WithFreshLit(shading, generation);
+                RenderCaches seen = Interlocked.CompareExchange(ref _caches, fresh, caches);
+                caches = seen == caches ? fresh : seen;
             }
 
-            if (x < 0 || y < 0 || x >= matrix.BlockWidth || y >= matrix.BlockHeight)
-            {
-                return _black ??= new ushort[64];
-            }
-
-            ushort[][][] cache;
-            if (DiffOn)
-            {
-                cache = statics ? _litCache : _litCacheNoStatics;
-            }
-            else
-            {
-                cache = statics ? _litCacheNoPatch : _litCacheNoStaticsNoPatch;
-            }
-
-            if (cache == null)
-            {
-                cache = new ushort[_tiles.BlockHeight][][];
-                if (DiffOn)
-                {
-                    if (statics) _litCache = cache; else _litCacheNoStatics = cache;
-                }
-                else
-                {
-                    if (statics) _litCacheNoPatch = cache; else _litCacheNoStaticsNoPatch = cache;
-                }
-            }
-
-            if (cache[y] == null)
-            {
-                cache[y] = new ushort[_tiles.BlockWidth][];
-            }
-
-            ushort[] data = cache[y][x];
-
-            if (data == null)
-            {
-                ushort[] colors = GetRenderedBlock(x, y, statics);
-                sbyte[] altitudes = GetAltitudeBlockCached(x, y, statics);
-                cache[y][x] = data = ProcessBlockWithAltitude(colors, altitudes, shading);
-            }
-
-            return data;
+            return caches;
         }
 
-        private ushort[] GetRenderedBlockHalf(int x, int y, bool statics)
+        /// <summary>
+        /// The row <paramref name="y"/> of one cache, creating the cache and the row if needed.
+        /// </summary>
+        private static TBlock[] Row<TBlock>(TBlock[][][] slots, int variant, int y, int rows, int columns)
+            where TBlock : class
         {
-            TileMatrix matrix = Tiles;
-
-            if (x < 0 || y < 0 || x >= matrix.BlockWidth || y >= matrix.BlockHeight)
-            {
-                return _blackHalf ??= new ushort[16];
-            }
-
-            ushort[][][] cache;
-            if (DiffOn)
-            {
-                cache = statics ? _cacheHalf : _cacheHalfNoStatics;
-            }
-            else
-            {
-                cache = statics ? _cacheHalfNoPatch : _cacheHalfNoStaticsNoPatch;
-            }
-
+            TBlock[][] cache = Volatile.Read(ref slots[variant]);
             if (cache == null)
             {
-                cache = new ushort[_tiles.BlockHeight][][];
-                if (DiffOn)
-                {
-                    if (statics) _cacheHalf = cache; else _cacheHalfNoStatics = cache;
-                }
-                else
-                {
-                    if (statics) _cacheHalfNoPatch = cache; else _cacheHalfNoStaticsNoPatch = cache;
-                }
+                TBlock[][] created = new TBlock[rows][];
+                cache = Interlocked.CompareExchange(ref slots[variant], created, null) ?? created;
             }
 
-            if (cache[y] == null)
+            TBlock[] row = Volatile.Read(ref cache[y]);
+            if (row == null)
             {
-                cache[y] = new ushort[_tiles.BlockWidth][];
+                TBlock[] createdRow = new TBlock[columns];
+                row = Interlocked.CompareExchange(ref cache[y], createdRow, null) ?? createdRow;
             }
 
-            ushort[] data = cache[y][x];
-
-            if (data == null)
-            {
-                ushort[] full = GetRenderedBlock(x, y, statics);
-                var half = new ushort[16];
-                // Subsample 8x8 -> 4x4 (nearest neighbour, same as GDI NearestNeighbor)
-                for (int j = 0; j < 4; ++j)
-                {
-                    int srcRow = (j * 2) * 8;
-                    int dstRow = j * 4;
-                    half[dstRow + 0] = full[srcRow + 0];
-                    half[dstRow + 1] = full[srcRow + 2];
-                    half[dstRow + 2] = full[srcRow + 4];
-                    half[dstRow + 3] = full[srcRow + 6];
-                }
-                cache[y][x] = data = half;
-            }
-
-            return data;
+            return row;
         }
 
-        private ushort[] GetRenderedBlockQuarter(int x, int y, bool statics)
+        /// <summary>
+        /// The cached block, or null; never creates anything.
+        /// </summary>
+        private static TBlock Peek<TBlock>(TBlock[][][] slots, int variant, int x, int y)
+            where TBlock : class
         {
-            TileMatrix matrix = Tiles;
-
-            if (x < 0 || y < 0 || x >= matrix.BlockWidth || y >= matrix.BlockHeight)
+            TBlock[][] cache = Volatile.Read(ref slots[variant]);
+            if (cache == null || y >= cache.Length)
             {
-                return _blackQuarter ??= new ushort[4];
+                return null;
             }
 
-            ushort[][][] cache;
-            if (DiffOn)
+            TBlock[] row = Volatile.Read(ref cache[y]);
+            if (row == null || x >= row.Length)
             {
-                cache = statics ? _cacheQuarter : _cacheQuarterNoStatics;
-            }
-            else
-            {
-                cache = statics ? _cacheQuarterNoPatch : _cacheQuarterNoStaticsNoPatch;
+                return null;
             }
 
-            if (cache == null)
+            return Volatile.Read(ref row[x]);
+        }
+
+        /// <summary>
+        /// The cached mip block, or one derived from the cached full block and stored; null when neither
+        /// is cached.
+        /// </summary>
+        private static ushort[] CachedMip(ushort[][][][] mips, ushort[][][][] full, int variant, int x, int y,
+            int columns, int rows, Func<ushort[], ushort[]> derive)
+        {
+            ushort[] mip = Peek(mips, variant, x, y);
+            if (mip != null)
             {
-                cache = new ushort[_tiles.BlockHeight][][];
-                if (DiffOn)
-                {
-                    if (statics) _cacheQuarter = cache; else _cacheQuarterNoStatics = cache;
-                }
-                else
-                {
-                    if (statics) _cacheQuarterNoPatch = cache; else _cacheQuarterNoStaticsNoPatch = cache;
-                }
+                return mip;
             }
 
-            if (cache[y] == null)
+            ushort[] source = Peek(full, variant, x, y);
+            if (source == null)
             {
-                cache[y] = new ushort[_tiles.BlockWidth][];
+                return null;
             }
 
-            ushort[] data = cache[y][x];
+            mip = derive(source);
+            Volatile.Write(ref Row(mips, variant, y, rows, columns)[x], mip);
+            return mip;
+        }
+
+        private ushort[] ColorBlock(RenderCaches caches, TileMatrix matrix, int x, int y, bool statics, bool diff)
+        {
+            ushort[][] row = Row(caches.Color, Variant(statics, diff), y, matrix.BlockHeight, matrix.BlockWidth);
+            ushort[] data = Volatile.Read(ref row[x]);
 
             if (data == null)
             {
-                ushort[] full = GetRenderedBlock(x, y, statics);
-                cache[y][x] = data = new ushort[]
-                {
-                    full[0],  full[4],
-                    full[32], full[36]
-                };
+                data = RenderBlock(matrix, x, y, statics, diff);
+                Volatile.Write(ref row[x], data);
             }
 
             return data;
         }
 
-        private unsafe ushort[] RenderBlock(int x, int y, bool drawStatics, bool diff)
+        private ushort[] HalfBlock(RenderCaches caches, TileMatrix matrix, int x, int y, bool statics, bool diff)
+        {
+            ushort[][] row = Row(caches.Half, Variant(statics, diff), y, matrix.BlockHeight, matrix.BlockWidth);
+            ushort[] data = Volatile.Read(ref row[x]);
+
+            if (data == null)
+            {
+                data = HalfOf(ColorBlock(caches, matrix, x, y, statics, diff));
+                Volatile.Write(ref row[x], data);
+            }
+
+            return data;
+        }
+
+        private ushort[] QuarterBlock(RenderCaches caches, TileMatrix matrix, int x, int y, bool statics, bool diff)
+        {
+            ushort[][] row = Row(caches.Quarter, Variant(statics, diff), y, matrix.BlockHeight, matrix.BlockWidth);
+            ushort[] data = Volatile.Read(ref row[x]);
+
+            if (data == null)
+            {
+                data = QuarterOf(ColorBlock(caches, matrix, x, y, statics, diff));
+                Volatile.Write(ref row[x], data);
+            }
+
+            return data;
+        }
+
+        private sbyte[] AltitudeBlock(RenderCaches caches, TileMatrix matrix, int x, int y, bool statics, bool diff)
+        {
+            sbyte[][] row = Row(caches.Altitude, Variant(statics, diff), y, matrix.BlockHeight, matrix.BlockWidth);
+            sbyte[] data = Volatile.Read(ref row[x]);
+
+            if (data == null)
+            {
+                data = GetAltitudeBlock(matrix, x, y, statics, diff);
+                Volatile.Write(ref row[x], data);
+            }
+
+            return data;
+        }
+
+        private ushort[] LitBlock(RenderCaches caches, TileMatrix matrix, int x, int y, bool statics, bool diff)
+        {
+            ushort[][] row = Row(caches.Lit, Variant(statics, diff), y, matrix.BlockHeight, matrix.BlockWidth);
+            ushort[] data = Volatile.Read(ref row[x]);
+
+            if (data == null)
+            {
+                ushort[] colors = ColorBlock(caches, matrix, x, y, statics, diff);
+                sbyte[] altitudes = AltitudeBlock(caches, matrix, x, y, statics, diff);
+                data = ProcessBlockWithAltitude(colors, altitudes, caches.LitShading);
+                Volatile.Write(ref row[x], data);
+            }
+
+            return data;
+        }
+
+        /// <summary>
+        /// Subsamples 8x8 to 4x4 (nearest neighbour, same as GDI NearestNeighbor).
+        /// </summary>
+        private static ushort[] HalfOf(ushort[] full)
+        {
+            ushort[] half = new ushort[16];
+            for (int j = 0; j < 4; ++j)
+            {
+                int srcRow = (j * 2) * 8;
+                int dstRow = j * 4;
+                half[dstRow + 0] = full[srcRow + 0];
+                half[dstRow + 1] = full[srcRow + 2];
+                half[dstRow + 2] = full[srcRow + 4];
+                half[dstRow + 3] = full[srcRow + 6];
+            }
+
+            return half;
+        }
+
+        /// <summary>
+        /// Subsamples 8x8 to 2x2.
+        /// </summary>
+        private static ushort[] QuarterOf(ushort[] full)
+        {
+            return new ushort[]
+            {
+                full[0],  full[4],
+                full[32], full[36]
+            };
+        }
+
+        private unsafe ushort[] RenderBlock(TileMatrix matrix, int x, int y, bool drawStatics, bool diff)
         {
             var data = new ushort[64];
 
-            Tile[] tiles = _tiles.GetLandBlock(x, y, diff);
+            Tile[] tiles = matrix.GetLandBlock(x, y, diff);
 
             MapStore store = Store;
             IHueStore hues = store.Hues;
@@ -599,7 +653,7 @@ namespace Ultima
 
                             if (drawStatics)
                             {
-                                HuedTile[][][] statics = _tiles.GetStaticBlock(x, y, diff);
+                                HuedTile[][][] statics = matrix.GetStaticBlock(x, y, diff);
 
                                 for (int k = 0; k < 8; ++k)
                                 {
@@ -640,7 +694,7 @@ namespace Ultima
                                             }
                                         }
 
-                                        StaticTile[] pending = _tiles.GetPendingStatics(x, y);
+                                        StaticTile[] pending = matrix.GetPendingStatics(x, y);
                                         if (pending != null)
                                         {
                                             foreach (StaticTile penS in pending)
@@ -742,7 +796,51 @@ namespace Ultima
         /// <param name="height">8x8 Block</param>
         /// <param name="bmp"></param>
         /// <param name="statics"></param>
-        public unsafe void GetImage(int x, int y, int width, int height, Bitmap bmp, bool statics)
+        public void GetImage(int x, int y, int width, int height, Bitmap bmp, bool statics)
+        {
+            RenderCaches caches = CurrentCaches(false);
+            TileMatrix matrix = Tiles;
+            bool diff = DiffOn;
+
+            CopyFull16(bmp, x, y, width, height, (bx, by) => InRange(matrix, bx, by)
+                ? ColorBlock(caches, matrix, bx, by, statics, diff)
+                : _black);
+        }
+
+        /// <summary>
+        /// Renders the requested block region into a half-resolution bitmap (4x4 px per block).
+        /// Bitmap must be Format16bppRgb555 sized (width*4, height*4).
+        /// </summary>
+        public void GetImageHalf(int x, int y, int width, int height, Bitmap bmp, bool statics)
+        {
+            RenderCaches caches = CurrentCaches(false);
+            TileMatrix matrix = Tiles;
+            bool diff = DiffOn;
+
+            CopyHalf16(bmp, x, y, width, height, (bx, by) => InRange(matrix, bx, by)
+                ? HalfBlock(caches, matrix, bx, by, statics, diff)
+                : _blackHalf);
+        }
+
+        /// <summary>
+        /// Renders the requested block region into a quarter-resolution bitmap (2x2 px per block).
+        /// Bitmap must be Format16bppRgb555 sized (width*2, height*2).
+        /// </summary>
+        public void GetImageQuarter(int x, int y, int width, int height, Bitmap bmp, bool statics)
+        {
+            RenderCaches caches = CurrentCaches(false);
+            TileMatrix matrix = Tiles;
+            bool diff = DiffOn;
+
+            CopyQuarter16(bmp, x, y, width, height, (bx, by) => InRange(matrix, bx, by)
+                ? QuarterBlock(caches, matrix, bx, by, statics, diff)
+                : _blackQuarter);
+        }
+
+        /// <summary>
+        /// Copies full-resolution Rgb555 blocks (8x8 px) into <paramref name="bmp"/>.
+        /// </summary>
+        private static unsafe void CopyFull16(Bitmap bmp, int x, int y, int width, int height, Func<int, int, ushort[]> blocks)
         {
             BitmapData bd = bmp.LockBits(
                 new Rectangle(0, 0, width << 3, height << 3), ImageLockMode.WriteOnly, PixelFormat.Format16bppRgb555);
@@ -751,76 +849,80 @@ namespace Ultima
 
             var pStart = (byte*)bd.Scan0;
 
-            for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
+            try
             {
-                var pRow0 = (int*)(pStart + (0 * stride));
-                var pRow1 = (int*)(pStart + (1 * stride));
-                var pRow2 = (int*)(pStart + (2 * stride));
-                var pRow3 = (int*)(pStart + (3 * stride));
-                var pRow4 = (int*)(pStart + (4 * stride));
-                var pRow5 = (int*)(pStart + (5 * stride));
-                var pRow6 = (int*)(pStart + (6 * stride));
-                var pRow7 = (int*)(pStart + (7 * stride));
-
-                for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
+                for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
                 {
-                    ushort[] data = GetRenderedBlock(bx, by, statics);
+                    var pRow0 = (int*)(pStart + (0 * stride));
+                    var pRow1 = (int*)(pStart + (1 * stride));
+                    var pRow2 = (int*)(pStart + (2 * stride));
+                    var pRow3 = (int*)(pStart + (3 * stride));
+                    var pRow4 = (int*)(pStart + (4 * stride));
+                    var pRow5 = (int*)(pStart + (5 * stride));
+                    var pRow6 = (int*)(pStart + (6 * stride));
+                    var pRow7 = (int*)(pStart + (7 * stride));
 
-                    fixed (ushort* pData = data)
+                    for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
                     {
-                        var pvData = (int*)pData;
+                        ushort[] data = blocks(bx, by);
 
-                        *pRow0++ = *pvData++;
-                        *pRow0++ = *pvData++;
-                        *pRow0++ = *pvData++;
-                        *pRow0++ = *pvData++;
+                        fixed (ushort* pData = data)
+                        {
+                            var pvData = (int*)pData;
 
-                        *pRow1++ = *pvData++;
-                        *pRow1++ = *pvData++;
-                        *pRow1++ = *pvData++;
-                        *pRow1++ = *pvData++;
+                            *pRow0++ = *pvData++;
+                            *pRow0++ = *pvData++;
+                            *pRow0++ = *pvData++;
+                            *pRow0++ = *pvData++;
 
-                        *pRow2++ = *pvData++;
-                        *pRow2++ = *pvData++;
-                        *pRow2++ = *pvData++;
-                        *pRow2++ = *pvData++;
+                            *pRow1++ = *pvData++;
+                            *pRow1++ = *pvData++;
+                            *pRow1++ = *pvData++;
+                            *pRow1++ = *pvData++;
 
-                        *pRow3++ = *pvData++;
-                        *pRow3++ = *pvData++;
-                        *pRow3++ = *pvData++;
-                        *pRow3++ = *pvData++;
+                            *pRow2++ = *pvData++;
+                            *pRow2++ = *pvData++;
+                            *pRow2++ = *pvData++;
+                            *pRow2++ = *pvData++;
 
-                        *pRow4++ = *pvData++;
-                        *pRow4++ = *pvData++;
-                        *pRow4++ = *pvData++;
-                        *pRow4++ = *pvData++;
+                            *pRow3++ = *pvData++;
+                            *pRow3++ = *pvData++;
+                            *pRow3++ = *pvData++;
+                            *pRow3++ = *pvData++;
 
-                        *pRow5++ = *pvData++;
-                        *pRow5++ = *pvData++;
-                        *pRow5++ = *pvData++;
-                        *pRow5++ = *pvData++;
+                            *pRow4++ = *pvData++;
+                            *pRow4++ = *pvData++;
+                            *pRow4++ = *pvData++;
+                            *pRow4++ = *pvData++;
 
-                        *pRow6++ = *pvData++;
-                        *pRow6++ = *pvData++;
-                        *pRow6++ = *pvData++;
-                        *pRow6++ = *pvData++;
+                            *pRow5++ = *pvData++;
+                            *pRow5++ = *pvData++;
+                            *pRow5++ = *pvData++;
+                            *pRow5++ = *pvData++;
 
-                        *pRow7++ = *pvData++;
-                        *pRow7++ = *pvData++;
-                        *pRow7++ = *pvData++;
-                        *pRow7++ = *pvData;
+                            *pRow6++ = *pvData++;
+                            *pRow6++ = *pvData++;
+                            *pRow6++ = *pvData++;
+                            *pRow6++ = *pvData++;
+
+                            *pRow7++ = *pvData++;
+                            *pRow7++ = *pvData++;
+                            *pRow7++ = *pvData++;
+                            *pRow7++ = *pvData;
+                        }
                     }
                 }
             }
-
-            bmp.UnlockBits(bd);
+            finally
+            {
+                bmp.UnlockBits(bd);
+            }
         }
 
         /// <summary>
-        /// Renders the requested block region into a half-resolution bitmap (4x4 px per block).
-        /// Bitmap must be Format16bppRgb555 sized (width*4, height*4).
+        /// Copies half-resolution Rgb555 blocks (4x4 px) into <paramref name="bmp"/>.
         /// </summary>
-        public unsafe void GetImageHalf(int x, int y, int width, int height, Bitmap bmp, bool statics)
+        private static unsafe void CopyHalf16(Bitmap bmp, int x, int y, int width, int height, Func<int, int, ushort[]> blocks)
         {
             BitmapData bd = bmp.LockBits(
                 new Rectangle(0, 0, width << 2, height << 2), ImageLockMode.WriteOnly, PixelFormat.Format16bppRgb555);
@@ -829,41 +931,45 @@ namespace Ultima
 
             var pStart = (byte*)bd.Scan0;
 
-            for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
+            try
             {
-                var pRow0 = (int*)(pStart + (0 * stride));
-                var pRow1 = (int*)(pStart + (1 * stride));
-                var pRow2 = (int*)(pStart + (2 * stride));
-                var pRow3 = (int*)(pStart + (3 * stride));
-
-                for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
+                for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
                 {
-                    ushort[] data = GetRenderedBlockHalf(bx, by, statics);
+                    var pRow0 = (int*)(pStart + (0 * stride));
+                    var pRow1 = (int*)(pStart + (1 * stride));
+                    var pRow2 = (int*)(pStart + (2 * stride));
+                    var pRow3 = (int*)(pStart + (3 * stride));
 
-                    fixed (ushort* pData = data)
+                    for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
                     {
-                        var pvData = (int*)pData;
+                        ushort[] data = blocks(bx, by);
 
-                        *pRow0++ = *pvData++;
-                        *pRow0++ = *pvData++;
-                        *pRow1++ = *pvData++;
-                        *pRow1++ = *pvData++;
-                        *pRow2++ = *pvData++;
-                        *pRow2++ = *pvData++;
-                        *pRow3++ = *pvData++;
-                        *pRow3++ = *pvData;
+                        fixed (ushort* pData = data)
+                        {
+                            var pvData = (int*)pData;
+
+                            *pRow0++ = *pvData++;
+                            *pRow0++ = *pvData++;
+                            *pRow1++ = *pvData++;
+                            *pRow1++ = *pvData++;
+                            *pRow2++ = *pvData++;
+                            *pRow2++ = *pvData++;
+                            *pRow3++ = *pvData++;
+                            *pRow3++ = *pvData;
+                        }
                     }
                 }
             }
-
-            bmp.UnlockBits(bd);
+            finally
+            {
+                bmp.UnlockBits(bd);
+            }
         }
 
         /// <summary>
-        /// Renders the requested block region into a quarter-resolution bitmap (2x2 px per block).
-        /// Bitmap must be Format16bppRgb555 sized (width*2, height*2).
+        /// Copies quarter-resolution Rgb555 blocks (2x2 px) into <paramref name="bmp"/>.
         /// </summary>
-        public unsafe void GetImageQuarter(int x, int y, int width, int height, Bitmap bmp, bool statics)
+        private static unsafe void CopyQuarter16(Bitmap bmp, int x, int y, int width, int height, Func<int, int, ushort[]> blocks)
         {
             BitmapData bd = bmp.LockBits(
                 new Rectangle(0, 0, width << 1, height << 1), ImageLockMode.WriteOnly, PixelFormat.Format16bppRgb555);
@@ -872,25 +978,82 @@ namespace Ultima
 
             var pStart = (byte*)bd.Scan0;
 
-            for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
+            try
             {
-                var pRow0 = (int*)(pStart + (0 * stride));
-                var pRow1 = (int*)(pStart + (1 * stride));
-
-                for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
+                for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
                 {
-                    ushort[] data = GetRenderedBlockQuarter(bx, by, statics);
+                    var pRow0 = (int*)(pStart + (0 * stride));
+                    var pRow1 = (int*)(pStart + (1 * stride));
 
-                    fixed (ushort* pData = data)
+                    for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
                     {
-                        var pvData = (int*)pData;
-                        *pRow0++ = *pvData++;
-                        *pRow1++ = *pvData;
+                        ushort[] data = blocks(bx, by);
+
+                        fixed (ushort* pData = data)
+                        {
+                            var pvData = (int*)pData;
+                            *pRow0++ = *pvData++;
+                            *pRow1++ = *pvData;
+                        }
                     }
                 }
             }
+            finally
+            {
+                bmp.UnlockBits(bd);
+            }
+        }
 
-            bmp.UnlockBits(bd);
+        /// <summary>
+        /// Copies full-resolution altitude blocks (8x8 px) into an 8bpp indexed <paramref name="bmp"/>,
+        /// altitude z as index z + 128.
+        /// </summary>
+        private static unsafe void CopyFull8(Bitmap bmp, int x, int y, int width, int height, Func<int, int, sbyte[]> blocks)
+        {
+            BitmapData bd = bmp.LockBits(
+                new Rectangle(0, 0, width << 3, height << 3), ImageLockMode.WriteOnly, PixelFormat.Format8bppIndexed);
+            int stride = bd.Stride;
+            int blockStride = stride << 3;
+
+            var pStart = (byte*)bd.Scan0;
+
+            try
+            {
+                for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
+                {
+                    var pRow0 = pStart + (0 * stride);
+                    var pRow1 = pStart + (1 * stride);
+                    var pRow2 = pStart + (2 * stride);
+                    var pRow3 = pStart + (3 * stride);
+                    var pRow4 = pStart + (4 * stride);
+                    var pRow5 = pStart + (5 * stride);
+                    var pRow6 = pStart + (6 * stride);
+                    var pRow7 = pStart + (7 * stride);
+
+                    for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
+                    {
+                        sbyte[] altitudeData = blocks(bx, by);
+
+                        fixed (sbyte* pAlt = altitudeData)
+                        {
+                            sbyte* pa = pAlt;
+
+                            for (int col = 0; col < 8; ++col) *pRow0++ = (byte)(*pa++ + 128);
+                            for (int col = 0; col < 8; ++col) *pRow1++ = (byte)(*pa++ + 128);
+                            for (int col = 0; col < 8; ++col) *pRow2++ = (byte)(*pa++ + 128);
+                            for (int col = 0; col < 8; ++col) *pRow3++ = (byte)(*pa++ + 128);
+                            for (int col = 0; col < 8; ++col) *pRow4++ = (byte)(*pa++ + 128);
+                            for (int col = 0; col < 8; ++col) *pRow5++ = (byte)(*pa++ + 128);
+                            for (int col = 0; col < 8; ++col) *pRow6++ = (byte)(*pa++ + 128);
+                            for (int col = 0; col < 8; ++col) *pRow7++ = (byte)(*pa++ + 128);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                bmp.UnlockBits(bd);
+            }
         }
 
         public void ReportInvisibleStatics(string reportFile)
@@ -1002,110 +1165,44 @@ namespace Ultima
         /// <param name="bmp">Target bitmap</param>
         /// <param name="statics">Include statics in rendering</param>
         /// <param name="altitudeMode">Altitude rendering mode</param>
-        public unsafe void GetImageWithAltitude(int x, int y, int width, int height, Bitmap bmp, bool statics, MapAltitudeMode altitudeMode)
+        public void GetImageWithAltitude(int x, int y, int width, int height, Bitmap bmp, bool statics, MapAltitudeMode altitudeMode)
         {
-            PixelFormat format = altitudeMode == MapAltitudeMode.Altitude
-                ? PixelFormat.Format8bppIndexed
-                : PixelFormat.Format16bppRgb555;
-
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, width << 3, height << 3), ImageLockMode.WriteOnly, format);
-            int stride = bd.Stride;
-            int blockStride = stride << 3;
-
-            var pStart = (byte*)bd.Scan0;
+            bool lit = altitudeMode == MapAltitudeMode.NormalWithAltitude;
+            RenderCaches caches = CurrentCaches(lit);
+            TileMatrix matrix = Tiles;
+            bool diff = DiffOn;
 
             if (altitudeMode == MapAltitudeMode.Altitude)
             {
                 // 8-bit altitude mode
-                for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
-                {
-                    var pRow0 = pStart + (0 * stride);
-                    var pRow1 = pStart + (1 * stride);
-                    var pRow2 = pStart + (2 * stride);
-                    var pRow3 = pStart + (3 * stride);
-                    var pRow4 = pStart + (4 * stride);
-                    var pRow5 = pStart + (5 * stride);
-                    var pRow6 = pStart + (6 * stride);
-                    var pRow7 = pStart + (7 * stride);
-
-                    for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
-                    {
-                        sbyte[] altitudeData = GetAltitudeBlockCached(bx, by, statics);
-
-                        fixed (sbyte* pAlt = altitudeData)
-                        {
-                            sbyte* pa = pAlt;
-
-                            for (int col = 0; col < 8; ++col) *pRow0++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow1++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow2++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow3++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow4++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow5++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow6++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow7++ = (byte)(*pa++ + 128);
-                        }
-                    }
-                }
+                CopyFull8(bmp, x, y, width, height, (bx, by) => InRange(matrix, bx, by)
+                    ? AltitudeBlock(caches, matrix, bx, by, statics, diff)
+                    : _blackAltitude);
             }
             else
             {
                 // 16-bit color modes (Normal and NormalWithAltitude)
-                bool withAltitude = altitudeMode == MapAltitudeMode.NormalWithAltitude;
-
-                for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
-                {
-                    var pRow0 = (ushort*)(pStart + (0 * stride));
-                    var pRow1 = (ushort*)(pStart + (1 * stride));
-                    var pRow2 = (ushort*)(pStart + (2 * stride));
-                    var pRow3 = (ushort*)(pStart + (3 * stride));
-                    var pRow4 = (ushort*)(pStart + (4 * stride));
-                    var pRow5 = (ushort*)(pStart + (5 * stride));
-                    var pRow6 = (ushort*)(pStart + (6 * stride));
-                    var pRow7 = (ushort*)(pStart + (7 * stride));
-
-                    for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
-                    {
-                        ushort[] colorData = withAltitude
-                            ? GetLitBlock(bx, by, statics)
-                            : GetRenderedBlock(bx, by, statics);
-
-                        fixed (ushort* pData = colorData)
-                        {
-                            ushort* pd = pData;
-
-                            for (int col = 0; col < 8; ++col) *pRow0++ = *pd++;
-                            for (int col = 0; col < 8; ++col) *pRow1++ = *pd++;
-                            for (int col = 0; col < 8; ++col) *pRow2++ = *pd++;
-                            for (int col = 0; col < 8; ++col) *pRow3++ = *pd++;
-                            for (int col = 0; col < 8; ++col) *pRow4++ = *pd++;
-                            for (int col = 0; col < 8; ++col) *pRow5++ = *pd++;
-                            for (int col = 0; col < 8; ++col) *pRow6++ = *pd++;
-                            for (int col = 0; col < 8; ++col) *pRow7++ = *pd++;
-                        }
-                    }
-                }
+                CopyFull16(bmp, x, y, width, height, (bx, by) => !InRange(matrix, bx, by)
+                    ? _black
+                    : lit
+                        ? LitBlock(caches, matrix, bx, by, statics, diff)
+                        : ColorBlock(caches, matrix, bx, by, statics, diff));
             }
-
-            bmp.UnlockBits(bd);
         }
 
         /// <summary>
         /// Gets altitude data for an 8x8 block
         /// </summary>
-        private sbyte[] GetAltitudeBlock(int x, int y, bool drawStatics)
+        private sbyte[] GetAltitudeBlock(TileMatrix matrix, int x, int y, bool drawStatics, bool diff)
         {
             var altitudeData = new sbyte[64];
-            TileMatrix matrix = Tiles;
 
-            if (x < 0 || y < 0 || x >= matrix.BlockWidth || y >= matrix.BlockHeight)
+            if (!InRange(matrix, x, y))
             {
                 return altitudeData;
             }
 
-            bool diff = DiffOn;
-            Tile[] tiles = _tiles.GetLandBlock(x, y, diff);
+            Tile[] tiles = matrix.GetLandBlock(x, y, diff);
 
             unsafe
             {
@@ -1126,7 +1223,7 @@ namespace Ultima
 
                                 if (drawStatics)
                                 {
-                                    HuedTile[][][] statics = _tiles.GetStaticBlock(x, y, diff);
+                                    HuedTile[][][] statics = matrix.GetStaticBlock(x, y, diff);
                                     HuedTile[] curStatics = statics[p][k];
 
                                     if (curStatics.Length > 0)
@@ -1153,7 +1250,7 @@ namespace Ultima
                                         }
                                     }
 
-                                    StaticTile[] pending = _tiles.GetPendingStatics(x, y);
+                                    StaticTile[] pending = matrix.GetPendingStatics(x, y);
                                     if (pending != null)
                                     {
                                         foreach (StaticTile penS in pending)

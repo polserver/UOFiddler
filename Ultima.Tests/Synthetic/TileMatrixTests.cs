@@ -96,6 +96,66 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task Parallel_block_reads_on_one_matrix_equal_sequential_reads()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 6);
+            using UltimaClient client = dir.OpenClient();
+
+            using TileMatrix reference = new TileMatrix(client, 0, 0, _size, _size, dir.Path);
+            List<(ushort Id, sbyte Z)[]> land = new List<(ushort Id, sbyte Z)[]>();
+            List<(ushort Id, sbyte Z, int Hue)[]> statics = new List<(ushort Id, sbyte Z, int Hue)[]>();
+            for (int b = 0; b < _blocks * _blocks; ++b)
+            {
+                land.Add(LandOf(reference, b));
+                statics.Add(StaticsOf(reference, b));
+            }
+
+            const int threads = 4;
+            int failures = 0;
+            for (int round = 0; round < 10; ++round)
+            {
+                using TileMatrix tiles = new TileMatrix(client, 0, 0, _size, _size, dir.Path);
+                using Barrier barrier = new Barrier(threads);
+                Task[] readers = new Task[threads];
+                for (int t = 0; t < threads; ++t)
+                {
+                    int start = t * 7;
+                    readers[t] = Task.Factory.StartNew(() =>
+                    {
+                        barrier.SignalAndWait();
+                        // Each thread walks the blocks from its own start so first reads collide.
+                        for (int i = 0; i < _blocks * _blocks; ++i)
+                        {
+                            int b = (start + i) % (_blocks * _blocks);
+                            if (!LandOf(tiles, b).SequenceEqual(land[b]) || !StaticsOf(tiles, b).SequenceEqual(statics[b]))
+                            {
+                                Interlocked.Increment(ref failures);
+                            }
+                        }
+                    }, TaskCreationOptions.LongRunning);
+                }
+
+                await Task.WhenAll(readers);
+            }
+
+            await Assert.That(failures).IsEqualTo(0);
+        }
+
+        private static (ushort Id, sbyte Z)[] LandOf(TileMatrix tiles, int block)
+        {
+            return tiles.GetLandBlock(block % _blocks, block / _blocks).Select(t => (t.Id, t.Z)).ToArray();
+        }
+
+        private static (ushort Id, sbyte Z, int Hue)[] StaticsOf(TileMatrix tiles, int block)
+        {
+            return tiles.GetStaticBlock(block % _blocks, block / _blocks)
+                .SelectMany(column => column.SelectMany(cell => cell))
+                .Select(t => (t.Id, t.Z, t.Hue))
+                .ToArray();
+        }
+
+        [Test]
         public async Task Each_matrix_returns_its_own_empty_blocks()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
