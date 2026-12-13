@@ -10,7 +10,6 @@
  ***************************************************************************/
 
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
@@ -60,6 +59,7 @@ namespace UoFiddler.Controls.UserControls
             MainPictureBox.FrameChanged += MainPictureBox_FrameChanged;
         }
 
+        private readonly object _framesPending = new object();
         private bool _loaded;
         private bool _eventsSubscribed;
         private AnimdataEntry _selAnimdataEntry;
@@ -217,13 +217,17 @@ namespace UoFiddler.Controls.UserControls
                 _changes.SetLoaded(FileChangeTracker.TileData, true);
                 _changes.SetLoaded(FileChangeTracker.Art, true);
 
-                treeView1.BeginUpdate();
-                treeView1.Nodes.Clear();
+                // The entry nodes are built off the tree in id order and added in one call: the tree has no
+                // sorter, so nothing is inserted sorted or re-sorted.
+                bool[] validStatics = Client.Art.GetValidStatics();
+                int[] ids = new int[Client.Animdata.AnimData.Count];
+                Client.Animdata.AnimData.Keys.CopyTo(ids, 0);
+                Array.Sort(ids);
+                TreeNode[] nodes = new TreeNode[ids.Length];
 
-                treeView1.TreeViewNodeSorter = new AnimdataSorter();
-
-                foreach (int id in Client.Animdata.AnimData.Keys)
+                for (int n = 0; n < ids.Length; ++n)
                 {
+                    int id = ids[n];
                     AnimdataEntry animdataEntry = Client.Animdata.AnimData[id];
 
                     TreeNode node = new TreeNode
@@ -232,7 +236,7 @@ namespace UoFiddler.Controls.UserControls
                         Text = $"0x{id:X4} {Client.TileData.ItemTable[id].Name}"
                     };
 
-                    if (!Client.Art.IsValidStatic(id))
+                    if (!IsValidStatic(validStatics, id))
                     {
                         node.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
                     }
@@ -249,26 +253,19 @@ namespace UoFiddler.Controls.UserControls
                         animdataEntry.FrameCount = 64;
                     }
 
-                    treeView1.Nodes.Add(node);
-
-                    for (int i = 0; i < animdataEntry.FrameCount; ++i)
+                    // The frame nodes are made when the entry is first expanded or edited (EnsureFrameNodes);
+                    // until then a placeholder gives the entry its expand button if it has a frame to show.
+                    if (animdataEntry.FrameCount > 0 && IsValidStatic(validStatics, id + animdataEntry.FrameData[0]))
                     {
-                        int frame = id + animdataEntry.FrameData[i];
-                        if (Client.Art.IsValidStatic(frame))
-                        {
-                            TreeNode subNode = new TreeNode
-                            {
-                                Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}"
-                            };
-                            node.Nodes.Add(subNode);
-                        }
-                        else
-                        {
-                            break;
-                        }
+                        node.Nodes.Add(new TreeNode { Tag = _framesPending });
                     }
+
+                    nodes[n] = node;
                 }
 
+                treeView1.BeginUpdate();
+                treeView1.Nodes.Clear();
+                treeView1.Nodes.AddRange(nodes);
                 treeView1.EndUpdate();
 
                 // Loaded before the first selection, so CurrentSelect fills the frame list and points
@@ -290,6 +287,74 @@ namespace UoFiddler.Controls.UserControls
                     _eventsSubscribed = true;
                 }
             }
+        }
+
+        /// <summary>
+        /// <see cref="ArtStore.IsValidStatic"/> read from <see cref="ArtStore.GetValidStatics"/>: ids out of
+        /// range count as id 0, as there.
+        /// </summary>
+        private static bool IsValidStatic(bool[] validStatics, int id)
+        {
+            return validStatics[(uint)id < (uint)validStatics.Length ? id : 0];
+        }
+
+        /// <summary>
+        /// Replaces the placeholder of an entry node that has not been expanded yet with its frame nodes:
+        /// one per frame up to the first frame without art.
+        /// </summary>
+        private void EnsureFrameNodes(TreeNode node)
+        {
+            if (node.Nodes.Count != 1 || node.Nodes[0].Tag != _framesPending)
+            {
+                return;
+            }
+
+            int id = (int)node.Tag;
+            AnimdataEntry animdataEntry = Client.Animdata.AnimData[id];
+            List<TreeNode> frames = new List<TreeNode>(animdataEntry.FrameCount);
+            for (int i = 0; i < animdataEntry.FrameCount; ++i)
+            {
+                int frame = id + animdataEntry.FrameData[i];
+                if (!Client.Art.IsValidStatic(frame))
+                {
+                    break;
+                }
+
+                frames.Add(new TreeNode { Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}" });
+            }
+
+            treeView1.BeginUpdate();
+            node.Nodes.Clear();
+            node.Nodes.AddRange(frames.ToArray());
+            treeView1.EndUpdate();
+        }
+
+        private void OnBeforeExpand(object sender, TreeViewCancelEventArgs e)
+        {
+            EnsureFrameNodes(e.Node);
+        }
+
+        /// <summary>
+        /// The index in the id-ordered entry list where an entry for <paramref name="id"/> belongs.
+        /// </summary>
+        private int FindInsertIndex(int id)
+        {
+            int low = 0;
+            int high = treeView1.Nodes.Count;
+            while (low < high)
+            {
+                int mid = (low + high) / 2;
+                if ((int)treeView1.Nodes[mid].Tag < id)
+                {
+                    low = mid + 1;
+                }
+                else
+                {
+                    high = mid;
+                }
+            }
+
+            return low;
         }
 
         private void OnFilePathChangeEvent()
@@ -421,6 +486,7 @@ namespace UoFiddler.Controls.UserControls
             _selAnimdataEntry.FrameData[index + 1] = temp;
 
             TreeNode listNode = treeView1.SelectedNode.Parent ?? treeView1.SelectedNode;
+            EnsureFrameNodes(listNode);
             int frame = CurrentSelect + _selAnimdataEntry.FrameData[index];
             treeViewFrames.Nodes[index].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
             listNode.Nodes[index].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
@@ -461,6 +527,7 @@ namespace UoFiddler.Controls.UserControls
             _selAnimdataEntry.FrameData[index - 1] = temp;
 
             TreeNode listNode = treeView1.SelectedNode.Parent ?? treeView1.SelectedNode;
+            EnsureFrameNodes(listNode);
             int frame = CurrentSelect + _selAnimdataEntry.FrameData[index];
             treeViewFrames.Nodes[index].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
             listNode.Nodes[index].Text = $"0x{frame:X4} {Client.TileData.ItemTable[frame].Name}";
@@ -539,6 +606,9 @@ namespace UoFiddler.Controls.UserControls
                 MessageBox.Show($"Frames must be within {sbyte.MinValue} to {sbyte.MaxValue} ids of the base graphic.", "Add Frame", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+
+            // Frame nodes made from the entry after the change would already hold the new frame.
+            EnsureFrameNodes(treeView1.SelectedNode.Parent ?? treeView1.SelectedNode);
 
             _selAnimdataEntry.FrameData[_selAnimdataEntry.FrameCount] = (sbyte)offset;
             _selAnimdataEntry.FrameCount++;
@@ -687,7 +757,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 node.ForeColor = _appSettings.DarkMode ? Color.CornflowerBlue : Color.Blue;
             }
-            treeView1.Nodes.Add(node);
+            treeView1.Nodes.Insert(FindInsertIndex(index), node);
 
             TreeNode subNode = new TreeNode
             {
@@ -796,34 +866,6 @@ namespace UoFiddler.Controls.UserControls
             }
 
             return false;
-        }
-    }
-
-    public class AnimdataSorter : IComparer
-    {
-        public int Compare(object x, object y)
-        {
-            TreeNode tx = x as TreeNode;
-            TreeNode ty = y as TreeNode;
-            if (tx.Parent != null)
-            {
-                return 0;
-            }
-
-            int ix = (int)tx.Tag;
-            int iy = (int)ty.Tag;
-            if (ix == iy)
-            {
-                return 0;
-            }
-            else if (ix < iy)
-            {
-                return -1;
-            }
-            else
-            {
-                return 1;
-            }
         }
     }
 }
