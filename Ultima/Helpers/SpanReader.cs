@@ -14,6 +14,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace Ultima.Helpers
 {
@@ -107,6 +108,12 @@ namespace Ultima.Helpers
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public sbyte ReadSByte() => (sbyte)ReadByte();
 
+        /// <summary>
+        /// One byte, true when it is not zero, as <see cref="BinaryReader.ReadBoolean"/>.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool ReadBoolean() => ReadByte() != 0;
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public short ReadInt16() => BinaryPrimitives.ReadInt16LittleEndian(Take(sizeof(short)));
 
@@ -143,6 +150,51 @@ namespace Ultima.Helpers
             ArgumentOutOfRangeException.ThrowIfNegative(count);
 
             return Take(count);
+        }
+
+        /// <summary>
+        /// Up to <paramref name="count"/> bytes, as a slice of the span: fewer when the span ends first, and
+        /// none past the end. Never throws for a short span, like <see cref="BinaryReader.ReadBytes"/>.
+        /// </summary>
+        public ReadOnlySpan<byte> ReadBytesUpTo(int count)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
+
+            int available = Math.Min(count, Remaining);
+
+            return available == 0 ? ReadOnlySpan<byte>.Empty : Take(available);
+        }
+
+        /// <summary>
+        /// A string in a slot of <paramref name="byteCount"/> single-byte characters, ending at the first NUL
+        /// or with the slot. Each byte is the character of the same code (Latin-1), so no byte is replaced.
+        /// The whole slot is consumed; a slot cut short throws <see cref="EndOfStreamException"/>.
+        /// </summary>
+        public string ReadFixedLatin1String(int byteCount)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(byteCount);
+
+            ReadOnlySpan<byte> slot = Take(byteCount);
+            int end = slot.IndexOf((byte)0);
+
+            return Encoding.Latin1.GetString(end < 0 ? slot : slot[..end]);
+        }
+
+        /// <summary>
+        /// A string in a slot of <paramref name="charCount"/> little-endian 16-bit characters, ending at the
+        /// first NUL or with the slot. Each value is taken as a <see cref="char"/> unchanged, as casting
+        /// <see cref="ReadUInt16"/> does: unpaired surrogates are kept. The whole slot is consumed; a slot cut
+        /// short throws <see cref="EndOfStreamException"/>.
+        /// </summary>
+        public string ReadFixedUtf16String(int charCount)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(charCount);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(charCount, int.MaxValue / sizeof(char));
+
+            ReadOnlySpan<char> slot = MemoryMarshal.Cast<byte, char>(Take(charCount * sizeof(char)));
+            int end = slot.IndexOf('\0');
+
+            return new string(end < 0 ? slot : slot[..end]);
         }
 
         /// <summary>

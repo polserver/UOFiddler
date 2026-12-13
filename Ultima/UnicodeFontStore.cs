@@ -12,6 +12,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using Ultima.Helpers;
 
 namespace Ultima
 {
@@ -69,35 +70,36 @@ namespace Ultima
                 }
 
                 Fonts[i] = new UnicodeFont();
-                using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (MappedFile file = new MappedFile(filePath))
                 {
-                    using (var bin = new BinaryReader(fs))
+                    // Fonts are a few megabytes; one longer than a span is read as far as a span goes.
+                    SpanReader reader = new SpanReader(file.GetSpan(0, (int)Math.Min(file.Length, int.MaxValue)));
+
+                    for (int c = 0; c < 0x10000; ++c)
                     {
-                        for (int c = 0; c < 0x10000; ++c)
+                        Fonts[i].Chars[c] = new UnicodeChar();
+                        reader.Seek(c * 4);
+                        int num2 = reader.ReadInt32();
+                        if ((num2 >= file.Length) || (num2 <= 0))
                         {
-                            Fonts[i].Chars[c] = new UnicodeChar();
-                            fs.Seek(c * 4, SeekOrigin.Begin);
-                            int num2 = bin.ReadInt32();
-                            if ((num2 >= fs.Length) || (num2 <= 0))
-                            {
-                                continue;
-                            }
-                            fs.Seek(num2, SeekOrigin.Begin);
+                            continue;
+                        }
+                        reader.Seek(num2);
 
-                            sbyte xOffset = bin.ReadSByte();
-                            sbyte yOffset = bin.ReadSByte();
-                            int width = bin.ReadByte();
-                            int height = bin.ReadByte();
+                        sbyte xOffset = reader.ReadSByte();
+                        sbyte yOffset = reader.ReadSByte();
+                        int width = reader.ReadByte();
+                        int height = reader.ReadByte();
 
-                            Fonts[i].Chars[c].XOffset = xOffset;
-                            Fonts[i].Chars[c].YOffset = yOffset;
-                            Fonts[i].Chars[c].Width = width;
-                            Fonts[i].Chars[c].Height = height;
+                        Fonts[i].Chars[c].XOffset = xOffset;
+                        Fonts[i].Chars[c].YOffset = yOffset;
+                        Fonts[i].Chars[c].Width = width;
+                        Fonts[i].Chars[c].Height = height;
 
-                            if (!((width == 0) || (height == 0)))
-                            {
-                                Fonts[i].Chars[c].Bytes = bin.ReadBytes(height * (((width - 1) / 8) + 1));
-                            }
+                        if (!((width == 0) || (height == 0)))
+                        {
+                            // A glyph the file cuts short keeps the bytes there are.
+                            Fonts[i].Chars[c].Bytes = reader.ReadBytesUpTo(height * (((width - 1) / 8) + 1)).ToArray();
                         }
                     }
                 }

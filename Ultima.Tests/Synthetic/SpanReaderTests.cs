@@ -126,7 +126,66 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task Booleans_and_short_byte_reads_behave_like_a_binary_reader()
+        {
+            byte[] data = { 0, 2, 7, 8, 9 };
+            using BinaryReader oracle = new BinaryReader(new MemoryStream(data));
+            bool[] expectedFlags = { oracle.ReadBoolean(), oracle.ReadBoolean() };
+            byte[] expectedTail = oracle.ReadBytes(10);
+            byte[] expectedNone = oracle.ReadBytes(4);
+
+            SpanReader reader = new SpanReader(data);
+            bool[] flags = { reader.ReadBoolean(), reader.ReadBoolean() };
+            byte[] tail = reader.ReadBytesUpTo(10).ToArray();
+            byte[] none = reader.ReadBytesUpTo(4).ToArray();
+            int position = reader.Position;
+
+            reader.Seek(20);
+            int pastEnd = reader.ReadBytesUpTo(3).Length;
+            int afterPastEnd = reader.Position;
+
+            await Assert.That(flags).IsEquivalentTo(expectedFlags);
+            await Assert.That(tail).IsEquivalentTo(expectedTail);
+            await Assert.That(none.Length).IsEqualTo(expectedNone.Length);
+            await Assert.That(position).IsEqualTo(data.Length);
+            await Assert.That(pastEnd).IsEqualTo(0);
+            await Assert.That(afterPastEnd).IsEqualTo(20);
+            await Assert.That(() => new SpanReader(data).ReadBytesUpTo(-1).Length).Throws<ArgumentOutOfRangeException>();
+            await Assert.That(() => new SpanReader(ReadOnlySpan<byte>.Empty).ReadBoolean()).Throws<EndOfStreamException>();
+        }
+
+        [Test]
+        public async Task Fixed_strings_end_at_the_first_nul_and_consume_their_slot()
+        {
+            byte[] latin = { 0x41, 0xE9, 0xFF, 0x00, 0x42, 0x43, 0x44 };
+            byte[] wide = { 0x41, 0x00, 0x00, 0xD8, 0x42, 0x00, 0x00, 0x00, 0x43, 0x00, 0x44, 0x00 };
+
+            SpanReader reader = new SpanReader(latin);
+            string cut = reader.ReadFixedLatin1String(5);
+            int afterCut = reader.Position;
+            string full = reader.ReadFixedLatin1String(2);
+            string empty = new SpanReader(latin).ReadFixedLatin1String(0);
+
+            SpanReader wideReader = new SpanReader(wide);
+            string wideCut = wideReader.ReadFixedUtf16String(4);
+            int afterWide = wideReader.Position;
+            string wideFull = wideReader.ReadFixedUtf16String(2);
+
+            await Assert.That(cut).IsEqualTo("Aéÿ");
+            await Assert.That(afterCut).IsEqualTo(5);
+            await Assert.That(full).IsEqualTo("CD");
+            await Assert.That(empty).IsEqualTo(string.Empty);
+            await Assert.That(wideCut).IsEqualTo("A\uD800B");
+            await Assert.That(afterWide).IsEqualTo(8);
+            await Assert.That(wideFull).IsEqualTo("CD");
+            await Assert.That(() => new SpanReader(latin).ReadFixedLatin1String(8)).Throws<EndOfStreamException>();
+            await Assert.That(() => new SpanReader(wide).ReadFixedUtf16String(7)).Throws<EndOfStreamException>();
+            await Assert.That(() => new SpanReader(wide).ReadFixedUtf16String(-1)).Throws<ArgumentOutOfRangeException>();
+        }
+
+        [Test]
         public async Task A_frame_read_through_a_binary_reader_stops_after_its_end_marker()
+
         {
             ushort[] palette = AnimationFixture.Palette(3);
             FixtureFrame frame = AnimationFixture.Frame(7, 6, 4, 2, -1);

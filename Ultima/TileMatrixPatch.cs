@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using Ultima.Helpers;
 
 namespace Ultima
 {
@@ -162,13 +163,23 @@ namespace Ultima
             StaticBlocksCount = PatchStatics(matrix, staDataPath, staIndexPath, staLookupPath, matrix.Owner.Art);
         }
 
+        /// <summary>
+        /// The whole of a small diff index file. Such files hold a few thousand records; one longer than a
+        /// span is read as far as a span goes.
+        /// </summary>
+        private static ReadOnlySpan<byte> WholeFile(MappedFile file)
+        {
+            return file.GetSpan(0, (int)Math.Min(file.Length, int.MaxValue));
+        }
+
         private int PatchLand(TileMatrix matrix, string dataPath, string indexPath)
         {
-            using (var fsData = new FileStream(dataPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var fsIndex = new FileStream(indexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var indexReader = new BinaryReader(fsIndex))
+            using (MappedFile data = new MappedFile(dataPath))
+            using (MappedFile index = new MappedFile(indexPath))
             {
-                var count = (int)(indexReader.BaseStream.Length / 4);
+                SpanReader indexReader = new SpanReader(WholeFile(index));
+                int count = (int)(index.Length / 4);
+                long position = 0;
 
                 for (int i = 0; i < count; ++i)
                 {
@@ -179,15 +190,17 @@ namespace Ultima
                     // A diff for a block outside the configured map size is skipped, not applied.
                     if (blockId < 0 || x >= matrix.BlockWidth)
                     {
-                        fsData.Seek(4 + (64 * 3), SeekOrigin.Current);
+                        position += 4 + (64 * 3);
                         continue;
                     }
 
-                    fsData.Seek(4, SeekOrigin.Current);
+                    // Past the block header; a block the file cuts short throws EndOfStreamException.
+                    position += 4;
 
-                    var tiles = new Tile[64];
-
-                    fsData.ReadExactly(MemoryMarshal.AsBytes(tiles.AsSpan()));
+                    Tile[] tiles = new Tile[64];
+                    Span<byte> destination = MemoryMarshal.AsBytes(tiles.AsSpan());
+                    data.GetSpan(position, destination.Length).CopyTo(destination);
+                    position += destination.Length;
 
                     if (LandBlocks[x] == null)
                     {
@@ -203,16 +216,15 @@ namespace Ultima
 
         private int PatchStatics(TileMatrix matrix, string dataPath, string indexPath, string lookupPath, IArtStore art)
         {
-            using (var fsData = new FileStream(dataPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var fsIndex = new FileStream(indexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var fsLookup = new FileStream(lookupPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (BinaryReader indexReader = new BinaryReader(fsIndex), lookupReader = new BinaryReader(fsLookup))
+            using (MappedFile data = new MappedFile(dataPath))
+            using (MappedFile index = new MappedFile(indexPath))
+            using (MappedFile lookup = new MappedFile(lookupPath))
             {
-                int count = Math.Min((int)(indexReader.BaseStream.Length / 4),
-                    (int)(lookupReader.BaseStream.Length / 12));
+                SpanReader indexReader = new SpanReader(WholeFile(index));
+                SpanReader lookupReader = new SpanReader(WholeFile(lookup));
+                int count = Math.Min((int)(index.Length / 4), (int)(lookup.Length / 12));
 
-                var lists = new HuedTileList[8][];
-                var tileBuffer = new StaticTile[128];
+                HuedTileList[][] lists = new HuedTileList[8][];
 
                 for (int x = 0; x < 8; ++x)
                 {
@@ -252,26 +264,21 @@ namespace Ultima
                         continue;
                     }
 
-                    fsData.Seek(offset, SeekOrigin.Begin);
-
                     int tileCount = length / 7;
 
-                    if (tileBuffer.Length < tileCount)
-                    {
-                        tileBuffer = new StaticTile[tileCount];
-                    }
+                    // A block the file cuts short throws EndOfStreamException; one too short to hold a
+                    // tile reads nothing, wherever its offset points.
+                    ReadOnlySpan<StaticTile> staTiles = tileCount == 0
+                        ? ReadOnlySpan<StaticTile>.Empty
+                        : MemoryMarshal.Cast<byte, StaticTile>(data.GetSpan(offset, tileCount * 7));
 
-                    StaticTile[] staTiles = tileBuffer;
-
-                    fsData.ReadExactly(MemoryMarshal.AsBytes(staTiles.AsSpan(0, tileCount)));
-
-                    for (int j = 0; j < tileCount; ++j)
+                    for (int j = 0; j < staTiles.Length; ++j)
                     {
                         StaticTile cur = staTiles[j];
                         lists[cur.X & 0x7][cur.Y & 0x7].Add(art.GetLegalItemId(cur.Id), cur.Hue, cur.Z);
                     }
 
-                    var tiles = new HuedTile[8][][];
+                    HuedTile[][][] tiles = new HuedTile[8][][];
 
                     for (int x = 0; x < 8; ++x)
                     {

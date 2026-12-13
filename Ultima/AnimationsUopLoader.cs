@@ -15,6 +15,7 @@ using System.IO;
 using System.Linq;
 using Ultima.Caching;
 using Ultima.Helpers;
+using Ultima.Uop;
 
 namespace Ultima
 {
@@ -133,65 +134,45 @@ namespace Ultima
 
         private void BuildHashTable(FileStream fs, int fileIdx)
         {
-            using var reader = new BinaryReader(fs, System.Text.Encoding.Default, leaveOpen: true);
+            ReadTable(new UopTableReader(fs), _hashTable, fileIdx);
+        }
 
-            reader.BaseStream.Seek(0, SeekOrigin.Begin);
-
-            if (reader.ReadUInt32() != 0x50594D)
+        /// <summary>
+        /// Adds every entry of the table to <paramref name="entries"/>, then disposes the reader. A file
+        /// without the UOP magic adds nothing; a table cut short adds the entries before the cut, then throws.
+        /// </summary>
+        private static void ReadTable(UopTableReader table, Dictionary<ulong, UopEntry> entries, int fileIdx)
+        {
+            try
             {
-                return;
-            }
-
-            reader.ReadUInt32(); // version
-            reader.ReadUInt32(); // format_timestamp
-            long nextBlock = reader.ReadInt64();
-            reader.ReadUInt32(); // block_size
-            reader.ReadInt32();  // count
-
-            reader.BaseStream.Seek(nextBlock, SeekOrigin.Begin);
-
-            do
-            {
-                int filesCount = reader.ReadInt32();
-                nextBlock = reader.ReadInt64();
-
-                for (int i = 0; i < filesCount; i++)
+                if (!table.ReadHeader())
                 {
-                    long offset = reader.ReadInt64();
-                    int headerLength = reader.ReadInt32();
-                    int compressedLength = reader.ReadInt32();
-                    int decompressedLength = reader.ReadInt32();
-                    ulong hash = reader.ReadUInt64();
-                    reader.ReadUInt32(); // data_hash
-                    short flag = reader.ReadInt16();
+                    return;
+                }
 
-                    if (offset == 0)
+                while (table.MoveNext(out UopTableEntry entry))
+                {
+                    if (entry.Offset == 0)
                     {
                         continue;
                     }
 
                     // compressedLength is the byte count on disk; decompressedLength only matches it while
                     // the entry is stored.
-                    int dataSize = compressedLength;
-
-                    _hashTable[hash] = new UopEntry
+                    entries[entry.Hash] = new UopEntry
                     {
                         FileIndex = fileIdx,
-                        Position = offset + headerLength,
-                        CompressedSize = dataSize,
-                        DecompressedSize = decompressedLength,
-                        CompressionFlag = flag,
+                        Position = entry.Offset + entry.HeaderLength,
+                        CompressedSize = entry.CompressedLength,
+                        DecompressedSize = entry.DecompressedLength,
+                        CompressionFlag = entry.Flag,
                     };
                 }
-
-                if (nextBlock == 0)
-                {
-                    break;
-                }
-
-                reader.BaseStream.Seek(nextBlock, SeekOrigin.Begin);
             }
-            while (true);
+            finally
+            {
+                table.Dispose();
+            }
         }
 
         private void LoadAnimationSequence()
@@ -204,84 +185,53 @@ namespace Ultima
 
             try
             {
-                using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-                using var reader = new BinaryReader(fileStream);
-
-                reader.BaseStream.Seek(0, SeekOrigin.Begin);
-                if (reader.ReadUInt32() != 0x50594D)
+                using MappedFile file = new MappedFile(path);
+                if (file.Length > int.MaxValue)
                 {
+                    // No client's sequence file comes near this; the table walk needs one span.
                     return;
                 }
 
-                reader.ReadUInt32(); // version
-                reader.ReadUInt32(); // format_timestamp
-                long nextBlock = reader.ReadInt64();
-                reader.ReadUInt32(); // block_size
-                reader.ReadInt32();  // count
+                ReadOnlySpan<byte> bytes = file.GetSpan(0, (int)file.Length);
 
-                var seqEntries = new Dictionary<ulong, UopEntry>();
-
-                reader.BaseStream.Seek(nextBlock, SeekOrigin.Begin);
-
-                do
-                {
-                    int filesCount = reader.ReadInt32();
-                    nextBlock = reader.ReadInt64();
-
-                    for (int i = 0; i < filesCount; i++)
-                    {
-                        long offset = reader.ReadInt64();
-                        int headerLength = reader.ReadInt32();
-                        int compressedLength = reader.ReadInt32();
-                        int decompressedLength = reader.ReadInt32();
-                        ulong hash = reader.ReadUInt64();
-                        reader.ReadUInt32(); // data_hash
-                        short flag = reader.ReadInt16();
-
-                        if (offset == 0)
-                        {
-                            continue;
-                        }
-
-                        // compressedLength is the byte count on disk; decompressedLength only matches it while
-                        // the entry is stored.
-                        int dataSize = compressedLength;
-                        seqEntries[hash] = new UopEntry
-                        {
-                            FileIndex = -1,
-                            Position = offset + headerLength,
-                            CompressedSize = dataSize,
-                            DecompressedSize = decompressedLength,
-                            CompressionFlag = flag,
-                        };
-                    }
-
-                    if (nextBlock == 0)
-                    {
-                        break;
-                    }
-
-                    reader.BaseStream.Seek(nextBlock, SeekOrigin.Begin);
-                }
-                while (true);
+                Dictionary<ulong, UopEntry> seqEntries = new Dictionary<ulong, UopEntry>();
+                ReadTable(new UopTableReader(bytes), seqEntries, -1);
 
                 // Scan all plausible body IDs for sequence entries
                 UopNameHasher sequenceNames = new UopNameHasher("build/animationsequence/", 8, ".bin");
                 for (int animId = 0; animId < AnimationStore.MaxAnimationValue; animId++)
                 {
                     ulong hash = sequenceNames.Hash(animId);
-                    if (!seqEntries.TryGetValue(hash, out var entry))
+                    if (!seqEntries.TryGetValue(hash, out UopEntry entry))
                     {
                         continue;
                     }
 
-                    fileStream.Seek(entry.Position, SeekOrigin.Begin);
-                    byte[] buffer = new byte[entry.CompressedSize];
-                    _ = fileStream.Read(buffer, 0, buffer.Length);
+                    if (entry.Position < 0)
+                    {
+                        // The stream seek to it failed, ending the scan.
+                        throw new IOException("An attempt was made to move the position before the beginning of the stream.");
+                    }
+
+                    int size = entry.CompressedSize;
+                    if (entry.CompressionFlag < 1 && size >= 0 && entry.Position <= bytes.Length - size)
+                    {
+                        ParseSequenceEntry(animId, bytes.Slice((int)entry.Position, size));
+                        continue;
+                    }
+
+                    // As the stream read did: a payload the file cuts short reads as far as the file goes and
+                    // leaves the rest zero; a negative size throws, ending the scan.
+                    byte[] buffer = new byte[size];
+                    if (entry.Position < bytes.Length)
+                    {
+                        ReadOnlySpan<byte> stored = bytes[(int)entry.Position..];
+                        stored[..Math.Min(stored.Length, buffer.Length)].CopyTo(buffer);
+                    }
 
                     if (entry.CompressionFlag >= 1)
                     {
-                        var (ok, dec) = UopUtils.Decompress(buffer);
+                        (bool ok, byte[] dec) = UopUtils.Decompress(buffer);
                         if (!ok)
                         {
                             continue;
@@ -314,22 +264,21 @@ namespace Ultima
         /// body 666 resolves 67 to 66, and body 1253 resolves 2 to 0, 3 to 1 and 42 to 38.
         /// </para>
         /// </remarks>
-        private void ParseSequenceEntry(int animId, byte[] data)
+        private void ParseSequenceEntry(int animId, ReadOnlySpan<byte> data)
         {
             if (data.Length < 56)
             {
                 return;
             }
 
-            using var memoryStream = new MemoryStream(data);
-            using var binaryReader = new BinaryReader(memoryStream);
+            SpanReader reader = new SpanReader(data);
 
-            binaryReader.ReadUInt32(); // animId stored in file
-            binaryReader.BaseStream.Seek(48, SeekOrigin.Current); // skip 12 × u32
+            reader.ReadUInt32(); // animId stored in file
+            reader.Skip(48); // skip 12 × u32
 
-            int groupCount = binaryReader.ReadInt32();
+            int groupCount = reader.ReadInt32();
 
-            var replacements = new int[_maxAnimActions];
+            int[] replacements = new int[_maxAnimActions];
             for (int i = 0; i < _maxAnimActions; i++)
             {
                 replacements[i] = i;
@@ -337,7 +286,7 @@ namespace Ultima
 
             for (int i = 0; i < groupCount; i++)
             {
-                if (!ReadSequenceGroup(binaryReader, replacements))
+                if (!ReadSequenceGroup(ref reader, replacements))
                 {
                     break;
                 }
@@ -354,11 +303,9 @@ namespace Ultima
         /// value borrows another group's, and then the frame count is zero.
         /// </remarks>
         /// <returns>False when the record runs past the payload, which stops the walk.</returns>
-        private static bool ReadSequenceGroup(BinaryReader reader, int[] replacements)
+        private static bool ReadSequenceGroup(ref SpanReader reader, int[] replacements)
         {
-            Stream stream = reader.BaseStream;
-
-            if (stream.Position + _sequenceGroupFixedSize > stream.Length)
+            if (reader.Remaining < _sequenceGroupFixedSize)
             {
                 return false;
             }
@@ -369,37 +316,35 @@ namespace Ultima
 
             // The frame rate, the per frame bytes and the reserved ints that make up the rest of the
             // fixed part carry nothing the replacement table needs.
-            stream.Seek(_sequenceGroupFixedSize - (3 * sizeof(int)), SeekOrigin.Current);
+            reader.Skip(_sequenceGroupFixedSize - (3 * sizeof(int)));
 
             if (frameCount == 0 && group >= 0 && group < _maxAnimActions && replacementGroup >= 0)
             {
                 replacements[group] = replacementGroup;
             }
 
-            return TrySkipList(reader, _sequenceGroupPropSize) && TrySkipList(reader, sizeof(int));
+            return TrySkipList(ref reader, _sequenceGroupPropSize) && TrySkipList(ref reader, sizeof(int));
         }
 
         /// <summary>
         /// Skips one counted list, checking the count against the bytes left before seeking past it,
         /// so a malformed entry cannot walk the reader off the payload.
         /// </summary>
-        private static bool TrySkipList(BinaryReader reader, int itemSize)
+        private static bool TrySkipList(ref SpanReader reader, int itemSize)
         {
-            Stream stream = reader.BaseStream;
-
-            if (stream.Position + sizeof(int) > stream.Length)
+            if (reader.Remaining < sizeof(int))
             {
                 return false;
             }
 
             int count = reader.ReadInt32();
 
-            if (count < 0 || (long)count * itemSize > stream.Length - stream.Position)
+            if (count < 0 || (long)count * itemSize > reader.Remaining)
             {
                 return false;
             }
 
-            stream.Seek((long)count * itemSize, SeekOrigin.Current);
+            reader.Skip((long)count * itemSize);
 
             return true;
         }

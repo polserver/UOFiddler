@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers.Binary;
 using System.IO;
 
 namespace Ultima
@@ -21,6 +22,9 @@ namespace Ultima
     /// </summary>
     public sealed class MapStore : IMapStore, IDisposable
     {
+        // A map block on disk: a 4-byte header and 64 three-byte tiles.
+        private const int _mapBlockSize = 196;
+
         private readonly Func<IArtStore> _art;
         private readonly Func<ITileDataStore> _tileData;
         private readonly Func<IHueStore> _hues;
@@ -187,64 +191,48 @@ namespace Ultima
                 return;
             }
 
-            using (var mapStream = new FileStream(mapPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var mapReader = new BinaryReader(mapStream))
+            using (MappedFile map = new MappedFile(mapPath))
             {
                 int blockX = width >> 3;
                 int blockY = height >> 3;
 
                 string mulPath = Path.Combine(path, $"map{mapIndex}.mul");
 
-                using (var fileStream = new FileStream(mulPath, FileMode.Create, FileAccess.Write, FileShare.Write))
+                using (FileStream fileStream = new FileStream(mulPath, FileMode.Create, FileAccess.Write, FileShare.Write))
                 {
-                    var memoryStream = new MemoryStream();
-                    using (var binaryWriter = new BinaryWriter(memoryStream))
+                    // Blocks are written a column at a time. From the first block the source cannot give in
+                    // full (it is shorter than the map), every block is written as zeroes.
+                    byte[] column = new byte[Math.Max(blockY, 0) * _mapBlockSize];
+                    bool filling = false;
+
+                    for (int x = 0; x < blockX; ++x)
                     {
-                        for (int x = 0; x < blockX; ++x)
+                        for (int y = 0; y < blockY; ++y)
                         {
-                            for (int y = 0; y < blockY; ++y)
+                            Span<byte> block = column.AsSpan(y * _mapBlockSize, _mapBlockSize);
+
+                            if (filling || !map.TryGetSpan(((x * blockY) + y) * _mapBlockSize, _mapBlockSize, out ReadOnlySpan<byte> source))
                             {
-                                try
+                                filling = true;
+                                block.Clear();
+                                continue;
+                            }
+
+                            source.CopyTo(block);
+
+                            for (int i = 0; i < 64; ++i)
+                            {
+                                Span<byte> tile = block.Slice(4 + (i * 3), 2);
+                                short tileId = BinaryPrimitives.ReadInt16LittleEndian(tile);
+
+                                if (tileId is < 0 or >= 0x4000)
                                 {
-                                    mapReader.BaseStream.Seek(((x * blockY) + y) * 196, SeekOrigin.Begin);
-                                    int header = mapReader.ReadInt32();
-                                    binaryWriter.Write(header);
-                                    for (int i = 0; i < 64; ++i)
-                                    {
-                                        short tileId = mapReader.ReadInt16();
-                                        sbyte z = mapReader.ReadSByte();
-
-                                        if (tileId is < 0 or >= 0x4000)
-                                        {
-                                            tileId = 0;
-                                        }
-
-                                        binaryWriter.Write(tileId);
-                                        binaryWriter.Write(z);
-                                    }
-                                }
-                                catch // fill rest
-                                {
-                                    binaryWriter.BaseStream.Seek(((x * blockY) + y) * 196, SeekOrigin.Begin);
-                                    for (; x < blockX; ++x)
-                                    {
-                                        for (; y < blockY; ++y)
-                                        {
-                                            binaryWriter.Write(0);
-                                            for (int i = 0; i < 64; ++i)
-                                            {
-                                                binaryWriter.Write((short)0);
-                                                binaryWriter.Write((sbyte)0);
-                                            }
-                                        }
-
-                                        y = 0;
-                                    }
+                                    tile.Clear();
                                 }
                             }
                         }
 
-                        memoryStream.WriteTo(fileStream);
+                        fileStream.Write(column);
                     }
                 }
             }

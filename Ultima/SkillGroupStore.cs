@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using Ultima.Helpers;
 
 namespace Ultima
 {
@@ -77,64 +78,53 @@ namespace Ultima
                 return;
             }
 
-            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var bin = new BinaryReader(fs))
+            // The file is a few hundred bytes.
+            byte[] bytes = File.ReadAllBytes(path);
+            if (bytes.Length < 4)
             {
-                if (fs.Length < 4)
+                return;
+            }
+
+            SpanReader reader = new SpanReader(bytes);
+
+            int start = 4;
+            int count = reader.ReadInt32();
+
+            if (count == -1)
+            {
+                Unicode = true;
+                count = reader.ReadInt32();
+                start = 8;
+            }
+
+            int charSize = Unicode ? 2 : 1;
+            int slotSize = _nameSlot * charSize;
+            int names = Math.Max(0, count - 1);
+
+            for (int i = 0; i < names; ++i)
+            {
+                long offset = start + ((long)i * slotSize);
+                if (offset + slotSize > bytes.Length)
                 {
-                    return;
+                    break;
                 }
 
-                int start = 4;
-                int count = bin.ReadInt32();
+                reader.Seek(offset);
 
-                if (count == -1)
-                {
-                    Unicode = true;
-                    count = bin.ReadInt32();
-                    start = 8;
-                }
+                string name = Unicode ? reader.ReadFixedUtf16String(_nameSlot) : reader.ReadFixedLatin1String(_nameSlot);
+                List.Add(new SkillGroup(name));
+            }
 
-                int charSize = Unicode ? 2 : 1;
-                int slotSize = _nameSlot * charSize;
-                int names = Math.Max(0, count - 1);
+            long skillsStart = start + ((long)names * slotSize);
+            if (skillsStart >= bytes.Length)
+            {
+                return;
+            }
 
-                for (int i = 0; i < names; ++i)
-                {
-                    long offset = start + ((long)i * slotSize);
-                    if (offset + slotSize > fs.Length)
-                    {
-                        break;
-                    }
-
-                    fs.Seek(offset, SeekOrigin.Begin);
-
-                    var builder = new StringBuilder(_nameSlot);
-                    for (int c = 0; c < _nameSlot; ++c)
-                    {
-                        int ch = Unicode ? bin.ReadUInt16() : bin.ReadByte();
-                        if (ch == 0)
-                        {
-                            break;
-                        }
-
-                        builder.Append((char)ch);
-                    }
-
-                    List.Add(new SkillGroup(builder.ToString()));
-                }
-
-                long skillsStart = start + ((long)names * slotSize);
-                if (skillsStart >= fs.Length)
-                {
-                    return;
-                }
-
-                fs.Seek(skillsStart, SeekOrigin.Begin);
-                while (fs.Length - fs.Position >= 4)
-                {
-                    SkillList.Add(bin.ReadInt32());
-                }
+            reader.Seek(skillsStart);
+            while (reader.Remaining >= 4)
+            {
+                SkillList.Add(reader.ReadInt32());
             }
         }
 

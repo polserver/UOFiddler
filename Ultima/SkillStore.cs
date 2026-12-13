@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using Ultima.Helpers;
 
 namespace Ultima
 {
@@ -94,39 +95,38 @@ namespace Ultima
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            Stream stream = _fileIndex.Seek(index, out int length, out int extra, out bool _);
-            if (stream == null)
+            if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
             {
                 return null;
             }
 
-            if (length == 0)
+            using (entry)
             {
-                return null;
-            }
+                int length = entry.Length;
+                if (length == 0)
+                {
+                    return null;
+                }
 
-            // leaveOpen: the stream is the index's shared file stream.
-            using (var bin = new BinaryReader(stream, Encoding.Latin1, leaveOpen: true))
-            {
-                bool action = bin.ReadBoolean();
-                string name = ReadNameString(bin, length - 1);
-                return new SkillInfo(index, name, action, extra);
+                // What the entry's stream holds: an entry the file cuts short reads as far as the file goes.
+                SpanReader reader = new SpanReader(entry.GetAvailableBytes());
+                bool action = reader.ReadBoolean();
+                string name = ReadNameString(reader.ReadBytesUpTo(length - 1));
+                return new SkillInfo(index, name, action, entry.Entry.Extra);
             }
         }
 
-        private static string ReadNameString(BinaryReader bin, int length)
+        private static string ReadNameString(ReadOnlySpan<byte> bytes)
         {
-            byte[] bytes = bin.ReadBytes(length);
-
             // The name ends at the first null byte.
-            int count = Array.IndexOf(bytes, (byte)0);
+            int count = bytes.IndexOf((byte)0);
             if (count < 0)
             {
                 count = bytes.Length;
             }
 
             // Names are single bytes; Latin-1 keeps every byte as loaded so saving writes it back unchanged
-            return Encoding.Latin1.GetString(bytes, 0, count);
+            return Encoding.Latin1.GetString(bytes[..count]);
         }
 
         public void Save(string path)

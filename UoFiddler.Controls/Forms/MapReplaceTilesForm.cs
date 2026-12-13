@@ -196,225 +196,26 @@ namespace UoFiddler.Controls.Forms
         private void ReplaceMap(string path, int map, int width, int height)
         {
             string mapPath = _client.Files.GetFilePath($"map{map}.mul");
-            BinaryReader mMapReader;
-            if (mapPath != null)
-            {
-                var mMap = new FileStream(mapPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-                mMapReader = new BinaryReader(mMap);
-            }
-            else
+            if (mapPath == null)
             {
                 return;
             }
 
-            int blockX = width >> 3;
-            int blockY = height >> 3;
-
-            string mul = Path.Combine(path, $"map{map}.mul");
-            using (FileStream mulStream = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write))
-            {
-                using (BinaryWriter binaryWriter = new BinaryWriter(mulStream))
-                {
-                    for (int x = 0; x < blockX; ++x)
-                    {
-                        for (int y = 0; y < blockY; ++y)
-                        {
-                            try
-                            {
-                                mMapReader.BaseStream.Seek(((x * blockY) + y) * 196, SeekOrigin.Begin);
-                                int header = mMapReader.ReadInt32();
-                                binaryWriter.Write(header);
-                                for (int i = 0; i < 64; ++i)
-                                {
-                                    ushort tileId = mMapReader.ReadUInt16();
-                                    int temp = ModArea.IsLandReplace(_toReplace, tileId, x, y, i);
-                                    sbyte z = mMapReader.ReadSByte();
-
-                                    if (tileId >= 0x4000)
-                                    {
-                                        tileId = 0;
-                                    }
-                                    else if (temp != -1)
-                                    {
-                                        tileId = (ushort)temp;
-                                    }
-
-                                    binaryWriter.Write(tileId);
-                                    binaryWriter.Write(z);
-                                }
-                            }
-                            catch // fill rest
-                            {
-                                binaryWriter.BaseStream.Seek(((x * blockY) + y) * 196, SeekOrigin.Begin);
-                                for (; x < blockX; ++x)
-                                {
-                                    for (; y < blockY; ++y)
-                                    {
-                                        binaryWriter.Write(0);
-                                        for (int i = 0; i < 64; ++i)
-                                        {
-                                            binaryWriter.Write((short)0);
-                                            binaryWriter.Write((sbyte)0);
-                                        }
-                                    }
-                                    y = 0;
-                                }
-                                return;
-                            }
-                        }
-                    }
-                }
-            }
-            mMapReader.Close();
+            MapTileReplacer.ReplaceMap(mapPath, path, map, width, height, _toReplace);
         }
 
         private void ReplaceStatic(string path, int map, int width, int height)
         {
             string indexPath = _client.Files.GetFilePath($"staidx{map}.mul");
-            BinaryReader mIndexReader;
-            if (indexPath != null)
-            {
-                var mIndex = new FileStream(indexPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-                mIndexReader = new BinaryReader(mIndex);
-            }
-            else
+            if (indexPath == null)
             {
                 return;
             }
 
             string staticsPath = _client.Files.GetFilePath($"statics{map}.mul");
+            int maxItemId = staticsPath == null ? 0 : _client.Art.GetMaxItemId();
 
-            FileStream mStatics;
-            BinaryReader staticsReader;
-            if (staticsPath != null)
-            {
-                mStatics = new FileStream(staticsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-                staticsReader = new BinaryReader(mStatics);
-            }
-            else
-            {
-                return;
-            }
-
-            int blockX = width >> 3;
-            int blockY = height >> 3;
-
-            string idx = Path.Combine(path, $"staidx{map}.mul");
-            string mul = Path.Combine(path, $"statics{map}.mul");
-            using (FileStream indexFileStream = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write),
-                              mulFileStream = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write))
-            {
-                using (BinaryWriter indexBinaryWriter = new BinaryWriter(indexFileStream),
-                                    mulBinaryWriter = new BinaryWriter(mulFileStream))
-                {
-                    for (int x = 0; x < blockX; ++x)
-                    {
-                        for (int y = 0; y < blockY; ++y)
-                        {
-                            try
-                            {
-                                mIndexReader.BaseStream.Seek(((x * blockY) + y) * 12, SeekOrigin.Begin);
-                                int lookup = mIndexReader.ReadInt32();
-                                int length = mIndexReader.ReadInt32();
-                                int extra = mIndexReader.ReadInt32();
-
-                                if (lookup < 0 || length <= 0)
-                                {
-                                    indexBinaryWriter.Write(-1); // lookup
-                                    indexBinaryWriter.Write(-1); // length
-                                    indexBinaryWriter.Write(-1); // extra
-                                }
-                                else
-                                {
-                                    mStatics.Seek(lookup, SeekOrigin.Begin);
-
-                                    int fsMulLength = (int)mulFileStream.Position;
-                                    int count = length / 7;
-
-                                    bool firstItem = true;
-                                    for (int i = 0; i < count; ++i)
-                                    {
-                                        ushort graphic = staticsReader.ReadUInt16();
-                                        byte sx = staticsReader.ReadByte();
-                                        byte sy = staticsReader.ReadByte();
-                                        sbyte sz = staticsReader.ReadSByte();
-                                        short sHue = staticsReader.ReadInt16();
-                                        int temp = ModArea.IsStaticReplace(_toReplace, graphic, x, y, i);
-
-                                        if (graphic > _client.Art.GetMaxItemId())
-                                        {
-                                            continue;
-                                        }
-
-                                        if (sHue < 0)
-                                        {
-                                            sHue = 0;
-                                        }
-
-                                        if (firstItem)
-                                        {
-                                            indexBinaryWriter.Write((int)mulFileStream.Position); //lookup
-                                            firstItem = false;
-                                        }
-
-                                        if (temp != -1)
-                                        {
-                                            graphic = (ushort)temp;
-                                        }
-
-                                        mulBinaryWriter.Write(graphic);
-                                        mulBinaryWriter.Write(sx);
-                                        mulBinaryWriter.Write(sy);
-                                        mulBinaryWriter.Write(sz);
-                                        mulBinaryWriter.Write(sHue);
-                                    }
-
-                                    fsMulLength = (int)mulFileStream.Position - fsMulLength;
-
-                                    if (fsMulLength > 0)
-                                    {
-                                        indexBinaryWriter.Write(fsMulLength); //length
-
-                                        if (extra == -1)
-                                        {
-                                            extra = 0;
-                                        }
-
-                                        indexBinaryWriter.Write(extra); //extra
-                                    }
-                                    else
-                                    {
-                                        indexBinaryWriter.Write(-1); //lookup
-                                        indexBinaryWriter.Write(-1); //length
-                                        indexBinaryWriter.Write(-1); //extra
-                                    }
-                                }
-                            }
-                            catch // fill the rest
-                            {
-                                indexBinaryWriter.BaseStream.Seek(((x * blockY) + y) * 12, SeekOrigin.Begin);
-
-                                for (; x < blockX; ++x)
-                                {
-                                    for (; y < blockY; ++y)
-                                    {
-                                        indexBinaryWriter.Write(-1); //lookup
-                                        indexBinaryWriter.Write(-1); //length
-                                        indexBinaryWriter.Write(-1); //extra
-                                    }
-
-                                    y = 0;
-                                }
-
-                                return;
-                            }
-                        }
-                    }
-                }
-            }
-
-            mIndexReader.Close();
-            staticsReader.Close();
+            MapTileReplacer.ReplaceStatic(indexPath, staticsPath, path, map, width, height, _toReplace, maxItemId);
         }
     }
 
