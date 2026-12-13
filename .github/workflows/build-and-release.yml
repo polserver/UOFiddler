@@ -44,6 +44,17 @@ jobs:
         env:
           Configuration: ${{ matrix.configuration }}
 
+      # One step, so TUnit writes one aggregated summary for both projects.
+      - name: Run tests
+        run: |
+          dotnet test --project Ultima.Tests --configuration $env:Configuration --no-build
+          $sdk = $LASTEXITCODE
+          dotnet test --project UoFiddler.Tests --configuration $env:Configuration --no-build
+          $app = $LASTEXITCODE
+          if ($sdk -ne 0 -or $app -ne 0) { exit 1 }
+        env:
+          Configuration: ${{ matrix.configuration }}
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7.0.2
         with:
