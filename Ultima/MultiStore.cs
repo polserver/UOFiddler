@@ -151,22 +151,25 @@ namespace Ultima
 
             try
             {
-                Stream stream = _fileIndex.Seek(index, out int length, out int _, out bool _);
-
-                if (stream == null)
+                if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
                 {
                     return MultiComponentList.Empty;
                 }
 
-                // leaveOpen: stream is owned by the shared FileIndex; the
-                // BinaryReader is throwaway and must not close it.
-                if (_art().IsUOAHS())
+                using (entry)
                 {
-                    return new MultiComponentList(_sources, new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true), length / 16, true);
-                }
-                else
-                {
-                    return new MultiComponentList(_sources, new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true), length / 12, false);
+                    // Cut short where the file or the patch ends, as a stream read is: the list then fails
+                    // to read its last tiles and the multi comes back empty.
+                    ReadOnlySpan<byte> data = entry.GetAvailableBytes();
+
+                    if (_art().IsUOAHS())
+                    {
+                        return new MultiComponentList(_sources, data, entry.Length / 16, true);
+                    }
+                    else
+                    {
+                        return new MultiComponentList(_sources, data, entry.Length / 12, false);
+                    }
                 }
             }
             catch
@@ -361,8 +364,9 @@ namespace Ultima
 
             try
             {
-                using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-                using var reader = new BinaryReader(fileStream);
+                using MappedFile mapped = new MappedFile(path);
+                ReadOnlySpan<byte> file = mapped.GetSpan(0, (int)Math.Min(mapped.Length, int.MaxValue));
+                SpanReader reader = new SpanReader(file);
 
                 uint magic = reader.ReadUInt32();
                 if (magic != 0x0050594D)
@@ -384,12 +388,12 @@ namespace Ultima
                 reader.ReadUInt32(); // reserved
                 reader.ReadUInt32(); // reserved
 
-                var entries = new List<(long dataOffset, uint compressedSize, uint decompressedSize)>();
+                List<(long dataOffset, uint compressedSize, uint decompressedSize)> entries = new List<(long dataOffset, uint compressedSize, uint decompressedSize)>();
 
                 ulong next = nextTableOffset;
                 while (next != 0)
                 {
-                    fileStream.Seek((long)next, SeekOrigin.Begin);
+                    reader.Seek((long)next);
                     int count = reader.ReadInt32();
                     next = reader.ReadUInt64();
 
@@ -425,51 +429,72 @@ namespace Ultima
                     }
                 }
 
-                foreach (var (dataOffset, compressedSize, decompressedSize) in entries)
-                {
-                    fileStream.Seek(dataOffset, SeekOrigin.Begin);
+                byte[] scratch = null;
 
-                    byte[] raw;
+                foreach ((long dataOffset, uint compressedSize, uint decompressedSize) in entries)
+                {
+                    ReadOnlySpan<byte> raw;
                     if (compressedSize > 0)
                     {
-                        byte[] compressed = reader.ReadBytes((int)compressedSize);
-                        (bool ok, byte[] decompressed) = UopUtils.Decompress(compressed);
-                        if (!ok)
+                        ReadOnlySpan<byte> compressed = ReadAvailable(file, dataOffset, (int)compressedSize);
+
+                        // Inflate into a reused buffer when the declared size is sane; anything that does not
+                        // fit it (or fails) takes the allocating path, which decides as it always has.
+                        int inflated = 0;
+                        bool ok = false;
+                        if (decompressedSize <= _maxUopMultiScratch)
                         {
-                            continue;
+                            if (scratch == null || scratch.Length < decompressedSize)
+                            {
+                                scratch = new byte[decompressedSize];
+                            }
+
+                            ok = UopUtils.TryDecompressInto(compressed, scratch, out inflated);
                         }
 
-                        raw = decompressed;
+                        if (ok)
+                        {
+                            raw = scratch.AsSpan(0, inflated);
+                        }
+                        else
+                        {
+                            (bool success, byte[] decompressed) = UopUtils.Decompress(compressed.ToArray());
+                            if (!success)
+                            {
+                                continue;
+                            }
+
+                            raw = decompressed;
+                        }
                     }
                     else
                     {
-                        raw = reader.ReadBytes((int)decompressedSize);
+                        raw = ReadAvailable(file, dataOffset, (int)decompressedSize);
                     }
 
-                    using var memoryStream = new MemoryStream(raw);
-                    using var binaryReader = new BinaryReader(memoryStream);
+                    SpanReader multi = new SpanReader(raw);
 
-                    uint multiId = binaryReader.ReadUInt32();
-                    int componentCount = binaryReader.ReadInt32();
+                    uint multiId = multi.ReadUInt32();
+                    int componentCount = multi.ReadInt32();
 
                     if (multiId >= MaximumMultiIndex || componentCount <= 0)
                     {
                         continue;
                     }
 
-                    var tiles = new List<MultiComponentList.MultiTileEntry>(componentCount);
+                    List<MultiComponentList.MultiTileEntry> tiles = new List<MultiComponentList.MultiTileEntry>(componentCount);
                     for (int j = 0; j < componentCount; j++)
                     {
-                        ushort graphic = binaryReader.ReadUInt16();
-                        ushort ux = binaryReader.ReadUInt16();
-                        ushort uy = binaryReader.ReadUInt16();
-                        ushort uz = binaryReader.ReadUInt16();
-                        ushort uflags = binaryReader.ReadUInt16();
-                        int clilocsCount = binaryReader.ReadInt32();
+                        ushort graphic = multi.ReadUInt16();
+                        ushort ux = multi.ReadUInt16();
+                        ushort uy = multi.ReadUInt16();
+                        ushort uz = multi.ReadUInt16();
+                        ushort uflags = multi.ReadUInt16();
+                        int clilocsCount = multi.ReadInt32();
 
                         if (clilocsCount > 0)
                         {
-                            binaryReader.BaseStream.Seek(clilocsCount * 4L, SeekOrigin.Current);
+                            multi.Skip(clilocsCount * 4L);
                         }
 
                         tiles.Add(new MultiComponentList.MultiTileEntry
@@ -493,6 +518,31 @@ namespace Ultima
             {
                 // leave array in its current partially-populated state
             }
+        }
+
+        // Largest declared multi size inflated into the reused buffer; real ones are a few KB.
+        private const uint _maxUopMultiScratch = 16 * 1024 * 1024;
+
+        /// <summary>
+        /// Up to <paramref name="count"/> bytes of <paramref name="file"/> from <paramref name="offset"/>,
+        /// fewer where the file ends, as ReadBytes on a stream seeked there gives. A negative offset or
+        /// count throws as Seek and ReadBytes do.
+        /// </summary>
+        private static ReadOnlySpan<byte> ReadAvailable(ReadOnlySpan<byte> file, long offset, int count)
+        {
+            if (offset < 0)
+            {
+                throw new IOException("An attempt was made to move the position before the beginning of the stream.");
+            }
+
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
+
+            if (offset >= file.Length)
+            {
+                return ReadOnlySpan<byte>.Empty;
+            }
+
+            return file.Slice((int)offset, (int)Math.Min(count, file.Length - offset));
         }
 
         private static bool IsAnchorTile(MultiComponentList.MultiTileEntry tile)

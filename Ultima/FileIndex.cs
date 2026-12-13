@@ -624,6 +624,42 @@ namespace Ultima
             /// </summary>
             public readonly ReadOnlySpan<byte> GetBytes() => GetBytes(0, Length);
 
+            /// <summary>
+            /// The payload cut short where the file or the verdata patch ends: what ReadAtLeast without
+            /// throwOnEndOfStream reads from the stream <see cref="Seek(int, out int, out int, out bool)"/>
+            /// returns. Never throws for a short file.
+            /// </summary>
+            public readonly ReadOnlySpan<byte> GetAvailableBytes()
+            {
+                if (_patch != null)
+                {
+                    return _patch.AsSpan(0, Math.Min(Length, _patchLength));
+                }
+
+                long available = _lease.Length - _lookup;
+                return _lease.GetSpan(_lookup, (int)Math.Min(Length, Math.Max(available, 0)));
+            }
+
+            /// <summary>
+            /// Everything a parser could reach by seeking the stream <see cref="Seek(int, out int, out int, out bool)"/>
+            /// returns: the whole data file (up to 2 GB around the entry) or the whole verdata patch.
+            /// <paramref name="entryOffset"/> is where the entry starts in it. For parsers that follow
+            /// offsets without bounding them to the entry.
+            /// </summary>
+            public readonly ReadOnlySpan<byte> GetReachableBytes(out int entryOffset)
+            {
+                if (_patch != null)
+                {
+                    entryOffset = 0;
+                    return _patch.AsSpan(0, _patchLength);
+                }
+
+                long start = _lease.Length <= int.MaxValue ? 0 : _lookup;
+                long length = Math.Min(_lease.Length - start, int.MaxValue);
+                entryOffset = (int)(_lookup - start);
+                return _lease.GetSpan(start, (int)length);
+            }
+
             public void Dispose()
             {
                 _lease.Dispose();

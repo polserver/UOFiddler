@@ -89,12 +89,13 @@ namespace Ultima
                 return true;
             }
 
-            Stream stream = _fileIndex.Seek(index, out int _, out int extra, out bool _);
-
-            if (stream == null)
+            if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
             {
                 return false;
             }
+
+            int extra = entry.Entry.Extra;
+            entry.Dispose();
 
             int width = (extra & 0xFFFF);
             int height = ((extra >> 16) & 0xFFFF);
@@ -133,26 +134,26 @@ namespace Ultima
                 return null;
             }
 
-            Stream stream = _fileIndex.Seek(index, out int length, out int extra, out bool _);
-
-            if (stream == null)
+            if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
             {
                 return null;
             }
 
-            width = (extra & 0xFFFF);
-            height = ((extra >> 16) & 0xFFFF);
-            var buffer = new byte[length];
-            stream.ReadExactly(buffer, 0, length);
+            using (entry)
+            {
+                int extra = entry.Entry.Extra;
+                width = (extra & 0xFFFF);
+                height = ((extra >> 16) & 0xFFFF);
 
-            return buffer;
+                return entry.GetBytes().ToArray();
+            }
         }
         /// <summary>
         /// Returns Bitmap of given index
         /// </summary>
         /// <param name="index"></param>
         /// <returns></returns>
-        public unsafe Bitmap GetLight(int index)
+        public Bitmap GetLight(int index)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -166,62 +167,85 @@ namespace Ultima
                 return _cache[index];
             }
 
-            Stream stream = _fileIndex.Seek(index, out int length, out int extra, out bool _);
-
-            if (stream == null)
+            if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
             {
                 return null;
             }
 
-            int width = (extra & 0xFFFF);
-            int height = ((extra >> 16) & 0xFFFF);
+            Bitmap bmp;
+            using (entry)
+            {
+                int extra = entry.Entry.Extra;
+                int width = (extra & 0xFFFF);
+                int height = ((extra >> 16) & 0xFFFF);
 
-            byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
+                // Read before the bitmap is made, so a short file throws EndOfStreamException first, as it did.
+                ReadOnlySpan<byte> data = entry.GetBytes();
+                bmp = DecodeLight(data, width, height);
+            }
+
+            if (_options.CacheData)
+            {
+                _cache[index] = bmp;
+            }
+
+            return bmp;
+        }
+
+        /// <summary>
+        /// One signed brightness byte per pixel, row by row. An entry shorter than
+        /// <paramref name="width"/> x <paramref name="height"/> is decoded from a copy padded with zeros:
+        /// the pixels past its end used to come from whatever followed it in a pooled buffer.
+        /// </summary>
+        private static unsafe Bitmap DecodeLight(ReadOnlySpan<byte> data, int width, int height)
+        {
+            Bitmap bmp = new Bitmap(width, height, PixelFormat.Format16bppArgb1555);
+
+            byte[] padded = null;
+            int pixels = width * height;
+            if (data.Length < pixels)
+            {
+                padded = ArrayPool<byte>.Shared.Rent(pixels);
+                data.CopyTo(padded);
+                padded.AsSpan(data.Length, pixels - data.Length).Clear();
+                data = padded.AsSpan(0, pixels);
+            }
+
+            BitmapData bd = bmp.LockBits(
+                new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
+
             try
             {
-                stream.ReadExactly(buffer, 0, length);
+                ushort* line = (ushort*)bd.Scan0;
+                int delta = bd.Stride >> 1;
 
-                var bmp = new Bitmap(width, height, PixelFormat.Format16bppArgb1555);
-                BitmapData bd = bmp.LockBits(
-                    new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-
-                try
+                fixed (byte* bytes = data)
                 {
-                    var line = (ushort*)bd.Scan0;
-                    int delta = bd.Stride >> 1;
-
-                    fixed (byte* data = buffer)
+                    sbyte* bindat = (sbyte*)bytes;
+                    for (int y = 0; y < height; ++y, line += delta)
                     {
-                        var bindat = (sbyte*)data;
-                        for (int y = 0; y < height; ++y, line += delta)
-                        {
-                            ushort* cur = line;
-                            ushort* end = cur + width;
+                        ushort* cur = line;
+                        ushort* end = cur + width;
 
-                            while (cur < end)
-                            {
-                                sbyte value = *bindat++;
-                                *cur++ = (ushort)(((0x1f + value) << 10) + ((0x1F + value) << 5) + (0x1F + value));
-                            }
+                        while (cur < end)
+                        {
+                            sbyte value = *bindat++;
+                            *cur++ = (ushort)(((0x1f + value) << 10) + ((0x1F + value) << 5) + (0x1F + value));
                         }
                     }
                 }
-                finally
-                {
-                    bmp.UnlockBits(bd);
-                }
-
-                if (_options.CacheData)
-                {
-                    _cache[index] = bmp;
-                }
-
-                return bmp;
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(buffer);
+                bmp.UnlockBits(bd);
+
+                if (padded != null)
+                {
+                    ArrayPool<byte>.Shared.Return(padded);
+                }
             }
+
+            return bmp;
         }
 
         public unsafe void Save(string path)

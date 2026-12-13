@@ -189,6 +189,73 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task A_sound_shorter_than_its_name_block_is_invalid()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            MulEntry[] slots = new MulEntry[SoundFixture.SlotCount];
+            slots[1] = new MulEntry(new byte[SoundFixture.NameLength - 1], 2);
+            (byte[] index, byte[] data) = MulFixture.Build(slots, -1, -1, -1);
+            dir.Write("soundidx.mul", index);
+            dir.Write("sound.mul", data);
+            using UltimaClient client = dir.OpenClient();
+
+            await Assert.That(client.Sounds.GetSound(1)).IsNull();
+            await Assert.That(client.Sounds.IsValidSound(1, out string _, out bool _)).IsFalse();
+            await Assert.That(client.Sounds.GetSoundLength(1)).IsEqualTo(0d);
+        }
+
+        [Test]
+        public async Task A_name_block_that_starts_with_a_null_is_kept_whole()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            (byte[] index, byte[] data) = SoundFixture.Build((1, "", _bark));
+            dir.Write("soundidx.mul", index);
+            dir.Write("sound.mul", data);
+            using UltimaClient client = dir.OpenClient();
+
+            string expected = new string('\0', SoundFixture.NameLength);
+            await Assert.That(client.Sounds.GetSound(1).Name).IsEqualTo(expected);
+            await Assert.That(client.Sounds.IsValidSound(1, out string name, out bool _)).IsTrue();
+            await Assert.That(name).IsEqualTo(expected);
+        }
+
+        [Test]
+        public async Task A_sound_with_no_samples_of_its_own_is_redirected_by_sound_def()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            MulEntry[] slots = new MulEntry[SoundFixture.SlotCount];
+            slots[2] = new MulEntry(Array.Empty<byte>(), 3);
+            slots[4] = new MulEntry(SoundFixture.Payload("meow", _meow), 5);
+            (byte[] index, byte[] data) = MulFixture.Build(slots, -1, -1, -1);
+            dir.Write("soundidx.mul", index);
+            dir.Write("sound.mul", data);
+            dir.Write("sound.def", Encoding.ASCII.GetBytes("2 {4} 0\n"));
+            using UltimaClient client = dir.OpenClient();
+
+            UoSound sound = client.Sounds.GetSound(2, out bool translated);
+
+            await Assert.That(translated).IsTrue();
+            await Assert.That(sound.Id).IsEqualTo(4);
+            await Assert.That(sound.Name).IsEqualTo("meow");
+            await Assert.That(client.Sounds.GetSoundLength(2)).IsEqualTo(_meow.Length / (double)0x5622 / 2);
+        }
+
+        [Test]
+        public async Task A_sound_cut_short_by_the_end_of_the_file_keeps_its_name_but_throws_on_read()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            (byte[] index, byte[] data) = SoundFixture.Build((1, "bark", _bark));
+            dir.Write("soundidx.mul", index);
+            dir.Write("sound.mul", data[..(SoundFixture.NameLength + 5)]);
+            using UltimaClient client = dir.OpenClient();
+
+            await Assert.That(client.Sounds.IsValidSound(1, out string name, out bool _)).IsTrue();
+            await Assert.That(name).IsEqualTo("bark");
+            await Assert.That(client.Sounds.GetSoundLength(1)).IsEqualTo(_bark.Length / (double)0x5622 / 2);
+            await Assert.That(() => client.Sounds.GetSound(1)).Throws<EndOfStreamException>();
+        }
+
+        [Test]
         public async Task Unmodified_sounds_save_back_to_the_same_bytes()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.CompilerServices;
 
 namespace Ultima.Helpers
 {
@@ -36,6 +37,8 @@ namespace Ultima.Helpers
         /// MTF-decodes <paramref name="input"/> into <paramref name="output"/>.
         /// <paramref name="output"/> must be at least <paramref name="input"/>.Length long.
         /// </summary>
+        // Runs once per cliloc load over megabytes: compile it optimized on the first call instead of tiering up.
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public static void Decode(ReadOnlySpan<byte> input, Span<byte> output)
         {
             Span<byte> symbols = stackalloc byte[256];
@@ -88,6 +91,7 @@ namespace Ultima.Helpers
         // move element to the front
         // complexity : O(elementInd)
         // best case : O(1), worst case : O(N)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void MoveToFront(Span<byte> array, int elementInd)
         {
             byte element = array[elementInd];

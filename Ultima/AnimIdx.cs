@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using Ultima.Helpers;
 
 namespace Ultima
 {
@@ -24,40 +25,46 @@ namespace Ultima
         {
             Palette = new ushort[PaletteCapacity];
 
-            Stream stream = fileIndex.Seek(index, out int length, out int extra, out bool _);
-            if ((stream == null) || (length < 1))
+            if (!fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
             {
                 return;
             }
 
-            _idxExtra = extra;
-
-            // leaveOpen: stream is owned by the shared FileIndex; disposing the
-            // BinaryReader must not close it, or the next FileIndex.Seek pays a
-            // full re-open.
-            using (var bin = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+            using (entry)
             {
-                for (int i = 0; i < PaletteCapacity; ++i)
+                if (entry.Length < 1)
                 {
-                    Palette[i] = (ushort)(bin.ReadUInt16() ^ 0x8000);
+                    return;
                 }
 
-                var start = (int)bin.BaseStream.Position;
-                int frameCount = bin.ReadInt32();
+                _idxExtra = entry.Entry.Extra;
 
-                var lookups = new int[frameCount];
+                // Frame offsets were followed on the shared file stream without bounding them to the
+                // entry, so the reader sees what that stream could reach, positioned at the entry.
+                ReadOnlySpan<byte> data = entry.GetReachableBytes(out int entryOffset);
+                SpanReader reader = new SpanReader(data);
+                reader.Seek(entryOffset);
+
+                for (int i = 0; i < PaletteCapacity; ++i)
+                {
+                    Palette[i] = (ushort)(reader.ReadUInt16() ^ 0x8000);
+                }
+
+                int start = reader.Position;
+                int frameCount = reader.ReadInt32();
+
+                int[] lookups = new int[frameCount];
 
                 for (int i = 0; i < frameCount; ++i)
                 {
-                    lookups[i] = start + bin.ReadInt32();
+                    lookups[i] = start + reader.ReadInt32();
                 }
 
                 Frames = new List<FrameEdit>();
 
                 for (int i = 0; i < frameCount; ++i)
                 {
-                    stream.Seek(lookups[i], SeekOrigin.Begin);
-                    Frames.Add(new FrameEdit(bin));
+                    Frames.Add(new FrameEdit(data, lookups[i]));
                 }
             }
         }

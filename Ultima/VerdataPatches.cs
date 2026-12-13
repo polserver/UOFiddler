@@ -10,8 +10,10 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.Threading;
+using Ultima.Helpers;
 
 /*
     FileIDs
@@ -89,17 +91,26 @@ namespace Ultima
                 }
 
                 using (Stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read))
-                using (BinaryReader bin = new BinaryReader(Stream))
                 {
-                    Patches = new Entry5D[bin.ReadInt32()];
+                    Span<byte> countBytes = stackalloc byte[sizeof(int)];
+                    Stream.ReadExactly(countBytes);
+                    Patches = new Entry5D[BinaryPrimitives.ReadInt32LittleEndian(countBytes)];
 
+                    // The table in one read. A file cut short fails on the first field it lacks, as the
+                    // field-by-field read did, with the entries before it filled in.
+                    const int entrySize = 5 * sizeof(int);
+                    long tableLength = Math.Min((long)Patches.Length * entrySize, Stream.Length - Stream.Position);
+                    byte[] table = new byte[Math.Max(tableLength, 0)];
+                    Stream.ReadExactly(table);
+
+                    SpanReader reader = new SpanReader(table);
                     for (int i = 0; i < Patches.Length; ++i)
                     {
-                        Patches[i].File = bin.ReadInt32();
-                        Patches[i].Index = bin.ReadInt32();
-                        Patches[i].Lookup = bin.ReadInt32();
-                        Patches[i].Length = bin.ReadInt32();
-                        Patches[i].Extra = bin.ReadInt32();
+                        Patches[i].File = reader.ReadInt32();
+                        Patches[i].Index = reader.ReadInt32();
+                        Patches[i].Lookup = reader.ReadInt32();
+                        Patches[i].Length = reader.ReadInt32();
+                        Patches[i].Extra = reader.ReadInt32();
                     }
                 }
             }

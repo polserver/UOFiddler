@@ -10,7 +10,6 @@
  ***************************************************************************/
 
 using System;
-using System.Buffers;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -168,7 +167,7 @@ namespace Ultima
         /// <param name="index"></param>
         /// <param name="patched"></param>
         /// <returns></returns>
-        public unsafe Bitmap GetTexture(int index, out bool patched)
+        public Bitmap GetTexture(int index, out bool patched)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -184,78 +183,86 @@ namespace Ultima
                 return _cache[index];
             }
 
-            Stream stream = _fileIndex.Seek(index, out int length, out int extra, out patched);
-            if (stream == null)
+            if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
             {
+                patched = false;
                 return null;
             }
 
-            if (length == 0)
+            Bitmap bmp;
+            using (entry)
             {
-                return null;
+                int length = entry.Length;
+                int extra = entry.Entry.Extra;
+                patched = entry.Patched;
+
+                if (length == 0)
+                {
+                    return null;
+                }
+
+                if (patched)
+                {
+                    _patched[index] = true;
+                }
+
+                int size = extra == 0 ? 64 : 128;
+
+                int max = size * size * 2;
+
+                // An entry that claims fewer bytes than the size flag implies is truncated - reading
+                // the full tile off it would run past the end of the stream, and this is called from a
+                // paint handler, where an exception takes the whole window down.
+                if (length < max)
+                {
+                    return null;
+                }
+
+                bmp = DecodeTexture(entry.GetBytes(0, max), size);
             }
 
-            if (patched)
+            if (_options.CacheData)
             {
-                _patched[index] = true;
+                _cache[index] = bmp;
             }
 
-            int size = extra == 0 ? 64 : 128;
+            return bmp;
+        }
 
-            int max = size * size * 2;
+        /// <summary>
+        /// <paramref name="size"/> x <paramref name="size"/> 16-bit pixels, with the alpha bit flipped.
+        /// </summary>
+        private static unsafe Bitmap DecodeTexture(ReadOnlySpan<byte> data, int size)
+        {
+            Bitmap bmp = new Bitmap(size, size, PixelFormat.Format16bppArgb1555);
+            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, size, size), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
 
-            // An entry that claims fewer bytes than the size flag implies is truncated - reading
-            // the full tile off it would run past the end of the stream, and this is called from a
-            // paint handler, where an exception takes the whole window down.
-            if (length < max)
-            {
-                return null;
-            }
-
-            byte[] streamBuffer = ArrayPool<byte>.Shared.Rent(max);
             try
             {
-                stream.ReadExactly(streamBuffer, 0, max);
+                ushort* line = (ushort*)bd.Scan0;
+                int delta = bd.Stride >> 1;
 
-                var bmp = new Bitmap(size, size, PixelFormat.Format16bppArgb1555);
-                BitmapData bd = bmp.LockBits(new Rectangle(0, 0, size, size), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-
-                try
+                fixed (byte* bytes = data)
                 {
-                    var line = (ushort*)bd.Scan0;
-                    int delta = bd.Stride >> 1;
-
-                    fixed (byte* data = streamBuffer)
+                    ushort* binData = (ushort*)bytes;
+                    for (int y = 0; y < size; ++y, line += delta)
                     {
-                        var binData = (ushort*)data;
-                        for (int y = 0; y < size; ++y, line += delta)
-                        {
-                            ushort* cur = line;
-                            ushort* end = cur + size;
+                        ushort* cur = line;
+                        ushort* end = cur + size;
 
-                            while (cur < end)
-                            {
-                                *cur++ = (ushort)(*binData++ ^ 0x8000);
-                            }
+                        while (cur < end)
+                        {
+                            *cur++ = (ushort)(*binData++ ^ 0x8000);
                         }
                     }
                 }
-                finally
-                {
-                    bmp.UnlockBits(bd);
-                }
-
-                if (_options.CacheData)
-                {
-                    _cache[index] = bmp;
-                }
-
-                return bmp;
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(streamBuffer);
+                bmp.UnlockBits(bd);
             }
+
+            return bmp;
         }
 
         public unsafe void Save(string path)

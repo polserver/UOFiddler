@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -126,46 +127,29 @@ namespace Ultima
                 return _cache[soundId];
             }
 
-            Stream stream = _fileIndex.Seek(soundId, out int length, out int _, out bool _);
-
-            if ((_fileIndex[soundId]?.Lookup ?? -1) < 0 || length <= 0)
-            {
-                if (!_translations.TryGetValue(soundId, out soundId))
-                {
-                    return null;
-                }
-
-                translated = true;
-                stream = _fileIndex.Seek(soundId, out length, out int _, out bool _);
-            }
-
-            if (stream == null || length < _mulNameLength)
+            if (!TryReadSound(ref soundId, out translated, out FileIndex.EntryBytes entry))
             {
                 return null;
             }
 
-            length -= _mulNameLength;
-            int[] waveHeader = WaveHeader(length);
-
-            var stringBuffer = new byte[_mulNameLength];
-            var buffer = new byte[length];
-
-            stream.ReadExactly(stringBuffer, 0, _mulNameLength);
-            stream.ReadExactly(buffer, 0, length);
-
-            var resultBuffer = new byte[buffer.Length + (waveHeader.Length << 2)];
-
-            Buffer.BlockCopy(waveHeader, 0, resultBuffer, 0, waveHeader.Length << 2);
-            Buffer.BlockCopy(buffer, 0, resultBuffer, waveHeader.Length << 2, buffer.Length);
-
-            string str = Encoding.ASCII.GetString(stringBuffer);
-            // seems that the null terminator's not being properly recognized :/
-            if (str.IndexOf('\0') > 0)
+            UoSound sound;
+            using (entry)
             {
-                str = str.Substring(0, str.IndexOf('\0'));
-            }
+                if (entry.Length < _mulNameLength)
+                {
+                    return null;
+                }
 
-            var sound = new UoSound(str, soundId, resultBuffer);
+                // The whole entry at once: a short file throws EndOfStreamException, as reading it did.
+                ReadOnlySpan<byte> data = entry.GetBytes();
+                ReadOnlySpan<byte> samples = data.Slice(_mulNameLength);
+
+                byte[] resultBuffer = new byte[_waveHeaderLength + samples.Length];
+                WriteWaveHeader(resultBuffer, samples.Length);
+                samples.CopyTo(resultBuffer.AsSpan(_waveHeaderLength));
+
+                sound = new UoSound(ReadName(data), soundId, resultBuffer);
+            }
 
             if (!_options.CacheData)
             {
@@ -178,6 +162,57 @@ namespace Ultima
             }
 
             return sound;
+        }
+
+        /// <summary>
+        /// Reads entry <paramref name="soundId"/>, or the sound Sound.def maps it to when it has no data of
+        /// its own; <paramref name="soundId"/> is then the mapped id and <paramref name="translated"/> true.
+        /// False when neither can be read. Dispose <paramref name="entry"/> when true.
+        /// </summary>
+        private bool TryReadSound(ref int soundId, out bool translated, out FileIndex.EntryBytes entry)
+        {
+            translated = false;
+
+            // An entry with no data (no lookup, or length 0) falls back to the translation.
+            if (_fileIndex.TryRead(soundId, out entry))
+            {
+                if (entry.Length > 0)
+                {
+                    return true;
+                }
+
+                entry.Dispose();
+            }
+
+            if (!_translations.TryGetValue(soundId, out soundId))
+            {
+                return false;
+            }
+
+            translated = true;
+            return _fileIndex.TryRead(soundId, out entry);
+        }
+
+        /// <summary>
+        /// The ASCII name in the first <see cref="_mulNameLength"/> bytes, cut at the first null unless that
+        /// is the very first byte (then all 40 characters are kept, nulls and all, as they always were).
+        /// </summary>
+        private static string ReadName(ReadOnlySpan<byte> data)
+        {
+            ReadOnlySpan<byte> name = data.Slice(0, _mulNameLength);
+            int end = name.IndexOf((byte)0);
+            return Encoding.ASCII.GetString(end > 0 ? name.Slice(0, end) : name);
+        }
+
+        private const int _waveHeaderLength = 44;
+
+        /// <summary>
+        /// Writes the 44-byte RIFF/WAVE header for <paramref name="length"/> bytes of 16-bit mono 22050 Hz PCM.
+        /// </summary>
+        private static void WriteWaveHeader(Span<byte> destination, int length)
+        {
+            ReadOnlySpan<int> header = WaveHeader(length);
+            MemoryMarshal.AsBytes(header).CopyTo(destination);
         }
 
         private static int[] WaveHeader(int length)
@@ -234,31 +269,19 @@ namespace Ultima
                 return true;
             }
 
-            Stream stream = _fileIndex.Seek(soundId, out int length, out _, out _);
-
-            if ((_fileIndex[soundId]?.Lookup ?? -1) < 0 || length <= 0)
-            {
-                if (!_translations.TryGetValue(soundId, out soundId))
-                {
-                    return false;
-                }
-
-                translated = true;
-
-                stream = _fileIndex.Seek(soundId, out length, out _, out _);
-            }
-
-            if (stream == null || length < _mulNameLength)
+            if (!TryReadSound(ref soundId, out translated, out FileIndex.EntryBytes entry))
             {
                 return false;
             }
 
-            var stringBuffer = new byte[_mulNameLength];
-            stream.ReadExactly(stringBuffer, 0, _mulNameLength);
-            name = Encoding.ASCII.GetString(stringBuffer); // seems that the null terminator's not being properly recognized :/
-            if (name.IndexOf('\0') > 0)
+            using (entry)
             {
-                name = name.Substring(0, name.IndexOf('\0'));
+                if (entry.Length < _mulNameLength)
+                {
+                    return false;
+                }
+
+                name = ReadName(entry.GetBytes(0, _mulNameLength));
             }
 
             return true;
@@ -292,24 +315,20 @@ namespace Ultima
             }
             else
             {
-                Stream stream = _fileIndex.Seek(soundId, out int length, out int _, out bool _);
-                if ((_fileIndex[soundId]?.Lookup ?? -1) < 0 || length <= 0)
-                {
-                    if (!_translations.TryGetValue(soundId, out soundId))
-                    {
-                        return 0;
-                    }
-
-                    stream = _fileIndex.Seek(soundId, out length, out int _, out bool _);
-                }
-
-                if (stream == null || length < _mulNameLength)
+                if (!TryReadSound(ref soundId, out bool _, out FileIndex.EntryBytes entry))
                 {
                     return 0;
                 }
 
-                length -= _mulNameLength;
-                len = length;
+                int length = entry.Length;
+                entry.Dispose();
+
+                if (length < _mulNameLength)
+                {
+                    return 0;
+                }
+
+                len = length - _mulNameLength;
             }
 
             len /= 0x5622; // Sample Rate
@@ -395,13 +414,7 @@ namespace Ultima
                         }
 
                         binmul.Write(b);
-                        using (var m = new MemoryStream(sound.Buffer))
-                        {
-                            m.Seek(headerLength, SeekOrigin.Begin);
-                            var resultBuffer = new byte[m.Length - headerLength];
-                            m.ReadExactly(resultBuffer, 0, (int)m.Length - headerLength);
-                            binmul.Write(resultBuffer);
-                        }
+                        binmul.Write(sound.Buffer.AsSpan(headerLength));
 
                         length = (int)fsmul.Position - length;
                         binidx.Write(length);

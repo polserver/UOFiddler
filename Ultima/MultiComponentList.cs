@@ -160,12 +160,17 @@ namespace Ultima
             return canvas;
         }
 
-        internal MultiComponentList(MultiTileSources sources, BinaryReader reader, int count, bool useNewMultiFormat)
+        /// <summary>
+        /// Reads <paramref name="count"/> multi.mul tiles from <paramref name="data"/>: 12 bytes each, 16
+        /// with <paramref name="useNewMultiFormat"/>. Data that ends first throws <see cref="EndOfStreamException"/>.
+        /// </summary>
+        internal MultiComponentList(MultiTileSources sources, ReadOnlySpan<byte> data, int count, bool useNewMultiFormat)
         {
             _sources = sources;
             _min = _max = Point.Empty;
 
             SortedTiles = new MultiTileEntry[count];
+            SpanReader reader = new SpanReader(data);
 
             for (int i = 0; i < count; ++i)
             {

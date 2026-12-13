@@ -108,6 +108,29 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task A_keyword_cut_short_by_the_end_of_the_file_keeps_what_is_there()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            byte[] file = SpeechFixture.Build(new (short, string)[] { (1, "hello"), (2, "goodbye") });
+            dir.Write("speech.mul", file[..^3]);
+
+            SpeechStore speech = new SpeechStore(ClientFiles.FromDirectory(dir.Path));
+
+            await Assert.That(speech.Entries.Count).IsEqualTo(2);
+            await Assert.That(speech.Entries[1].KeyWord).IsEqualTo("good");
+        }
+
+        [Test]
+        public async Task A_file_that_ends_inside_an_entry_header_throws_end_of_stream()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            byte[] file = SpeechFixture.Build(new (short, string)[] { (1, "hello") });
+            dir.Write("speech.mul", [.. file, 0x00]);
+
+            await Assert.That(() => new SpeechStore(ClientFiles.FromDirectory(dir.Path))).Throws<EndOfStreamException>();
+        }
+
+        [Test]
         public async Task Loading_leaves_no_file_handle()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();

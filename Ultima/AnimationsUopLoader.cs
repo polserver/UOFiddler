@@ -606,15 +606,14 @@ namespace Ultima
                 return null;
             }
 
-            using var memoryStream = new MemoryStream(data);
-            using var reader = new BinaryReader(memoryStream);
+            SpanReader reader = new SpanReader(data);
 
             if (reader.ReadUInt32() != _frameMagic)
             {
                 return null;
             }
 
-            reader.BaseStream.Seek(32, SeekOrigin.Begin);
+            reader.Seek(32);
             int frameCount = reader.ReadInt32();
             uint dataStart = reader.ReadUInt32();
 
@@ -623,12 +622,12 @@ namespace Ultima
                 return null;
             }
 
-            reader.BaseStream.Seek(dataStart, SeekOrigin.Begin);
+            reader.Seek(dataStart);
 
             var headers = new List<(long pos, ushort frameId, uint pixelOffset)>(frameCount);
             for (int i = 0; i < frameCount; i++)
             {
-                long pos = reader.BaseStream.Position;
+                long pos = reader.Position;
                 reader.ReadUInt16(); // group
                 ushort frameId = reader.ReadUInt16();
                 reader.ReadInt64(); // unknown
@@ -679,7 +678,7 @@ namespace Ultima
                     continue;
                 }
 
-                reader.BaseStream.Seek(pos + pixelOffset, SeekOrigin.Begin);
+                reader.Seek(pos + pixelOffset);
 
                 // Palette is ARGB1555 stored with bit 15 cleared; set alpha bit on all non-zero entries.
                 // Index 0 stays 0 (transparent); all others get bit 15 set to make them opaque.
@@ -689,7 +688,7 @@ namespace Ultima
                     palette[i] = raw == 0 ? (ushort)0 : (ushort)(raw | 0x8000);
                 }
 
-                result.Add(new AnimationFrame(palette, reader, flip));
+                result.Add(new AnimationFrame(palette, data, reader.Position, flip));
             }
 
             return result.Count > 0 ? result.ToArray() : null;
