@@ -38,6 +38,10 @@ namespace Ultima
 
         private bool _disposed;
 
+        // Guards the shared file streams, the scratch buffers and the lazily filled block arrays, so a
+        // background renderer and the UI thread can read the same matrix at once.
+        private readonly object _sync = new object();
+
         /// <summary>
         /// 64 empty land tiles, the value of a block outside the grid. A matrix returns its own copy.
         /// </summary>
@@ -82,8 +86,11 @@ namespace Ultima
         /// </summary>
         public void CloseStreams()
         {
-            _map?.Close();
-            _statics?.Close();
+            lock (_sync)
+            {
+                _map?.Close();
+                _statics?.Close();
+            }
         }
 
         /// <summary>
@@ -91,8 +98,12 @@ namespace Ultima
         /// </summary>
         public void Dispose()
         {
-            _disposed = true;
-            CloseStreams();
+            lock (_sync)
+            {
+                _disposed = true;
+                _map?.Close();
+                _statics?.Close();
+            }
         }
 
         private static HuedTile[][][] CreateEmptyStaticBlock()
@@ -232,12 +243,16 @@ namespace Ultima
                 return _emptyStaticBlock;
             }
 
-            if (_staticTiles[x] == null)
+            HuedTile[][][] tiles;
+            lock (_sync)
             {
-                _staticTiles[x] = new HuedTile[BlockHeight][][][];
-            }
+                if (_staticTiles[x] == null)
+                {
+                    _staticTiles[x] = new HuedTile[BlockHeight][][][];
+                }
 
-            HuedTile[][][] tiles = _staticTiles[x][y] ?? (_staticTiles[x][y] = ReadStaticBlock(x, y));
+                tiles = _staticTiles[x][y] ?? (_staticTiles[x][y] = ReadStaticBlock(x, y));
+            }
 
             if (patch && Patch.StaticBlocksCount > 0 && UseDiff && Patch.StaticBlocks[x]?[y] != null)
             {
@@ -264,12 +279,15 @@ namespace Ultima
                 return;
             }
 
-            if (_landTiles[x] == null)
+            lock (_sync)
             {
-                _landTiles[x] = new Tile[BlockHeight][];
-            }
+                if (_landTiles[x] == null)
+                {
+                    _landTiles[x] = new Tile[BlockHeight][];
+                }
 
-            _landTiles[x][y] = value;
+                _landTiles[x][y] = value;
+            }
         }
 
         public Tile[] GetLandBlock(int x, int y, bool patch = true)
@@ -279,12 +297,16 @@ namespace Ultima
                 return _invalidLandBlock;
             }
 
-            if (_landTiles[x] == null)
+            Tile[] tiles;
+            lock (_sync)
             {
-                _landTiles[x] = new Tile[BlockHeight][];
-            }
+                if (_landTiles[x] == null)
+                {
+                    _landTiles[x] = new Tile[BlockHeight][];
+                }
 
-            Tile[] tiles = _landTiles[x][y] ?? (_landTiles[x][y] = ReadLandBlock(x, y));
+                tiles = _landTiles[x][y] ?? (_landTiles[x][y] = ReadLandBlock(x, y));
+            }
 
             if (patch && Patch.LandBlocksCount > 0 && UseDiff && Patch.LandBlocks[x]?[y] != null)
             {
@@ -490,27 +512,30 @@ namespace Ultima
                 return;
             }
 
-            EnsureMapStream();
-
-            if (_map == null)
+            lock (_sync)
             {
-                return;
+                EnsureMapStream();
+
+                if (_map == null)
+                {
+                    return;
+                }
+
+                long offset = ((x * BlockHeight) + y) * (long)MapBlockSize;
+
+                if (IsUOPFormat)
+                {
+                    offset = CalculateOffsetFromUOP(offset);
+                }
+
+                if (offset < 0 || offset + destination.Length > _map.Length)
+                {
+                    return;
+                }
+
+                _map.Seek(offset, SeekOrigin.Begin);
+                _map.ReadExactly(destination);
             }
-
-            long offset = ((x * BlockHeight) + y) * (long)MapBlockSize;
-
-            if (IsUOPFormat)
-            {
-                offset = CalculateOffsetFromUOP(offset);
-            }
-
-            if (offset < 0 || offset + destination.Length > _map.Length)
-            {
-                return;
-            }
-
-            _map.Seek(offset, SeekOrigin.Begin);
-            _map.ReadExactly(destination);
         }
 
         private void EnsureMapStream()
@@ -575,84 +600,89 @@ namespace Ultima
 
         public void RemoveStaticBlock(int blockX, int blockY)
         {
-            if (_removedStaticBlock == null)
+            lock (_sync)
             {
-                _removedStaticBlock = new bool[BlockWidth][];
+                if (_removedStaticBlock == null)
+                {
+                    _removedStaticBlock = new bool[BlockWidth][];
+                }
+
+                if (_removedStaticBlock[blockX] == null)
+                {
+                    _removedStaticBlock[blockX] = new bool[BlockHeight];
+                }
+
+                _removedStaticBlock[blockX][blockY] = true;
+
+                if (_staticTiles[blockX] == null)
+                {
+                    _staticTiles[blockX] = new HuedTile[BlockHeight][][][];
+                }
+
+                _staticTiles[blockX][blockY] = _emptyStaticBlock;
             }
-
-            if (_removedStaticBlock[blockX] == null)
-            {
-                _removedStaticBlock[blockX] = new bool[BlockHeight];
-            }
-
-            _removedStaticBlock[blockX][blockY] = true;
-
-            if (_staticTiles[blockX] == null)
-            {
-                _staticTiles[blockX] = new HuedTile[BlockHeight][][][];
-            }
-
-            _staticTiles[blockX][blockY] = _emptyStaticBlock;
         }
 
         public bool IsStaticBlockRemoved(int blockX, int blockY)
         {
-            if (_removedStaticBlock?[blockX] == null)
+            lock (_sync)
             {
-                return false;
-            }
+                if (_removedStaticBlock?[blockX] == null)
+                {
+                    return false;
+                }
 
-            return _removedStaticBlock[blockX][blockY];
+                return _removedStaticBlock[blockX][blockY];
+            }
         }
 
         public bool PendingStatic(int blockX, int blockY)
         {
-            if (_staticTilesToAdd?[blockY] == null)
+            lock (_sync)
             {
-                return false;
-            }
+                if (_staticTilesToAdd?[blockY] == null)
+                {
+                    return false;
+                }
 
-            if (_staticTilesToAdd[blockY][blockX] == null)
-            {
-                return false;
+                return _staticTilesToAdd[blockY][blockX] != null;
             }
-
-            return true;
         }
 
         public void AddPendingStatic(int blockX, int blockY, StaticTile toAdd)
         {
-            if (_staticTilesToAdd == null)
+            lock (_sync)
             {
-                _staticTilesToAdd = new List<StaticTile>[BlockHeight][];
-            }
+                if (_staticTilesToAdd == null)
+                {
+                    _staticTilesToAdd = new List<StaticTile>[BlockHeight][];
+                }
 
-            if (_staticTilesToAdd[blockY] == null)
-            {
-                _staticTilesToAdd[blockY] = new List<StaticTile>[BlockWidth];
-            }
+                if (_staticTilesToAdd[blockY] == null)
+                {
+                    _staticTilesToAdd[blockY] = new List<StaticTile>[BlockWidth];
+                }
 
-            if (_staticTilesToAdd[blockY][blockX] == null)
-            {
-                _staticTilesToAdd[blockY][blockX] = new List<StaticTile>();
-            }
+                if (_staticTilesToAdd[blockY][blockX] == null)
+                {
+                    _staticTilesToAdd[blockY][blockX] = new List<StaticTile>();
+                }
 
-            _staticTilesToAdd[blockY][blockX].Add(toAdd);
+                _staticTilesToAdd[blockY][blockX].Add(toAdd);
+            }
         }
 
         public StaticTile[] GetPendingStatics(int blockX, int blockY)
         {
-            if (_staticTilesToAdd?[blockY] == null)
+            lock (_sync)
             {
-                return null;
-            }
+                if (_staticTilesToAdd?[blockY] == null)
+                {
+                    return null;
+                }
 
-            if (_staticTilesToAdd[blockY][blockX] == null)
-            {
-                return null;
+                return _staticTilesToAdd[blockY][blockX]?.ToArray();
             }
-
-            return _staticTilesToAdd[blockY][blockX].ToArray();
         }
     }
 }
