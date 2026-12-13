@@ -190,6 +190,127 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(Pixels.Format(Pixels.Read(client.Art.GetLand(3)))).IsEqualTo(LandPixels(2));
         }
 
+        /// <summary>
+        /// An opaque static of the given size; either side may be 0.
+        /// </summary>
+        private static byte[] Static(int width, int height, int seed)
+        {
+            ushort[] pixels = new ushort[width * height];
+            for (int i = 0; i < pixels.Length; ++i)
+            {
+                pixels[i] = (ushort)(0x8000 | ((i + seed) & 0x7FFF));
+            }
+
+            return ArtFixture.EncodeStatic(width, height, pixels);
+        }
+
+        /// <summary>
+        /// Statics 1, 2, 4, 6, 8 and 9 are sized, 3 is 0 wide, 5 is 0 high, 7 is 0 by 0; land 3 is the
+        /// first entry of the file.
+        /// </summary>
+        private static Dictionary<int, byte[]> ValidityEntries()
+        {
+            return new Dictionary<int, byte[]>
+            {
+                [3] = ArtFixture.EncodeLand(ArtFixture.LandRaw(1)),
+                [ArtFixture.StaticBase + 1] = Static(5, 4, 1),
+                [ArtFixture.StaticBase + 2] = Static(1, 1, 2),
+                [ArtFixture.StaticBase + 3] = Static(0, 4, 3),
+                [ArtFixture.StaticBase + 4] = Static(3, 2, 4),
+                [ArtFixture.StaticBase + 5] = Static(4, 0, 5),
+                [ArtFixture.StaticBase + 6] = Static(2, 7, 6),
+                [ArtFixture.StaticBase + 7] = Static(0, 0, 7),
+                [ArtFixture.StaticBase + 8] = Static(6, 6, 8),
+                [ArtFixture.StaticBase + 9] = Static(1, 9, 9)
+            };
+        }
+
+        private static async Task AssertBatchMatchesPerId(IArtStore art, params int[] expectedValid)
+        {
+            bool[] batch = art.GetValidStatics();
+
+            await Assert.That(batch.Length).IsEqualTo(art.GetMaxItemId() + 1);
+
+            List<int> batchValid = new List<int>();
+            List<int> perIdValid = new List<int>();
+            for (int id = 0; id < batch.Length; ++id)
+            {
+                if (batch[id])
+                {
+                    batchValid.Add(id);
+                }
+
+                if (art.IsValidStatic(id))
+                {
+                    perIdValid.Add(id);
+                }
+            }
+
+            await Assert.That(string.Join(",", batchValid)).IsEqualTo(string.Join(",", perIdValid));
+            await Assert.That(string.Join(",", batchValid)).IsEqualTo(string.Join(",", expectedValid));
+        }
+
+        [Test]
+        public async Task Batch_validity_matches_the_per_id_check_on_a_mul()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            (byte[] index, byte[] data) = ArtFixture.Build(ArtFixture.ClassicSlots, ValidityEntries());
+
+            // Static 9 points past the end of art.mul.
+            BitConverter.GetBytes(data.Length + 100).CopyTo(index, (ArtFixture.StaticBase + 9) * 12);
+            dir.Write("artidx.mul", index);
+            dir.Write("art.mul", data);
+
+            using UltimaClient client = dir.OpenClient();
+            await AssertBatchMatchesPerId(client.Art, 1, 2, 4, 6, 8);
+
+            // Removed, replaced (into a 0 wide slot and an unused one) and cached entries.
+            using Bitmap replacement = Pixels.Create(
+                ArtFixture.StaticWidth, ArtFixture.StaticHeight, ArtFixture.StaticPixels(5));
+            client.Art.RemoveStatic(2);
+            client.Art.ReplaceStatic(3, replacement);
+            client.Art.ReplaceStatic(0x100, replacement);
+            _ = client.Art.GetStatic(4);
+            await AssertBatchMatchesPerId(client.Art, 1, 3, 4, 6, 8, 0x100);
+        }
+
+        [Test]
+        public async Task Batch_validity_matches_the_per_id_check_with_verdata_patches()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            (byte[] index, byte[] data) = ArtFixture.Build(ArtFixture.ClassicSlots, ValidityEntries());
+            dir.Write("artidx.mul", index);
+            dir.Write("art.mul", data);
+
+            // Patches fill an unused slot, size a 0 wide static and empty a sized one.
+            dir.Write("verdata.mul", VerdataFixture.Build(
+                (VerdataFixture.ArtFile, ArtFixture.StaticBase + 20, 0, Static(2, 2, 20)),
+                (VerdataFixture.ArtFile, ArtFixture.StaticBase + 3, 0, Static(2, 2, 3)),
+                (VerdataFixture.ArtFile, ArtFixture.StaticBase + 6, 0, Static(0, 2, 6))));
+
+            using UltimaClient client = dir.OpenClient();
+            await AssertBatchMatchesPerId(client.Art, 1, 2, 3, 4, 8, 9, 20);
+        }
+
+        [Test]
+        public async Task Batch_validity_matches_the_per_id_check_on_a_uop()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            List<UopEntry> uopEntries = new List<UopEntry>();
+            foreach (KeyValuePair<int, byte[]> pair in ValidityEntries())
+            {
+                uopEntries.Add(UopEntry.Stored("artlegacymul", ".tga", pair.Key, pair.Value));
+            }
+
+            // A static at the top of the High Seas range.
+            uopEntries.Add(UopEntry.Stored("artlegacymul", ".tga", ArtFixture.StaticBase + 0xFFDC, Static(3, 3, 11)));
+            dir.Write("artlegacymul.uop", UopFixture.Build(uopEntries));
+
+            using UltimaClient client = dir.OpenClient();
+            await Assert.That(client.Art.IsUOAHS()).IsTrue();
+            await AssertBatchMatchesPerId(client.Art, 1, 2, 4, 6, 8, 9, 0xFFDC);
+        }
+
         private sealed class ListProgress : IProgress<int>
         {
             private readonly List<int> _reports;

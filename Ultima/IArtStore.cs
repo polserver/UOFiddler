@@ -61,6 +61,12 @@ namespace Ultima
 
         bool IsValidStatic(int index);
 
+        /// <summary>
+        /// <see cref="IsValidStatic"/> for every item id from 0 to <see cref="GetMaxItemId"/>, indexed by id,
+        /// read in one pass.
+        /// </summary>
+        bool[] GetValidStatics();
+
         bool IsValidLand(int index);
 
         Bitmap GetLand(int index);

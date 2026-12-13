@@ -217,25 +217,94 @@ namespace Ultima
             return e.Length != -1 && (e.Length & (1 << 31)) != 0;
         }
 
-        public Stream Seek(int index, out int length, out int extra, out bool patched)
+        /// <summary>
+        /// Where <see cref="Seek(int, out int, out int, out bool)"/> reads entry <paramref name="index"/>
+        /// from, without reading or moving any stream.
+        /// </summary>
+        internal enum EntrySource
         {
+            /// <summary>Seek returns null.</summary>
+            None,
+
+            /// <summary>Seek returns the shared data file stream, positioned at the entry's lookup.</summary>
+            File,
+
+            /// <summary>Seek returns a private copy of the entry's verdata patch.</summary>
+            Verdata
+        }
+
+        /// <summary>
+        /// Classifies entry <paramref name="index"/> the way <see cref="Seek(int, out int, out int, out bool)"/>
+        /// does. <paramref name="entry"/> is set unless the result is <see cref="EntrySource.None"/>; for
+        /// <see cref="EntrySource.File"/> its <see cref="IEntry.Lookup"/> is the offset in <see cref="MulPath"/>.
+        /// Opens the data file stream when it is closed, as Seek does.
+        /// </summary>
+        internal EntrySource Locate(int index, out IEntry entry)
+        {
+            entry = null;
+
             if (FileAccessor is null)
             {
-                length = extra = 0;
-                patched = false;
-                return null;
+                return EntrySource.None;
             }
 
             if (index < 0 || index >= FileAccessor.IndexLength)
             {
-                length = extra = 0;
-                patched = false;
-                return null;
+                return EntrySource.None;
             }
 
             IEntry e = FileAccessor.GetEntry(index);
 
             if (e.Lookup < 0 || (e.Lookup > 0 && e.Length == -1))
+            {
+                return EntrySource.None;
+            }
+
+            if (IsVerdataPatched(e))
+            {
+                entry = e;
+                return EntrySource.Verdata;
+            }
+
+            if (e.Length < 0)
+            {
+                return EntrySource.None;
+            }
+
+            FileStream stream = EnsureOpen();
+            if (stream == null)
+            {
+                return EntrySource.None;
+            }
+
+            if (stream.Length < e.Lookup)
+            {
+                return EntrySource.None;
+            }
+
+            entry = e;
+            return EntrySource.File;
+        }
+
+        /// <summary>
+        /// Length of the data file behind <see cref="EntrySource.File"/> entries, opening its stream when
+        /// it is closed; -1 when there is none.
+        /// </summary>
+        internal long GetDataLength()
+        {
+            if (FileAccessor is null)
+            {
+                return -1;
+            }
+
+            FileStream stream = EnsureOpen();
+            return stream?.Length ?? -1;
+        }
+
+        public Stream Seek(int index, out int length, out int extra, out bool patched)
+        {
+            EntrySource source = Locate(index, out IEntry e);
+            if (source == EntrySource.None)
             {
                 length = extra = 0;
                 patched = false;
@@ -245,7 +314,7 @@ namespace Ultima
             length = e.Length & 0x7FFFFFFF;
             extra = e.Extra;
 
-            if (IsVerdataPatched(e))
+            if (source == EntrySource.Verdata)
             {
                 patched = true;
 
@@ -253,30 +322,9 @@ namespace Ultima
                 return _verdata().ReadPatch(e.Lookup, length);
             }
 
-            if (e.Length < 0)
-            {
-                length = extra = 0;
-                patched = false;
-                return null;
-            }
-
-            FileStream stream = EnsureOpen();
-            if (stream == null)
-            {
-                length = extra = 0;
-                patched = false;
-                return null;
-            }
-
-            if (stream.Length < e.Lookup)
-            {
-                length = extra = 0;
-                patched = false;
-                return null;
-            }
-
             patched = false;
 
+            FileStream stream = FileAccessor.Stream;
             stream.Seek(e.Lookup, SeekOrigin.Begin);
             return stream;
         }
