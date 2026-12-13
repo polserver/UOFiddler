@@ -23,7 +23,7 @@ namespace UoFiddler.Controls.Classes
     /// Renders map blocks into a <see cref="Map"/>'s caches on one background thread, for a view that draws
     /// with <see cref="Map.DrawCached"/>. Three kinds of work, highest priority first: the blocks the view
     /// found missing (the latest request replaces the earlier one, nearest the view centre first), a prefetch
-    /// ring of one viewport around the view, and a whole-facet sweep (Preload map).
+    /// ring of half a viewport (at most 32 blocks) around the view, and a whole-facet sweep (Preload map).
     /// </summary>
     /// <remarks>
     /// While visible blocks come in, the view's invalidate callback is posted to the UI thread at most once
@@ -35,6 +35,9 @@ namespace UoFiddler.Controls.Classes
     {
         private const int InvalidateIntervalMs = 30;
         private const int CancelWaitMs = 2000;
+
+        /// <summary>How far, in blocks, the prefetch ring reaches past the view at most.</summary>
+        private const int MaxPrefetchReach = 32;
 
         private readonly SynchronizationContext _ui;
         private readonly Action _invalidate;
@@ -153,7 +156,7 @@ namespace UoFiddler.Controls.Classes
 
         /// <summary>
         /// Replaces the visible work with <paramref name="missing"/>, rendered nearest the centre of
-        /// <paramref name="view"/> first, then prefetches a ring of one viewport around the view.
+        /// <paramref name="view"/> first, then prefetches a ring around the view.
         /// </summary>
         /// <param name="map">The facet drawn</param>
         /// <param name="statics">Include statics</param>
@@ -342,12 +345,13 @@ namespace UoFiddler.Controls.Classes
         }
 
         /// <summary>
-        /// The blocks around <paramref name="view"/>, ring by ring outwards, up to one viewport away,
+        /// The blocks around <paramref name="view"/>, ring by ring outwards, up to half a viewport (at most <see cref="MaxPrefetchReach"/> blocks) away,
         /// inside the facet.
         /// </summary>
         private static IEnumerable<Point> Ring(Rectangle view, int blockWidth, int blockHeight)
         {
-            int reach = Math.Max(view.Width, view.Height);
+            // Half a viewport, capped: zoomed out, a full viewport would quietly load most of the facet.
+            int reach = Math.Min(MaxPrefetchReach, Math.Max(view.Width, view.Height) / 2);
             for (int k = 1; k <= reach; ++k)
             {
                 int left = view.Left - k;
