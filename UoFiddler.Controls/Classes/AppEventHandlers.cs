@@ -21,6 +21,8 @@ namespace UoFiddler.Controls.Classes
 
     public delegate void FilePathChangeHandler();
 
+    public delegate void MapsReloadingHandler();
+
     public delegate void MultiChangeHandler(object sender, int id);
 
     public delegate void HueChangeHandler();

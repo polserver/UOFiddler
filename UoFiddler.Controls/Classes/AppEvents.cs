@@ -42,6 +42,11 @@ namespace UoFiddler.Controls.Classes
         public event FilePathChangeHandler FilePathChanged;
 
         /// <summary>
+        /// Raised before the map files are reloaded (closed and dropped), so background map readers stop first.
+        /// </summary>
+        public event MapsReloadingHandler MapsReloading;
+
+        /// <summary>
         /// Raised when a multi changed.
         /// </summary>
         public event MultiChangeHandler MultiChanged;
@@ -111,6 +116,11 @@ namespace UoFiddler.Controls.Classes
             FilePathChanged?.Invoke();
         }
 
+        public void RaiseMapsReloading()
+        {
+            MapsReloading?.Invoke();
+        }
+
         public void RaiseMultiChanged(object sender, int id)
         {
             MultiChanged?.Invoke(sender, id);
@@ -167,8 +177,8 @@ namespace UoFiddler.Controls.Classes
         internal object[] SubscriberTargets =>
             new Delegate[]
             {
-                MapDiffChanged, MapNameChanged, MapSizeChanged, FilePathChanged, MultiChanged, HueChanged, ItemChanged,
-                LandTileChanged, TextureChanged, GumpChanged, TileDataChanged, AlwaysOnTopChanged, ProgressChanged,
+                MapDiffChanged, MapNameChanged, MapSizeChanged, FilePathChanged, MapsReloading, MultiChanged, HueChanged,
+                ItemChanged, LandTileChanged, TextureChanged, GumpChanged, TileDataChanged, AlwaysOnTopChanged, ProgressChanged,
                 PreviewBackgroundColorChanged
             }
             .Where(handler => handler != null)

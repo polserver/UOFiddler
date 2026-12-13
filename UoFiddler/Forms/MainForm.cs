@@ -434,6 +434,9 @@ namespace UoFiddler.Forms
                 _statusProgress.Value = 0;
                 _statusProgress.Visible = true;
 
+                // Map rendering also reads verdata, radar colours, tiledata and hues: stop it whatever reloads.
+                _events.RaiseMapsReloading();
+
                 bool first = true;
                 _client.Reload(toRun, part =>
                 {
@@ -666,6 +669,7 @@ namespace UoFiddler.Forms
         {
             if (_changes.IsLoaded(FileChangeTracker.Map))
             {
+                _events.RaiseMapsReloading();
                 _client.Maps.Reload();
             }
 

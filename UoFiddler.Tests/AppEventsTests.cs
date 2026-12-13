@@ -35,6 +35,7 @@ namespace UoFiddler.Tests
             events.MapNameChanged += () => calls.Add("MapName");
             events.MapSizeChanged += () => calls.Add("MapSize");
             events.FilePathChanged += () => calls.Add("FilePath");
+            events.MapsReloading += () => calls.Add("MapsReloading");
             events.MultiChanged += (sender, id) => calls.Add($"Multi {sender} {id}");
             events.HueChanged += () => calls.Add("Hue");
             events.ItemChanged += (sender, id) => calls.Add($"Item {sender} {id}");
@@ -50,6 +51,7 @@ namespace UoFiddler.Tests
             events.RaiseMapNameChanged();
             events.RaiseMapSizeChanged();
             events.RaiseFilePathChanged();
+            events.RaiseMapsReloading();
             events.RaiseMultiChanged("s", 1);
             events.RaiseHueChanged();
             events.RaiseItemChanged("s", 2);
@@ -62,9 +64,9 @@ namespace UoFiddler.Tests
             events.RaisePreviewBackgroundColorChanged();
 
             await Assert.That(string.Join("|", calls)).IsEqualTo(
-                "MapDiff|MapName|MapSize|FilePath|Multi s 1|Hue|Item s 2|LandTile s 3|Texture s 4|Gump s 5|" +
-                "TileData s 16390|AlwaysOnTop True|Progress|PreviewBackgroundColor");
-            await Assert.That(events.SubscriberTargets.Length).IsEqualTo(14);
+                "MapDiff|MapName|MapSize|FilePath|MapsReloading|Multi s 1|Hue|Item s 2|LandTile s 3|Texture s 4|" +
+                "Gump s 5|TileData s 16390|AlwaysOnTop True|Progress|PreviewBackgroundColor");
+            await Assert.That(events.SubscriberTargets.Length).IsEqualTo(15);
         }
 
         [Test]
