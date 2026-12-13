@@ -10,11 +10,13 @@
  ***************************************************************************/
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Threading;
 using System.Windows.Forms;
 using System.Xml;
 using Microsoft.Extensions.Logging;
@@ -61,6 +63,7 @@ namespace UoFiddler.Controls.UserControls
             panel1.Visible = false;
 
             pictureBox.MouseWheel += OnMouseWheel;
+            Disposed += OnDisposed;
 
             // Add intensity submenu items to the Normal + Altitude menu
             AddAltitudeIntensityMenuItems();
@@ -117,7 +120,6 @@ namespace UoFiddler.Controls.UserControls
         private Point _currentPoint;
         private bool _moving;
         private Point _movingPoint;
-        private bool _renderingZoom;
         private MapAltitudeMode _altitudeMode = MapAltitudeMode.Normal;
         private readonly System.Diagnostics.Stopwatch _dragRepaintTimer = new System.Diagnostics.Stopwatch();
         private System.Windows.Forms.Timer _dragTrailTimer;
@@ -140,6 +142,30 @@ namespace UoFiddler.Controls.UserControls
         private readonly PluginMenus _pluginMenus;
         private readonly MapOverlayStore _overlays;
         private readonly ILoggerFactory _loggerFactory;
+
+        // Renders the blocks the view misses off the UI thread; created on first use.
+        private MapBlockLoader _loader;
+
+        // The blocks the last paint found missing, reused across paints.
+        private readonly List<Point> _missingBlocks = new List<Point>();
+
+        private MapBlockLoader Loader =>
+            _loader ??= new MapBlockLoader(SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext(),
+                OnBlocksLoaded, _loggerFactory.CreateLogger<MapBlockLoader>());
+
+        private void OnBlocksLoaded()
+        {
+            if (!IsDisposed)
+            {
+                pictureBox.Invalidate();
+            }
+        }
+
+        private void OnDisposed(object sender, EventArgs e)
+        {
+            _loader?.Dispose();
+            _loader = null;
+        }
 
         /// <summary>
         /// The client this control reads from.
@@ -170,6 +196,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
+            _loader?.Cancel();
             _zoom = 1;
             _moving = false;
             OnLoad(this, EventArgs.Empty);
@@ -208,6 +235,7 @@ namespace UoFiddler.Controls.UserControls
                 _events.MapNameChanged += OnMapNameChangeEvent;
                 _events.MapSizeChanged += OnMapSizeChangeEvent;
                 _events.FilePathChanged += OnFilePathChangeEvent;
+                _events.MapsReloading += OnMapsReloadingEvent;
                 _pluginMenus.RaiseModifyMapContextMenu(contextMenuStrip1, () => (CurrentMap, _currentPoint));
             }
             _loaded = true;
@@ -231,6 +259,12 @@ namespace UoFiddler.Controls.UserControls
         private void OnFilePathChangeEvent()
         {
             Reload();
+        }
+
+        // The loader must not read the map files while they are closed and replaced.
+        private void OnMapsReloadingEvent()
+        {
+            _loader?.Cancel();
         }
 
         public void RefreshMap()
@@ -399,6 +433,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ChangeMap()
         {
+            _loader?.Cancel();
             PreloadMap.Visible = !CurrentMap.IsCached(showStaticsToolStripMenuItem1.Checked);
             SetScrollBarValues();
             pictureBox.Invalidate();
@@ -651,6 +686,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void SwitchMap(int mapId)
         {
+            _loader?.Cancel();
             switch (mapId)
             {
                 case 0:
@@ -740,11 +776,6 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnMouseWheel(object sender, MouseEventArgs e)
         {
-            if (_renderingZoom)
-            {
-                return;
-            }
-
             //Needed to update current position of the cursor
             OnOpenContext(sender, null);
 
@@ -784,12 +815,6 @@ namespace UoFiddler.Controls.UserControls
 
         private void DoZoom()
         {
-            if (_renderingZoom)
-            {
-                return;
-            }
-
-            _renderingZoom = true;
             ChangeScrollBar();
             ZoomLabel.Text = $"Zoom: {_zoom}";
             int x = Math.Max(0, _currentPoint.X - ((int)(pictureBox.ClientSize.Width / _zoom) / 2));
@@ -799,7 +824,6 @@ namespace UoFiddler.Controls.UserControls
             hScrollBar.Value = Round(x);
             vScrollBar.Value = Round(y);
             pictureBox.Invalidate();
-            _renderingZoom = false;
         }
 
         private void OnPaint(object sender, PaintEventArgs e)
@@ -875,27 +899,24 @@ namespace UoFiddler.Controls.UserControls
             int bufferPixelH = heightBlocks << mipShift;
             _map = EnsureRenderBuffer(bufferPixelW, bufferPixelH, targetFormat);
 
-            if (mipShift == 3)
+            // Draws only what is cached; the loader renders the rest and invalidates as blocks come in.
+            _missingBlocks.Clear();
+            CurrentMap.DrawCached(blockX, blockY, widthBlocks, heightBlocks, _map, statics, _altitudeMode, mipShift,
+                _missingBlocks);
+            Loader.Request(CurrentMap, statics, _altitudeMode, mipShift, _missingBlocks,
+                new Rectangle(blockX, blockY, widthBlocks, heightBlocks));
+
+            if (!CurrentMap.Tiles.AllFilesExist())
             {
-                if (_altitudeMode != MapAltitudeMode.Normal)
-                {
-                    CurrentMap.GetImageWithAltitude(blockX, blockY, widthBlocks, heightBlocks, _map, statics, _altitudeMode);
-                }
-                else
-                {
-                    CurrentMap.GetImage(blockX, blockY, widthBlocks, heightBlocks, _map, statics);
-                }
-            }
-            else if (mipShift == 2)
-            {
-                CurrentMap.GetImageHalf(blockX, blockY, widthBlocks, heightBlocks, _map, statics);
+                MessageLabel.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
+                MessageLabel.Text = "One of map files is missing!";
             }
             else
             {
-                CurrentMap.GetImageQuarter(blockX, blockY, widthBlocks, heightBlocks, _map, statics);
+                // Loading is not an error: plain text colour, not the warning red.
+                MessageLabel.ForeColor = SystemColors.ControlText;
+                MessageLabel.Text = Loader.HasPendingVisible ? "Loading map..." : "";
             }
-
-            MessageLabel.Text = CurrentMap.Tiles.AllFilesExist() ? "" : "One of map files is missing!";
 
             Bitmap toDraw;
             if (Math.Abs(effectiveZoom - 1.0) < 1e-6)
@@ -1294,6 +1315,11 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnChangeView(object sender, EventArgs e)
         {
+            if (sender == showStaticsToolStripMenuItem1)
+            {
+                _loader?.Cancel();
+            }
+
             PreloadMap.Visible = !CurrentMap.IsCached(showStaticsToolStripMenuItem1.Checked);
             pictureBox.Invalidate();
         }
@@ -1549,6 +1575,7 @@ namespace UoFiddler.Controls.UserControls
         private void OnAltitudeModeNormal(object sender, EventArgs e)
         {
             _altitudeMode = MapAltitudeMode.Normal;
+            _loader?.CancelView();
 
             // Update checkmarks to show only this mode is selected
             altitudeModeNormalToolStripMenuItem.Checked = true;
@@ -1561,6 +1588,7 @@ namespace UoFiddler.Controls.UserControls
         private void OnAltitudeModeNormalWithAltitude(object sender, EventArgs e)
         {
             _altitudeMode = MapAltitudeMode.NormalWithAltitude;
+            _loader?.CancelView();
 
             // Update checkmarks to show only this mode is selected
             altitudeModeNormalToolStripMenuItem.Checked = false;
@@ -1573,6 +1601,7 @@ namespace UoFiddler.Controls.UserControls
         private void OnAltitudeModeAltitude(object sender, EventArgs e)
         {
             _altitudeMode = MapAltitudeMode.Altitude;
+            _loader?.CancelView();
 
             // Update checkmarks to show only this mode is selected
             altitudeModeNormalToolStripMenuItem.Checked = false;
