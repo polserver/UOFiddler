@@ -42,11 +42,16 @@ namespace UoFiddler.Controls.UserControls
             components = new System.ComponentModel.Container();
             splitContainer1 = new System.Windows.Forms.SplitContainer();
             splitContainer2 = new System.Windows.Forms.SplitContainer();
-            ItemsSplitContainer = new System.Windows.Forms.SplitContainer();
-            SearchItemTextBox = new System.Windows.Forms.TextBox();
-            FindNextItemButton = new System.Windows.Forms.Button();
             listViewItems = new System.Windows.Forms.ListView();
             listViewItemsColumn = new System.Windows.Forms.ColumnHeader();
+            searchToolStrip = new System.Windows.Forms.ToolStrip();
+            indexToolStripLabel = new System.Windows.Forms.ToolStripLabel();
+            searchByIdToolStripTextBox = new System.Windows.Forms.ToolStripTextBox();
+            nameToolStripLabel = new System.Windows.Forms.ToolStripLabel();
+            searchByNameToolStripTextBox = new System.Windows.Forms.ToolStripTextBox();
+            searchByNameToolStripButton = new System.Windows.Forms.ToolStripButton();
+            filterByNameToolStripButton = new System.Windows.Forms.ToolStripButton();
+            layerFilterToolStripDropDownButton = new System.Windows.Forms.ToolStripDropDownButton();
             splitContainer3 = new System.Windows.Forms.SplitContainer();
             checkBoxHuman = new System.Windows.Forms.RadioButton();
             checkBoxGargoyle = new System.Windows.Forms.RadioButton();
@@ -97,10 +102,7 @@ namespace UoFiddler.Controls.UserControls
             splitContainer2.Panel1.SuspendLayout();
             splitContainer2.Panel2.SuspendLayout();
             splitContainer2.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)ItemsSplitContainer).BeginInit();
-            ItemsSplitContainer.Panel1.SuspendLayout();
-            ItemsSplitContainer.Panel2.SuspendLayout();
-            ItemsSplitContainer.SuspendLayout();
+            searchToolStrip.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)splitContainer3).BeginInit();
             splitContainer3.Panel1.SuspendLayout();
             splitContainer3.Panel2.SuspendLayout();
@@ -153,7 +155,8 @@ namespace UoFiddler.Controls.UserControls
             // 
             // splitContainer2.Panel1
             // 
-            splitContainer2.Panel1.Controls.Add(ItemsSplitContainer);
+            splitContainer2.Panel1.Controls.Add(listViewItems);
+            splitContainer2.Panel1.Controls.Add(searchToolStrip);
             // 
             // splitContainer2.Panel2
             // 
@@ -163,54 +166,11 @@ namespace UoFiddler.Controls.UserControls
             splitContainer2.SplitterWidth = 5;
             splitContainer2.TabIndex = 0;
             // 
-            // ItemsSplitContainer
-            // 
-            ItemsSplitContainer.Dock = System.Windows.Forms.DockStyle.Fill;
-            ItemsSplitContainer.FixedPanel = System.Windows.Forms.FixedPanel.Panel1;
-            ItemsSplitContainer.IsSplitterFixed = true;
-            ItemsSplitContainer.Location = new System.Drawing.Point(0, 0);
-            ItemsSplitContainer.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            ItemsSplitContainer.Name = "ItemsSplitContainer";
-            ItemsSplitContainer.Orientation = System.Windows.Forms.Orientation.Horizontal;
-            // 
-            // ItemsSplitContainer.Panel1
-            // 
-            ItemsSplitContainer.Panel1.Controls.Add(SearchItemTextBox);
-            ItemsSplitContainer.Panel1.Controls.Add(FindNextItemButton);
-            // 
-            // ItemsSplitContainer.Panel2
-            // 
-            ItemsSplitContainer.Panel2.Controls.Add(listViewItems);
-            ItemsSplitContainer.Size = new System.Drawing.Size(248, 623);
-            ItemsSplitContainer.SplitterDistance = 40;
-            ItemsSplitContainer.SplitterWidth = 5;
-            ItemsSplitContainer.TabIndex = 1;
-            // 
-            // SearchItemTextBox
-            // 
-            SearchItemTextBox.Location = new System.Drawing.Point(4, 10);
-            SearchItemTextBox.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            SearchItemTextBox.Name = "SearchItemTextBox";
-            SearchItemTextBox.Size = new System.Drawing.Size(145, 23);
-            SearchItemTextBox.TabIndex = 0;
-            SearchItemTextBox.KeyUp += SearchItemTextBox_KeyUp;
-            // 
-            // FindNextItemButton
-            // 
-            FindNextItemButton.Location = new System.Drawing.Point(156, 8);
-            FindNextItemButton.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            FindNextItemButton.Name = "FindNextItemButton";
-            FindNextItemButton.Size = new System.Drawing.Size(83, 27);
-            FindNextItemButton.TabIndex = 1;
-            FindNextItemButton.Text = "Find next";
-            FindNextItemButton.UseVisualStyleBackColor = true;
-            FindNextItemButton.Click += FindNextItemButton_Click;
-            // 
             // listViewItems
             //
             listViewItems.Dock = System.Windows.Forms.DockStyle.Fill;
             listViewItems.HideSelection = false;
-            listViewItems.Location = new System.Drawing.Point(0, 0);
+            listViewItems.Location = new System.Drawing.Point(0, 45);
             listViewItems.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             listViewItems.Name = "listViewItems";
             listViewItems.Size = new System.Drawing.Size(248, 578);
@@ -226,6 +186,67 @@ namespace UoFiddler.Controls.UserControls
             listViewItems.RetrieveVirtualItem += OnRetrieveItemVirtualItem;
             listViewItems.SelectedIndexChanged += OnListItemSelectedIndexChanged;
             listViewItems.DoubleClick += TreeViewItems_DoubleClick;
+            // 
+            // searchToolStrip
+            // 
+            searchToolStrip.GripStyle = System.Windows.Forms.ToolStripGripStyle.Hidden;
+            searchToolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { indexToolStripLabel, searchByIdToolStripTextBox, nameToolStripLabel, searchByNameToolStripTextBox, searchByNameToolStripButton, filterByNameToolStripButton, layerFilterToolStripDropDownButton });
+            searchToolStrip.LayoutStyle = System.Windows.Forms.ToolStripLayoutStyle.Flow;
+            searchToolStrip.Location = new System.Drawing.Point(0, 0);
+            searchToolStrip.Name = "searchToolStrip";
+            searchToolStrip.RenderMode = System.Windows.Forms.ToolStripRenderMode.System;
+            searchToolStrip.Size = new System.Drawing.Size(248, 45);
+            searchToolStrip.TabIndex = 0;
+            // 
+            // indexToolStripLabel
+            // 
+            indexToolStripLabel.Name = "indexToolStripLabel";
+            indexToolStripLabel.Size = new System.Drawing.Size(39, 15);
+            indexToolStripLabel.Text = "Index:";
+            // 
+            // searchByIdToolStripTextBox
+            // 
+            searchByIdToolStripTextBox.Name = "searchByIdToolStripTextBox";
+            searchByIdToolStripTextBox.Size = new System.Drawing.Size(60, 23);
+            searchByIdToolStripTextBox.KeyUp += SearchByIdToolStripTextBox_KeyUp;
+            // 
+            // nameToolStripLabel
+            // 
+            nameToolStripLabel.Name = "nameToolStripLabel";
+            nameToolStripLabel.Size = new System.Drawing.Size(42, 15);
+            nameToolStripLabel.Text = "Name:";
+            // 
+            // searchByNameToolStripTextBox
+            // 
+            searchByNameToolStripTextBox.Name = "searchByNameToolStripTextBox";
+            searchByNameToolStripTextBox.Size = new System.Drawing.Size(95, 23);
+            searchByNameToolStripTextBox.KeyUp += SearchByNameToolStripTextBox_KeyUp;
+            // 
+            // searchByNameToolStripButton
+            // 
+            searchByNameToolStripButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            searchByNameToolStripButton.Name = "searchByNameToolStripButton";
+            searchByNameToolStripButton.Size = new System.Drawing.Size(60, 19);
+            searchByNameToolStripButton.Text = "Find next";
+            searchByNameToolStripButton.Click += SearchByNameToolStripButton_Click;
+            // 
+            // filterByNameToolStripButton
+            // 
+            filterByNameToolStripButton.CheckOnClick = true;
+            filterByNameToolStripButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            filterByNameToolStripButton.Name = "filterByNameToolStripButton";
+            filterByNameToolStripButton.Size = new System.Drawing.Size(37, 19);
+            filterByNameToolStripButton.Text = "Filter";
+            filterByNameToolStripButton.ToolTipText = "Show only entries whose name matches";
+            filterByNameToolStripButton.CheckedChanged += FilterByNameToolStripButton_CheckedChanged;
+            // 
+            // layerFilterToolStripDropDownButton
+            // 
+            layerFilterToolStripDropDownButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            layerFilterToolStripDropDownButton.Name = "layerFilterToolStripDropDownButton";
+            layerFilterToolStripDropDownButton.Size = new System.Drawing.Size(53, 19);
+            layerFilterToolStripDropDownButton.Text = "Layers";
+            layerFilterToolStripDropDownButton.ToolTipText = "Show only wearables on the checked layers";
             // 
             // splitContainer3
             // 
@@ -376,7 +397,6 @@ namespace UoFiddler.Controls.UserControls
             // 
             // checkedListBoxWear
             // 
-            checkedListBoxWear.CheckOnClick = true;
             checkedListBoxWear.ContextMenuStrip = contextMenuStrip1;
             checkedListBoxWear.Dock = System.Windows.Forms.DockStyle.Fill;
             checkedListBoxWear.FormattingEnabled = true;
@@ -387,6 +407,8 @@ namespace UoFiddler.Controls.UserControls
             checkedListBoxWear.TabIndex = 0;
             checkedListBoxWear.ItemCheck += CheckedListBox_ItemCheck;
             checkedListBoxWear.SelectedIndexChanged += CheckedListBox_Change;
+            checkedListBoxWear.KeyDown += CheckedListBox_KeyDown;
+            checkedListBoxWear.MouseDoubleClick += CheckedListBox_MouseDoubleClick;
             // 
             // contextMenuStrip1
             // 
@@ -661,14 +683,12 @@ namespace UoFiddler.Controls.UserControls
             ((System.ComponentModel.ISupportInitialize)splitContainer1).EndInit();
             splitContainer1.ResumeLayout(false);
             splitContainer2.Panel1.ResumeLayout(false);
+            splitContainer2.Panel1.PerformLayout();
             splitContainer2.Panel2.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)splitContainer2).EndInit();
             splitContainer2.ResumeLayout(false);
-            ItemsSplitContainer.Panel1.ResumeLayout(false);
-            ItemsSplitContainer.Panel1.PerformLayout();
-            ItemsSplitContainer.Panel2.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)ItemsSplitContainer).EndInit();
-            ItemsSplitContainer.ResumeLayout(false);
+            searchToolStrip.ResumeLayout(false);
+            searchToolStrip.PerformLayout();
             splitContainer3.Panel1.ResumeLayout(false);
             splitContainer3.Panel1.PerformLayout();
             splitContainer3.Panel2.ResumeLayout(false);
@@ -738,11 +758,16 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ToolTip toolTip1;
         private System.Windows.Forms.ToolStripMenuItem unDressAllToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem unDressToolStripMenuItem;
-        private System.Windows.Forms.SplitContainer ItemsSplitContainer;
-        private System.Windows.Forms.Button FindNextItemButton;
         private System.Windows.Forms.ListView listViewItems;
         private System.Windows.Forms.ColumnHeader listViewItemsColumn;
-        private System.Windows.Forms.TextBox SearchItemTextBox;
+        private System.Windows.Forms.ToolStrip searchToolStrip;
+        private System.Windows.Forms.ToolStripLabel indexToolStripLabel;
+        private System.Windows.Forms.ToolStripTextBox searchByIdToolStripTextBox;
+        private System.Windows.Forms.ToolStripLabel nameToolStripLabel;
+        private System.Windows.Forms.ToolStripTextBox searchByNameToolStripTextBox;
+        private System.Windows.Forms.ToolStripButton searchByNameToolStripButton;
+        private System.Windows.Forms.ToolStripButton filterByNameToolStripButton;
+        private System.Windows.Forms.ToolStripDropDownButton layerFilterToolStripDropDownButton;
         private System.Windows.Forms.ToolStripMenuItem asAnimatedGifToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem asAnimatedGifnoLoopingToolStripMenuItem;
     }

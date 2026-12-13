@@ -75,15 +75,61 @@ namespace UoFiddler.Controls.UserControls
 
             _events.FilePathChanged += OnFilePathChangeEvent;
 
-            _lastNodeIndex = 0;
+            _nameSearchDebouncer = new InputDebouncer(this, OnNameSearchDebounced);
+            searchByNameToolStripTextBox.TextChanged += SearchByNameToolStripTextBox_TextChanged;
+            layerFilterToolStripDropDownButton.DropDown.Closing += LayerFilterDropDown_Closing;
         }
 
-        // Virtual ListView backing arrays. _displayedItems maps a row position
-        // to the wearable's objType. _displayedColors is parallel and holds
-        // the per-row foreground color, computed once at BuildDressList time
-        // (Color.Empty = default/inherit). Built fresh on every sort change.
+        // Every wearable with an animation, in objType order, and its row colour (Color.Empty =
+        // default/inherit), computed once by BuildDressList: the gump/animation checks are not
+        // repeated when the name filter or the sort changes.
+        private int[] _allItems = Array.Empty<int>();
+        private Color[] _allColors = Array.Empty<Color>();
+
+        // Virtual ListView backing arrays, derived from the full list by RebuildDisplayedList:
+        // _displayedItems maps a row position to the wearable's objType, _displayedColors is parallel.
         private int[] _displayedItems = Array.Empty<int>();
         private Color[] _displayedColors = Array.Empty<Color>();
+
+        private string _nameFilter = string.Empty;
+
+        // The layers the list is narrowed to; empty shows every layer.
+        private readonly HashSet<int> _layerFilter = new HashSet<int>();
+        private bool _fillingLayerFilter;
+
+        private static readonly Dictionary<int, string> _layerNames = new Dictionary<int, string>
+        {
+            { 0x01, "One-handed weapon" },
+            { 0x02, "Two-handed weapon / shield" },
+            { 0x03, "Shoes" },
+            { 0x04, "Pants" },
+            { 0x05, "Shirt" },
+            { 0x06, "Helm" },
+            { 0x07, "Gloves" },
+            { 0x08, "Ring" },
+            { 0x09, "Talisman" },
+            { 0x0A, "Neck" },
+            { 0x0B, "Hair" },
+            { 0x0C, "Waist (half apron)" },
+            { 0x0D, "Torso inner (chest armor)" },
+            { 0x0E, "Bracelet" },
+            { 0x0F, "Misc / backpacker" },
+            { 0x10, "Facial hair" },
+            { 0x11, "Torso middle (surcoat / tunic)" },
+            { 0x12, "Earrings" },
+            { 0x13, "Arms" },
+            { 0x14, "Back (cloak)" },
+            { 0x15, "Backpack" },
+            { 0x16, "Torso outer (robe)" },
+            { 0x17, "Legs outer (skirt / kilt)" },
+            { 0x18, "Legs inner (leg armor)" },
+            { 0x19, "Mount" },
+            { 0x1A, "Shop buy (restock)" },
+            { 0x1B, "Shop buy (no restock)" },
+            { 0x1C, "Shop sell" },
+            { 0x1D, "Bank" },
+        };
+        private readonly InputDebouncer _nameSearchDebouncer;
 
         private int GetSelectedObjType()
         {
@@ -300,12 +346,14 @@ namespace UoFiddler.Controls.UserControls
 
                 checkedListBoxWear.BeginUpdate();
                 checkedListBoxWear.Items.Clear();
+                _layerCheckAllowed = true; // adding a checked item raises ItemCheck
                 for (int i = 0; i < _layers.Length; ++i)
                 {
                     _layers[i] = 0;
                     checkedListBoxWear.Items.Add($"0x{i:X2}", true);
                     _layerVisible[i] = true;
                 }
+                _layerCheckAllowed = false;
                 checkedListBoxWear.EndUpdate();
 
                 checkBoxHuman.Checked = true;
@@ -961,8 +1009,54 @@ namespace UoFiddler.Controls.UserControls
             RefreshDrawing();
         }
 
+        // A click only selects a layer (to set its hue); a double click or Space shows or hides it
+        private bool _layerCheckAllowed;
+
+        private void ToggleLayerVisible(int index)
+        {
+            if ((uint)index >= (uint)checkedListBoxWear.Items.Count)
+            {
+                return;
+            }
+
+            _layerCheckAllowed = true;
+            try
+            {
+                checkedListBoxWear.SetItemChecked(index, !checkedListBoxWear.GetItemChecked(index));
+            }
+            finally
+            {
+                _layerCheckAllowed = false;
+            }
+        }
+
+        private void CheckedListBox_MouseDoubleClick(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                ToggleLayerVisible(checkedListBoxWear.IndexFromPoint(e.Location));
+            }
+        }
+
+        private void CheckedListBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Space)
+            {
+                ToggleLayerVisible(checkedListBoxWear.SelectedIndex);
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+        }
+
         private void CheckedListBox_ItemCheck(object sender, ItemCheckEventArgs e)
         {
+            if (!_layerCheckAllowed)
+            {
+                // The list box toggles on a click of the selected item; keep the check as it is
+                e.NewValue = e.CurrentValue;
+                return;
+            }
+
             if (!_loaded)
             {
                 return;
@@ -1020,10 +1114,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnChangeSort(object sender, EventArgs e)
         {
-            // Rebuild from scratch — N is small (wearables only), and rebuilding
-            // is simpler than mutating the parallel _displayedItems/_displayedColors
-            // arrays in place.
-            BuildDressList();
+            RebuildDisplayedList();
         }
 
         private void OnClick_ChangeDisplay(object sender, EventArgs e)
@@ -1050,10 +1141,9 @@ namespace UoFiddler.Controls.UserControls
         {
             if (Client.TileData.ItemTable == null)
             {
-                _displayedItems = Array.Empty<int>();
-                _displayedColors = Array.Empty<Color>();
-                listViewItems.VirtualListSize = 0;
-                listViewItems.Invalidate();
+                _allItems = Array.Empty<int>();
+                _allColors = Array.Empty<Color>();
+                RebuildDisplayedList();
                 return;
             }
 
@@ -1103,41 +1193,306 @@ namespace UoFiddler.Controls.UserControls
                 colors.Add(color);
             }
 
-            // Default order is ascending objType (the iteration order above).
-            // Layer-sort: stable sort the parallel arrays by ItemTable[id].Quality.
+            _allItems = items.ToArray();
+            _allColors = colors.ToArray();
+            FillLayerFilter();
+            RebuildDisplayedList();
+        }
+
+        /// <summary>
+        /// Derives the shown rows from the full list: the name filter, then the layer sort. Keeps the
+        /// selected wearable when it is still shown, otherwise leaves nothing selected.
+        /// </summary>
+        private void RebuildDisplayedList()
+        {
+            int prevSelected = GetSelectedObjType();
+
+            List<int> rows = new List<int>(_allItems.Length);
+            for (int i = 0; i < _allItems.Length; ++i)
+            {
+                if (MatchesNameFilter(_allItems[i]) && MatchesLayerFilter(_allItems[i]))
+                {
+                    rows.Add(i);
+                }
+            }
+
+            // Default order is ascending objType (the full list's order).
+            // Layer-sort: stable sort by ItemTable[id].Quality.
             if (LayerSort.Checked)
             {
-                var perm = new int[items.Count];
-                for (int k = 0; k < perm.Length; ++k)
+                ItemData[] table = Client.TileData.ItemTable;
+                rows.Sort((a, b) =>
                 {
-                    perm[k] = k;
-                }
-                Array.Sort(perm, (a, b) =>
-                {
-                    int qa = Client.TileData.ItemTable[items[a]].Quality;
-                    int qb = Client.TileData.ItemTable[items[b]].Quality;
+                    int qa = table[_allItems[a]].Quality;
+                    int qb = table[_allItems[b]].Quality;
                     if (qa != qb)
                     {
                         return qa - qb;
                     }
                     return a - b; // stable
                 });
-                _displayedItems = new int[items.Count];
-                _displayedColors = new Color[items.Count];
-                for (int k = 0; k < perm.Length; ++k)
+            }
+
+            int[] displayedItems = new int[rows.Count];
+            Color[] displayedColors = new Color[rows.Count];
+            for (int k = 0; k < rows.Count; ++k)
+            {
+                displayedItems[k] = _allItems[rows[k]];
+                displayedColors[k] = _allColors[rows[k]];
+            }
+
+            // Drop the old row selection before the rows change under it
+            listViewItems.SelectedIndices.Clear();
+            _displayedItems = displayedItems;
+            _displayedColors = displayedColors;
+            listViewItems.VirtualListSize = _displayedItems.Length;
+            listViewItems.Invalidate();
+
+            int row = prevSelected >= 0 ? Array.IndexOf(_displayedItems, prevSelected) : -1;
+            if (row >= 0)
+            {
+                SelectRow(row);
+            }
+            else if (prevSelected >= 0)
+            {
+                // Filtered out, or nothing matches the name filter: don't leave a hidden item selected
+                ClearSelectionDetail();
+            }
+        }
+
+        /// <summary>
+        /// Whether <paramref name="objType"/>'s tiledata name matches the name filter; true when the filter is off.
+        /// </summary>
+        private bool MatchesNameFilter(int objType)
+        {
+            return _nameFilter.Length == 0 || SearchHelper.NameMatches(Client.TileData.ItemTable[objType].Name, _nameFilter);
+        }
+
+        /// <summary>
+        /// Whether <paramref name="objType"/> is on the chosen layer; true when every layer is shown.
+        /// </summary>
+        private bool MatchesLayerFilter(int objType)
+        {
+            return _layerFilter.Count == 0 || _layerFilter.Contains(Client.TileData.ItemTable[objType].Quality);
+        }
+
+        /// <summary>
+        /// Lists the layers the wearables use, with how many each has, keeping the checked layers that are
+        /// still there.
+        /// </summary>
+        private void FillLayerFilter()
+        {
+            SortedDictionary<int, int> counts = new SortedDictionary<int, int>();
+            foreach (int objType in _allItems)
+            {
+                int layer = Client.TileData.ItemTable[objType].Quality;
+                counts[layer] = counts.TryGetValue(layer, out int count) ? count + 1 : 1;
+            }
+
+            _layerFilter.RemoveWhere(layer => !counts.ContainsKey(layer));
+
+            _fillingLayerFilter = true;
+            try
+            {
+                ToolStripItemCollection items = layerFilterToolStripDropDownButton.DropDownItems;
+                items.Clear();
+
+                ToolStripMenuItem all = new ToolStripMenuItem("All layers");
+                all.Click += (_, _) => ClearLayerFilter();
+                items.Add(all);
+                items.Add(new ToolStripSeparator());
+
+                foreach (KeyValuePair<int, int> entry in counts)
                 {
-                    _displayedItems[k] = items[perm[k]];
-                    _displayedColors[k] = colors[perm[k]];
+                    string name = _layerNames.TryGetValue(entry.Key, out string layerName) ? $" {layerName}" : string.Empty;
+                    ToolStripMenuItem item = new ToolStripMenuItem($"0x{entry.Key:X2}{name} ({entry.Value})")
+                    {
+                        Tag = entry.Key,
+                        CheckOnClick = true,
+                        Checked = _layerFilter.Contains(entry.Key)
+                    };
+                    item.CheckedChanged += LayerFilterItem_CheckedChanged;
+                    items.Add(item);
                 }
+            }
+            finally
+            {
+                _fillingLayerFilter = false;
+            }
+
+            UpdateLayerFilterText();
+        }
+
+        private void LayerFilterItem_CheckedChanged(object sender, EventArgs e)
+        {
+            if (_fillingLayerFilter || sender is not ToolStripMenuItem { Tag: int layer } item)
+            {
+                return;
+            }
+
+            if (item.Checked)
+            {
+                _layerFilter.Add(layer);
             }
             else
             {
-                _displayedItems = items.ToArray();
-                _displayedColors = colors.ToArray();
+                _layerFilter.Remove(layer);
             }
 
-            listViewItems.VirtualListSize = _displayedItems.Length;
-            listViewItems.Invalidate();
+            UpdateLayerFilterText();
+            if (_loaded)
+            {
+                RebuildDisplayedList();
+            }
+        }
+
+        /// <summary>
+        /// Unchecks every layer, showing wearables on all of them.
+        /// </summary>
+        private void ClearLayerFilter()
+        {
+            if (_layerFilter.Count == 0)
+            {
+                return;
+            }
+
+            _fillingLayerFilter = true;
+            try
+            {
+                foreach (ToolStripItem item in layerFilterToolStripDropDownButton.DropDownItems)
+                {
+                    if (item is ToolStripMenuItem menuItem)
+                    {
+                        menuItem.Checked = false;
+                    }
+                }
+            }
+            finally
+            {
+                _fillingLayerFilter = false;
+            }
+
+            _layerFilter.Clear();
+            UpdateLayerFilterText();
+            if (_loaded)
+            {
+                RebuildDisplayedList();
+            }
+        }
+
+        private void UpdateLayerFilterText()
+        {
+            layerFilterToolStripDropDownButton.Text = _layerFilter.Count == 0 ? "Layers" : $"Layers ({_layerFilter.Count})";
+        }
+
+        private static void LayerFilterDropDown_Closing(object sender, ToolStripDropDownClosingEventArgs e)
+        {
+            // Keep the menu open so several layers can be checked in a row
+            if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked)
+            {
+                e.Cancel = true;
+            }
+        }
+
+        /// <summary>
+        /// Clears the selected item's gump preview and details; the paperdoll is left as dressed.
+        /// </summary>
+        private void ClearSelectionDetail()
+        {
+            if (pictureBoxDress.Image != null)
+            {
+                using (Graphics graph = Graphics.FromImage(pictureBoxDress.Image))
+                {
+                    graph.Clear(Color.Transparent);
+                }
+
+                pictureBoxDress.Invalidate();
+            }
+
+            TextBox.Clear();
+        }
+
+        /// <summary>
+        /// Applies the name box text as a list filter when the Filter button is checked.
+        /// </summary>
+        private void ApplyNameFilter()
+        {
+            string filter = filterByNameToolStripButton.Checked ? searchByNameToolStripTextBox.Text : string.Empty;
+            if (filter == _nameFilter)
+            {
+                return;
+            }
+
+            _nameFilter = filter;
+            if (!_loaded)
+            {
+                return;
+            }
+
+            RebuildDisplayedList();
+        }
+
+        /// <summary>
+        /// Turns the name filter off so a wearable outside the filtered list can be selected.
+        /// </summary>
+        private void ClearNameFilterFor(int objType)
+        {
+            if (_nameFilter.Length > 0 && Array.IndexOf(_displayedItems, objType) < 0)
+            {
+                filterByNameToolStripButton.Checked = false; // raises CheckedChanged → ApplyNameFilter
+            }
+
+            if (!MatchesLayerFilter(objType))
+            {
+                ClearLayerFilter();
+            }
+        }
+
+        private void FilterByNameToolStripButton_CheckedChanged(object sender, EventArgs e)
+        {
+            _nameSearchDebouncer.Cancel();
+            ApplyNameFilter();
+        }
+
+        private void SearchByNameToolStripTextBox_TextChanged(object sender, EventArgs e)
+        {
+            _nameSearchDebouncer.Restart();
+        }
+
+        /// <summary>
+        /// Runs once typing in the name box pauses: filters the list when the Filter button is checked,
+        /// otherwise selects the first matching item.
+        /// </summary>
+        private void OnNameSearchDebounced()
+        {
+            if (filterByNameToolStripButton.Checked)
+            {
+                ApplyNameFilter();
+                return;
+            }
+
+            if (!_loaded)
+            {
+                return;
+            }
+
+            SearchName(searchByNameToolStripTextBox.Text, false);
+        }
+
+        /// <summary>
+        /// Before a find next/previous: a pending filter is applied so the list matches the text,
+        /// a pending plain search is dropped so it doesn't move the selection afterwards.
+        /// </summary>
+        private void SettleNameSearch()
+        {
+            if (filterByNameToolStripButton.Checked)
+            {
+                _nameSearchDebouncer.Flush();
+            }
+            else
+            {
+                _nameSearchDebouncer.Cancel();
+            }
         }
 
         public void RefreshDrawing()
@@ -1776,124 +2131,172 @@ namespace UoFiddler.Controls.UserControls
             RefreshDrawing();
         }
 
-        // Search results are *row positions* in _displayedItems, not raw objTypes,
-        // so cycling next/previous matches the user's visual order. Recomputed
-        // when the search text changes or the list is rebuilt.
-        private readonly List<int> _searchResults = new List<int>();
-
-        private int _lastNodeIndex;
-
-        private string _lastSearchText;
-
-        private void SearchByName()
+        /// <summary>
+        /// Selects the next shown row whose name matches, in list order.
+        /// </summary>
+        /// <param name="name">Text to search for.</param>
+        /// <param name="next">Start after the selected row and wrap around; otherwise start at the top.</param>
+        private bool SearchName(string name, bool next)
         {
-            var searchText = SearchItemTextBox.Text.Trim();
-
-            if (string.IsNullOrEmpty(searchText))
+            int count = _displayedItems.Length;
+            if (string.IsNullOrEmpty(name) || count == 0)
             {
-                return;
+                return false;
             }
 
-            if (_lastSearchText != searchText)
+            int start = 0;
+            if (next && listViewItems.SelectedIndices.Count > 0)
             {
-                RebuildSearchResults(searchText);
+                start = listViewItems.SelectedIndices[0] + 1;
             }
 
-            if (_lastNodeIndex < 0 || _searchResults.Count == 0)
+            Func<string, string, SearchResult> searchMethod = SearchHelper.GetSearchMethod();
+            for (int k = 0; k < count; ++k)
             {
-                return;
+                int row = (start + k) % count;
+                SearchResult searchResult = searchMethod(name, Client.TileData.ItemTable[_displayedItems[row]].Name);
+                if (searchResult.HasErrors)
+                {
+                    break;
+                }
+
+                if (!searchResult.EntryFound)
+                {
+                    continue;
+                }
+
+                SelectRow(row);
+                return true;
             }
 
-            if (_lastNodeIndex >= _searchResults.Count)
-            {
-                _lastNodeIndex = 0;
-            }
-
-            SelectRow(_searchResults[_lastNodeIndex]);
-            _lastNodeIndex++;
+            return false;
         }
 
-        private void RebuildSearchResults(string searchText)
+        /// <summary>
+        /// Selects the previous shown row whose name matches, wrapping around.
+        /// </summary>
+        private bool SearchNamePrevious(string name)
         {
-            _searchResults.Clear();
-            _lastSearchText = searchText;
-            _lastNodeIndex = 0;
-            for (int i = 0; i < _displayedItems.Length; ++i)
+            int count = _displayedItems.Length;
+            if (string.IsNullOrEmpty(name) || count == 0)
             {
-                int objType = _displayedItems[i];
-                ref readonly ItemData row = ref Client.TileData.ItemTable[objType];
-                string text = FormatDressRow(objType, row.Quality, row.Name ?? string.Empty);
-                if (text.ContainsCaseInsensitive(searchText))
-                {
-                    _searchResults.Add(i);
-                }
+                return false;
             }
+
+            int start = listViewItems.SelectedIndices.Count > 0 ? listViewItems.SelectedIndices[0] - 1 : count - 1;
+
+            Func<string, string, SearchResult> searchMethod = SearchHelper.GetSearchMethod();
+            for (int k = 0; k < count; ++k)
+            {
+                int row = ((start - k) % count + count) % count;
+                SearchResult searchResult = searchMethod(name, Client.TileData.ItemTable[_displayedItems[row]].Name);
+                if (searchResult.HasErrors)
+                {
+                    break;
+                }
+
+                if (!searchResult.EntryFound)
+                {
+                    continue;
+                }
+
+                SelectRow(row);
+                return true;
+            }
+
+            return false;
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == Keys.F3)
+            if (keyData == (Keys.Control | Keys.F))
             {
-                SearchByName();
+                searchByNameToolStripTextBox.Focus();
+                searchByNameToolStripTextBox.SelectAll();
                 return true;
             }
 
-            if (keyData == (Keys.F3 | Keys.Shift))
+            if (keyData == (Keys.Control | Keys.G))
             {
-                SearchByNamePrevious();
+                searchByIdToolStripTextBox.Focus();
+                searchByIdToolStripTextBox.SelectAll();
+                return true;
+            }
+
+            if (keyData == Keys.F3 || keyData == (Keys.F3 | Keys.Shift))
+            {
+                if (searchByNameToolStripTextBox.TextBox.Focused)
+                {
+                    return false;
+                }
+
+                if (!string.IsNullOrEmpty(searchByNameToolStripTextBox.Text))
+                {
+                    SettleNameSearch();
+                    if (keyData == Keys.F3)
+                    {
+                        SearchName(searchByNameToolStripTextBox.Text, true);
+                    }
+                    else
+                    {
+                        SearchNamePrevious(searchByNameToolStripTextBox.Text);
+                    }
+                }
                 return true;
             }
 
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
-        private void SearchByNamePrevious()
+        private void SearchByIdToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
         {
-            var searchText = SearchItemTextBox.Text.Trim();
-
-            if (string.IsNullOrEmpty(searchText))
+            if (!Utils.ConvertStringToInt(searchByIdToolStripTextBox.Text, out int objType))
             {
                 return;
             }
 
-            if (_lastSearchText != searchText)
-            {
-                RebuildSearchResults(searchText);
-            }
-
-            if (_searchResults.Count == 0)
+            // Only wearables with an animation are listed
+            if (Array.IndexOf(_allItems, objType) < 0)
             {
                 return;
             }
 
-            if (_lastNodeIndex >= _searchResults.Count)
-            {
-                _lastNodeIndex = 0;
-            }
+            ClearNameFilterFor(objType);
 
-            _lastNodeIndex -= 2;
-            if (_lastNodeIndex < 0)
+            int row = Array.IndexOf(_displayedItems, objType);
+            if (row >= 0 && GetSelectedObjType() != objType)
             {
-                _lastNodeIndex = _searchResults.Count + _lastNodeIndex;
+                SelectRow(row);
             }
-
-            SelectRow(_searchResults[_lastNodeIndex]);
-            _lastNodeIndex++;
         }
 
-        private void SearchItemTextBox_KeyUp(object sender, KeyEventArgs e)
+        private void SearchByNameToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.F3)
             {
+                SettleNameSearch();
+                if (e.Shift)
+                {
+                    SearchNamePrevious(searchByNameToolStripTextBox.Text);
+                }
+                else
+                {
+                    SearchName(searchByNameToolStripTextBox.Text, true);
+                }
                 return;
             }
 
-            SearchByName();
+            // Typing is handled by TextChanged through the debouncer; Enter runs it at once
+            if (e.KeyCode == Keys.Enter)
+            {
+                _nameSearchDebouncer.Flush();
+            }
         }
 
-        private void FindNextItemButton_Click(object sender, EventArgs e)
+        private void SearchByNameToolStripButton_Click(object sender, EventArgs e)
         {
-            SearchByName();
+            SettleNameSearch();
+            SearchName(searchByNameToolStripTextBox.Text, true);
         }
 
         private void TreeViewItems_DoubleClick(object sender, EventArgs e)
