@@ -44,8 +44,11 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         }
 
         /// <summary>The area as entered, valid after the form returned OK.</summary>
-        public MapArea Area => new MapArea(MapExtract.Facets[_facet.SelectedIndex].Map(_client.Maps), (int)_x.Value, (int)_y.Value, (int)_width.Value, (int)_height.Value,
+        public MapArea GetArea()
+        {
+            return new MapArea(MapExtract.Facets[_facet.SelectedIndex].Map(_client.Maps), (int)_x.Value, (int)_y.Value, (int)_width.Value, (int)_height.Value,
             (int)Math.Min(_minZ.Value, _maxZ.Value), (int)Math.Max(_minZ.Value, _maxZ.Value), _newDesign.Checked);
+        }
 
         private static void SetValue(NumericUpDown box, int value)
         {

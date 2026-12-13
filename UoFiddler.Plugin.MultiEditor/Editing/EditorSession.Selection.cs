@@ -125,7 +125,7 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             if (_planMode)
             {
                 (int cx, int cy) = PlanView.CellAt(world);
-                return CompList.InBounds(cx, cy) ? Plan.TopTile(cx, cy, EditMaxHeight, EditMinZ) : null;
+                return CompList.InBounds(cx, cy) ? GetPlan().TopTile(cx, cy, EditMaxHeight, EditMinZ) : null;
             }
 
             MultiTile hit = null;

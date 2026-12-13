@@ -647,7 +647,10 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
         /// <summary>Lowest Z you work on: the work plane's, once a floor is chosen or the plane was moved.</summary>
         public int EditMinZ => WorkZ ?? int.MinValue;
 
-        public PlanView Plan => new PlanView(Client, CompList, PlanShapeOf);
+        public PlanView GetPlan()
+        {
+            return new PlanView(Client, CompList, PlanShapeOf);
+        }
 
         /// <summary>
         /// How a tile shows in the plan view, from the client's house tables: walls and doors as

@@ -97,7 +97,7 @@ namespace UoFiddler.Tests
             await Assert.That(facts.SecondTargetsAreSecondTabs).IsTrue();
             await Assert.That(facts.SecondTargetsInFirstTabs).IsEqualTo(0);
 
-            await Assert.That(sink.Events.Where(e => e.Level >= LogEventLevel.Warning).Select(e => e.RenderMessage()).ToList()).IsEmpty();
+            await Assert.That(sink.GetEvents().Where(e => e.Level >= LogEventLevel.Warning).Select(e => e.RenderMessage()).ToList()).IsEmpty();
         }
 
         private static Facts OpenTwoSessions(TestAppData appData, CollectingSink sink)

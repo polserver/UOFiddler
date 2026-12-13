@@ -86,7 +86,7 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
         public static MapArea Ask(IWin32Window owner, UltimaClient client, MapArea initial, bool canPlaceIntoDesign)
         {
             using var form = new MapExtractForm(client, initial, canPlaceIntoDesign);
-            return form.ShowDialog(owner) == DialogResult.OK ? form.Area : null;
+            return form.ShowDialog(owner) == DialogResult.OK ? form.GetArea() : null;
         }
     }
 }
