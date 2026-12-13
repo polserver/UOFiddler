@@ -56,6 +56,33 @@ namespace UoFiddler.Controls.UserControls
         // across all list items, recreated each reload (the control Font may change).
         private Font _underlineFont;
 
+        /// <summary>
+        /// One row of the virtual list: the sound id, the text shown, and how the row is styled.
+        /// </summary>
+        private sealed class SoundRow
+        {
+            public SoundRow(int id, string text, bool translated, bool free)
+            {
+                Id = id;
+                Text = text;
+                Translated = translated;
+                Free = free;
+            }
+
+            public int Id { get; }
+
+            public string Text { get; set; }
+
+            public bool Translated { get; set; }
+
+            public bool Free { get; set; }
+        }
+
+        /// <summary>
+        /// The rows of the virtual list, in display order.
+        /// </summary>
+        private readonly List<SoundRow> _rows = new List<SoundRow>();
+
         public SoundsControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
             AppEvents events, ClientFileSaveCommand saveCommand)
         {
@@ -81,9 +108,9 @@ namespace UoFiddler.Controls.UserControls
             listView.LabelEdit = true;
             listView.BeforeLabelEdit += ListView_BeforeLabelEdit;
             listView.AfterLabelEdit += ListViewOnAfterLabelEdit;
-            // ListView's default Sort() uses ListView.Sorting; enable
-            // ascending text sort so the existing toggle keeps working.
-            listView.Sorting = System.Windows.Forms.SortOrder.Ascending;
+            listView.VirtualMode = true;
+            listView.RetrieveVirtualItem += ListView_RetrieveVirtualItem;
+            listView.SearchForVirtualItem += ListView_SearchForVirtualItem;
 
             _soundIdOffset = GetSoundIdOffset();
         }
@@ -114,59 +141,48 @@ namespace UoFiddler.Controls.UserControls
             {
                 _changes.SetLoaded(FileChangeTracker.Sound, true);
 
-                int? oldItem = null;
-
-                if (listView.SelectedItems.Count > 0)
-                {
-                    oldItem = (int)listView.SelectedItems[0].Tag;
-                }
+                int? oldItem = SelectedSoundId;
 
                 listView.BeginUpdate();
                 try
                 {
-                    listView.Items.Clear();
+                    listView.SelectedIndices.Clear();
+                    _rows.Clear();
 
                     _soundIdOffset = GetSoundIdOffset();
 
                     _underlineFont?.Dispose();
                     _underlineFont = new Font(Font, FontStyle.Underline);
 
-                    var cache = new List<ListViewItem>();
                     for (int i = 0; i < _soundsLength; ++i)
                     {
                         if (Client.Sounds.IsValidSound(i, out string name, out bool translated))
                         {
-                            var item = new ListViewItem($"0x{i + _soundIdOffset:X3} {name}") { Tag = i };
-
-                            if (translated)
-                            {
-                                item.ForeColor = _appSettings.DarkMode ? Color.CornflowerBlue : Color.Blue;
-                                item.Font = _underlineFont;
-                            }
-
-                            cache.Add(item);
+                            _rows.Add(new SoundRow(i, $"0x{i + _soundIdOffset:X3} {name}", translated, false));
                         }
                         else if (showFreeSlotsToolStripMenuItem.Checked)
                         {
-                            cache.Add(new ListViewItem($"0x{i:X3} ")
-                            {
-                                Tag = i,
-                                ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red
-                            });
+                            _rows.Add(new SoundRow(i, $"0x{i:X3} ", false, true));
                         }
                     }
 
-                    listView.Items.AddRange(cache.ToArray());
+                    // Rows come in text order, as the sorted non-virtual list inserted them. That is id order
+                    // except with the POL offset and free slots: free 0x5BF ("0x5BF ") goes before sound
+                    // 0x5BE ("0x5BF name").
+                    _rows.Sort((a, b) => string.CompareOrdinal(a.Text, b.Text));
+
+                    listView.VirtualListSize = _rows.Count;
                 }
                 finally
                 {
                     listView.EndUpdate();
                 }
 
-                if (listView.Items.Count > 0)
+                listView.Invalidate();
+
+                if (_rows.Count > 0)
                 {
-                    listView.Items[0].Selected = true;
-                    listView.Items[0].EnsureVisible();
+                    SelectRow(0);
                 }
 
                 _sp = new System.Media.SoundPlayer();
@@ -188,6 +204,82 @@ namespace UoFiddler.Controls.UserControls
         private int GetSoundIdOffset()
         {
             return _settings.PolSoundIdOffset ? 1 : 0;
+        }
+
+        /// <summary>
+        /// Index of the selected row, or -1.
+        /// </summary>
+        private int SelectedIndex => listView.SelectedIndices.Count > 0 ? listView.SelectedIndices[0] : -1;
+
+        /// <summary>
+        /// Sound id of the selected row, or null.
+        /// </summary>
+        private int? SelectedSoundId
+        {
+            get
+            {
+                int index = SelectedIndex;
+                return (uint)index < (uint)_rows.Count ? _rows[index].Id : null;
+            }
+        }
+
+        private void SelectRow(int index)
+        {
+            listView.SelectedIndices.Clear();
+            listView.SelectedIndices.Add(index);
+            listView.EnsureVisible(index);
+        }
+
+        private void ListView_RetrieveVirtualItem(object sender, RetrieveVirtualItemEventArgs e)
+        {
+            if ((uint)e.ItemIndex >= (uint)_rows.Count)
+            {
+                e.Item = new ListViewItem(string.Empty);
+                return;
+            }
+
+            SoundRow row = _rows[e.ItemIndex];
+            ListViewItem item = new ListViewItem(row.Text);
+
+            if (row.Free)
+            {
+                item.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
+            }
+            else if (row.Translated)
+            {
+                item.ForeColor = _appSettings.DarkMode ? Color.CornflowerBlue : Color.Blue;
+                item.Font = _underlineFont;
+            }
+
+            e.Item = item;
+        }
+
+        /// <summary>
+        /// Keyboard type-ahead: the first row from the start index on (wrapping) whose text starts with
+        /// (or, for a whole-text search, equals) the typed text, ignoring case.
+        /// </summary>
+        private void ListView_SearchForVirtualItem(object sender, SearchForVirtualItemEventArgs e)
+        {
+            if (string.IsNullOrEmpty(e.Text) || _rows.Count == 0)
+            {
+                return;
+            }
+
+            int start = Math.Clamp(e.StartIndex, 0, _rows.Count - 1);
+            for (int n = 0; n < _rows.Count; ++n)
+            {
+                int i = (start + n) % _rows.Count;
+                string text = _rows[i].Text;
+                bool match = e.IsPrefixSearch
+                    ? text.StartsWith(e.Text, StringComparison.CurrentCultureIgnoreCase)
+                    : string.Equals(text, e.Text, StringComparison.CurrentCultureIgnoreCase);
+
+                if (match)
+                {
+                    e.Index = i;
+                    return;
+                }
+            }
         }
 
         private void OnSpTimerTick(object sender, EventArgs eventArgs)
@@ -219,21 +311,22 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickPlay(object sender, EventArgs e)
         {
-            if (listView.SelectedItems.Count == 0)
+            int? id = SelectedSoundId;
+            if (id == null)
             {
                 return;
             }
-            PlaySound((int)listView.SelectedItems[0].Tag);
+            PlaySound(id.Value);
         }
 
         private void OnDoubleClick(object sender, MouseEventArgs e)
         {
             ListViewHitTestInfo hit = listView.HitTest(e.Location);
-            if (hit.Item == null)
+            if (hit.Item == null || (uint)hit.Item.Index >= (uint)_rows.Count)
             {
                 return;
             }
-            PlaySound((int)hit.Item.Tag);
+            PlaySound(_rows[hit.Item.Index].Id);
         }
 
         private void OnClickStop(object sender, EventArgs e)
@@ -262,7 +355,7 @@ namespace UoFiddler.Controls.UserControls
             stopButton.Visible = false;
             StopSoundButton.Enabled = false;
 
-            if (listView.SelectedItems.Count == 0)
+            if (listView.SelectedIndices.Count == 0)
             {
                 return;
             }
@@ -301,7 +394,8 @@ namespace UoFiddler.Controls.UserControls
                 StopSound();
             }
 
-            ListViewItem selected = listView.SelectedItems.Count > 0 ? listView.SelectedItems[0] : null;
+            int selectedIndex = SelectedIndex;
+            SoundRow selected = (uint)selectedIndex < (uint)_rows.Count ? _rows[selectedIndex] : null;
 
             if (selected == null)
             {
@@ -314,11 +408,11 @@ namespace UoFiddler.Controls.UserControls
 
             if (selected != null)
             {
-                double length = Client.Sounds.GetSoundLength((int)selected.Tag);
+                double length = Client.Sounds.GetSoundLength(selected.Id);
                 seconds.Text = length > 0 ? $"{length:f}s" : "Empty Slot";
             }
 
-            bool isValidSound = selected != null && Client.Sounds.IsValidSound((int)selected.Tag, out _, out _);
+            bool isValidSound = selected != null && Client.Sounds.IsValidSound(selected.Id, out _, out _);
 
             playSoundToolStripMenuItem.Enabled = isValidSound;
             extractSoundToolStripMenuItem.Enabled = isValidSound;
@@ -332,7 +426,7 @@ namespace UoFiddler.Controls.UserControls
             if (selected != null)
             {
                 SelectedSoundGroup.Text = $"Current Sound: {selected.Text} - Duration: {seconds.Text}";
-                IdInsertTextbox.Text = $"0x{(int)selected.Tag + _soundIdOffset:X}";
+                IdInsertTextbox.Text = $"0x{selected.Id + _soundIdOffset:X}";
             }
         }
 
@@ -346,29 +440,23 @@ namespace UoFiddler.Controls.UserControls
                 nameSortToolStripMenuItem.Checked = true;
             }
 
-            int? oldItem = null;
-            if (listView.SelectedItems.Count > 0)
-            {
-                oldItem = (int)listView.SelectedItems[0].Tag;
-            }
+            int? oldItem = SelectedSoundId;
 
             const string delimiter = " ";
 
-            listView.BeginUpdate();
-
-            for (int i = 0; i < listView.Items.Count; ++i)
+            // Only the text changes ("0x001 name" <-> "name 0x001"); the rows keep their order.
+            foreach (SoundRow row in _rows)
             {
-                string name = listView.Items[i].Text;
+                string name = row.Text;
 
                 int splitIndex = nameSortToolStripMenuItem.Checked
                     ? name.IndexOf(delimiter, StringComparison.Ordinal)
                     : name.LastIndexOf(delimiter, StringComparison.Ordinal);
 
-                listView.Items[i].Text = $"{name.Substring(splitIndex).Trim()} {name.Substring(0, splitIndex).Trim()}";
+                row.Text = $"{name.Substring(splitIndex).Trim()} {name.Substring(0, splitIndex).Trim()}";
             }
 
-            listView.Sort();
-            listView.EndUpdate();
+            listView.Invalidate();
 
             if (oldItem != null)
             {
@@ -379,7 +467,7 @@ namespace UoFiddler.Controls.UserControls
         private void DoSearchName(string name, bool next, bool prev)
         {
             int index = 0;
-            int selectedIndex = listView.SelectedItems.Count > 0 ? listView.SelectedItems[0].Index : -1;
+            int selectedIndex = SelectedIndex;
 
             if (prev)
             {
@@ -395,15 +483,12 @@ namespace UoFiddler.Controls.UserControls
 
                 for (int i = index - 1; i >= 0; --i)
                 {
-                    ListViewItem item = listView.Items[i];
-                    if (!item.Text.ContainsCaseInsensitive(name))
+                    if (!_rows[i].Text.ContainsCaseInsensitive(name))
                     {
                         continue;
                     }
 
-                    listView.SelectedItems.Clear();
-                    item.Selected = true;
-                    item.EnsureVisible();
+                    SelectRow(i);
                     return;
                 }
             }
@@ -416,23 +501,20 @@ namespace UoFiddler.Controls.UserControls
                         index = selectedIndex + 1;
                     }
 
-                    if (index >= listView.Items.Count)
+                    if (index >= _rows.Count)
                     {
                         index = 0;
                     }
                 }
 
-                for (int i = index; i < listView.Items.Count; ++i)
+                for (int i = index; i < _rows.Count; ++i)
                 {
-                    ListViewItem item = listView.Items[i];
-                    if (!item.Text.ContainsCaseInsensitive(name))
+                    if (!_rows[i].Text.ContainsCaseInsensitive(name))
                     {
                         continue;
                     }
 
-                    listView.SelectedItems.Clear();
-                    item.Selected = true;
-                    item.EnsureVisible();
+                    SelectRow(i);
                     return;
                 }
             }
@@ -440,12 +522,13 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickExtract(object sender, EventArgs e)
         {
-            if (listView.SelectedItems.Count == 0)
+            int? selectedId = SelectedSoundId;
+            if (selectedId == null)
             {
                 return;
             }
 
-            int id = (int)listView.SelectedItems[0].Tag;
+            int id = selectedId.Value;
 
             Client.Sounds.IsValidSound(id, out string name, out _);
 
@@ -475,13 +558,14 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickRemove(object sender, EventArgs e)
         {
-            if (listView.SelectedItems.Count == 0)
+            int index = SelectedIndex;
+            if ((uint)index >= (uint)_rows.Count)
             {
                 return;
             }
 
-            ListViewItem selected = listView.SelectedItems[0];
-            int id = (int)selected.Tag;
+            SoundRow selected = _rows[index];
+            int id = selected.Id;
 
             DialogResult result = MessageBox.Show($"Are you sure to remove {selected.Text}?", "Remove",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
@@ -495,13 +579,18 @@ namespace UoFiddler.Controls.UserControls
 
             if (!showFreeSlotsToolStripMenuItem.Checked)
             {
-                listView.Items.Remove(selected);
+                // A virtual list keeps the selection by index: clear it, or the next row would read as selected.
+                listView.SelectedIndices.Clear();
+                _rows.RemoveAt(index);
+                listView.VirtualListSize = _rows.Count;
+                listView.Invalidate();
             }
             else
             {
                 selected.Text = $"0x{id + _soundIdOffset:X3}";
-                selected.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
-                selected.Font = Font;
+                selected.Free = true;
+                selected.Translated = false;
+                listView.RedrawItems(index, index, false);
             }
 
             AfterSelect(this, e);
@@ -519,18 +608,14 @@ namespace UoFiddler.Controls.UserControls
 
         public bool SearchId(int id)
         {
-            for (int i = 0; i < listView.Items.Count; ++i)
+            for (int i = 0; i < _rows.Count; ++i)
             {
-                ListViewItem item = listView.Items[i];
-
-                if ((int)item.Tag != id)
+                if (_rows[i].Id != id)
                 {
                     continue;
                 }
 
-                listView.SelectedItems.Clear();
-                item.Selected = true;
-                item.EnsureVisible();
+                SelectRow(i);
                 return true;
             }
 
@@ -570,12 +655,13 @@ namespace UoFiddler.Controls.UserControls
                 file = _wavChosen;
             }
 
-            if (listView.SelectedItems.Count == 0)
+            int selectedIndex = SelectedIndex;
+            if ((uint)selectedIndex >= (uint)_rows.Count)
             {
                 return;
             }
 
-            int id = (int)listView.SelectedItems[0].Tag;
+            int id = _rows[selectedIndex].Id;
             string name = Path.GetFileName(file);
 
             if (!File.Exists(file))
@@ -591,7 +677,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (Client.Sounds.IsValidSound(id, out _, out _))
             {
-                DialogResult result = MessageBox.Show($"Are you sure to replace {listView.SelectedItems[0].Text}?",
+                DialogResult result = MessageBox.Show($"Are you sure to replace {_rows[selectedIndex].Text}?",
                     "Replace", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
 
                 if (result != DialogResult.Yes)
@@ -610,39 +696,30 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ListViewItem item = new ListViewItem($"0x{id + _soundIdOffset:X3} {name}") { Tag = id };
+            string text = nameSortToolStripMenuItem.Checked
+                ? $"{name} 0x{id + _soundIdOffset:X3}"
+                : $"0x{id + _soundIdOffset:X3} {name}";
+            SoundRow row = new SoundRow(id, text, false, false);
 
-            if (nameSortToolStripMenuItem.Checked)
+            int at = _rows.FindIndex(r => r.Id == id);
+            if (at >= 0)
             {
-                item.Text = $"{name} 0x{id + _soundIdOffset:X3}";
+                _rows[at] = row;
             }
-
-            bool done = false;
-
-            for (int i = 0; i < listView.Items.Count; ++i)
+            else
             {
-                if ((int)listView.Items[i].Tag != id)
+                // The rows are in id order: insert in place.
+                at = _rows.FindIndex(r => r.Id > id);
+                if (at < 0)
                 {
-                    continue;
+                    at = _rows.Count;
                 }
 
-                done = true;
-
-                listView.Items.RemoveAt(i);
-                listView.Items.Insert(i, item);
-
-                break;
+                _rows.Insert(at, row);
+                listView.VirtualListSize = _rows.Count;
             }
 
-            if (!done)
-            {
-                listView.Items.Add(item);
-                listView.Sort();
-            }
-
-            listView.SelectedItems.Clear();
-            item.Selected = true;
-            item.EnsureVisible();
+            SelectRow(at);
             listView.Invalidate();
 
             _changes.SetChanged(FileChangeTracker.Sound, true);
@@ -650,19 +727,15 @@ namespace UoFiddler.Controls.UserControls
 
         private void NextFreeSlotToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            int start = listView.SelectedItems.Count > 0 ? listView.SelectedItems[0].Index + 1 : 0;
-            for (int i = start; i < listView.Items.Count; ++i)
+            int start = SelectedIndex + 1;
+            for (int i = start; i < _rows.Count; ++i)
             {
-                ListViewItem item = listView.Items[i];
-
-                if (Client.Sounds.IsValidSound((int)item.Tag, out _, out _))
+                if (Client.Sounds.IsValidSound(_rows[i].Id, out _, out _))
                 {
                     continue;
                 }
 
-                listView.SelectedItems.Clear();
-                item.Selected = true;
-                item.EnsureVisible();
+                SelectRow(i);
                 return;
             }
         }
@@ -678,12 +751,13 @@ namespace UoFiddler.Controls.UserControls
             }
             else if (e.KeyCode == Keys.F2)
             {
-                if (listView.SelectedItems.Count == 0)
+                int index = SelectedIndex;
+                if (index < 0)
                 {
                     return;
                 }
 
-                listView.SelectedItems[0].BeginEdit();
+                listView.Items[index].BeginEdit();
 
                 e.Handled = true;
                 e.SuppressKeyPress = true;
@@ -714,8 +788,13 @@ namespace UoFiddler.Controls.UserControls
         private void ListViewOnAfterLabelEdit(object sender, LabelEditEventArgs e)
         {
             _isEditingLabel = false;
-            ListViewItem item = listView.Items[e.Item];
-            int id = (int)item.Tag;
+            if ((uint)e.Item >= (uint)_rows.Count)
+            {
+                return;
+            }
+
+            SoundRow row = _rows[e.Item];
+            int id = row.Id;
 
             UoSound sound = Client.Sounds.GetSound(id);
 
@@ -737,9 +816,10 @@ namespace UoFiddler.Controls.UserControls
 
             Client.Sounds.IsValidSound(id, out string name, out _);
 
-            item.Text = nameSortToolStripMenuItem.Checked
+            row.Text = nameSortToolStripMenuItem.Checked
                 ? $"{name} 0x{id + _soundIdOffset:X3}"
                 : $"0x{id + _soundIdOffset:X3} {name}";
+            listView.RedrawItems(e.Item, e.Item, false);
 
             // ListView semantics: CancelEdit=true rejects the framework's
             // auto-apply of e.Label, since we already updated Text above.
@@ -748,8 +828,13 @@ namespace UoFiddler.Controls.UserControls
 
         private void ListView_BeforeLabelEdit(object sender, LabelEditEventArgs e)
         {
-            ListViewItem item = listView.Items[e.Item];
-            int id = (int)item.Tag;
+            if ((uint)e.Item >= (uint)_rows.Count)
+            {
+                e.CancelEdit = true;
+                return;
+            }
+
+            int id = _rows[e.Item].Id;
 
             if (Client.Sounds.IsValidSound(id, out string name, out bool translated) && !translated)
             {
