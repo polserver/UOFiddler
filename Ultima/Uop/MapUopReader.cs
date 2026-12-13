@@ -52,71 +52,49 @@ namespace Ultima.Uop
         /// </summary>
         public static MapUopEntry[] ReadEntryTable(Stream stream, string pattern)
         {
-            var reader = new BinaryReader(stream);
+            using UopTableReader table = new UopTableReader(stream);
 
-            stream.Seek(0, SeekOrigin.Begin);
-
-            if (reader.ReadInt32() != Magic)
+            if (!table.ReadHeader())
             {
                 throw new ArgumentException($"{pattern}: not a UOP file.");
             }
 
-            reader.ReadInt64(); // version + signature
-            long nextBlock = reader.ReadInt64();
-            reader.ReadInt32(); // block capacity
-            int count = reader.ReadInt32();
+            int count = table.FileCount;
 
-            var entries = new MapUopEntry[count];
+            MapUopEntry[] entries = new MapUopEntry[count];
             Dictionary<ulong, int> hashes = new UopNameHasher($"build/{pattern}/", 8, ".dat").HashIds(count);
 
-            stream.Seek(nextBlock, SeekOrigin.Begin);
-
-            do
+            while (table.MoveNext(out UopTableEntry entry))
             {
-                int filesCount = reader.ReadInt32();
-                nextBlock = reader.ReadInt64();
-
-                for (int i = 0; i < filesCount; i++)
+                if (entry.Offset == 0)
                 {
-                    long offset = reader.ReadInt64();
-                    int headerLength = reader.ReadInt32();
-                    int compressedLength = reader.ReadInt32();
-                    reader.ReadInt32(); // decompressed length - equal to the compressed one while stored
-                    ulong hash = reader.ReadUInt64();
-                    reader.ReadUInt32(); // Adler32
-                    short flag = reader.ReadInt16();
-
-                    if (offset == 0)
-                    {
-                        continue;
-                    }
-
-                    // Map blocks are addressed by slicing straight into the file, so only stored
-                    // entries can be handled. Every map*LegacyMUL.uop EA ships uses flag 0, but the
-                    // UOP packer can be told to zlib them.
-                    if (flag != 0)
-                    {
-                        throw new NotSupportedException(
-                            $"{pattern}: compressed map UOP entries are not supported " +
-                            $"(entry uses compression flag {flag}). Repack the map with compression set to None.");
-                    }
-
-                    if (!hashes.TryGetValue(hash, out int idx))
-                    {
-                        throw new ArgumentException(
-                            $"File with hash 0x{hash:X8} was not found in hashes dictionary! EA Mythic changed UOP format!");
-                    }
-
-                    if (idx < 0 || idx >= entries.Length)
-                    {
-                        throw new IndexOutOfRangeException(
-                            "hashes dictionary and files collection have different count of entries!");
-                    }
-
-                    entries[idx] = new MapUopEntry(offset + headerLength, compressedLength);
+                    continue;
                 }
+
+                // Map blocks are addressed by slicing straight into the file, so only stored
+                // entries can be handled. Every map*LegacyMUL.uop EA ships uses flag 0, but the
+                // UOP packer can be told to zlib them.
+                if (entry.Flag != 0)
+                {
+                    throw new NotSupportedException(
+                        $"{pattern}: compressed map UOP entries are not supported " +
+                        $"(entry uses compression flag {entry.Flag}). Repack the map with compression set to None.");
+                }
+
+                if (!hashes.TryGetValue(entry.Hash, out int idx))
+                {
+                    throw new ArgumentException(
+                        $"File with hash 0x{entry.Hash:X8} was not found in hashes dictionary! EA Mythic changed UOP format!");
+                }
+
+                if (idx < 0 || idx >= entries.Length)
+                {
+                    throw new IndexOutOfRangeException(
+                        "hashes dictionary and files collection have different count of entries!");
+                }
+
+                entries[idx] = new MapUopEntry(entry.Offset + entry.HeaderLength, entry.CompressedLength);
             }
-            while (stream.Seek(nextBlock, SeekOrigin.Begin) != 0);
 
             return entries;
         }
