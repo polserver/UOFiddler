@@ -118,7 +118,17 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="richTextBox1.Text" xml:space="preserve">
-    <value>Version 4.30.1
+    <value>Version 4.30.2
+- Faster startup: the Multi Editor, Compare and UOP Packer tabs are built the first time they are opened
+- Items: the tab opens faster
+- Gumps: the tab opens faster
+- Sounds: the tab opens several times faster
+- AnimData: the tab opens faster; frames are listed when an entry is expanded
+- Tile Groups: the tab opens many times faster
+- Cliloc: compressed cliloc files load faster
+- Multi Editor: the tile browser opens faster
+
+Version 4.30.1
 - Map: the map is drawn in the background, so zooming, scrolling and switching facets no longer freeze the window; missing areas fill in as they load
 - Map: zoomed-out views load many times faster
 - Map: Preload map runs in the background with a progress bar, and the map stays usable meanwhile
