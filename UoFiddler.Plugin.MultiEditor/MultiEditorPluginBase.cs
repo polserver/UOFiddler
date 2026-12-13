@@ -22,6 +22,11 @@ namespace UoFiddler.Plugin.MultiEditor
         private MultiEditorControl _editor;
 
         /// <summary>
+        /// The editor's tab page; the editor is built into it the first time it is shown.
+        /// </summary>
+        private TabPage _page;
+
+        /// <summary>
         /// The one-time OpenGL warm-up, until the application first goes idle.
         /// </summary>
         private EventHandler _warmUp;
@@ -122,6 +127,12 @@ namespace UoFiddler.Plugin.MultiEditor
                 _warmUp = null;
             }
 
+            if (_page != null)
+            {
+                _page.VisibleChanged -= OnPageVisibleChanged;
+                _page = null;
+            }
+
             // The form that holds the editor disposes it with its GL canvas.
             _editor = null;
         }
@@ -132,19 +143,42 @@ namespace UoFiddler.Plugin.MultiEditor
 
         public override void ModifyTabPages(TabControl tabControl)
         {
-            var page = new TabPage
+            _page = new TabPage
             {
                 Tag = tabControl.TabCount + 1, // dock/undock order
                 Text = "Multi Editor"
             };
 
-            _editor = new MultiEditorControl(_client, _editorSettings, _paths, _appSettings, _settings, _changes, _events) { Dock = DockStyle.Fill };
-            page.Controls.Add(_editor);
-            tabControl.TabPages.Add(page);
+            // The editor is built when the page is first shown, not at startup.
+            _page.VisibleChanged += OnPageVisibleChanged;
+            tabControl.TabPages.Add(_page);
 
             // Once, the first time the application has nothing to do.
             _warmUp = OnFirstIdle;
             Application.Idle += _warmUp;
+        }
+
+        private void OnPageVisibleChanged(object sender, EventArgs e)
+        {
+            if (_page.Visible)
+            {
+                EnsureEditor();
+            }
+        }
+
+        /// <summary>
+        /// The editor, built into its page on first use.
+        /// </summary>
+        private MultiEditorControl EnsureEditor()
+        {
+            if (_editor == null && _page != null)
+            {
+                _page.VisibleChanged -= OnPageVisibleChanged;
+                _editor = new MultiEditorControl(_client, _editorSettings, _paths, _appSettings, _settings, _changes, _events) { Dock = DockStyle.Fill };
+                _page.Controls.Add(_editor);
+            }
+
+            return _editor;
         }
 
         private void OnFirstIdle(object sender, EventArgs e)
@@ -162,7 +196,7 @@ namespace UoFiddler.Plugin.MultiEditor
                 int selected = _items.SelectedGraphicId;
                 if (selected > -1)
                 {
-                    _editor?.SelectDrawTile((ushort)selected);
+                    EnsureEditor()?.SelectDrawTile((ushort)selected);
                 }
             };
             strip.Items.Add(item);
@@ -173,19 +207,20 @@ namespace UoFiddler.Plugin.MultiEditor
             var item = new ToolStripMenuItem { Text = "MultiEditor: Extract area here..." };
             item.Click += (_, _) =>
             {
-                if (_editor == null)
+                MultiEditorControl editor = EnsureEditor();
+                if (editor == null)
                 {
                     return;
                 }
 
                 // Show the editor first, so it is built before the extract.
-                if (_editor.Parent is TabPage page && page.Parent is TabControl tabs)
+                if (editor.Parent is TabPage page && page.Parent is TabControl tabs)
                 {
                     tabs.SelectedTab = page;
                 }
 
                 (Map map, System.Drawing.Point location) = clickedAt();
-                _editor.ExtractFromMap(map, location);
+                editor.ExtractFromMap(map, location);
             };
             strip.Items.Add(new ToolStripSeparator());
             strip.Items.Add(item);
