@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Ultima.Helpers;
 
 namespace Ultima
 {
@@ -320,22 +321,25 @@ namespace Ultima
         /// file really holds that many: every entry with data must point past the index.
         /// </summary>
         /// <exception cref="InvalidDataException">The file holds fewer entries than expected.</exception>
-        private static Entry3D[] ReadVdEntries(BinaryReader bin, int count)
+        private static Entry3D[] ReadVdEntries(ReadOnlySpan<byte> vd, int position, int count)
         {
-            long dataStart = bin.BaseStream.Position + (12L * count);
-            long fileLength = bin.BaseStream.Length;
+            long dataStart = position + (12L * count);
+            long fileLength = vd.Length;
             if (dataStart > fileLength)
             {
                 throw new InvalidDataException(
                     $"The file is too short for {count / 5} actions. It was made for a body with fewer actions. Nothing was imported.");
             }
 
+            SpanReader reader = new SpanReader(vd);
+            reader.Seek(position);
+
             var entries = new Entry3D[count];
             for (int i = 0; i < count; ++i)
             {
-                entries[i].Lookup = bin.ReadInt32();
-                entries[i].Length = bin.ReadInt32();
-                entries[i].Extra = bin.ReadInt32();
+                entries[i].Lookup = reader.ReadInt32();
+                entries[i].Length = reader.ReadInt32();
+                entries[i].Extra = reader.ReadInt32();
             }
 
             for (int i = 0; i < count; ++i)
@@ -353,15 +357,49 @@ namespace Ultima
         }
 
         /// <summary>
+        /// The whole stream of <paramref name="bin"/>, and the reader's position in it. A .vd's offsets count from
+        /// the start of the file, so the file is read from its start whatever the position.
+        /// </summary>
+        private static byte[] ReadWholeStream(BinaryReader bin, out int position)
+        {
+            ArgumentNullException.ThrowIfNull(bin);
+
+            Stream stream = bin.BaseStream;
+            long start = stream.Position;
+            if (start > int.MaxValue || stream.Length > int.MaxValue)
+            {
+                throw new IOException("The .vd file is too large.");
+            }
+
+            byte[] data = new byte[stream.Length];
+            stream.Position = 0;
+            stream.ReadExactly(data);
+            position = (int)start;
+            return data;
+        }
+
+        /// <summary>
         /// Reads a body .vd, positioned after its 4-byte header, into <paramref name="body"/>. The file must
         /// hold <see cref="GetVdActionCount"/> actions. Nothing changes if it can't be read.
         /// </summary>
         /// <exception cref="InvalidDataException">The file holds fewer entries than the body needs.</exception>
         public void LoadFromVD(int fileType, int body, BinaryReader bin)
         {
+            byte[] vd = ReadWholeStream(bin, out int position);
+            LoadFromVD(fileType, body, vd, position);
+        }
+
+        /// <summary>
+        /// Reads a body .vd, the whole file in <paramref name="vd"/> with its entries at <paramref name="position"/>
+        /// (after the 4-byte header), into <paramref name="body"/>. The file must hold
+        /// <see cref="GetVdActionCount"/> actions. Nothing changes if it can't be read.
+        /// </summary>
+        /// <exception cref="InvalidDataException">The file holds fewer entries than the body needs.</exception>
+        public void LoadFromVD(int fileType, int body, ReadOnlySpan<byte> vd, int position)
+        {
             AnimIdx[] cache = GetCache(fileType);
             GetFileIndex(body, fileType, 0, 0, out FileIndex _, out int index);
-            Entry3D[] entries = ReadVdEntries(bin, GetVdActionCount(body, fileType) * 5);
+            Entry3D[] entries = ReadVdEntries(vd, position, GetVdActionCount(body, fileType) * 5);
 
             var loaded = new AnimIdx[entries.Length];
             for (int i = 0; i < entries.Length; ++i)
@@ -369,8 +407,7 @@ namespace Ultima
                 Entry3D entry = entries[i];
                 if ((entry.Lookup > 0) && (entry.Length > 0))
                 {
-                    bin.BaseStream.Seek(entry.Lookup, SeekOrigin.Begin);
-                    loaded[i] = new AnimIdx(bin, entry.Extra);
+                    loaded[i] = new AnimIdx(vd, entry.Lookup, entry.Extra);
                 }
             }
 
@@ -553,7 +590,18 @@ namespace Ultima
         /// </summary>
         public void LoadActionFromVD(int fileType, int body, int action, BinaryReader bin)
         {
-            Entry3D[] entries = ReadVdEntries(bin, 5);
+            byte[] vd = ReadWholeStream(bin, out int position);
+            LoadActionFromVD(fileType, body, action, vd, position);
+        }
+
+        /// <summary>
+        /// Reads a single-action .vd, the whole file in <paramref name="vd"/> with its entries at
+        /// <paramref name="position"/> (after the 4-byte header), into the given action.
+        /// Directions the file leaves empty are cleared. Nothing changes if the file can't be read.
+        /// </summary>
+        public void LoadActionFromVD(int fileType, int body, int action, ReadOnlySpan<byte> vd, int position)
+        {
+            Entry3D[] entries = ReadVdEntries(vd, position, 5);
 
             var loaded = new AnimIdx[5];
             for (int dir = 0; dir < 5; ++dir)
@@ -561,8 +609,7 @@ namespace Ultima
                 Entry3D entry = entries[dir];
                 if ((entry.Lookup > 0) && (entry.Length > 0))
                 {
-                    bin.BaseStream.Seek(entry.Lookup, SeekOrigin.Begin);
-                    loaded[dir] = new AnimIdx(bin, entry.Extra);
+                    loaded[dir] = new AnimIdx(vd, entry.Lookup, entry.Extra);
                 }
             }
 

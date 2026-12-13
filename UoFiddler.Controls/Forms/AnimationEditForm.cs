@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
@@ -1959,6 +1960,22 @@ namespace UoFiddler.Controls.Forms
             }
         }
 
+        // A .vd starts with two int16: the file type (6) and the anim type.
+        private const int _vdHeaderSize = 4;
+
+        /// <summary>
+        /// The file type and anim type a .vd starts with. A shorter file throws <see cref="EndOfStreamException"/>.
+        /// </summary>
+        private static (short FileType, short AnimType) ReadVdHeader(byte[] vd)
+        {
+            if (vd.Length < _vdHeaderSize)
+            {
+                throw new EndOfStreamException();
+            }
+
+            return (BinaryPrimitives.ReadInt16LittleEndian(vd), BinaryPrimitives.ReadInt16LittleEndian(vd.AsSpan(2)));
+        }
+
         private void OnClickImportFromVD(object sender, EventArgs e)
         {
             if (_fileType == 0)
@@ -1990,44 +2007,38 @@ namespace UoFiddler.Controls.Forms
                     return;
                 }
 
-                using (FileStream fs = new FileStream(dialog.FileName, FileMode.Open, FileAccess.Read, FileShare.Read))
+                byte[] vd = File.ReadAllBytes(dialog.FileName);
+                (int fileType, int animType) = ReadVdHeader(vd);
+                if (fileType != 6)
                 {
-                    using (BinaryReader bin = new BinaryReader(fs))
-                    {
-                        int fileType = bin.ReadInt16();
-                        int animType = bin.ReadInt16();
-                        if (fileType != 6)
-                        {
-                            MessageBox.Show("Not an Anim File.", "Import", MessageBoxButtons.OK,
-                                MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
-                            return;
-                        }
+                    MessageBox.Show("Not an Anim File.", "Import", MessageBoxButtons.OK,
+                        MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
+                    return;
+                }
 
-                        if (animType == AnimationEditStore.ActionVdType)
-                        {
-                            MessageBox.Show("This .vd holds a single action. Use Import.. > Action from .vd on an action instead.",
-                                "Import", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                            return;
-                        }
+                if (animType == AnimationEditStore.ActionVdType)
+                {
+                    MessageBox.Show("This .vd holds a single action. Use Import.. > Action from .vd on an action instead.",
+                        "Import", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
 
-                        if (animType != currentType)
-                        {
-                            MessageBox.Show("Wrong Anim Id ( Type )", "Import", MessageBoxButtons.OK,
-                                MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
-                            return;
-                        }
+                if (animType != currentType)
+                {
+                    MessageBox.Show("Wrong Anim Id ( Type )", "Import", MessageBoxButtons.OK,
+                        MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
+                    return;
+                }
 
-                        try
-                        {
-                            _client.AnimationEdit.LoadFromVD(_fileType, _currentBody, bin);
-                        }
-                        catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is ArgumentException || ex is OverflowException)
-                        {
-                            MessageBox.Show($"Could not read {Path.GetFileName(dialog.FileName)}: {ex.Message}", "Import",
-                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                            return;
-                        }
-                    }
+                try
+                {
+                    _client.AnimationEdit.LoadFromVD(_fileType, _currentBody, vd, _vdHeaderSize);
+                }
+                catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is ArgumentException || ex is OverflowException)
+                {
+                    MessageBox.Show($"Could not read {Path.GetFileName(dialog.FileName)}: {ex.Message}", "Import",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
                 }
 
                 bool valid = false;
@@ -2231,41 +2242,37 @@ namespace UoFiddler.Controls.Forms
                     return;
                 }
 
-                using (FileStream fs = new FileStream(dialog.FileName, FileMode.Open, FileAccess.Read, FileShare.Read))
-                using (BinaryReader bin = new BinaryReader(fs))
+                byte[] vd = File.ReadAllBytes(dialog.FileName);
+                (int fileType, int animType) = ReadVdHeader(vd);
+                if (fileType != 6)
                 {
-                    int fileType = bin.ReadInt16();
-                    int animType = bin.ReadInt16();
-                    if (fileType != 6)
-                    {
-                        MessageBox.Show("Not an Anim File.", "Import", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        return;
-                    }
+                    MessageBox.Show("Not an Anim File.", "Import", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
 
-                    if (animType != AnimationEditStore.ActionVdType)
-                    {
-                        MessageBox.Show("This .vd holds a whole body. Use Import.. > Body from .vd on the body instead.",
-                            "Import", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        return;
-                    }
+                if (animType != AnimationEditStore.ActionVdType)
+                {
+                    MessageBox.Show("This .vd holds a whole body. Use Import.. > Body from .vd on the body instead.",
+                        "Import", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
 
-                    if (_client.AnimationEdit.IsActionDefined(_fileType, body, action) &&
-                        MessageBox.Show($"Action {action} of body {body} already has frames. Replace them?", "Import",
-                            MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-                    {
-                        return;
-                    }
+                if (_client.AnimationEdit.IsActionDefined(_fileType, body, action) &&
+                    MessageBox.Show($"Action {action} of body {body} already has frames. Replace them?", "Import",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                {
+                    return;
+                }
 
-                    try
-                    {
-                        _client.AnimationEdit.LoadActionFromVD(_fileType, body, action, bin);
-                    }
-                    catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is ArgumentException || ex is OverflowException)
-                    {
-                        MessageBox.Show($"Could not read {Path.GetFileName(dialog.FileName)}: {ex.Message}", "Import",
-                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        return;
-                    }
+                try
+                {
+                    _client.AnimationEdit.LoadActionFromVD(_fileType, body, action, vd, _vdHeaderSize);
+                }
+                catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is ArgumentException || ex is OverflowException)
+                {
+                    MessageBox.Show($"Could not read {Path.GetFileName(dialog.FileName)}: {ex.Message}", "Import",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
                 }
             }
 

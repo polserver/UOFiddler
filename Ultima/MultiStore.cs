@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 using Ultima.Helpers;
 
@@ -245,86 +246,96 @@ namespace Ultima
                 return multiList;
             }
 
+            // Both files are opened before either is read, as before.
+            byte[] idxData;
+            byte[] binData;
             using (var idxfs = new FileStream(idx, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var binfs = new FileStream(bin, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                using (var idxbin = new BinaryReader(idxfs))
-                using (var binbin = new BinaryReader(binfs))
+                idxData = new byte[idxfs.Length];
+                idxfs.ReadExactly(idxData);
+                binData = new byte[binfs.Length];
+                binfs.ReadExactly(binData);
+            }
+
+            SpanReader idxReader = new SpanReader(idxData);
+            SpanReader binReader = new SpanReader(binData);
+            Decoder decoder = Encoding.UTF8.GetDecoder();
+
+            int count = idxReader.ReadInt32();
+            int version = idxReader.ReadInt32();
+
+            for (int i = 0; i < count; ++i)
+            {
+                var data = new object[2];
+
+                switch (version)
                 {
-                    int count = idxbin.ReadInt32();
-                    int version = idxbin.ReadInt32();
+                    case 0:
+                        data[0] = MultiHelpers.ReadUOAString(ref idxReader, decoder);
+                        var arr = new List<MultiComponentList.MultiTileEntry>();
+                        data[0] += "-" + MultiHelpers.ReadUOAString(ref idxReader, decoder);
+                        data[0] += "-" + MultiHelpers.ReadUOAString(ref idxReader, decoder);
 
-                    for (int i = 0; i < count; ++i)
-                    {
-                        var data = new object[2];
+                        _ = idxReader.ReadInt32();
+                        _ = idxReader.ReadInt32();
+                        _ = idxReader.ReadInt32();
+                        _ = idxReader.ReadInt32();
 
-                        switch (version)
+                        long filepos = idxReader.ReadInt64();
+                        int reccount = idxReader.ReadInt32();
+
+                        // A stream may be moved anywhere past its end, the span reader only up to int.MaxValue;
+                        // both fail on the next read there.
+                        binReader.Seek(Math.Min(filepos, int.MaxValue));
+                        for (int j = 0; j < reccount; ++j)
                         {
-                            case 0:
-                                data[0] = MultiHelpers.ReadUOAString(idxbin);
-                                var arr = new List<MultiComponentList.MultiTileEntry>();
-                                data[0] += "-" + MultiHelpers.ReadUOAString(idxbin);
-                                data[0] += "-" + MultiHelpers.ReadUOAString(idxbin);
+                            int x;
+                            int y;
+                            int z;
+                            int index = x = y = z = 0;
 
-                                _ = idxbin.ReadInt32();
-                                _ = idxbin.ReadInt32();
-                                _ = idxbin.ReadInt32();
-                                _ = idxbin.ReadInt32();
+                            switch (binReader.ReadInt32())
+                            {
+                                case 0:
+                                    index = binReader.ReadInt32();
+                                    x = binReader.ReadInt32();
+                                    y = binReader.ReadInt32();
+                                    z = binReader.ReadInt32();
+                                    binReader.ReadInt32();
+                                    break;
 
-                                long filepos = idxbin.ReadInt64();
-                                int reccount = idxbin.ReadInt32();
+                                case 1:
+                                    index = binReader.ReadInt32();
+                                    x = binReader.ReadInt32();
+                                    y = binReader.ReadInt32();
+                                    z = binReader.ReadInt32();
+                                    binReader.ReadInt32();
+                                    binReader.ReadInt32();
+                                    break;
+                            }
 
-                                binbin.BaseStream.Seek(filepos, SeekOrigin.Begin);
-                                for (int j = 0; j < reccount; ++j)
+                            var tempItem =
+                                new MultiComponentList.MultiTileEntry
                                 {
-                                    int x;
-                                    int y;
-                                    int z;
-                                    int index = x = y = z = 0;
-
-                                    switch (binbin.ReadInt32())
-                                    {
-                                        case 0:
-                                            index = binbin.ReadInt32();
-                                            x = binbin.ReadInt32();
-                                            y = binbin.ReadInt32();
-                                            z = binbin.ReadInt32();
-                                            binbin.ReadInt32();
-                                            break;
-
-                                        case 1:
-                                            index = binbin.ReadInt32();
-                                            x = binbin.ReadInt32();
-                                            y = binbin.ReadInt32();
-                                            z = binbin.ReadInt32();
-                                            binbin.ReadInt32();
-                                            binbin.ReadInt32();
-                                            break;
-                                    }
-
-                                    var tempItem =
-                                        new MultiComponentList.MultiTileEntry
-                                        {
-                                            ItemId = (ushort)index,
-                                            Flags = 1,
-                                            OffsetX = (short)x,
-                                            OffsetY = (short)y,
-                                            OffsetZ = (short)z,
-                                            Unk1 = 0
-                                        };
-                                    arr.Add(tempItem);
-                                }
-
-                                data[1] = new MultiComponentList(_sources, arr);
-                                break;
+                                    ItemId = (ushort)index,
+                                    Flags = 1,
+                                    OffsetX = (short)x,
+                                    OffsetY = (short)y,
+                                    OffsetZ = (short)z,
+                                    Unk1 = 0
+                                };
+                            arr.Add(tempItem);
                         }
 
-                        multiList.Add(data);
-                    }
+                        data[1] = new MultiComponentList(_sources, arr);
+                        break;
                 }
 
-                return multiList;
+                multiList.Add(data);
             }
+
+            return multiList;
         }
 
         public bool HasUopFile => !string.IsNullOrEmpty(_files.GetFilePath("multicollection.uop"));

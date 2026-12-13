@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
+using Ultima.Helpers;
 
 namespace Ultima
 {
@@ -21,6 +23,9 @@ namespace Ultima
     {
         private const int _itemSize = 12;
 
+        // A design set record: type, id, x, y, z, level and, for type 1, hue (int32 each).
+        private const int _designSetRecordMaxSize = 28;
+
         /// <summary>
         /// The designs a file holds, without reading their items. Takes a .uoa (either version) or
         /// the .idx of a design set. An unreadable or foreign file gives an empty list.
@@ -30,43 +35,44 @@ namespace Ultima
             var designs = new List<UoaDesign>();
             try
             {
-                using (var fs = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.Read))
-                using (var reader = new BinaryReader(fs))
+                byte[] data = File.ReadAllBytes(fileName);
+                SpanReader reader = new SpanReader(data);
+                Decoder decoder = Encoding.UTF8.GetDecoder();
+
+                if (fileName.EndsWith(".idx", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (fileName.EndsWith(".idx", StringComparison.OrdinalIgnoreCase))
+                    int count = reader.ReadInt32();
+                    if (reader.ReadInt32() != 0 || count < 0)
                     {
-                        int count = reader.ReadInt32();
-                        if (reader.ReadInt32() != 0 || count < 0)
-                        {
-                            return designs;
-                        }
-
-                        for (int i = 0; i < count; ++i)
-                        {
-                            UoaDesign design = ReadHeader(reader, fileName, i, countFollows: false);
-                            design.ItemsPosition = reader.ReadInt64();
-                            design.ItemCount = reader.ReadInt32();
-                            design.InDesignSet = true;
-                            designs.Add(design);
-                        }
-
                         return designs;
                     }
 
-                    short version = reader.ReadInt16();
-                    int total = version == 1 ? 1 : version == 2 ? reader.ReadInt16() : 0;
-                    for (int i = 0; i < total; ++i)
+                    for (int i = 0; i < count; ++i)
                     {
-                        UoaDesign design = ReadHeader(reader, fileName, i, countFollows: true);
-                        design.ItemsPosition = fs.Position;
-                        fs.Seek((long)design.ItemCount * _itemSize, SeekOrigin.Current);
-                        if (fs.Position > fs.Length)
-                        {
-                            break; // cut short: what was read so far stands
-                        }
-
+                        UoaDesign design = ReadHeader(ref reader, decoder, fileName, i, countFollows: false);
+                        design.ItemsPosition = reader.ReadInt64();
+                        design.ItemCount = reader.ReadInt32();
+                        design.InDesignSet = true;
                         designs.Add(design);
                     }
+
+                    return designs;
+                }
+
+                short version = reader.ReadInt16();
+                int total = version == 1 ? 1 : version == 2 ? reader.ReadInt16() : 0;
+                for (int i = 0; i < total; ++i)
+                {
+                    UoaDesign design = ReadHeader(ref reader, decoder, fileName, i, countFollows: true);
+                    design.ItemsPosition = reader.Position;
+                    long itemsEnd = reader.Position + ((long)design.ItemCount * _itemSize);
+                    if (itemsEnd > reader.Length)
+                    {
+                        break; // cut short: what was read so far stands
+                    }
+
+                    reader.Seek(itemsEnd);
+                    designs.Add(design);
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -77,15 +83,15 @@ namespace Ultima
             return designs;
         }
 
-        private static UoaDesign ReadHeader(BinaryReader reader, string fileName, int index, bool countFollows)
+        private static UoaDesign ReadHeader(ref SpanReader reader, Decoder decoder, string fileName, int index, bool countFollows)
         {
             var design = new UoaDesign
             {
                 FileName = fileName,
                 Index = index,
-                Name = ReadString(reader),
-                Category = ReadString(reader),
-                Subsection = ReadString(reader),
+                Name = MultiHelpers.ReadUOAString(ref reader, decoder),
+                Category = MultiHelpers.ReadUOAString(ref reader, decoder),
+                Subsection = MultiHelpers.ReadUOAString(ref reader, decoder),
                 Width = reader.ReadInt32(),
                 Height = reader.ReadInt32()
             };
@@ -111,46 +117,53 @@ namespace Ultima
         {
             var entries = new List<MultiComponentList.MultiTileEntry>(Math.Max(0, design.ItemCount));
             string path = design.InDesignSet ? Path.ChangeExtension(design.FileName, ".bin") : design.FileName;
+            byte[] data;
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var reader = new BinaryReader(fs))
             {
                 fs.Seek(design.ItemsPosition, SeekOrigin.Begin);
-                for (int i = 0; i < design.ItemCount; ++i)
-                {
-                    int id, x, y, z;
-                    if (design.InDesignSet)
-                    {
-                        int type = reader.ReadInt32();
-                        id = reader.ReadInt32();
-                        x = reader.ReadInt32();
-                        y = reader.ReadInt32();
-                        z = reader.ReadInt32();
-                        reader.ReadInt32(); // level
-                        if (type == 1)
-                        {
-                            reader.ReadInt32(); // hue
-                        }
-                    }
-                    else
-                    {
-                        id = (ushort)reader.ReadInt16();
-                        x = reader.ReadInt16();
-                        y = reader.ReadInt16();
-                        z = reader.ReadInt16();
-                        reader.ReadInt16(); // level
-                        reader.ReadInt16(); // hue
-                    }
 
-                    entries.Add(new MultiComponentList.MultiTileEntry
+                // Only this design's records: at most the largest record per item, and never past the end.
+                long wanted = (long)Math.Max(0, design.ItemCount) * (design.InDesignSet ? _designSetRecordMaxSize : _itemSize);
+                data = new byte[Math.Max(0, Math.Min(wanted, fs.Length - fs.Position))];
+                fs.ReadExactly(data);
+            }
+
+            SpanReader reader = new SpanReader(data);
+            for (int i = 0; i < design.ItemCount; ++i)
+            {
+                int id, x, y, z;
+                if (design.InDesignSet)
+                {
+                    int type = reader.ReadInt32();
+                    id = reader.ReadInt32();
+                    x = reader.ReadInt32();
+                    y = reader.ReadInt32();
+                    z = reader.ReadInt32();
+                    reader.ReadInt32(); // level
+                    if (type == 1)
                     {
-                        ItemId = (ushort)id,
-                        OffsetX = (short)x,
-                        OffsetY = (short)y,
-                        OffsetZ = (short)Math.Clamp(z, sbyte.MinValue, sbyte.MaxValue),
-                        Flags = 1,
-                        Unk1 = 0
-                    });
+                        reader.ReadInt32(); // hue
+                    }
                 }
+                else
+                {
+                    id = (ushort)reader.ReadInt16();
+                    x = reader.ReadInt16();
+                    y = reader.ReadInt16();
+                    z = reader.ReadInt16();
+                    reader.ReadInt16(); // level
+                    reader.ReadInt16(); // hue
+                }
+
+                entries.Add(new MultiComponentList.MultiTileEntry
+                {
+                    ItemId = (ushort)id,
+                    OffsetX = (short)x,
+                    OffsetY = (short)y,
+                    OffsetZ = (short)Math.Clamp(z, sbyte.MinValue, sbyte.MaxValue),
+                    Flags = 1,
+                    Unk1 = 0
+                });
             }
 
             return entries.Count == 0 ? MultiComponentList.Empty : new MultiComponentList(client, entries);
@@ -195,11 +208,6 @@ namespace Ultima
                     }
                 }
             }
-        }
-
-        internal static string ReadString(BinaryReader reader)
-        {
-            return reader.ReadByte() == 0 ? null : reader.ReadString();
         }
 
         internal static void WriteString(BinaryWriter writer, string value)

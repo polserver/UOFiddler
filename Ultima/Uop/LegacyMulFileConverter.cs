@@ -50,11 +50,26 @@ namespace Ultima.Uop
         //
         // IO shortcuts
         //
-        private static BinaryReader OpenInput(string path)
+        private static FileStream OpenInput(string path)
         {
             return path == null
                        ? null
-                       : new BinaryReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read));
+                       : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        }
+
+        /// <summary>
+        /// Up to <paramref name="count"/> bytes from the stream's position, as <see cref="BinaryReader.ReadBytes"/>
+        /// reads them: fewer at the end of the file, and a negative count throws
+        /// <see cref="ArgumentOutOfRangeException"/>.
+        /// </summary>
+        private static byte[] ReadBytesUpTo(Stream stream, int count)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
+
+            long available = Math.Max(0, stream.Length - stream.Position);
+            byte[] data = new byte[Math.Min(count, available)];
+            stream.ReadExactly(data);
+            return data;
         }
 
         private static BinaryWriter OpenOutput(string path)
@@ -92,6 +107,15 @@ namespace Ultima.Uop
         /// UOP uses it, so a facet's last entry runs past the end of the mul by up to one chunk.
         /// </summary>
         private const int _mapChunkSize = 0xC4000;
+
+        // A UOP file header: magic, version, signature, first table offset (int64), table size, file count.
+        private const int _uopHeaderSize = 28;
+
+        // A table header: entry count, then the next table's offset (int64).
+        private const int _uopTableHeaderSize = 12;
+
+        // A table entry: offset (int64), header length, size, decompressed size, hash (uint64), Adler32, flag (int16).
+        private const int _uopTableEntrySize = 34;
 
         // Sentinel Id used to mark a synthetic entry that should be written from housing.bin.
         private const int _housingBinSentinelId = -1;
@@ -234,8 +258,8 @@ namespace Ultima.Uop
             // shipped files vary it per entry (a build machine timestamp), but nothing reads it back.
             long entryHeaderTimestamp = DateTime.UtcNow.ToFileTimeUtc();
 
-            using (BinaryReader reader = OpenInput(inFile))
-            using (BinaryReader readerIdx = OpenInput(inFileIdx))
+            using (FileStream mulStream = OpenInput(inFile))
+            using (FileStream idxStream = OpenInput(inFileIdx))
             using (BinaryWriter writer = OpenOutput(outFile))
             {
                 List<IdxEntry> idxEntries;
@@ -243,7 +267,7 @@ namespace Ultima.Uop
                 if (type == FileType.MapLegacyMul)
                 {
                     // No IDX file, just group the data into _mapChunkSize long chunks
-                    int length = (int)reader.BaseStream.Length;
+                    int length = (int)mulStream.Length;
                     idxEntries = new List<IdxEntry>((int)Math.Ceiling((double)length / _mapChunkSize));
 
                     int position = 0;
@@ -266,16 +290,19 @@ namespace Ultima.Uop
                 }
                 else
                 {
-                    int idxEntryCount = (int)(readerIdx.BaseStream.Length / 12);
+                    int idxEntryCount = (int)(idxStream.Length / 12);
                     idxEntries = new List<IdxEntry>(idxEntryCount);
 
-                    long mulLength = reader.BaseStream.Length;
+                    long mulLength = mulStream.Length;
+
+                    byte[] idxData = ReadBytesUpTo(idxStream, idxEntryCount * 12);
+                    SpanReader idxReader = new SpanReader(idxData);
 
                     for (int i = 0; i < idxEntryCount; ++i)
                     {
-                        int offset = readerIdx.ReadInt32();
-                        int size = readerIdx.ReadInt32();
-                        int extra = readerIdx.ReadInt32();
+                        int offset = idxReader.ReadInt32();
+                        int size = idxReader.ReadInt32();
+                        int extra = idxReader.ReadInt32();
 
                         // A negative offset is the unused id marker, and what FromUop writes back for an unused id.
                         if (offset < 0)
@@ -291,7 +318,7 @@ namespace Ultima.Uop
                             continue;
                         }
 
-                        // ReadBytes returns a short array at EOF instead of throwing, so a row that
+                        // ReadBytesUpTo returns a short array at EOF instead of throwing, so a row that
                         // points past the end of the mul would otherwise be packed from truncated data.
                         if (offset >= mulLength || (long)offset + size > mulLength)
                         {
@@ -341,8 +368,8 @@ namespace Ultima.Uop
                         }
                         else
                         {
-                            reader.BaseStream.Seek(idxEntries[j].Offset, SeekOrigin.Begin);
-                            data = reader.ReadBytes(idxEntries[j].Size);
+                            mulStream.Seek(idxEntries[j].Offset, SeekOrigin.Begin);
+                            data = ReadBytesUpTo(mulStream, idxEntries[j].Size);
                         }
 
                         byte[] payload = null;
@@ -571,24 +598,23 @@ namespace Ultima.Uop
                     ? MultiComponentSidecar.GetDefaultPath(outFile)
                     : componentsFile;
 
-            using (BinaryReader reader = OpenInput(inFile))
+            using (FileStream stream = OpenInput(inFile))
             using (BinaryWriter mulWriter = OpenOutput(outFile))
             using (BinaryWriter idxWriter = OpenOutput(outFileIdx))
             using (MultiComponentSidecar.Writer componentWriter = string.IsNullOrWhiteSpace(componentsPath) ? null : MultiComponentSidecar.CreateWriter(componentsPath))
             {
-                if (reader.ReadInt32() != 0x50594D) // MYP
+                SpanReader header = new SpanReader(ReadBytesUpTo(stream, _uopHeaderSize));
+                if (header.ReadInt32() != 0x50594D) // MYP
                 {
                     throw new ArgumentException("Input file is not a UOP file.");
                 }
 
-                Stream stream = reader.BaseStream;
+                header.ReadInt32(); // version ?
+                header.ReadInt32(); // format timestamp? 0xFD23EC43
 
-                reader.ReadInt32(); // version ?
-                reader.ReadInt32(); // format timestamp? 0xFD23EC43
-
-                long nextTable = reader.ReadInt64();
-                reader.ReadInt32(); // table size (unused)
-                int totalFileCount = reader.ReadInt32();
+                long nextTable = header.ReadInt64();
+                header.ReadInt32(); // table size (unused)
+                int totalFileCount = header.ReadInt32();
                 int processedCount = 0;
                 int lastReportedPct = -1;
                 progress?.Report(0);
@@ -597,11 +623,13 @@ namespace Ultima.Uop
                 {
                     // Table header
                     stream.Seek(nextTable, SeekOrigin.Begin);
-                    int entries = reader.ReadInt32();
-                    nextTable = reader.ReadInt64();
+                    SpanReader tableHeader = new SpanReader(ReadBytesUpTo(stream, _uopTableHeaderSize));
+                    int entries = tableHeader.ReadInt32();
+                    nextTable = tableHeader.ReadInt64();
 
                     // Table entries
                     TableEntry[] offsets = new TableEntry[entries];
+                    SpanReader reader = new SpanReader(ReadBytesUpTo(stream, (int)Math.Min((long)entries * _uopTableEntrySize, int.MaxValue)));
 
                     for (int i = 0; i < entries; ++i)
                     {
@@ -639,7 +667,7 @@ namespace Ultima.Uop
 
                                 stream.Seek(offsets[i].Offset + offsets[i].HeaderLength, SeekOrigin.Begin);
 
-                                byte[] binData = reader.ReadBytes(offsets[i].Size);
+                                byte[] binData = ReadBytesUpTo(stream, offsets[i].Size);
                                 byte[] binDataToWrite;
 
                                 if (offsets[i].Compressed)
@@ -687,7 +715,7 @@ namespace Ultima.Uop
 
                         stream.Seek(offsets[i].Offset + offsets[i].HeaderLength, SeekOrigin.Begin);
 
-                        byte[] chunkData = reader.ReadBytes(offsets[i].Size);
+                        byte[] chunkData = ReadBytesUpTo(stream, offsets[i].Size);
                         if (offsets[i].Compressed)
                         {
                             using ZLibStream zlib = new(new MemoryStream(chunkData), CompressionMode.Decompress);

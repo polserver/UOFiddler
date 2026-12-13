@@ -23,8 +23,12 @@ namespace Ultima.Helpers
     /// but without the per-field stream calls. A read past the end throws <see cref="EndOfStreamException"/>
     /// and leaves <see cref="Position"/> where it was. Like a stream, the position may be moved past the end;
     /// only reads fail there.
+    /// <para>
+    /// Public so that the app and plugins parse client data the same way the SDK does: read the bytes once
+    /// (a file, a <c>FileIndex</c> entry, a decompressed buffer), then walk them with this reader.
+    /// </para>
     /// </summary>
-    internal ref struct SpanReader
+    public ref struct SpanReader
     {
         private readonly ReadOnlySpan<byte> _data;
         private int _position;

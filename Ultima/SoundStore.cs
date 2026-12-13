@@ -16,6 +16,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using Ultima.Helpers;
 
 namespace Ultima
 {
@@ -466,13 +467,16 @@ namespace Ultima
             {
                 var croppedByteCount = 0;
 
+                // The chunk ids are read as chars the way BinaryReader reads them, with one UTF-8 decoder
+                // for the whole file.
+                SpanReader input = new SpanReader(inputBuffer);
+                Decoder decoder = Encoding.UTF8.GetDecoder();
+
                 using (var outputMemoryStream = new MemoryStream())
                 using (var output = new BinaryWriter(outputMemoryStream))
-                using (var inputMemoryStream = new MemoryStream(inputBuffer))
-                using (var input = new BinaryReader(inputMemoryStream))
                 {
                     // RIFF HEADER
-                    if (input.ReadString(4) != "RIFF")
+                    if (input.ReadChars(decoder, 4) != "RIFF")
                     {
                         throw new WaveFormatException("RIFF Header not found.");
                     }
@@ -484,7 +488,7 @@ namespace Ultima
 
                     Debug.WriteLine("RIFF length: " + riffLength + " bytes");
 
-                    if (input.ReadString(4) != "WAVE")
+                    if (input.ReadChars(decoder, 4) != "WAVE")
                     {
                         throw new WaveFormatException("WAVE Format not found.");
                     }
@@ -492,9 +496,9 @@ namespace Ultima
                     output.WriteString("WAVE");
 
                     var fmtWritten = false;
-                    while (inputMemoryStream.Position < inputMemoryStream.Length)
+                    while (input.Position < input.Length)
                     {
-                        var currentHeader = input.ReadString(4);
+                        var currentHeader = input.ReadChars(decoder, 4);
                         var currentLength = input.ReadInt32();
 
                         if (currentHeader == "fmt ")
@@ -561,14 +565,14 @@ namespace Ultima
                             output.Write(currentLength);
 
                             Debug.WriteLine("Data length: " + currentLength + " bytes");
-                            var data = input.ReadBytes(currentLength);
+                            ReadOnlySpan<byte> data = input.ReadBytesUpTo(currentLength);
 
                             output.Write(data);
                         }
                         else
                         {
                             croppedByteCount += currentLength + 8;
-                            input.ReadBytes(currentLength); // throw away
+                            input.ReadBytesUpTo(currentLength); // throw away
                         }
                     }
 
