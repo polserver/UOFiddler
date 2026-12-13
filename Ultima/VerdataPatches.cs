@@ -115,20 +115,30 @@ namespace Ultima
         /// </remarks>
         public Stream ReadPatch(int lookup, int length)
         {
+            byte[] buffer = ReadPatchBytes(lookup, length, out int read);
+            return new MemoryStream(buffer, 0, read, false);
+        }
+
+        /// <summary>
+        /// The bytes <see cref="ReadPatch"/> returns: the first <paramref name="read"/> bytes of the
+        /// result, fewer than <paramref name="length"/> when verdata.mul ends first.
+        /// </summary>
+        internal byte[] ReadPatchBytes(int lookup, int length, out int read)
+        {
             if (length <= 0)
             {
-                return new MemoryStream(Array.Empty<byte>(), false);
+                read = 0;
+                return Array.Empty<byte>();
             }
 
             byte[] buffer = new byte[length];
-            int read;
             lock (_readLock)
             {
                 Seek(lookup);
                 read = Stream.ReadAtLeast(buffer, length, throwOnEndOfStream: false);
             }
 
-            return new MemoryStream(buffer, 0, read, false);
+            return buffer;
         }
 
         /// <summary>

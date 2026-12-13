@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -61,7 +62,9 @@ namespace Ultima
                 return;
             }
 
-            byte[] file = File.ReadAllBytes(path);
+            // The file is parsed once: read it through a mapping rather than into a new array.
+            using MappedFile mapped = new MappedFile(path);
+            ReadOnlySpan<byte> file = mapped.GetSpan(0, (int)Math.Min(mapped.Length, int.MaxValue));
             var headers = new List<int>();
             int pos = 0;
             int id = 0;
@@ -70,7 +73,7 @@ namespace Ultima
             // and can end in a part of a record, which is kept as is.
             while (file.Length - pos >= 4 + _recordSize)
             {
-                headers.Add(BitConverter.ToInt32(file, pos));
+                headers.Add(BinaryPrimitives.ReadInt32LittleEndian(file.Slice(pos)));
                 pos += 4;
 
                 for (int i = 0; i < 8 && file.Length - pos >= _recordSize; ++i, ++id)
@@ -85,18 +88,18 @@ namespace Ultima
 
             if (pos < file.Length)
             {
-                _unknown = file.AsSpan(pos).ToArray();
+                _unknown = file.Slice(pos).ToArray();
             }
         }
 
-        private void ReadRecord(byte[] file, int pos, int id)
+        private void ReadRecord(ReadOnlySpan<byte> file, int pos, int id)
         {
             byte frameCount = file[pos + 65];
             if (frameCount == 0)
             {
-                if (file.AsSpan(pos, _recordSize).ContainsAnyExcept((byte)0))
+                if (file.Slice(pos, _recordSize).ContainsAnyExcept((byte)0))
                 {
-                    _emptyRecords[id] = file.AsSpan(pos, _recordSize).ToArray();
+                    _emptyRecords[id] = file.Slice(pos, _recordSize).ToArray();
                 }
 
                 return;

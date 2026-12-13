@@ -68,15 +68,15 @@ namespace Ultima
                 return;
             }
 
-            using (FileStream fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            // The file is parsed once: read it through a mapping rather than into a new array.
+            using (MappedFile file = new MappedFile(filePath))
             {
                 bool useNeWTileDataFormat = _art.IsUOAHS();
                 _landHeader = new int[512];
                 int j = 0;
                 LandTable = new LandData[0x4000];
 
-                byte[] buffer = new byte[fs.Length];
-                fs.ReadExactly(buffer, 0, buffer.Length);
+                ReadOnlySpan<byte> buffer = file.GetSpan(0, checked((int)file.Length));
                 int currentPos = 0;
 
                 int landStructSize = useNeWTileDataFormat ? sizeof(NewLandTileDataMul) : sizeof(OldLandTileDataMul);
@@ -91,18 +91,18 @@ namespace Ultima
 
                 for (int i = 0; i < 0x4000; i += 32)
                 {
-                    _landHeader[j++] = BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(currentPos));
+                    _landHeader[j++] = BinaryPrimitives.ReadInt32LittleEndian(buffer.Slice(currentPos));
                     currentPos += 4;
                     for (int count = 0; count < 32; ++count)
                     {
                         if (useNeWTileDataFormat)
                         {
-                            NewLandTileDataMul cur = Unsafe.ReadUnaligned<NewLandTileDataMul>(ref buffer[currentPos]);
+                            NewLandTileDataMul cur = Unsafe.ReadUnaligned<NewLandTileDataMul>(in buffer[currentPos]);
                             LandTable[i + count] = new LandData(cur);
                         }
                         else
                         {
-                            OldLandTileDataMul cur = Unsafe.ReadUnaligned<OldLandTileDataMul>(ref buffer[currentPos]);
+                            OldLandTileDataMul cur = Unsafe.ReadUnaligned<OldLandTileDataMul>(in buffer[currentPos]);
                             LandTable[i + count] = new LandData(cur);
                         }
                         currentPos += landStructSize;
@@ -122,19 +122,19 @@ namespace Ultima
                 j = 0;
                 for (int i = 0; i < itemLength; i += 32)
                 {
-                    _itemHeader[j++] = BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(currentPos));
+                    _itemHeader[j++] = BinaryPrimitives.ReadInt32LittleEndian(buffer.Slice(currentPos));
                     currentPos += 4;
                     for (int count = 0; count < 32; ++count)
                     {
                         if (useNeWTileDataFormat)
                         {
-                            NewItemTileDataMul cur = Unsafe.ReadUnaligned<NewItemTileDataMul>(ref buffer[currentPos]);
+                            NewItemTileDataMul cur = Unsafe.ReadUnaligned<NewItemTileDataMul>(in buffer[currentPos]);
                             ItemTable[i + count] = new ItemData(cur);
                             HeightTable[i + count] = cur.height;
                         }
                         else
                         {
-                            OldItemTileDataMul cur = Unsafe.ReadUnaligned<OldItemTileDataMul>(ref buffer[currentPos]);
+                            OldItemTileDataMul cur = Unsafe.ReadUnaligned<OldItemTileDataMul>(in buffer[currentPos]);
                             ItemTable[i + count] = new ItemData(cur);
                             HeightTable[i + count] = cur.height;
                         }

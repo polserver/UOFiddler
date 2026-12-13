@@ -258,8 +258,7 @@ namespace Ultima
         /// </summary>
         private bool ProbeContent(int index, int packedExtra)
         {
-            IEntry entry = _fileIndex[index];
-            if (entry == null || entry.Lookup < 0)
+            if (!_fileIndex.TryGetEntry(index, out Entry6D entry) || entry.Lookup < 0)
             {
                 _contentState[index] = _contentEmpty;
                 return false;
@@ -284,13 +283,16 @@ namespace Ultima
                 return false;
             }
 
-            Stream stream = _fileIndex.Seek(index, ref entry, out bool _);
-            if (stream == null)
+            if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes bytes))
             {
                 return false;
             }
 
-            bool? present = CompressedEntryHasContent(stream, entry, index);
+            bool? present;
+            using (bytes)
+            {
+                present = CompressedEntryHasContent(bytes, index);
+            }
             if (present == null)
             {
                 // Unreadable, not empty: leave the state unknown so a later call retries.
@@ -306,48 +308,25 @@ namespace Ultima
         /// Inflates just the head of a compressed entry to find out whether it has any pixels. Null means
         /// the entry could not be read, which is not the same answer as an empty gump and is not cached.
         /// </summary>
-        private bool? CompressedEntryHasContent(Stream stream, IEntry entry, int index)
+        private unsafe bool? CompressedEntryHasContent(in FileIndex.EntryBytes bytes, int index)
         {
-            int length = entry.Length & 0x7FFFFFFF;
+            int length = bytes.Length;
             if (length <= 0)
             {
                 return false;
             }
 
             int toRead = Math.Min(length, _contentPeekWindow);
-            byte[] rented = ArrayPool<byte>.Shared.Rent(toRead);
 
             try
             {
-                stream.ReadExactly(rented, 0, toRead);
+                ReadOnlySpan<byte> head = bytes.GetBytes(0, toRead);
 
-                using var compressed = new MemoryStream(rented, 0, toRead, writable: false);
-                using var zlib = new ZLibStream(compressed, CompressionMode.Decompress);
-
-                if (entry.Flag == CompressionFlag.Mythic)
+                fixed (byte* source = head)
                 {
-                    // Layered zlib(mythic(payload)). The Mythic header carries its own decompressed length, so a
-                    // payload of only the eight byte width/height header is a 0x0 gump.
-                    var mythicHeader = new byte[4];
-                    zlib.ReadExactly(mythicHeader, 0, mythicHeader.Length);
-
-                    return MythicDecompress.PeekDecompressedLength(mythicHeader) > 8;
+                    using var compressed = new UnmanagedMemoryStream(source, toRead);
+                    return HasContent(compressed, bytes.Entry.Flag, index);
                 }
-
-                var head = new byte[8];
-                zlib.ReadExactly(head, 0, head.Length);
-
-                int width = head[0] | (head[1] << 8) | (head[2] << 16) | (head[3] << 24);
-                int height = head[4] | (head[5] << 8) | (head[6] << 16) | (head[7] << 24);
-
-                if (width <= 0 || height <= 0)
-                {
-                    return false;
-                }
-
-                _fileIndex.CacheDimensions(index, width, height);
-
-                return true;
             }
             catch (EndOfStreamException)
             {
@@ -364,9 +343,40 @@ namespace Ultima
                 // Corrupt payload - nothing drawable either way.
                 return false;
             }
-            finally
+        }
+
+        /// <summary>
+        /// Reads the head of the zlib stream in <paramref name="compressed"/>: false for a 0x0 gump. Throws
+        /// on a truncated or corrupt stream.
+        /// </summary>
+        private bool HasContent(Stream compressed, CompressionFlag flag, int index)
+        {
+            using (var zlib = new ZLibStream(compressed, CompressionMode.Decompress))
             {
-                ArrayPool<byte>.Shared.Return(rented);
+                if (flag == CompressionFlag.Mythic)
+                {
+                    // Layered zlib(mythic(payload)). The Mythic header carries its own decompressed length, so a
+                    // payload of only the eight byte width/height header is a 0x0 gump.
+                    Span<byte> mythicHeader = stackalloc byte[4];
+                    zlib.ReadExactly(mythicHeader);
+
+                    return MythicDecompress.PeekDecompressedLength(mythicHeader) > 8;
+                }
+
+                Span<byte> head = stackalloc byte[8];
+                zlib.ReadExactly(head);
+
+                int width = head[0] | (head[1] << 8) | (head[2] << 16) | (head[3] << 24);
+                int height = head[4] | (head[5] << 8) | (head[6] << 16) | (head[7] << 24);
+
+                if (width <= 0 || height <= 0)
+                {
+                    return false;
+                }
+
+                _fileIndex.CacheDimensions(index, width, height);
+
+                return true;
             }
         }
 
@@ -377,13 +387,23 @@ namespace Ultima
             width = -1;
             height = -1;
 
-            IEntry entry = null;
-            Stream stream = _fileIndex.Seek(index, ref entry, out bool patched);
-            if (stream == null || entry == null)
+            if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes bytes))
             {
                 return null;
             }
 
+            using (bytes)
+            {
+                return GetRawGump(bytes, index, out width, out height);
+            }
+        }
+
+        private byte[] GetRawGump(in FileIndex.EntryBytes bytes, int index, out int width, out int height)
+        {
+            width = -1;
+            height = -1;
+
+            Entry6D entry = bytes.Entry;
             if (entry.Extra1 == -1)
             {
                 return null;
@@ -392,7 +412,7 @@ namespace Ultima
             // Compressed UOPs
             if (entry.Flag >= CompressionFlag.Zlib)
             {
-                if (patched)
+                if (bytes.Patched)
                 {
                     throw new InvalidOperationException("Verdata.mul is not supported for compressed UOP");
                 }
@@ -404,14 +424,11 @@ namespace Ultima
                     return null;
                 }
 
-                byte[] rented = ArrayPool<byte>.Shared.Rent(compLen);
                 byte[] zlibBuf = ArrayPool<byte>.Shared.Rent(decSize);
                 byte[] mythicBuf = null;
                 try
                 {
-                    stream.ReadExactly(rented, 0, compLen);
-
-                    if (!UopUtils.TryDecompressInto(rented, 0, compLen, zlibBuf, out int zlibLen))
+                    if (!UopUtils.TryDecompressInto(bytes.GetBytes(0, compLen), zlibBuf, out int zlibLen))
                     {
                         return null;
                     }
@@ -470,7 +487,6 @@ namespace Ultima
                     }
 
                     ArrayPool<byte>.Shared.Return(zlibBuf);
-                    ArrayPool<byte>.Shared.Return(rented);
                 }
             }
 
@@ -482,16 +498,7 @@ namespace Ultima
                 return null;
             }
 
-            var length = entry.Length;
-            if (patched)
-            {
-                length = entry.Length & 0x7FFFFFFF;
-            }
-
-            var buffer = new byte[length];
-            stream.ReadExactly(buffer, 0, length);
-
-            return buffer;
+            return bytes.GetBytes().ToArray();
         }
 
         /// <summary>
@@ -573,34 +580,41 @@ namespace Ultima
                 return false;
             }
 
-            IEntry entry = null;
-            Stream stream = _fileIndex.Seek(index, ref entry, out patched);
-            if (stream == null || entry == null || entry.Extra1 == -1)
+            if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes bytes))
+            {
+                patched = false;
+                return false;
+            }
+
+            using (bytes)
+            {
+                patched = bytes.Patched;
+                return TryGetGumpPixels(bytes, index, destination, out width, out height);
+            }
+        }
+
+        private unsafe bool TryGetGumpPixels(in FileIndex.EntryBytes bytes, int index, Span<ushort> destination,
+            out int width, out int height)
+        {
+            width = 0;
+            height = 0;
+
+            Entry6D entry = bytes.Entry;
+            if (entry.Extra1 == -1)
             {
                 return false;
             }
 
-            if (patched)
+            if (bytes.Patched)
             {
                 _patched[index] = true;
             }
 
-            int length = entry.Length;
-            if (patched)
-            {
-                length = entry.Length & 0x7FFFFFFF;
-            }
-
-            byte[] rented = ArrayPool<byte>.Shared.Rent(length);
             byte[] zlibBuf = null;
             byte[] mythicBuf = null;
             try
             {
-                stream.ReadExactly(rented, 0, length);
-
-                byte[] data = rented;
-                int dataLength = length;
-                int dataOffset = 0;
+                ReadOnlySpan<byte> data = bytes.GetBytes();
                 width = entry.Extra1;
                 height = entry.Extra2;
 
@@ -613,7 +627,7 @@ namespace Ultima
                     }
 
                     zlibBuf = ArrayPool<byte>.Shared.Rent(decSize);
-                    if (!UopUtils.TryDecompressInto(rented, 0, length, zlibBuf, out int zlibLen))
+                    if (!UopUtils.TryDecompressInto(data, zlibBuf, out int zlibLen))
                     {
                         return false;
                     }
@@ -633,19 +647,23 @@ namespace Ultima
                             return false;
                         }
 
-                        data = mythicBuf;
-                        dataLength = (int)mythicLen;
+                        data = mythicBuf.AsSpan(0, (int)mythicLen);
                     }
                     else
                     {
-                        data = zlibBuf;
-                        dataLength = zlibLen;
+                        data = zlibBuf.AsSpan(0, zlibLen);
+
+                        // A payload shorter than its 8-byte header has nothing to draw.
+                        if (zlibLen < 8)
+                        {
+                            return false;
+                        }
                     }
 
                     // Header: 4-byte width then 4-byte height (little-endian), pixel data at offset 8.
                     width = data[0] | (data[1] << 8) | (data[2] << 16) | (data[3] << 24);
                     height = data[4] | (data[5] << 8) | (data[6] << 16) | (data[7] << 24);
-                    dataOffset = 8;
+                    data = data.Slice(8);
 
                     if (width > 0 && height > 0)
                     {
@@ -665,8 +683,7 @@ namespace Ultima
 
                 fixed (ushort* destPtr = destination)
                 {
-                    return GumpCodec.DecodeRle(
-                        data.AsSpan(dataOffset, dataLength - dataOffset), destPtr, width, height, width);
+                    return GumpCodec.DecodeRle(data, destPtr, width, height, width);
                 }
             }
             finally
@@ -679,7 +696,6 @@ namespace Ultima
                 {
                     ArrayPool<byte>.Shared.Return(zlibBuf);
                 }
-                ArrayPool<byte>.Shared.Return(rented);
             }
         }
 
@@ -701,8 +717,7 @@ namespace Ultima
                 return false;
             }
 
-            IEntry entry = _fileIndex[index];
-            if (entry.Lookup < 0 || entry.Extra1 == -1)
+            if (!_fileIndex.TryGetEntry(index, out Entry6D entry) || entry.Lookup < 0 || entry.Extra1 == -1)
             {
                 return false;
             }
@@ -753,39 +768,37 @@ namespace Ultima
                 return cached;
             }
 
-            IEntry entry = null;
-            Stream stream = _fileIndex.Seek(index, ref entry, out patched);
-            if (stream == null || entry == null)
+            if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes bytes))
             {
+                patched = false;
                 return null;
             }
 
+            using (bytes)
+            {
+                patched = bytes.Patched;
+                return DecodeGump(bytes, index);
+            }
+        }
+
+        private unsafe Bitmap DecodeGump(in FileIndex.EntryBytes bytes, int index)
+        {
+            Entry6D entry = bytes.Entry;
             if (entry.Extra1 == -1)
             {
                 return null;
             }
 
-            if (patched)
+            if (bytes.Patched)
             {
                 _patched[index] = true;
             }
 
-            var length = entry.Length;
-            if (patched)
-            {
-                length = entry.Length & 0x7FFFFFFF;
-            }
-
-            byte[] rented = ArrayPool<byte>.Shared.Rent(length);
             byte[] zlibBuf = null;
             byte[] mythicBuf = null;
             try
             {
-                stream.ReadExactly(rented, 0, length);
-
-                byte[] data = rented;
-                int dataLength = length;
-                int dataOffset = 0;
+                ReadOnlySpan<byte> data = bytes.GetBytes();
 
                 uint width = (uint)entry.Extra1;
                 uint height = (uint)entry.Extra2;
@@ -800,7 +813,7 @@ namespace Ultima
                     }
 
                     zlibBuf = ArrayPool<byte>.Shared.Rent(decSize);
-                    if (!UopUtils.TryDecompressInto(rented, 0, length, zlibBuf, out int zlibLen))
+                    if (!UopUtils.TryDecompressInto(data, zlibBuf, out int zlibLen))
                     {
                         return null;
                     }
@@ -820,18 +833,22 @@ namespace Ultima
                             return null;
                         }
 
-                        data = mythicBuf;
-                        dataLength = (int)mythicLen;
+                        data = mythicBuf.AsSpan(0, (int)mythicLen);
                     }
                     else
                     {
-                        data = zlibBuf;
-                        dataLength = zlibLen;
+                        data = zlibBuf.AsSpan(0, zlibLen);
+
+                        // A payload shorter than its 8-byte header has nothing to draw.
+                        if (zlibLen < 8)
+                        {
+                            return null;
+                        }
                     }
 
                     width = (uint)(data[0] | (data[1] << 8) | (data[2] << 16) | (data[3] << 24));
                     height = (uint)(data[4] | (data[5] << 8) | (data[6] << 16) | (data[7] << 24));
-                    dataOffset = 8;
+                    data = data.Slice(8);
 
                     if (width > 0 && height > 0 && width <= 0xFFFF && height <= 0xFFFF)
                     {
@@ -863,9 +880,7 @@ namespace Ultima
                     bool decoded;
                     try
                     {
-                        decoded = GumpCodec.DecodeRle(
-                            data.AsSpan(dataOffset, dataLength - dataOffset), (ushort*)bd.Scan0,
-                            (int)width, (int)height, bd.Stride >> 1);
+                        decoded = GumpCodec.DecodeRle(data, (ushort*)bd.Scan0, (int)width, (int)height, bd.Stride >> 1);
                     }
                     finally
                     {
@@ -902,14 +917,12 @@ namespace Ultima
                 {
                     ArrayPool<byte>.Shared.Return(zlibBuf);
                 }
-
-                ArrayPool<byte>.Shared.Return(rented);
             }
         }
 
         /// <summary>
         /// Preloads all gumps in parallel, populating the LRU bitmap cache.
-        /// Each worker opens its own FileStream against the .uop / .mul so the
+        /// Workers read the mapped .uop / .mul without a shared stream position, so the
         /// expensive part — zlib + Mythic decompression and RLE decode — runs
         /// concurrently across CPU cores. Per-bitmap work is unchanged; only
         /// the orchestration is parallel.
@@ -952,10 +965,9 @@ namespace Ultima
 
             Parallel.For(
                 0, total, options,
-                localInit: () => new FileStream(mulPath, FileMode.Open, FileAccess.Read, FileShare.Read),
-                body: (index, _, stream) =>
+                index =>
                 {
-                    DecodeAndCacheOne(index, stream);
+                    DecodeAndCacheOne(index);
 
                     // Each count is handed out once, so every reportEvery-th one reports exactly once.
                     int doneNow = Interlocked.Increment(ref done);
@@ -963,16 +975,12 @@ namespace Ultima
                     {
                         progressCallback(doneNow);
                     }
-
-                    return stream;
-                },
-                localFinally: stream => stream?.Dispose()
-            );
+                });
 
             progressCallback?.Invoke(total);
         }
 
-        private unsafe void DecodeAndCacheOne(int index, FileStream stream)
+        private unsafe void DecodeAndCacheOne(int index)
         {
             if (_removed[index] || _replaced.ContainsKey(index))
             {
@@ -986,30 +994,31 @@ namespace Ultima
                 return;
             }
 
-            IEntry entry = _fileIndex[index];
-            if (entry == null || entry.Lookup < 0 || entry.Extra1 == -1)
+            // Read once: Reload swaps the index, and a lease keeps this one's mapping alive until done.
+            FileIndex fileIndex = _fileIndex;
+            if (!fileIndex.TryGetEntry(index, out Entry6D entry) || entry.Lookup < 0 || entry.Extra1 == -1)
             {
                 return;
             }
 
             // Negative length: unused entry or verdata patch, which GetGump reads from verdata.mul.
-            int length = entry.Length;
-            if (length <= 0)
+            if (entry.Length <= 0)
             {
                 return;
             }
 
-            byte[] rented = ArrayPool<byte>.Shared.Rent(length);
             byte[] zlibBuf = null;
             byte[] mythicBuf = null;
+            FileIndex.EntryBytes bytes = default;
             try
             {
-                stream.Seek(entry.Lookup, SeekOrigin.Begin);
-                stream.ReadExactly(rented, 0, length);
+                if (!fileIndex.TryRead(index, out bytes))
+                {
+                    return;
+                }
 
-                byte[] data = rented;
-                int dataLength = length;
-                int dataOffset = 0;
+                entry = bytes.Entry;
+                ReadOnlySpan<byte> data = bytes.GetBytes();
                 uint width = (uint)entry.Extra1;
                 uint height = (uint)entry.Extra2;
 
@@ -1022,7 +1031,7 @@ namespace Ultima
                     }
 
                     zlibBuf = ArrayPool<byte>.Shared.Rent(decSize);
-                    if (!UopUtils.TryDecompressInto(rented, 0, length, zlibBuf, out int zlibLen))
+                    if (!UopUtils.TryDecompressInto(data, zlibBuf, out int zlibLen))
                     {
                         return;
                     }
@@ -1042,18 +1051,22 @@ namespace Ultima
                             return;
                         }
 
-                        data = mythicBuf;
-                        dataLength = (int)mythicLen;
+                        data = mythicBuf.AsSpan(0, (int)mythicLen);
                     }
                     else
                     {
-                        data = zlibBuf;
-                        dataLength = zlibLen;
+                        data = zlibBuf.AsSpan(0, zlibLen);
+
+                        // A payload shorter than its 8-byte header has nothing to draw.
+                        if (zlibLen < 8)
+                        {
+                            return;
+                        }
                     }
 
                     width = (uint)(data[0] | (data[1] << 8) | (data[2] << 16) | (data[3] << 24));
                     height = (uint)(data[4] | (data[5] << 8) | (data[6] << 16) | (data[7] << 24));
-                    dataOffset = 8;
+                    data = data.Slice(8);
                 }
 
                 if (width == 0 || height == 0 || width > 0xFFFF || height > 0xFFFF)
@@ -1076,9 +1089,7 @@ namespace Ultima
                 bool decoded;
                 try
                 {
-                    decoded = GumpCodec.DecodeRle(
-                        data.AsSpan(dataOffset, dataLength - dataOffset), (ushort*)bd.Scan0,
-                        (int)width, (int)height, bd.Stride >> 1);
+                    decoded = GumpCodec.DecodeRle(data, (ushort*)bd.Scan0, (int)width, (int)height, bd.Stride >> 1);
                 }
                 finally
                 {
@@ -1112,7 +1123,7 @@ namespace Ultima
                     ArrayPool<byte>.Shared.Return(zlibBuf);
                 }
 
-                ArrayPool<byte>.Shared.Return(rented);
+                bytes.Dispose();
             }
         }
 

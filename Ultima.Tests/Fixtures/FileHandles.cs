@@ -9,6 +9,7 @@
  *
  ***************************************************************************/
 
+using System;
 using System.IO;
 
 namespace Ultima.Tests.Fixtures
@@ -27,6 +28,11 @@ namespace Ultima.Tests.Fixtures
             }
             catch (IOException)
             {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // A file still mapped into memory, with no handle left open on it, is refused this way.
                 return false;
             }
         }
