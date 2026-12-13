@@ -83,7 +83,6 @@ namespace UoFiddler.Controls.UserControls
             this.hScrollBar = new System.Windows.Forms.HScrollBar();
             this.vScrollBar = new System.Windows.Forms.VScrollBar();
             this.timer1 = new System.Windows.Forms.Timer(this.components);
-            this.PreloadWorker = new System.ComponentModel.BackgroundWorker();
             this.contextMenuStrip2 = new System.Windows.Forms.ContextMenuStrip(this.components);
             this.gotoToolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
             this.removeToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -395,13 +394,6 @@ namespace UoFiddler.Controls.UserControls
             this.timer1.Enabled = true;
             this.timer1.Interval = 2000;
             this.timer1.Tick += new System.EventHandler(this.SyncClientTimer);
-            // 
-            // PreloadWorker
-            // 
-            this.PreloadWorker.WorkerReportsProgress = true;
-            this.PreloadWorker.DoWork += new System.ComponentModel.DoWorkEventHandler(this.PreLoadDoWork);
-            this.PreloadWorker.ProgressChanged += new System.ComponentModel.ProgressChangedEventHandler(this.PreLoadProgressChanged);
-            this.PreloadWorker.RunWorkerCompleted += new System.ComponentModel.RunWorkerCompletedEventHandler(this.PreLoadCompleted);
             // 
             // contextMenuStrip2
             // 
@@ -830,7 +822,6 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.Panel panel1;
         private System.Windows.Forms.PictureBox pictureBox;
         private System.Windows.Forms.ToolStripButton PreloadMap;
-        private System.ComponentModel.BackgroundWorker PreloadWorker;
         private System.Windows.Forms.ToolStripProgressBar ProgressBar;
         private System.Windows.Forms.ToolStripMenuItem removeToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem replaceTilesToolStripMenuItem;

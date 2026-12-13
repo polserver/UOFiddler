@@ -17,6 +17,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
 using Microsoft.Extensions.Logging;
@@ -121,13 +122,19 @@ namespace UoFiddler.Controls.UserControls
         private bool _moving;
         private Point _movingPoint;
         private MapAltitudeMode _altitudeMode = MapAltitudeMode.Normal;
+        private bool _preloading;
+        private int _preloadDone;
+        private int _preloadTotal;
+        private bool _extracting;
+        private int _extractDone;
+        private int _extractTotal;
+        private CancellationTokenSource _extractCancel;
+        private Task _extractRender;
         private readonly System.Diagnostics.Stopwatch _dragRepaintTimer = new System.Diagnostics.Stopwatch();
         private System.Windows.Forms.Timer _dragTrailTimer;
         private bool _dragInvalidatePending;
         private double _dragAccumX;
         private double _dragAccumY;
-        private int _preloadValue;
-        private int _preloadMax;
 
         private int HScrollBar => hScrollBar.Value;
         private int VScrollBar => vScrollBar.Value;
@@ -196,7 +203,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _loader?.Cancel();
+            CancelLoader();
             _zoom = 1;
             _moving = false;
             OnLoad(this, EventArgs.Empty);
@@ -261,10 +268,36 @@ namespace UoFiddler.Controls.UserControls
             Reload();
         }
 
-        // The loader must not read the map files while they are closed and replaced.
+        // Neither the loader nor an extract may read the map files while they are closed and replaced.
         private void OnMapsReloadingEvent()
         {
-            _loader?.Cancel();
+            CancelLoader();
+            CancelExtract();
+        }
+
+        /// <summary>
+        /// Stops a running extract's render and waits for it, so it no longer reads the map files.
+        /// The extract then ends without saving.
+        /// </summary>
+        private void CancelExtract()
+        {
+            Task render = _extractRender;
+            if (render == null)
+            {
+                return;
+            }
+
+            _extractCancel?.Cancel();
+            try
+            {
+                // The render never waits for the UI thread, so blocking here cannot deadlock; it stops
+                // within one column of blocks.
+                render.Wait();
+            }
+            catch (AggregateException)
+            {
+                // Cancelled or failed: the extract reports a failure itself.
+            }
         }
 
         public void RefreshMap()
@@ -379,11 +412,6 @@ namespace UoFiddler.Controls.UserControls
 
         private void ChangeScrollBar()
         {
-            if (PreloadWorker.IsBusy)
-            {
-                return;
-            }
-
             hScrollBar.Maximum = CurrentMap.Width;
             hScrollBar.Maximum -= Round((int)(pictureBox.ClientSize.Width / _zoom) - 8);
             if (_zoom >= 1)
@@ -417,11 +445,6 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (PreloadWorker.IsBusy)
-            {
-                return;
-            }
-
             if (!_loaded)
             {
                 return;
@@ -433,7 +456,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ChangeMap()
         {
-            _loader?.Cancel();
+            CancelLoader();
             PreloadMap.Visible = !CurrentMap.IsCached(showStaticsToolStripMenuItem1.Checked);
             SetScrollBarValues();
             pictureBox.Invalidate();
@@ -535,11 +558,6 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnMouseDown(object sender, MouseEventArgs e)
         {
-            if (PreloadWorker.IsBusy)
-            {
-                return;
-            }
-
             if (e.Button == MouseButtons.Left)
             {
                 _moving = true;
@@ -558,11 +576,6 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnMouseUp(object sender, MouseEventArgs e)
         {
-            if (PreloadWorker.IsBusy)
-            {
-                return;
-            }
-
             _moving = false;
             Cursor = Cursors.Default;
         }
@@ -686,7 +699,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void SwitchMap(int mapId)
         {
-            _loader?.Cancel();
+            CancelLoader();
             switch (mapId)
             {
                 case 0:
@@ -714,6 +727,8 @@ namespace UoFiddler.Controls.UserControls
                     CurrentMap = Client.Maps.TerMur;
                     break;
             }
+
+            PreloadMap.Visible = !CurrentMap.IsCached(showStaticsToolStripMenuItem1.Checked);
         }
 
         private void SyncClientTimer(object sender, EventArgs e)
@@ -830,33 +845,6 @@ namespace UoFiddler.Controls.UserControls
         {
             if (IsAncestorSiteInDesignMode || FormsDesignerHelper.IsInDesignMode())
             {
-                return;
-            }
-
-            if (PreloadWorker.IsBusy)
-            {
-                e.Graphics.Clear(pictureBox.BackColor);
-                const int textX = 60;
-                const int textY = 60;
-                string msg = "Preloading map. Please wait...";
-                e.Graphics.DrawString(msg, SystemFonts.DefaultFont, SystemBrushes.ControlText, textX, textY);
-
-                if (_preloadMax > 0)
-                {
-                    SizeF textSize = e.Graphics.MeasureString(msg, SystemFonts.DefaultFont);
-                    int barX = textX;
-                    int barY = textY + (int)textSize.Height + 6;
-                    int barW = Math.Max(200, (int)textSize.Width);
-                    const int barH = 14;
-
-                    e.Graphics.FillRectangle(SystemBrushes.ControlDark, barX, barY, barW, barH);
-                    int fillW = (int)((long)barW * _preloadValue / _preloadMax);
-                    if (fillW > 0)
-                    {
-                        e.Graphics.FillRectangle(SystemBrushes.Highlight, barX, barY, fillW, barH);
-                    }
-                    e.Graphics.DrawRectangle(SystemPens.ControlDarkDark, barX, barY, barW, barH);
-                }
                 return;
             }
 
@@ -1047,58 +1035,152 @@ namespace UoFiddler.Controls.UserControls
             GameClient.SendText(string.Format(format, _settings.MapCmd, x, y, z, _currentMapId, _settings.MapNames[_currentMapId]));
         }
 
-        private void ExtractMapBmp(object sender, EventArgs e)
+        private async void ExtractMapBmp(object sender, EventArgs e)
         {
-            ExtractMapImage(ImageFormat.Bmp);
+            await ExtractMapImage(ImageFormat.Bmp);
         }
 
-        private void ExtractMapTiff(object sender, EventArgs e)
+        private async void ExtractMapTiff(object sender, EventArgs e)
         {
-            ExtractMapImage(ImageFormat.Tiff);
+            await ExtractMapImage(ImageFormat.Tiff);
         }
 
-        private void ExtractMapJpg(object sender, EventArgs e)
+        private async void ExtractMapJpg(object sender, EventArgs e)
         {
-            ExtractMapImage(ImageFormat.Jpeg);
+            await ExtractMapImage(ImageFormat.Jpeg);
         }
 
-        private void ExtractMapPng(object sender, EventArgs e)
+        private async void ExtractMapPng(object sender, EventArgs e)
         {
-            ExtractMapImage(ImageFormat.Png);
+            await ExtractMapImage(ImageFormat.Png);
         }
 
-        private void ExtractMapImage(ImageFormat imageFormat)
+        /// <summary>
+        /// Renders every block of the facet a column at a time (file order), so a cancel stops it within
+        /// a column, then copies the cached blocks into one image.
+        /// </summary>
+        private static Bitmap RenderFacet(Map map, bool statics, MapAltitudeMode altitudeMode, IProgress<int> progress,
+            CancellationToken token)
         {
+            int width = map.Width >> 3;
+            int height = map.Height >> 3;
+
+            for (int x = 0; x < width; ++x)
+            {
+                token.ThrowIfCancellationRequested();
+
+                for (int y = 0; y < height; ++y)
+                {
+                    map.EnsureBlock(x, y, statics, altitudeMode, 3);
+                }
+
+                progress.Report(x + 1);
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            return altitudeMode != MapAltitudeMode.Normal
+                ? map.GetImageWithAltitude(0, 0, width, height, statics, altitudeMode)
+                : map.GetImage(0, 0, width, height, statics);
+        }
+
+        /// <summary>
+        /// Renders the whole facet and saves it with the visible markers, off the UI thread.
+        /// </summary>
+        private async Task ExtractMapImage(ImageFormat imageFormat)
+        {
+            if (_extracting)
+            {
+                return;
+            }
+
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string fileName = Path.Combine(_settings.OutputPath, $"{_settings.MapNames[_currentMapId]}.{fileExtension}");
 
-            using (new WaitCursorScope(this))
-            {
-                // Use altitude-aware rendering if mode is not Normal
-                using Bitmap extract = _altitudeMode != MapAltitudeMode.Normal
-                    ? CurrentMap.GetImageWithAltitude(0, 0, CurrentMap.Width >> 3, CurrentMap.Height >> 3,
-                        showStaticsToolStripMenuItem1.Checked, _altitudeMode)
-                    : CurrentMap.GetImage(0, 0, CurrentMap.Width >> 3, CurrentMap.Height >> 3,
-                        showStaticsToolStripMenuItem1.Checked);
+            // Everything the render and the markers read, taken on the UI thread.
+            Map map = CurrentMap;
+            bool statics = showStaticsToolStripMenuItem1.Checked;
+            MapAltitudeMode altitudeMode = _altitudeMode;
+            int roundedH = Round(HScrollBar);
+            int roundedV = Round(VScrollBar);
+            double zoom = _zoom;
+            List<OverlayObject> markers = new List<OverlayObject>();
 
-                // Skip markers in altitude mode
-                if (showMarkersToolStripMenuItem.Checked && _altitudeMode != MapAltitudeMode.Altitude)
+            // Skip markers in altitude mode
+            if (showMarkersToolStripMenuItem.Checked && altitudeMode != MapAltitudeMode.Altitude)
+            {
+                foreach (TreeNode obj in OverlayObjectTree.Nodes[_currentMapId].Nodes)
+                {
+                    OverlayObject o = (OverlayObject)obj.Tag;
+                    if (o.Visible)
+                    {
+                        markers.Add(o);
+                    }
+                }
+            }
+
+            _extracting = true;
+            _extractDone = 0;
+            _extractTotal = map.Width >> 3;
+            extractMapToolStripMenuItem.Enabled = false;
+            UpdateProgressBar();
+
+            using CancellationTokenSource cancel = new CancellationTokenSource();
+            _extractCancel = cancel;
+            Progress<int> progress = new Progress<int>(done =>
+            {
+                _extractDone = done;
+                UpdateProgressBar();
+            });
+
+            try
+            {
+                Task<Bitmap> render = Task.Run(() => RenderFacet(map, statics, altitudeMode, progress, cancel.Token));
+                _extractRender = render;
+
+                using Bitmap extract = await render;
+                _extractRender = null;
+
+                // The markers' pens and brushes are drawn on the UI thread only.
+                if (markers.Count > 0)
                 {
                     using Graphics g = Graphics.FromImage(extract);
-                    foreach (TreeNode obj in OverlayObjectTree.Nodes[_currentMapId].Nodes)
+                    foreach (OverlayObject o in markers)
                     {
-                        OverlayObject o = (OverlayObject)obj.Tag;
-                        if (o.Visible)
-                        {
-                            o.Draw(g, Round(HScrollBar), Round(VScrollBar), _zoom, CurrentMap.Width);
-                        }
+                        o.Draw(g, roundedH, roundedV, zoom, map.Width);
                     }
                     g.Save();
                 }
-                extract.Save(fileName, imageFormat);
+
+                await Task.Run(() => extract.Save(fileName, imageFormat));
+            }
+            catch (OperationCanceledException)
+            {
+                // Stopped by a client reload or the tab closing; nothing is saved.
+                return;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(FindForm(), $"Extracting the map failed: {ex.Message}", "Extract Map",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            finally
+            {
+                _extracting = false;
+                _extractRender = null;
+                _extractCancel = null;
+                if (!IsDisposed)
+                {
+                    extractMapToolStripMenuItem.Enabled = true;
+                    UpdateProgressBar();
+                }
             }
 
-            FileSavedDialog.Show(FindForm(), fileName, "Map saved successfully.");
+            if (!IsDisposed)
+            {
+                FileSavedDialog.Show(FindForm(), fileName, "Map saved successfully.");
+            }
         }
 
         private MapMarkerForm _mapMarkerForm;
@@ -1200,63 +1282,76 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickPreloadMap(object sender, EventArgs e)
         {
-            if (PreloadWorker.IsBusy)
+            if (_preloading)
             {
                 return;
             }
 
-            _preloadValue = 0;
-            _preloadMax = (CurrentMap.Width >> 3) * (CurrentMap.Height >> 3);
-            // Progress is drawn directly in the pictureBox so it appears under the
-            // "Preloading map..." message rather than orphaned in the toolstrip.
+            Map map = CurrentMap;
+            _preloading = true;
+            _preloadDone = 0;
+            _preloadTotal = (map.Width >> 3) * (map.Height >> 3);
             PreloadMap.Visible = false;
-            ProgressBar.Visible = false;
-            pictureBox.Invalidate();
-            PreloadWorker.RunWorkerAsync(new object[] { CurrentMap, showStaticsToolStripMenuItem1.Checked });
+            UpdateProgressBar();
+
+            // Visible blocks go first, so the map stays usable while the whole facet renders behind it.
+            Loader.StartSweep(map, showStaticsToolStripMenuItem1.Checked, OnPreloadProgress, OnPreloadCompleted);
         }
 
-        private void PreLoadDoWork(object sender, DoWorkEventArgs e)
+        private void OnPreloadProgress(int done, int total)
         {
-            //Ultima.Map workmap = (Ultima.Map)((object[])e.Argument)[0]; // TODO: unused variable?
-            bool statics = (bool)((object[])e.Argument)[1];
-            int width = CurrentMap.Width >> 3;
-            int height = CurrentMap.Height >> 3;
-            int total = width * height;
-            int reportEvery = Math.Max(1, total / 200); // ~200 UI updates total
-            int sinceReport = 0;
-            int done = 0;
-            for (int x = 0; x < width; ++x)
+            _preloadDone = done;
+            _preloadTotal = total;
+            UpdateProgressBar();
+        }
+
+        private void OnPreloadCompleted()
+        {
+            _preloading = false;
+            UpdateProgressBar();
+            PreloadMap.Visible = !CurrentMap.IsCached(showStaticsToolStripMenuItem1.Checked);
+            pictureBox.Invalidate();
+        }
+
+        /// <summary>
+        /// Stops the block loader, a running preload included. The caller shows the Preload button again
+        /// for the map it shows.
+        /// </summary>
+        private void CancelLoader()
+        {
+            _loader?.Cancel();
+            if (_preloading)
             {
-                for (int y = 0; y < height; ++y)
-                {
-                    CurrentMap.PreloadRenderedBlock(x, y, statics);
-                    ++done;
-                    if (++sinceReport >= reportEvery)
-                    {
-                        sinceReport = 0;
-                        PreloadWorker.ReportProgress(done);
-                    }
-                }
+                _preloading = false;
+                UpdateProgressBar();
             }
-
-            // Final report so the bar reaches 100%.
-            PreloadWorker.ReportProgress(done);
-            CurrentMap.MarkPreloaded(statics);
-            CurrentMap.Tiles.CloseStreams();
         }
 
-        private void PreLoadProgressChanged(object sender, ProgressChangedEventArgs e)
+        // The toolstrip bar shows the preload progress, else the progress of a map extract.
+        private void UpdateProgressBar()
         {
-            _preloadValue = e.ProgressPercentage;
-            pictureBox.Invalidate();
+            if (_preloading && _preloadTotal > 0)
+            {
+                ShowProgress(_preloadDone, _preloadTotal);
+            }
+            else if (_extracting && _extractTotal > 0)
+            {
+                ShowProgress(_extractDone, _extractTotal);
+            }
+            else
+            {
+                ProgressBar.Visible = false;
+                ProgressBar.Style = ProgressBarStyle.Blocks;
+            }
         }
 
-        private void PreLoadCompleted(object sender, RunWorkerCompletedEventArgs e)
+        private void ShowProgress(int done, int total)
         {
-            _preloadMax = 0;
-            ProgressBar.Visible = false;
-            PreloadMap.Visible = false;
-            pictureBox.Invalidate();
+            ProgressBar.Style = ProgressBarStyle.Blocks;
+            ProgressBar.Minimum = 0;
+            ProgressBar.Maximum = total;
+            ProgressBar.Value = Math.Min(done, total);
+            ProgressBar.Visible = true;
         }
 
         private void OnDoubleClickMarker(object sender, TreeNodeMouseClickEventArgs e)
@@ -1317,7 +1412,7 @@ namespace UoFiddler.Controls.UserControls
         {
             if (sender == showStaticsToolStripMenuItem1)
             {
-                _loader?.Cancel();
+                CancelLoader();
             }
 
             PreloadMap.Visible = !CurrentMap.IsCached(showStaticsToolStripMenuItem1.Checked);
@@ -1334,11 +1429,6 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnResizeMap(object sender, EventArgs e)
         {
-            if (PreloadWorker.IsBusy)
-            {
-                return;
-            }
-
             if (!_loaded)
             {
                 return;
