@@ -474,14 +474,20 @@ namespace Ultima
                 return false;
             }
 
-            if ((_mulPath == null) || !File.Exists(_mulPath))
+            // Only a closed stream needs the file check; an open one holds the file (no delete sharing).
+            FileStream stream = FileAccessor.Stream;
+            if (stream == null || !stream.CanRead || !stream.CanSeek)
             {
-                length = extra = 0;
-                patched = false;
-                return false;
+                if ((_mulPath == null) || !File.Exists(_mulPath))
+                {
+                    length = extra = 0;
+                    patched = false;
+                    return false;
+                }
+
+                stream = EnsureOpen();
             }
 
-            FileStream stream = EnsureOpen();
             if (stream == null)
             {
                 length = extra = 0;

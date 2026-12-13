@@ -243,8 +243,9 @@ namespace UoFiddler.Controls.UserControls
                 _showFreeSlots = false;
                 showFreeSlotsToolStripMenuItem.Checked = false;
 
-                PopulateListBox(true);
+                // The XML first: the list is built once, with the names and tags it may filter by.
                 LoadGumpXml();
+                PopulateListBox(true);
 
                 // Reload clears _loaded, so a separate flag keeps the handlers from being added twice.
                 if (!_eventsSubscribed)
@@ -275,9 +276,11 @@ namespace UoFiddler.Controls.UserControls
             bool hasNameFilter = _activeNameFilter.Length > 0;
             bool hasTagFilter = _activeTagFilters.Count > 0;
 
-            for (int i = 0; i < Client.Gumps.GetCount(); ++i)
+            GumpStore gumps = Client.Gumps;
+            int count = gumps.GetCount();
+            for (int i = 0; i < count; ++i)
             {
-                if (showOnlyValid && !Client.Gumps.IsValidIndex(i))
+                if (showOnlyValid && !gumps.IsValidIndex(i))
                 {
                     continue;
                 }
@@ -356,7 +359,6 @@ namespace UoFiddler.Controls.UserControls
             }
 
             RebuildTagDropdown();
-            PopulateListBox(!_showFreeSlots);
         }
 
         private void RebuildTagDropdown()
