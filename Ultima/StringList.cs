@@ -67,6 +67,12 @@ namespace Ultima
             byte[] buffer = new byte[fileStream.Length];
             _ = fileStream.Read(buffer, 0, buffer.Length);
 
+            // Try the format the file looks like first: a plain file starts with header 2, which reads
+            // as a length of about 2.4 GB, while a compressed one's length is just below the file size.
+            // The other format is still tried when this one fails.
+            uint compressedLength = MythicDecompress.PeekDecompressedLength(buffer);
+            _decompress |= compressedLength > 0 && compressedLength <= (uint)buffer.Length;
+
             ParseResult primary = TryParse(buffer, _decompress);
             if (primary.Success)
             {
