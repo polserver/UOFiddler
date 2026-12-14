@@ -75,6 +75,87 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(MoveToFrontCoding.Decode(encoded).SequenceEqual(input)).IsTrue();
         }
 
+        /// <summary>
+        /// The encoder MoveToFrontCoding used before it searched with IndexOf, kept as the oracle: one pass
+        /// from the end of the table that finds the symbol and shifts everything in front of it.
+        /// </summary>
+        private static byte[] PreviousEncode(byte[] input)
+        {
+            byte[] symbols = Enumerable.Range(0, 256).Select(i => (byte)i).ToArray();
+            byte[] output = new byte[input.Length];
+            for (int i = 0; i < input.Length; i++)
+            {
+                byte element = input[i];
+                int elementInd = 0;
+                if (symbols[0] != element)
+                {
+                    elementInd = -1;
+                    for (int j = symbols.Length - 1; j > 0; j--)
+                    {
+                        if (symbols[j] == element)
+                        {
+                            elementInd = j;
+                        }
+
+                        if (elementInd != -1)
+                        {
+                            symbols[j] = symbols[j - 1];
+                        }
+                    }
+
+                    symbols[0] = element;
+                }
+
+                output[i] = (byte)elementInd;
+            }
+
+            return output;
+        }
+
+        /// <summary>
+        /// Gump-like rows: runs of a few colours with an occasional new one, as the Mythic packer sees them.
+        /// </summary>
+        private static byte[] GumpLike(int seed, int length)
+        {
+            Random random = new Random(seed);
+            byte[] data = new byte[length];
+            byte current = 0;
+            for (int i = 0; i < length; i++)
+            {
+                if (random.Next(6) == 0)
+                {
+                    current = random.Next(10) == 0 ? (byte)random.Next(256) : (byte)random.Next(8);
+                }
+
+                data[i] = current;
+            }
+
+            return data;
+        }
+
+        [Test]
+        public async Task Move_to_front_encode_matches_the_previous_encoder()
+        {
+            byte[] noise = new byte[100000];
+            new Random(4).NextBytes(noise);
+            byte[][] inputs =
+            [
+                Array.Empty<byte>(),
+                new byte[] { 255 },
+                new byte[5000],
+                noise,
+                Sample(5, 40000),
+                GumpLike(6, 60000),
+                MythicDecompress.InternalCompress(GumpLike(7, 30000)),
+                MythicDecompress.InternalCompress(Sample(8, 30000)),
+            ];
+
+            foreach (byte[] input in inputs)
+            {
+                await Assert.That(MoveToFrontCoding.Encode(input).SequenceEqual(PreviousEncode(input))).IsTrue();
+            }
+        }
+
         [Test]
         public async Task Mythic_transform_round_trips()
         {
