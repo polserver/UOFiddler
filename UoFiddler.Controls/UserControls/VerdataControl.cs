@@ -345,10 +345,11 @@ namespace UoFiddler.Controls.UserControls
             int dir = trackBarDirection.Value;
 
             int hue = 0;
-            // GetAnimation returns cache-owned bitmaps; clone so the picture box
-            // can own and dispose its frames without corrupting the cache.
+            // The picture box owns and disposes its frames, so each gets its own bitmap built from
+            // the frame's pixels; the cache's bitmaps are never created here.
             var frames = Client.Animations.GetAnimation(_currentAnimBody, action, dir, ref hue, false, false)
-                ?.Select(f => new AnimatedFrame(new Bitmap(f.Bitmap), f.Center)).ToList();
+                ?.Where(f => f?.HasImage == true)
+                .Select(f => new AnimatedFrame(f.CreateBitmap(), f.Center)).ToList();
 
             bool wasAnimating = animatedPictureBox.Animate;
             animatedPictureBox.Animate = false;

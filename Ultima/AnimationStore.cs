@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using Ultima.Caching;
@@ -208,42 +209,51 @@ namespace Ultima
                     return null;
                 }
 
-                SpanReader reader = new SpanReader(data);
-                ushort[] palette = ReadPalette(ref reader);
-                int[] lookups = ReadFrameLookups(ref reader);
-                int frameCount = lookups.Length;
-
-                bool onlyHueGrayPixels = (hue & 0x8000) != 0;
-
-                hue = (hue & 0x3FFF) - 1;
-
-                Hue hueObject;
-
-                Hue[] hues = _hues().List;
-                if (hue >= 0 && hue < hues.Length)
+                // Frames keep no reference to the palette, so it goes back to the pool once they are decoded.
+                ushort[] palette = ArrayPool<ushort>.Shared.Rent(PaletteCapacity);
+                try
                 {
-                    hueObject = hues[hue];
-                }
-                else
-                {
-                    hueObject = null;
-                }
+                    SpanReader reader = new SpanReader(data);
+                    ReadPalette(ref reader, palette);
+                    int[] lookups = ReadFrameLookups(ref reader);
+                    int frameCount = lookups.Length;
 
-                if (firstFrame)
-                {
-                    frameCount = 1;
-                }
+                    bool onlyHueGrayPixels = (hue & 0x8000) != 0;
 
-                frames = new AnimationFrame[frameCount];
+                    hue = (hue & 0x3FFF) - 1;
 
-                for (int i = 0; i < frameCount; ++i)
-                {
-                    frames[i] = new AnimationFrame(palette, data, lookups[i], flip);
+                    Hue hueObject;
 
-                    if (hueObject != null && frames[i]?.Bitmap != null)
+                    Hue[] hues = _hues().List;
+                    if (hue >= 0 && hue < hues.Length)
                     {
-                        hueObject.ApplyTo(frames[i].Bitmap, onlyHueGrayPixels);
+                        hueObject = hues[hue];
                     }
+                    else
+                    {
+                        hueObject = null;
+                    }
+
+                    if (firstFrame)
+                    {
+                        frameCount = 1;
+                    }
+
+                    frames = new AnimationFrame[frameCount];
+
+                    for (int i = 0; i < frameCount; ++i)
+                    {
+                        frames[i] = new AnimationFrame(palette, data, lookups[i], flip);
+
+                        if (hueObject != null && frames[i]?.HasImage == true)
+                        {
+                            frames[i].ApplyHue(hueObject, onlyHueGrayPixels);
+                        }
+                    }
+                }
+                finally
+                {
+                    ArrayPool<ushort>.Shared.Return(palette);
                 }
             }
 
@@ -273,33 +283,38 @@ namespace Ultima
                 SpanReader reader = new SpanReader(data);
                 reader.Seek(entryOffset);
 
-                ushort[] palette = ReadPalette(ref reader);
-                int[] lookups = ReadFrameLookups(ref reader);
-
-                AnimationFrame[] frames = new AnimationFrame[lookups.Length];
-
-                for (int i = 0; i < frames.Length; ++i)
+                ushort[] palette = ArrayPool<ushort>.Shared.Rent(PaletteCapacity);
+                try
                 {
-                    frames[i] = new AnimationFrame(palette, data, lookups[i], flip);
-                }
+                    ReadPalette(ref reader, palette);
+                    int[] lookups = ReadFrameLookups(ref reader);
 
-                return frames;
+                    AnimationFrame[] frames = new AnimationFrame[lookups.Length];
+
+                    for (int i = 0; i < frames.Length; ++i)
+                    {
+                        frames[i] = new AnimationFrame(palette, data, lookups[i], flip);
+                    }
+
+                    return frames;
+                }
+                finally
+                {
+                    ArrayPool<ushort>.Shared.Return(palette);
+                }
             }
         }
 
         /// <summary>
-        /// The 256-colour palette at the start of a MUL animation entry, with the alpha bit set.
+        /// Reads the 256-colour palette at the start of a MUL animation entry, with the alpha bit set, into
+        /// the first <see cref="PaletteCapacity"/> entries of <paramref name="palette"/>.
         /// </summary>
-        private static ushort[] ReadPalette(ref SpanReader reader)
+        private static void ReadPalette(ref SpanReader reader, ushort[] palette)
         {
-            ushort[] palette = new ushort[PaletteCapacity];
-
             for (int i = 0; i < PaletteCapacity; ++i)
             {
                 palette[i] = (ushort)(reader.ReadUInt16() ^ 0x8000);
             }
-
-            return palette;
         }
 
         /// <summary>

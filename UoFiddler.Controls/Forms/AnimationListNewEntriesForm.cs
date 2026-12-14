@@ -349,15 +349,15 @@ namespace UoFiddler.Controls.Forms
 
             if (_animate)
             {
-                if (_animation?[_frameIndex].Bitmap == null)
+                if (_animation?[_frameIndex].HasImage != true)
                 {
                     return;
                 }
 
                 var loc = new Point
                 {
-                    X = (pictureBox1.Width - _animation[_frameIndex].Bitmap.Width) / 2,
-                    Y = (pictureBox1.Height - _animation[_frameIndex].Bitmap.Height) / 2
+                    X = (pictureBox1.Width - _animation[_frameIndex].Width) / 2,
+                    Y = (pictureBox1.Height - _animation[_frameIndex].Height) / 2
                 };
                 e.Graphics.DrawImage(_animation[_frameIndex].Bitmap, loc);
             }
@@ -367,15 +367,15 @@ namespace UoFiddler.Controls.Forms
                 _client.Animations.Translate(ref body);
                 int hue = 0;
                 AnimationFrame[] frames = _client.Animations.GetAnimation(_currentSelect, CurrentSelectAction, _facing, ref hue, false, false);
-                if (frames?[0].Bitmap == null)
+                if (frames?[0].HasImage != true)
                 {
                     return;
                 }
 
                 var loc = new Point
                 {
-                    X = (pictureBox1.Width - frames[0].Bitmap.Width) / 2,
-                    Y = (pictureBox1.Height - frames[0].Bitmap.Height) / 2
+                    X = (pictureBox1.Width - frames[0].Width) / 2,
+                    Y = (pictureBox1.Height - frames[0].Height) / 2
                 };
 
                 e.Graphics.DrawImage(frames[0].Bitmap, loc);

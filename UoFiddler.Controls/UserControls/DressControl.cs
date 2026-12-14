@@ -581,10 +581,10 @@ namespace UoFiddler.Controls.UserControls
                         {
                             hue = 0;
                             AnimationFrame[] mountFrame = Client.Animations.GetAnimation(_mount, mountAction, _facing, ref hue, false, false);
-                            if (mountFrame.Length > 0 && mountFrame[0].Bitmap != null)
+                            if (mountFrame.Length > 0 && mountFrame[0].HasImage)
                             {
                                 draw.X = _drawPointAni.X - mountFrame[0].Center.X;
-                                draw.Y = _drawPointAni.Y - mountFrame[0].Center.Y - mountFrame[0].Bitmap.Height;
+                                draw.Y = _drawPointAni.Y - mountFrame[0].Center.Y - mountFrame[0].Height;
                                 graphPic.DrawImage(mountFrame[0].Bitmap, draw);
                             }
                         }
@@ -593,7 +593,7 @@ namespace UoFiddler.Controls.UserControls
                 if (background != null)
                 {
                     draw.X = _drawPointAni.X - background[0].Center.X;
-                    draw.Y = _drawPointAni.Y - background[0].Center.Y - background[0].Bitmap.Height;
+                    draw.Y = _drawPointAni.Y - background[0].Center.Y - background[0].Height;
                     graphPic.DrawImage(background[0].Bitmap, draw);
                 }
                 int[] animOrder = _drawOrder2;
@@ -641,7 +641,7 @@ namespace UoFiddler.Controls.UserControls
                     }
 
                     draw.X = _drawPointAni.X - frames[0].Center.X;
-                    draw.Y = _drawPointAni.Y - frames[0].Center.Y - frames[0].Bitmap.Height;
+                    draw.Y = _drawPointAni.Y - frames[0].Center.Y - frames[0].Height;
 
                     graphPic.DrawImage(bmp, draw);
                 }
@@ -742,25 +742,25 @@ namespace UoFiddler.Controls.UserControls
                             {
                                 hue = 0;
                                 AnimationFrame[] mountFrame = Client.Animations.GetAnimation(_mount, mountAction, _facing, ref hue, false, false);
-                                if (mountFrame.Length > i && mountFrame[i].Bitmap != null)
+                                if (mountFrame.Length > i && mountFrame[i].HasImage)
                                 {
                                     draw.X = _drawPointAni.X - mountFrame[i].Center.X;
-                                    draw.Y = _drawPointAni.Y - mountFrame[i].Center.Y - mountFrame[i].Bitmap.Height;
+                                    draw.Y = _drawPointAni.Y - mountFrame[i].Center.Y - mountFrame[i].Height;
                                     _minDrawPointAni.X = Math.Min(_minDrawPointAni.X, draw.X);
                                     _minDrawPointAni.Y = Math.Min(_minDrawPointAni.Y, draw.Y);
-                                    _animSize.Width = Math.Max(_animSize.Width, draw.X + mountFrame[i].Bitmap.Width);
-                                    _animSize.Height = Math.Max(_animSize.Height, draw.Y + mountFrame[i].Bitmap.Height);
+                                    _animSize.Width = Math.Max(_animSize.Width, draw.X + mountFrame[i].Width);
+                                    _animSize.Height = Math.Max(_animSize.Height, draw.Y + mountFrame[i].Height);
                                     graph.DrawImage(mountFrame[i].Bitmap, draw);
                                 }
                             }
                         }
                     }
                     draw.X = _drawPointAni.X - mobile[i].Center.X;
-                    draw.Y = _drawPointAni.Y - mobile[i].Center.Y - mobile[i].Bitmap.Height;
+                    draw.Y = _drawPointAni.Y - mobile[i].Center.Y - mobile[i].Height;
                     _minDrawPointAni.X = Math.Min(_minDrawPointAni.X, draw.X);
                     _minDrawPointAni.Y = Math.Min(_minDrawPointAni.Y, draw.Y);
-                    _animSize.Width = Math.Max(_animSize.Width, draw.X + mobile[i].Bitmap.Width);
-                    _animSize.Height = Math.Max(_animSize.Height, draw.Y + mobile[i].Bitmap.Height);
+                    _animSize.Width = Math.Max(_animSize.Width, draw.X + mobile[i].Width);
+                    _animSize.Height = Math.Max(_animSize.Height, draw.Y + mobile[i].Height);
 
                     graph.DrawImage(mobile[i].Bitmap, draw);
                     for (int j = 1; j < animOrder.Length; ++j)
@@ -790,17 +790,17 @@ namespace UoFiddler.Controls.UserControls
                             frames = Client.Animations.GetAnimation(ani, _action, _facing, ref hue, false, false);
                         }
 
-                        if (frames.Length < i || frames[i].Bitmap == null)
+                        if (frames.Length < i || !frames[i].HasImage)
                         {
                             continue;
                         }
 
                         draw.X = _drawPointAni.X - frames[i].Center.X;
-                        draw.Y = _drawPointAni.Y - frames[i].Center.Y - frames[i].Bitmap.Height;
+                        draw.Y = _drawPointAni.Y - frames[i].Center.Y - frames[i].Height;
                         _minDrawPointAni.X = Math.Min(_minDrawPointAni.X, draw.X);
                         _minDrawPointAni.Y = Math.Min(_minDrawPointAni.Y, draw.Y);
-                        _animSize.Width = Math.Max(_animSize.Width, draw.X + frames[i].Bitmap.Width);
-                        _animSize.Height = Math.Max(_animSize.Height, draw.Y + frames[i].Bitmap.Height);
+                        _animSize.Width = Math.Max(_animSize.Width, draw.X + frames[i].Width);
+                        _animSize.Height = Math.Max(_animSize.Height, draw.Y + frames[i].Height);
                         graph.DrawImage(frames[i].Bitmap, draw);
                     }
                 }

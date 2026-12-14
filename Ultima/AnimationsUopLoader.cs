@@ -60,6 +60,9 @@ namespace Ultima
         private readonly Lock _entryLock = new();
         private ZLibDecoder _decoder;
         private byte[] _entryBuffer;
+
+        // The palette frames are decoded with; AnimationFrame keeps no reference to it. Used under _entryLock.
+        private ushort[] _palette;
         private int _entryLength;
         private ulong _entryHash;
 
@@ -511,7 +514,8 @@ namespace Ultima
                     return null;
                 }
 
-                frames = ParseUopFrames(data, readDir, flip);
+                _palette ??= new ushort[AnimationStore.PaletteCapacity];
+                frames = ParseUopFrames(data, readDir, flip, _palette);
             }
 
             if (frames == null || frames.Length == 0)
@@ -526,9 +530,9 @@ namespace Ultima
                 var hueObj = _hues().List[hueIdx];
                 foreach (var frame in frames)
                 {
-                    if (frame?.Bitmap != null && frame != AnimationFrame.Empty)
+                    if (frame?.HasImage == true && frame != AnimationFrame.Empty)
                     {
-                        hueObj.ApplyTo(frame.Bitmap, onlyGray);
+                        frame.ApplyHue(hueObj, onlyGray);
                     }
                 }
             }
@@ -666,7 +670,7 @@ namespace Ultima
             return true;
         }
 
-        private static AnimationFrame[] ParseUopFrames(ReadOnlySpan<byte> data, int direction, bool flip)
+        private static AnimationFrame[] ParseUopFrames(ReadOnlySpan<byte> data, int direction, bool flip, ushort[] palette)
         {
             // The header is 40 bytes; frame count and table offset sit at 32 and 36
             if (data.Length < 40)
@@ -690,46 +694,27 @@ namespace Ultima
                 return null;
             }
 
-            reader.Seek(dataStart);
-
-            var headers = new List<(long pos, ushort frameId, uint pixelOffset)>(frameCount);
-            for (int i = 0; i < frameCount; i++)
+            // Every header is read here first, so a table the data cuts short fails before any frame is decoded.
+            int filledCount = 0;
+            FilledFrames walk = new FilledFrames(data, (int)dataStart, frameCount);
+            while (walk.MoveNext())
             {
-                long pos = reader.Position;
-                reader.ReadUInt16(); // group
-                ushort frameId = reader.ReadUInt16();
-                reader.ReadInt64(); // unknown
-                uint pixelOffset = reader.ReadUInt32();
-                headers.Add((pos, frameId, pixelOffset));
+                filledCount++;
             }
 
-            // Gap-fill missing frame IDs with placeholder entries
-            var filled = new List<(long pos, ushort frameId, uint pixelOffset)>(headers.Count);
-            int lastId = 1;
-            foreach (var (pos, frameId, pixelOffset) in headers)
-            {
-                while (frameId - lastId > 1)
-                {
-                    lastId++;
-                    filled.Add((0L, (ushort)lastId, 0u));
-                }
-
-                filled.Add((pos, frameId, pixelOffset));
-                lastId = frameId;
-            }
-
-            int realFrameCount = (int)Math.Round(filled.Count / (float)_maxDirections);
+            int realFrameCount = (int)Math.Round(filledCount / (float)_maxDirections);
             if (realFrameCount <= 0)
             {
                 return null;
             }
 
-            var result = new List<AnimationFrame>();
-            var palette = new ushort[AnimationStore.PaletteCapacity];
-
-            foreach (var (pos, frameId, pixelOffset) in filled)
+            // The frames of the direction: the run of entries from its first one up to the first entry of a
+            // later direction.
+            int resultCount = 0;
+            walk = new FilledFrames(data, (int)dataStart, frameCount);
+            while (walk.MoveNext())
             {
-                int frameDir = (frameId - 1) / realFrameCount;
+                int frameDir = (walk.FrameId - 1) / realFrameCount;
                 if (frameDir < direction)
                 {
                     continue;
@@ -740,13 +725,37 @@ namespace Ultima
                     break;
                 }
 
-                if (pos == 0)
+                resultCount++;
+            }
+
+            if (resultCount == 0)
+            {
+                return null;
+            }
+
+            AnimationFrame[] result = new AnimationFrame[resultCount];
+            int next = 0;
+            walk = new FilledFrames(data, (int)dataStart, frameCount);
+            while (walk.MoveNext() && next < resultCount)
+            {
+                int frameDir = (walk.FrameId - 1) / realFrameCount;
+                if (frameDir < direction)
                 {
-                    result.Add(AnimationFrame.Empty);
                     continue;
                 }
 
-                reader.Seek(pos + pixelOffset);
+                if (frameDir > direction)
+                {
+                    break;
+                }
+
+                if (walk.Position == 0)
+                {
+                    result[next++] = AnimationFrame.Empty;
+                    continue;
+                }
+
+                reader.Seek(walk.Position + walk.PixelOffset);
 
                 // Palette is ARGB1555 stored with bit 15 cleared; set alpha bit on all non-zero entries.
                 // Index 0 stays 0 (transparent); all others get bit 15 set to make them opaque.
@@ -756,10 +765,82 @@ namespace Ultima
                     palette[i] = raw == 0 ? (ushort)0 : (ushort)(raw | 0x8000);
                 }
 
-                result.Add(new AnimationFrame(palette, data, reader.Position, flip));
+                result[next++] = new AnimationFrame(palette, data, reader.Position, flip);
             }
 
-            return result.Count > 0 ? result.ToArray() : null;
+            return result;
+        }
+
+        /// <summary>
+        /// The frame headers of a UOP entry in table order, with a placeholder (position 0, offset 0) for
+        /// every frame id missing between two headers.
+        /// </summary>
+        private ref struct FilledFrames
+        {
+            private SpanReader _reader;
+            private int _headersLeft;
+            private int _lastId;
+            private bool _pending;
+            private long _pendingPosition;
+            private ushort _pendingId;
+            private uint _pendingOffset;
+
+            public FilledFrames(ReadOnlySpan<byte> data, int dataStart, int frameCount)
+            {
+                _reader = new SpanReader(data);
+                _reader.Seek(dataStart);
+                _headersLeft = frameCount;
+                _lastId = 1;
+                _pending = false;
+                _pendingPosition = 0;
+                _pendingId = 0;
+                _pendingOffset = 0;
+                Position = 0;
+                FrameId = 0;
+                PixelOffset = 0;
+            }
+
+            /// <summary>Where the header starts in the entry; 0 for a placeholder.</summary>
+            public long Position { get; private set; }
+
+            public ushort FrameId { get; private set; }
+
+            public uint PixelOffset { get; private set; }
+
+            public bool MoveNext()
+            {
+                if (!_pending)
+                {
+                    if (_headersLeft == 0)
+                    {
+                        return false;
+                    }
+
+                    _headersLeft--;
+                    _pendingPosition = _reader.Position;
+                    _reader.ReadUInt16(); // group
+                    _pendingId = _reader.ReadUInt16();
+                    _reader.ReadInt64(); // unknown
+                    _pendingOffset = _reader.ReadUInt32();
+                    _pending = true;
+                }
+
+                if (_pendingId - _lastId > 1)
+                {
+                    _lastId++;
+                    Position = 0;
+                    FrameId = (ushort)_lastId;
+                    PixelOffset = 0;
+                    return true;
+                }
+
+                Position = _pendingPosition;
+                FrameId = _pendingId;
+                PixelOffset = _pendingOffset;
+                _lastId = _pendingId;
+                _pending = false;
+                return true;
+            }
         }
 
     }

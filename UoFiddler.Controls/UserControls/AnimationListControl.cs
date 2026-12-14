@@ -355,12 +355,12 @@ namespace UoFiddler.Controls.UserControls
             List<AnimatedFrame> frames = null;
             try
             {
-                // GetAnimation returns cache-owned bitmaps; clone them so the
-                // picture box can own and dispose its frames without corrupting the cache.
-                // Skip any frame without a bitmap so the projection below cannot throw on it.
+                // The picture box owns and disposes its frames, so each gets its own bitmap built from
+                // the frame's pixels; the cache's bitmaps are never created here.
+                // Skip any frame without an image so the projection below cannot throw on it.
                 frames = Client.Animations.GetAnimation(_currentSelect, _currentSelectAction, _facing, ref hue, preserveHue, false)
-                    ?.Where(animation => animation?.Bitmap != null)
-                    .Select(animation => new AnimatedFrame(new Bitmap(animation.Bitmap), animation.Center)).ToList();
+                    ?.Where(animation => animation?.HasImage == true)
+                    .Select(animation => new AnimatedFrame(animation.CreateBitmap(), animation.Center)).ToList();
             }
             catch
             {
@@ -1580,7 +1580,7 @@ namespace UoFiddler.Controls.UserControls
                     // No hue: pack the stored colours, not a body.def hue, so the sheet imports back unchanged
                     int hue = 0;
                     AnimationFrame[] frames = Client.Animations.GetAnimation(body, action, direction, ref hue, true, false);
-                    if (frames == null || !frames.Any(frame => frame?.Bitmap != null))
+                    if (frames == null || !frames.Any(frame => frame?.HasImage == true))
                     {
                         continue;
                     }
@@ -1594,7 +1594,7 @@ namespace UoFiddler.Controls.UserControls
                     for (int i = 0; i < frames.Length; ++i)
                     {
                         AnimationFrame frame = frames[i];
-                        if (frame?.Bitmap == null)
+                        if (frame?.HasImage != true)
                         {
                             continue;
                         }
@@ -1605,7 +1605,7 @@ namespace UoFiddler.Controls.UserControls
                         if (scale != 1.0)
                         {
                             image = SpriteSheetPacker.ScaleNearest(frame.Bitmap, scale);
-                            center = AnimIdx.ScaleCenter(frame.Center, frame.Bitmap.Height, image.Height, scale);
+                            center = AnimIdx.ScaleCenter(frame.Center, frame.Height, image.Height, scale);
                         }
                         else
                         {

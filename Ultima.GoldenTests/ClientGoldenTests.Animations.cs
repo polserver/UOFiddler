@@ -227,11 +227,11 @@ namespace Ultima.GoldenTests
 
                 h.Add(frame.Center);
                 h.Add(frame.Bitmap);
-                any |= frame.Bitmap != null;
+                any |= frame.HasImage;
 
                 if (owned && !ReferenceEquals(frame, AnimationFrame.Empty))
                 {
-                    frame.Bitmap?.Dispose();
+                    frame.ReleaseBitmap();
                 }
             }
 
