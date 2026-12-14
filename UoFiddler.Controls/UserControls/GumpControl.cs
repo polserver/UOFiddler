@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Drawing.Text;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
@@ -35,6 +36,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly ClientFileSaveCommand _saveCommand;
+        private readonly BulkExportRunner _exportRunner = new BulkExportRunner();
 
         // Tells the save command the preload reads the gumps; held from its start to its completed event.
         private IDisposable _preloadRead;
@@ -71,9 +73,33 @@ namespace UoFiddler.Controls.UserControls
             ProgressBar.Visible = false;
 
             pictureBox.BackColor = _settings.PreviewBackgroundColor;
+
+            Disposed += (_, _) =>
+            {
+                _rowBackgroundBrush.Dispose();
+                _tagFont?.Dispose();
+            };
         }
 
-        private sealed record GumpEntry(string Name, string[] Tags);
+        private sealed record GumpEntry(string Name, string[] Tags)
+        {
+            /// <summary>
+            /// The tags as a row shows them, "#a #b".
+            /// </summary>
+            public string TagLine { get; } = string.Join(" ", Array.ConvertAll(Tags, t => "#" + t));
+        }
+
+        // Drawing objects of the rows, made once (the tag font again when the control's font changes).
+        private readonly SolidBrush _rowBackgroundBrush = new SolidBrush(SystemColors.Window);
+        private Font _tagFont;
+        private Font _tagFontSource;
+        private Font _measuredFont;
+        private float _idTextHeight;
+
+        // The item handed out last by RetrieveVirtualItem; the list asks for the same row many times.
+        private int _virtualItemIndex = -1;
+        private int _virtualItemId = -1;
+        private ListViewItem _virtualItem;
 
         private bool _loaded;
         private bool _eventsSubscribed;
@@ -278,6 +304,7 @@ namespace UoFiddler.Controls.UserControls
 
             bool hasNameFilter = _activeNameFilter.Length > 0;
             bool hasTagFilter = _activeTagFilters.Count > 0;
+            string[] tagFilters = _activeTagFilters.ToArray();
 
             GumpStore gumps = Client.Gumps;
             int count = gumps.GetCount();
@@ -303,7 +330,7 @@ namespace UoFiddler.Controls.UserControls
                     }
 
                     // AND logic: gump must carry every checked tag
-                    if (hasTagFilter && !_activeTagFilters.All(t => entry.Tags.Contains(t, StringComparer.OrdinalIgnoreCase)))
+                    if (hasTagFilter && !HasAllTags(entry.Tags, tagFilters))
                     {
                         continue;
                     }
@@ -317,6 +344,19 @@ namespace UoFiddler.Controls.UserControls
             listView.Invalidate();
 
             SelectPosition(0);
+        }
+
+        private static bool HasAllTags(string[] tags, string[] required)
+        {
+            foreach (string tag in required)
+            {
+                if (!tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private void LoadGumpXml()
@@ -498,13 +538,34 @@ namespace UoFiddler.Controls.UserControls
         {
             // Everything visible is painted in ListView_DrawItem; the text is here so the row still has
             // an accessible name and a keyboard type-ahead target.
-            e.Item = (uint)e.ItemIndex < (uint)_ids.Count
-                ? new ListViewItem(_ids[e.ItemIndex].ToString())
-                : new ListViewItem(string.Empty);
+            if ((uint)e.ItemIndex >= (uint)_ids.Count)
+            {
+                e.Item = new ListViewItem(string.Empty);
+                return;
+            }
+
+            int id = _ids[e.ItemIndex];
+            if (_virtualItem == null || _virtualItemIndex != e.ItemIndex || _virtualItemId != id)
+            {
+                _virtualItem = new ListViewItem(id.ToString());
+                _virtualItemIndex = e.ItemIndex;
+                _virtualItemId = id;
+            }
+
+            e.Item = _virtualItem;
         }
 
         private void ListView_DrawItem(object sender, DrawListViewItemEventArgs e)
         {
+            // Hover and scroll repaint rows over their old pixels, so clear the row first or the
+            // anti-aliased text is drawn on top of itself.
+            _rowBackgroundBrush.Color = listView.BackColor;
+            e.Graphics.FillRectangle(_rowBackgroundBrush, e.Bounds);
+
+            // A full repaint draws into the list's 32 bpp buffer (ClearType) and a hover repaint straight onto
+            // the window (aliased), so rows changed look on hover. Aliased text renders the same on both.
+            e.Graphics.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit;
+
             if ((uint)e.ItemIndex >= (uint)_ids.Count)
             {
                 return;
@@ -559,7 +620,7 @@ namespace UoFiddler.Controls.UserControls
             string idText = $"0x{i:X} ({i})";
             float idY = hasEntry
                 ? e.Bounds.Y + 4
-                : e.Bounds.Y + ((e.Bounds.Height / 2f) - (e.Graphics.MeasureString(idText, Font).Height / 2f));
+                : e.Bounds.Y + ((e.Bounds.Height / 2f) - (MeasureIdTextHeight(e.Graphics, idText) / 2f));
 
             e.Graphics.DrawString(idText, Font, fontBrush, new PointF(105, idY));
 
@@ -572,22 +633,51 @@ namespace UoFiddler.Controls.UserControls
 
                 if (entry.Tags.Length > 0)
                 {
-                    string tagLine = string.Join(" ", Array.ConvertAll(entry.Tags, t => "#" + t));
-                    using Font smallFont = new Font(Font.FontFamily, Font.Size - 1f);
-                    e.Graphics.DrawString(tagLine, smallFont, Brushes.Gray, new PointF(105, e.Bounds.Y + 42));
+                    e.Graphics.DrawString(entry.TagLine, GetTagFont(), Brushes.Gray, new PointF(105, e.Bounds.Y + 42));
                 }
             }
         }
 
+        /// <summary>
+        /// Height of the one line id text in the control's font. Every id text is one line of the same
+        /// font, so it is measured once per font.
+        /// </summary>
+        private float MeasureIdTextHeight(Graphics graphics, string idText)
+        {
+            if (!ReferenceEquals(_measuredFont, Font))
+            {
+                _idTextHeight = graphics.MeasureString(idText, Font).Height;
+                _measuredFont = Font;
+            }
+
+            return _idTextHeight;
+        }
+
+        private Font GetTagFont()
+        {
+            if (_tagFont == null || !ReferenceEquals(_tagFontSource, Font))
+            {
+                _tagFont?.Dispose();
+                _tagFont = new Font(Font.FontFamily, Font.Size - 1f);
+                _tagFontSource = Font;
+            }
+
+            return _tagFont;
+        }
+
         private void ListView_SelectedIndexChanged(object sender, EventArgs e)
         {
+            int previousPosition = _selectedPosition;
             _selectedPosition = listView.SelectedIndices.Count > 0 ? listView.SelectedIndices[0] : -1;
+
+            // Only the rows that lost or gained the selection look different.
+            InvalidateRow(previousPosition);
+            InvalidateRow(_selectedPosition);
 
             int i = SelectedGumpId;
             if (i < 0)
             {
                 pictureBox.BackgroundImage = null;
-                listView.Invalidate();
 
                 return;
             }
@@ -612,8 +702,15 @@ namespace UoFiddler.Controls.UserControls
                 pictureBox.BackgroundImage = null;
             }
 
-            listView.Invalidate();
             JumpToMaleFemaleInvalidate();
+        }
+
+        private void InvalidateRow(int position)
+        {
+            if (position >= 0 && position < listView.VirtualListSize && listView.IsHandleCreated)
+            {
+                listView.Invalidate(listView.GetItemRect(position));
+            }
         }
 
         private void JumpToMaleFemaleInvalidate()
@@ -969,10 +1066,11 @@ namespace UoFiddler.Controls.UserControls
             ExportAllGumps(ImageFormat.Png);
         }
 
-        private void ExportAllGumps(ImageFormat imageFormat)
+        private async void ExportAllGumps(ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
+            string folder;
             using (FolderBrowserDialog dialog = new FolderBrowserDialog())
             {
                 dialog.Description = "Select directory";
@@ -982,30 +1080,34 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                using (new WaitCursorScope(this))
+                folder = dialog.SelectedPath;
+            }
+
+            int[] ids = _ids.ToArray();
+            bool done = await _exportRunner.RunAsync(this, $"Export to {fileExtension}", ids.Length, i =>
+            {
+                int index = ids[i];
+                if (index < 0)
                 {
-                    foreach (int index in _ids)
-                    {
-                        if (index < 0)
-                        {
-                            continue;
-                        }
-
-                        string fileName = Path.Combine(dialog.SelectedPath, $"Gump {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
-                        var gump = Client.Gumps.GetGump(index);
-                        if (gump is null)
-                        {
-                            continue;
-                        }
-
-                        using (Bitmap bit = new Bitmap(gump))
-                        {
-                            bit.Save(fileName, imageFormat);
-                        }
-                    }
+                    return;
                 }
 
-                FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All Gumps saved successfully.");
+                string fileName = Path.Combine(folder, $"Gump {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
+                Bitmap gump = Client.Gumps.GetGump(index);
+                if (gump is null)
+                {
+                    return;
+                }
+
+                using (Bitmap bit = new Bitmap(gump))
+                {
+                    bit.Save(fileName, imageFormat);
+                }
+            });
+
+            if (done)
+            {
+                FileSavedDialog.Show(FindForm(), folder, "All Gumps saved successfully.");
             }
         }
 

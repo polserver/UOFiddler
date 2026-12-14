@@ -39,6 +39,14 @@ namespace UoFiddler.Controls.UserControls
         private int _hoverCell = -1;
         private readonly ToolTip _toolTip = new() { InitialDelay = 300, ReshowDelay = 100 };
 
+        // Drawing objects kept between paints: one brush whose color is set per fill, and the index
+        // label font with its label texts and widths (again when the control's font changes).
+        private readonly SolidBrush _fillBrush = new SolidBrush(Color.Black);
+        private Font _labelFont;
+        private Font _labelFontSource;
+        private string[] _labelTexts;
+        private float[] _labelWidths;
+
         public HueStripControl()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint
@@ -142,14 +150,14 @@ namespace UoFiddler.Controls.UserControls
             for (int i = 0; i < _colors.Length; i++)
             {
                 Rectangle cell = CellRect(i, area);
-                using var brush = new SolidBrush(HueHelpers.HueToColor(_colors[i]));
-                g.FillRectangle(brush, cell);
+                _fillBrush.Color = HueHelpers.HueToColor(_colors[i]);
+                g.FillRectangle(_fillBrush, cell);
 
                 if (_original != null)
                 {
                     var originalCell = new Rectangle(cell.X, area.Bottom + _gap, cell.Width, _originalHeight);
-                    using var originalBrush = new SolidBrush(HueHelpers.HueToColor(_original[i]));
-                    g.FillRectangle(originalBrush, originalCell);
+                    _fillBrush.Color = HueHelpers.HueToColor(_original[i]);
+                    g.FillRectangle(_fillBrush, originalCell);
                 }
             }
 
@@ -158,13 +166,11 @@ namespace UoFiddler.Controls.UserControls
             Rectangle last = CellRect(SelectionEnd, area);
             var selection = Rectangle.FromLTRB(first.Left, area.Top, last.Right, area.Bottom);
 
-            using (var dim = new SolidBrush(Color.FromArgb(HasRange ? 90 : 0, BackColor)))
+            if (HasRange)
             {
-                if (HasRange)
-                {
-                    g.FillRectangle(dim, Rectangle.FromLTRB(area.Left, area.Top, selection.Left, area.Bottom));
-                    g.FillRectangle(dim, Rectangle.FromLTRB(selection.Right, area.Top, area.Right, area.Bottom));
-                }
+                _fillBrush.Color = Color.FromArgb(90, BackColor);
+                g.FillRectangle(_fillBrush, Rectangle.FromLTRB(area.Left, area.Top, selection.Left, area.Bottom));
+                g.FillRectangle(_fillBrush, Rectangle.FromLTRB(selection.Right, area.Top, area.Right, area.Bottom));
             }
 
             Color accent = Focused ? SystemColors.Highlight : SystemColors.GrayText;
@@ -185,8 +191,14 @@ namespace UoFiddler.Controls.UserControls
 
             // Index labels every 4 cells, plus the last.
             int labelTop = Height - _labelHeight;
-            using var labelBrush = new SolidBrush(ForeColor);
-            using var font = new Font(Font.FontFamily, 7f);
+            _fillBrush.Color = ForeColor;
+            Font font = GetLabelFont();
+            if (_labelWidths == null || _labelWidths.Length != _colors.Length)
+            {
+                _labelWidths = new float[_colors.Length];
+                _labelTexts = new string[_colors.Length];
+            }
+
             for (int i = 0; i < _colors.Length; i++)
             {
                 if (i % 4 != 0 && i != _colors.Length - 1)
@@ -195,11 +207,31 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 Rectangle cell = CellRect(i, area);
-                string text = i.ToString();
-                SizeF size = g.MeasureString(text, font);
-                float x = Math.Clamp(cell.Left + ((cell.Width - size.Width) / 2), 0, Width - size.Width);
-                g.DrawString(text, font, labelBrush, x, labelTop);
+                if (_labelTexts[i] == null)
+                {
+                    // Measured once per label font; the text and font are all the size depends on.
+                    _labelTexts[i] = i.ToString();
+                    _labelWidths[i] = g.MeasureString(_labelTexts[i], font).Width;
+                }
+
+                float width = _labelWidths[i];
+                float x = Math.Clamp(cell.Left + ((cell.Width - width) / 2), 0, Width - width);
+                g.DrawString(_labelTexts[i], font, _fillBrush, x, labelTop);
             }
+        }
+
+        private Font GetLabelFont()
+        {
+            if (_labelFont == null || !ReferenceEquals(_labelFontSource, Font))
+            {
+                _labelFont?.Dispose();
+                _labelFont = new Font(Font.FontFamily, 7f);
+                _labelFontSource = Font;
+                _labelTexts = null;
+                _labelWidths = null;
+            }
+
+            return _labelFont;
         }
 
         protected override void OnGotFocus(EventArgs e)
@@ -334,6 +366,8 @@ namespace UoFiddler.Controls.UserControls
             if (disposing)
             {
                 _toolTip.Dispose();
+                _fillBrush.Dispose();
+                _labelFont?.Dispose();
             }
 
             base.Dispose(disposing);

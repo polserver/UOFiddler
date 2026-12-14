@@ -167,9 +167,12 @@ namespace UoFiddler.Controls.UserControls
                     }
 
                     // Rows come in text order, as the sorted non-virtual list inserted them. That is id order
-                    // except with the POL offset and free slots: free 0x5BF ("0x5BF ") goes before sound
-                    // 0x5BE ("0x5BF name").
-                    _rows.Sort((a, b) => string.CompareOrdinal(a.Text, b.Text));
+                    // (every id has three hex digits) except with the POL offset and free slots: free 0x5BF
+                    // ("0x5BF ") goes before sound 0x5BE ("0x5BF name"). Only then do they need sorting.
+                    if (_soundIdOffset != 0 && showFreeSlotsToolStripMenuItem.Checked)
+                    {
+                        _rows.Sort((a, b) => string.CompareOrdinal(a.Text, b.Text));
+                    }
 
                     listView.VirtualListSize = _rows.Count;
                 }
@@ -284,24 +287,22 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnSpTimerTick(object sender, EventArgs eventArgs)
         {
-            BeginInvoke((Action)(() =>
-                {
-                    TimeSpan diff = DateTime.Now - _spTimerStart;
-                    playing.Value = Math.Min(100, (int)(diff.TotalMilliseconds * 100d / _spTimerMax));
-                    SoundPlaytimeBar.Value = playing.Value;
+            // A Windows Forms timer ticks on the UI thread.
+            TimeSpan diff = DateTime.Now - _spTimerStart;
+            playing.Value = Math.Min(100, (int)(diff.TotalMilliseconds * 100d / _spTimerMax));
+            SoundPlaytimeBar.Value = playing.Value;
 
-                    if (diff.TotalMilliseconds < _spTimerMax)
-                    {
-                        return;
-                    }
+            if (diff.TotalMilliseconds < _spTimerMax)
+            {
+                return;
+            }
 
-                    playing.Visible = false;
-                    SoundPlaytimeBar.Value = 0;
+            playing.Visible = false;
+            SoundPlaytimeBar.Value = 0;
 
-                    stopButton.Visible = false;
-                    StopSoundButton.Enabled = false;
-                    _spTimer.Stop();
-                }));
+            stopButton.Visible = false;
+            StopSoundButton.Enabled = false;
+            _spTimer.Stop();
         }
 
         private void OnFilePathChangeEvent()
