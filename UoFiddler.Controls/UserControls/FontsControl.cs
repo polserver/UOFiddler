@@ -57,10 +57,18 @@ namespace UoFiddler.Controls.UserControls
             setOffsetsToolStripMenuItem.Visible = false;
 
             splitContainer2.SplitterDistance = splitContainer2.Height - 40;
+
+            Disposed += (_, _) => ClearGlyphCache();
         }
 
         private bool _loaded;
         private List<int> _fonts = new List<int>();
+
+        private sealed record GlyphImage(UnicodeChar Character, byte[] Bytes, int Width, int Height, Bitmap Image);
+
+        // Unicode glyph images by character index, for the font shown; a few screens of tiles at most.
+        private const int _glyphCacheLimit = 1024;
+        private readonly Dictionary<int, GlyphImage> _glyphCache = new Dictionary<int, GlyphImage>();
 
         /// <summary>
         /// Reload when loaded (file changed)
@@ -111,6 +119,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 _changes.SetLoaded(FileChangeTracker.AsciiFont, true);
                 _changes.SetLoaded(FileChangeTracker.UnicodeFont, true);
+
+                ClearGlyphCache();
 
                 treeView.BeginUpdate();
                 try
@@ -188,6 +198,8 @@ namespace UoFiddler.Controls.UserControls
             }
 
             int font = (int)treeView.SelectedNode.Tag;
+
+            ClearGlyphCache();
 
             try
             {
@@ -291,6 +303,9 @@ namespace UoFiddler.Controls.UserControls
                 {
                     Client.UnicodeFonts.Fonts[font].Chars[FontsTileView.SelectedIndices[0]].SetBuffer(import);
                     _changes.SetChanged(FileChangeTracker.UnicodeFont, true);
+
+                    // The cache sees the new buffer anyway; drop the old image now.
+                    ClearGlyphCache();
                 }
                 else
                 {
@@ -383,7 +398,7 @@ namespace UoFiddler.Controls.UserControls
                 e.Graphics.DrawString(c.ToString(), DefaultFont, Brushes.DimGray, e.Bounds.X + (e.Bounds.Width / 2), e.Bounds.Y + (e.Bounds.Height / 2));
 
                 // draw using font from uo if character exists
-                var bmp = Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].GetImage();
+                Bitmap bmp = GetGlyphImage(Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i], i);
                 if (bmp == null)
                 {
                     return;
@@ -403,8 +418,6 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 e.Graphics.DrawImage(bmp, new Rectangle(e.Bounds.X + 2, e.Bounds.Y + 2, width, height));
-
-                bmp.Dispose();
             }
             else
             {
@@ -419,6 +432,46 @@ namespace UoFiddler.Controls.UserControls
                 var font = (int)treeView.SelectedNode.Tag;
                 e.Graphics.DrawImage(Client.AsciiFonts.Fonts[font].Characters[_fonts[i]], new Point(e.Bounds.X + 2, e.Bounds.Y + 2));
             }
+        }
+
+        /// <summary>
+        /// The drawn image of a unicode glyph, made once and kept while the glyph is unchanged: an entry is
+        /// only reused for the same character object with the same pixel buffer and size, so an import
+        /// (which replaces the buffer) or a reload (new characters) draws the new glyph. Owned by the cache.
+        /// </summary>
+        private Bitmap GetGlyphImage(UnicodeChar character, int index)
+        {
+            if (_glyphCache.TryGetValue(index, out GlyphImage cached))
+            {
+                if (cached.Character == character && cached.Bytes == character.Bytes
+                    && cached.Width == character.Width && cached.Height == character.Height)
+                {
+                    return cached.Image;
+                }
+
+                cached.Image?.Dispose();
+                _glyphCache.Remove(index);
+            }
+
+            if (_glyphCache.Count >= _glyphCacheLimit)
+            {
+                ClearGlyphCache();
+            }
+
+            Bitmap image = character.GetImage();
+            _glyphCache[index] = new GlyphImage(character, character.Bytes, character.Width, character.Height, image);
+
+            return image;
+        }
+
+        private void ClearGlyphCache()
+        {
+            foreach (GlyphImage cached in _glyphCache.Values)
+            {
+                cached.Image?.Dispose();
+            }
+
+            _glyphCache.Clear();
         }
 
         private void FontsTileView_ItemSelectionChanged(object sender, ListViewItemSelectionChangedEventArgs e)

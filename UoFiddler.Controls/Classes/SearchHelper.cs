@@ -25,6 +25,45 @@ namespace UoFiddler.Controls.Classes
         }
 
         /// <summary>
+        /// The search of <see cref="GetSearchMethod(bool)"/> for one <paramref name="pattern"/>, with the
+        /// regular expression built once instead of once per input. Gives the same results.
+        /// </summary>
+        public static Func<string, SearchResult> GetSearchMethod(bool useRegex, string pattern)
+        {
+            if (!useRegex)
+            {
+                return input => FindEntryUsingStringComparison(pattern, input);
+            }
+
+            if (string.IsNullOrEmpty(pattern))
+            {
+                return _ => new SearchResult(false);
+            }
+
+            Regex regex;
+            try
+            {
+                regex = new Regex(pattern, RegexOptions.IgnoreCase);
+            }
+            catch
+            {
+                return _ => new SearchResult(false, true);
+            }
+
+            return input =>
+            {
+                try
+                {
+                    return new SearchResult(regex.IsMatch(input));
+                }
+                catch
+                {
+                    return new SearchResult(false, true);
+                }
+            };
+        }
+
+        /// <summary>
         /// Name filter used by the list views: empty text matches everything.
         /// </summary>
         public static bool NameMatches(string name, string text)

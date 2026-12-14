@@ -222,9 +222,11 @@ namespace UoFiddler.Controls.UserControls
         {
             if (int.TryParse(GotoEntry.Text, NumberStyles.Integer, null, out int nr))
             {
-                for (int i = 0; i < dataGridView1.Rows.Count; ++i)
+                // The grid shows the entries in list order, so a row's position is the entry's.
+                int count = RowCount;
+                for (int i = 0; i < count; ++i)
                 {
-                    if ((int)dataGridView1.Rows[i].Cells[0].Value != nr)
+                    if (_cliloc.Entries[i].Number != nr)
                     {
                         continue;
                     }
@@ -253,13 +255,14 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            var searchMethod = SearchHelper.GetSearchMethod(RegexToolStripButton.Checked);
+            Func<string, SearchResult> searchMethod = SearchHelper.GetSearchMethod(RegexToolStripButton.Checked, FindEntry.Text);
 
             bool hasErrors = false;
 
-            for (int i = dataGridView1.Rows.GetFirstRow(DataGridViewElementStates.Selected) + 1; i < dataGridView1.Rows.Count; ++i)
+            int count = RowCount;
+            for (int i = dataGridView1.Rows.GetFirstRow(DataGridViewElementStates.Selected) + 1; i < count; ++i)
             {
-                var searchResult = searchMethod(FindEntry.Text, dataGridView1.Rows[i].Cells[1].Value.ToString());
+                SearchResult searchResult = searchMethod(_cliloc.Entries[i].Text);
                 if (searchResult.HasErrors)
                 {
                     hasErrors = true;
@@ -280,6 +283,12 @@ namespace UoFiddler.Controls.UserControls
                 MessageBoxButtons.OK, MessageBoxIcon.Error,
                 MessageBoxDefaultButton.Button1);
         }
+
+        /// <summary>
+        /// Rows the searches walk: the grid's rows, each the entry at the same position of the list it is
+        /// bound to. Searching the list saves materializing a grid row per entry.
+        /// </summary>
+        private int RowCount => _cliloc == null ? 0 : Math.Min(dataGridView1.Rows.Count, _cliloc.Entries.Count);
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
@@ -308,7 +317,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            var searchMethod = SearchHelper.GetSearchMethod(RegexToolStripButton.Checked);
+            Func<string, SearchResult> searchMethod = SearchHelper.GetSearchMethod(RegexToolStripButton.Checked, FindEntry.Text);
 
             bool hasErrors = false;
 
@@ -318,9 +327,10 @@ namespace UoFiddler.Controls.UserControls
                 startRow = dataGridView1.Rows.Count - 1;
             }
 
+            startRow = Math.Min(startRow, RowCount - 1);
             for (int i = startRow; i >= 0; --i)
             {
-                var searchResult = searchMethod(FindEntry.Text, dataGridView1.Rows[i].Cells[1].Value.ToString());
+                SearchResult searchResult = searchMethod(_cliloc.Entries[i].Text);
                 if (searchResult.HasErrors)
                 {
                     hasErrors = true;

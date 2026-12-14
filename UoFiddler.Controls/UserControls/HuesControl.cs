@@ -60,6 +60,8 @@ namespace UoFiddler.Controls.UserControls
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
+            Disposed += (_, _) => _colorBrush.Dispose();
+
             pictureBox.MouseWheel += OnMouseWheel;
 
             _nameSearchDebouncer = new InputDebouncer(this, OnNameSearchDebounced);
@@ -67,6 +69,9 @@ namespace UoFiddler.Controls.UserControls
         }
 
         private const int _itemHeight = 20;
+
+        // Paints every color cell of the rows; its color is set per cell.
+        private readonly SolidBrush _colorBrush = new SolidBrush(Color.Black);
         private int _selected;
         private bool _loaded;
         private int _row;
@@ -328,10 +333,8 @@ namespace UoFiddler.Controls.UserControls
                 for (int i = 0; i < hue.Colors.Length; ++i)
                 {
                     Rectangle rectangle = new Rectangle(200 + (int)Math.Round(i * size), y * _itemHeight, (int)Math.Round(size + 1f), _itemHeight);
-                    using (var brush = new SolidBrush(hue.GetColor(i)))
-                    {
-                        e.Graphics.FillRectangle(brush, rectangle);
-                    }
+                    _colorBrush.Color = hue.GetColor(i);
+                    e.Graphics.FillRectangle(_colorBrush, rectangle);
                 }
             }
         }
