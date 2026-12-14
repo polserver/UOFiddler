@@ -1,8 +1,11 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Runtime.ExceptionServices;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Ultima.Helpers;
 using Ultima.Maps;
@@ -349,183 +352,238 @@ namespace Ultima.Uop
                     });
                 }
 
-                string[] hashFormat = GetHashFormat(type, typeIndex, out int _);
+                UopNameHasher names = GetNameHashers(type, typeIndex, out _, out _);
+
+                // Every version 4 entry gets the same header, since the timestamp is stamped once per file.
+                byte[] entryHeader = version4Layout ? BuildEntryHeader(entryHeaderTimestamp) : null;
 
                 int totalEntries = idxEntries.Count;
                 int lastReportedPct = -1;
                 progress?.Report(0);
 
+                /*
+                 * Entries are packed in batches: read in order on this thread, transformed and compressed in
+                 * parallel, then written in order, so the file is the same as packing them one at a time. A
+                 * batch is bounded in entries and in input bytes to keep memory flat. A failure surfaces as the
+                 * exception of the first entry that failed, as it would when packing one at a time.
+                 */
+                byte[][] inputs = new byte[_packBatchEntries][];
+                byte[][] payloads = new byte[_packBatchEntries][];
+                int[] decompressedSizes = new int[_packBatchEntries];
+                ulong[] identifiers = new ulong[_packBatchEntries];
+                Exception[] errors = new Exception[_packBatchEntries];
+
                 using (var container = new UopContainerWriter(writer.BaseStream,
                            version4Layout ? UopLayout.Version4 : UopLayout.Version5, idxEntries.Count, true))
                 {
-                    for (int j = 0; j < idxEntries.Count; ++j)
+                    int batchStart = 0;
+                    while (batchStart < idxEntries.Count)
                     {
-                        byte[] data;
+                        int count = 0;
+                        long batchBytes = 0;
+                        Exception readError = null;
 
-                        if (type == FileType.MultiCollection && idxEntries[j].Id == _housingBinSentinelId)
+                        while (batchStart + count < idxEntries.Count && count < _packBatchEntries && batchBytes < _packBatchBytes)
                         {
-                            data = File.ReadAllBytes(housingBinFile);
-                        }
-                        else
-                        {
-                            mulStream.Seek(idxEntries[j].Offset, SeekOrigin.Begin);
-                            data = ReadBytesUpTo(mulStream, idxEntries[j].Size);
-                        }
-
-                        byte[] payload = null;
-                        ulong identifier;
-                        int decompressedSize = data.Length;
-
-                        /*
-                         * Every entry of every shipped version 4 UOP carries a 12 byte header block in front
-                         * of its payload, and the 32 bit hash field of the table entry is the Adler32 of those
-                         * 12 bytes, not of the payload - verified over 48897 version 4 entries of the current
-                         * client plus 7.0.50.0, 100% header Adler32 and 0% payload Adler32. Version 5 entries
-                         * use a hash we cannot reproduce, so they keep the payload Adler32 and a zero length
-                         * header, which real clients accept.
-                         */
-                        byte[] entryHeader = null;
-                        if (version4Layout)
-                        {
-                            entryHeader = BuildEntryHeader(entryHeaderTimestamp);
-                        }
-
-                        // Some older clients stored gump 9834 as 0009834.tga (7 digits). Current clients use
-                        // 8 digits for every gumpart entry, and that is the only name the reader looks up
-                        // first, so always write 8 digits. FromUop and FileIndex still accept the old name.
-                        if (type == FileType.MultiCollection && idxEntries[j].Id == _housingBinSentinelId)
-                        {
-                            identifier = _housingBinIdentifier;
-                        }
-                        else
-                        {
-                            identifier = HashLittle2(string.Format(hashFormat[0], idxEntries[j].Id));
-                        }
-
-                        if (type == FileType.MultiCollection && idxEntries[j].Id != _housingBinSentinelId)
-                        {
-                            byte[] multiData = BuildMultiUopEntryFromMul(data, idxEntries[j].Id, componentTable, counters);
-
-                            decompressedSize = multiData.Length;
-
-                            if (compressionFlag >= CompressionFlag.Zlib)
+                            try
                             {
-                                var result = UopUtils.Compress(multiData, _multiCollectionZlibLevel);
-                                if (!result.success)
+                                IdxEntry entry = idxEntries[batchStart + count];
+                                inputs[count] = ReadPackInput(entry, type, mulStream, housingBinFile, names, componentTable, counters, out identifiers[count]);
+                                batchBytes += inputs[count].Length;
+                                ++count;
+                            }
+                            catch (Exception ex)
+                            {
+                                // Entries before it still pack, so their own failures come first.
+                                readError = ex;
+                                break;
+                            }
+                        }
+
+                        int batchFirst = batchStart;
+                        Parallel.For(0, count, k =>
+                        {
+                            try
+                            {
+                                payloads[k] = BuildPackPayload(idxEntries[batchFirst + k], type, inputs[k], compressionFlag, out decompressedSizes[k]);
+                            }
+                            catch (Exception ex)
+                            {
+                                errors[k] = ex;
+                            }
+                        });
+
+                        for (int k = 0; k < count; ++k)
+                        {
+                            if (errors[k] != null)
+                            {
+                                ExceptionDispatchInfo.Throw(errors[k]);
+                            }
+                        }
+
+                        if (readError != null)
+                        {
+                            ExceptionDispatchInfo.Throw(readError);
+                        }
+
+                        for (int k = 0; k < count; ++k)
+                        {
+                            container.WriteEntry(identifiers[k], payloads[k], decompressedSizes[k],
+                                (short)compressionFlag, entryHeader ?? ReadOnlySpan<byte>.Empty);
+
+                            int j = batchStart + k;
+                            if (totalEntries > 0)
+                            {
+                                int pct = (j + 1) * 100 / totalEntries;
+                                if (pct != lastReportedPct)
                                 {
-                                    throw new InvalidDataException($"Compression failed for multi {idxEntries[j].Id}.");
+                                    lastReportedPct = pct;
+                                    progress?.Report(pct);
                                 }
-                                multiData = result.compressedData;
                             }
-
-                            payload = multiData;
-                        }
-                        else if (type == FileType.GumpartLegacyMul)
-                        {
-                            byte[] gumpArtData = new byte[data.Length + 8];
-                            using (MemoryStream ms = new MemoryStream(gumpArtData))
-                            using (BinaryWriter gumpArtWriter = new BinaryWriter(ms))
-                            {
-                                int width = idxEntries[j].Extra >> 16 & 0xFFFF;
-                                int height = idxEntries[j].Extra & 0xFFFF;
-
-                                gumpArtWriter.Write(width);
-                                gumpArtWriter.Write(height);
-                                gumpArtWriter.Write(data);
-
-                                decompressedSize += 8;
-                            }
-
-                            if (compressionFlag == CompressionFlag.Mythic)
-                            {
-                                uint length = (uint)gumpArtData.Length;
-                                gumpArtData = MythicDecompress.Transform(gumpArtData);
-                                byte[] gumpArtData2 = new byte[gumpArtData.Length + 4];
-                                using (MemoryStream ms2 = new MemoryStream(gumpArtData2))
-                                {
-                                    using (BinaryWriter writer2 = new BinaryWriter(ms2))
-                                    {
-                                        writer2.Write((uint)length ^ 0x8E2C9A3D);
-                                        writer2.Write(gumpArtData);
-                                    }
-                                }
-                                gumpArtData = gumpArtData2;
-                                decompressedSize = (int)gumpArtData.Length;
-                            }
-                            if (compressionFlag >= CompressionFlag.Zlib)
-                            {
-                                var result = UopUtils.Compress(gumpArtData);
-                                if (!result.success)
-                                {
-                                    throw new InvalidDataException($"Compression failed for gump {idxEntries[j].Id}.");
-                                }
-
-                                gumpArtData = result.compressedData;
-                            }
-                            payload = gumpArtData;
-                        }
-                        else if (type == FileType.MultiCollection && idxEntries[j].Id == _housingBinSentinelId)
-                        {
-                            byte[] binData = data;
-                            decompressedSize = binData.Length;
-
-                            if (compressionFlag >= CompressionFlag.Zlib)
-                            {
-                                var result = UopUtils.Compress(binData, _multiCollectionZlibLevel);
-                                if (!result.success)
-                                {
-                                    throw new InvalidDataException("Compression failed for housing.bin.");
-                                }
-                                binData = result.compressedData;
-                            }
-
-                            payload = binData;
-                        }
-                        else
-                        {
-                            // Art / Map / Sound. The compression flag was already stamped on the entry above, so
-                            // the data has to actually be compressed here - otherwise the entry claims zlib over
-                            // raw bytes and neither the client nor FromUop can read it back.
-                            byte[] storedPayload = data;
-
-                            if (compressionFlag == CompressionFlag.Mythic)
-                            {
-                                throw new ArgumentException(
-                                    $"Mythic compression is only implemented for {nameof(FileType.GumpartLegacyMul)}, not for {type}.",
-                                    nameof(compressionFlag));
-                            }
-
-                            if (compressionFlag == CompressionFlag.Zlib)
-                            {
-                                var result = UopUtils.Compress(storedPayload);
-                                if (!result.success)
-                                {
-                                    throw new InvalidDataException($"Compression failed for chunk {idxEntries[j].Id}.");
-                                }
-
-                                storedPayload = result.compressedData;
-                            }
-
-                            payload = storedPayload;
                         }
 
-                        container.WriteEntry(identifier, payload, decompressedSize,
-                            (short)compressionFlag, entryHeader ?? ReadOnlySpan<byte>.Empty);
+                        Array.Clear(inputs, 0, count);
+                        Array.Clear(payloads, 0, count);
 
-                        if (totalEntries > 0)
-                        {
-                            int pct = (j + 1) * 100 / totalEntries;
-                            if (pct != lastReportedPct)
-                            {
-                                lastReportedPct = pct;
-                                progress?.Report(pct);
-                            }
-                        }
+                        batchStart += count;
                     }
 
                     container.Complete();
                 }
             }
+        }
+
+        /// <summary>Most entries <see cref="WriteUop"/> transforms and compresses in parallel at a time.</summary>
+        private const int _packBatchEntries = 512;
+
+        /// <summary>
+        /// Input bytes after which a pack batch closes early, so batches of large entries (a map chunk is
+        /// 784 KB) do not hold hundreds of megabytes.
+        /// </summary>
+        private const long _packBatchBytes = 64L * 1024 * 1024;
+
+        /// <summary>
+        /// Reads what one entry packs from and names it. Runs on the packing thread in entry order: it reads
+        /// the mul stream, and a multi's component lookup and counters are not thread safe.
+        /// </summary>
+        private static byte[] ReadPackInput(IdxEntry entry, FileType type, FileStream mulStream, string housingBinFile, UopNameHasher names,
+            MultiComponentSidecar.Table componentTable, PackCounters counters, out ulong identifier)
+        {
+            if (type == FileType.MultiCollection && entry.Id == _housingBinSentinelId)
+            {
+                identifier = _housingBinIdentifier;
+                return File.ReadAllBytes(housingBinFile);
+            }
+
+            mulStream.Seek(entry.Offset, SeekOrigin.Begin);
+            byte[] data = ReadBytesUpTo(mulStream, entry.Size);
+
+            // Some older clients stored gump 9834 as 0009834.tga (7 digits). Current clients use
+            // 8 digits for every gumpart entry, and that is the only name the reader looks up
+            // first, so always write 8 digits. FromUop and FileIndex still accept the old name.
+            identifier = names.Hash(entry.Id);
+
+            return type == FileType.MultiCollection
+                ? BuildMultiUopEntryFromMul(data, entry.Id, componentTable, counters)
+                : data;
+        }
+
+        /// <summary>
+        /// The stored payload of one entry and its decompressed size. Touches nothing shared, so entries
+        /// are built in parallel.
+        /// </summary>
+        private static byte[] BuildPackPayload(IdxEntry entry, FileType type, byte[] data, CompressionFlag compressionFlag, out int decompressedSize)
+        {
+            decompressedSize = data.Length;
+
+            if (type == FileType.MultiCollection)
+            {
+                // A multi (already in its uop form) or housing.bin.
+                if (compressionFlag >= CompressionFlag.Zlib)
+                {
+                    var result = UopUtils.Compress(data, _multiCollectionZlibLevel);
+                    if (!result.success)
+                    {
+                        throw new InvalidDataException(entry.Id == _housingBinSentinelId
+                            ? "Compression failed for housing.bin."
+                            : $"Compression failed for multi {entry.Id}.");
+                    }
+
+                    return result.compressedData;
+                }
+
+                return data;
+            }
+
+            if (type == FileType.GumpartLegacyMul)
+            {
+                byte[] gumpArtData = new byte[data.Length + 8];
+                using (MemoryStream ms = new MemoryStream(gumpArtData))
+                using (BinaryWriter gumpArtWriter = new BinaryWriter(ms))
+                {
+                    int width = entry.Extra >> 16 & 0xFFFF;
+                    int height = entry.Extra & 0xFFFF;
+
+                    gumpArtWriter.Write(width);
+                    gumpArtWriter.Write(height);
+                    gumpArtWriter.Write(data);
+
+                    decompressedSize += 8;
+                }
+
+                if (compressionFlag == CompressionFlag.Mythic)
+                {
+                    uint length = (uint)gumpArtData.Length;
+                    gumpArtData = MythicDecompress.Transform(gumpArtData);
+                    byte[] gumpArtData2 = new byte[gumpArtData.Length + 4];
+                    using (MemoryStream ms2 = new MemoryStream(gumpArtData2))
+                    {
+                        using (BinaryWriter writer2 = new BinaryWriter(ms2))
+                        {
+                            writer2.Write((uint)length ^ 0x8E2C9A3D);
+                            writer2.Write(gumpArtData);
+                        }
+                    }
+                    gumpArtData = gumpArtData2;
+                    decompressedSize = (int)gumpArtData.Length;
+                }
+                if (compressionFlag >= CompressionFlag.Zlib)
+                {
+                    var result = UopUtils.Compress(gumpArtData);
+                    if (!result.success)
+                    {
+                        throw new InvalidDataException($"Compression failed for gump {entry.Id}.");
+                    }
+
+                    gumpArtData = result.compressedData;
+                }
+
+                return gumpArtData;
+            }
+
+            // Art / Map / Sound. The compression flag is stamped on the entry, so the data has to actually be
+            // compressed here - otherwise the entry claims zlib over raw bytes and neither the client nor
+            // FromUop can read it back.
+            if (compressionFlag == CompressionFlag.Mythic)
+            {
+                throw new ArgumentException(
+                    $"Mythic compression is only implemented for {nameof(FileType.GumpartLegacyMul)}, not for {type}.",
+                    nameof(compressionFlag));
+            }
+
+            if (compressionFlag == CompressionFlag.Zlib)
+            {
+                var result = UopUtils.Compress(data);
+                if (!result.success)
+                {
+                    throw new InvalidDataException($"Compression failed for chunk {entry.Id}.");
+                }
+
+                return result.compressedData;
+            }
+
+            return data;
         }
 
         private void ReportComponentSidecarProblems(MultiComponentSidecar.Table componentTable)
@@ -571,23 +629,8 @@ namespace Ultima.Uop
         //
         public void FromUop(string inFile, string outFile, string outFileIdx, FileType type, int typeIndex, string housingBinFile = "", IProgress<int> progress = null, string componentsFile = "")
         {
-            Dictionary<ulong, int> chunkIds = new Dictionary<ulong, int>();
-            Dictionary<ulong, int> chunkIds2 = new Dictionary<ulong, int>();
-
-            string[] formats = GetHashFormat(type, typeIndex, out var maxId);
-
-            for (int i = 0; i < maxId; ++i)
-            {
-                chunkIds[HashLittle2(string.Format(formats[0], i))] = i;
-            }
-
-            if (formats[1] != string.Empty)
-            {
-                for (int i = 0; i < maxId; ++i)
-                {
-                    chunkIds2[HashLittle2(string.Format(formats[1], i))] = i;
-                }
-            }
+            UopNameHasher names = GetNameHashers(type, typeIndex, out UopNameHasher olderNames, out int maxId);
+            UopIdLookup chunkIds = new UopIdLookup(names, olderNames, maxId);
 
             bool[] used = new bool[maxId];
 
@@ -700,17 +743,9 @@ namespace Ultima.Uop
                             continue;
                         }
 
-                        if (!chunkIds.TryGetValue(offsets[i].Identifier, out var chunkId))
+                        if (!chunkIds.TryGetId(offsets[i].Identifier, out int chunkId))
                         {
-                            if (!chunkIds2.TryGetValue(offsets[i].Identifier, out int chunkId2))
-                            {
-                                throw new Exception($"Unknown identifier encountered ({offsets[i].Identifier:X})");
-                            }
-                            else
-                            {
-                                // the second collection is used because in some versions GumpartLegacyMul.uop had shorter Identifier
-                                chunkId = chunkId2;
-                            }
+                            throw new Exception($"Unknown identifier encountered ({offsets[i].Identifier:X})");
                         }
 
                         stream.Seek(offsets[i].Offset + offsets[i].HeaderLength, SeekOrigin.Begin);
@@ -956,42 +991,46 @@ namespace Ultima.Uop
         }
 
         //
-        // Hash filename formats (remember: lower case!)
+        // Entry names (remember: lower case!)
         //
-        private static string[] GetHashFormat(FileType type, int typeIndex, out int maxId)
+
+        /// <summary>
+        /// The entry names of <paramref name="type"/>: the one the packer writes, and in
+        /// <paramref name="olderNames"/> an older spelling unpacking also accepts (or null).
+        /// <paramref name="maxId"/> bounds the ids unpacking will look for.
+        /// </summary>
+        private static UopNameHasher GetNameHashers(FileType type, int typeIndex, out UopNameHasher olderNames, out int maxId)
         {
-            /*
-             * MaxID is only used for constructing a lookup table.
-             * Decrease to save some possibly unneeded computation.
-             */
             maxId = 0x7FFFF;
+            olderNames = null;
 
             switch (type)
             {
                 case FileType.ArtLegacyMul:
                     {
                         maxId = _uoahsArtIdxEntryCount;
-                        return ["build/artlegacymul/{0:00000000}.tga", string.Empty];
+                        return new UopNameHasher("build/artlegacymul/", 8, ".tga");
                     }
                 case FileType.GumpartLegacyMul:
                     {
-                        // maxId = 0xEF3C on 7.0.8.2
-                        return ["build/gumpartlegacymul/{0:00000000}.tga", "build/gumpartlegacymul/{0:0000000}.tga"];
+                        // maxId = 0xEF3C on 7.0.8.2. Some older clients named gumps with 7 digits.
+                        olderNames = new UopNameHasher("build/gumpartlegacymul/", 7, ".tga");
+                        return new UopNameHasher("build/gumpartlegacymul/", 8, ".tga");
                     }
                 case FileType.MapLegacyMul:
                     {
                         // maxId = 0x71 on 7.0.8.2 for Fel/Tram
-                        return [string.Concat("build/map", typeIndex, "legacymul/{0:00000000}.dat"), string.Empty];
+                        return new UopNameHasher(string.Concat("build/map", typeIndex.ToString(CultureInfo.InvariantCulture), "legacymul/"), 8, ".dat");
                     }
                 case FileType.SoundLegacyMul:
                     {
                         // maxId = 0x1000 on 7.0.8.2
-                        return ["build/soundlegacymul/{0:00000000}.dat", string.Empty];
+                        return new UopNameHasher("build/soundlegacymul/", 8, ".dat");
                     }
                 case FileType.MultiCollection:
                     {
                         maxId = 0x2710; // newer clients add multis past 0x2200 (e.g. 9000); keep generous for future entries
-                        return ["build/multicollection/{0:000000}.bin", string.Empty];
+                        return new UopNameHasher("build/multicollection/", 6, ".bin");
                     }
                 default:
                     {
@@ -1001,9 +1040,61 @@ namespace Ultima.Uop
         }
 
         /// <summary>
-        /// Jenkins lookup3 hashlittle2 over a UOP entry path - see <see cref="UopUtils.HashFileName"/>.
+        /// Maps entry name hashes back to ids for unpacking, hashing the names of ids in [0, maxId) in
+        /// ascending order only as far as the entries asked for need.
         /// </summary>
-        private static ulong HashLittle2(string input) => UopUtils.HashFileName(input);
+        /// <remarks>
+        /// Building the whole table up front hashed up to 0x7FFFF names per spelling, although real files stop
+        /// far lower (gumps near 0x10000, sounds near 0x1000, maps near 0x70). Hashing on demand resolves
+        /// exactly the ids the full table did - any id below maxId is still found - and only costs as much as
+        /// the highest id the file holds. An unknown hash still hashes the whole range before failing.
+        /// </remarks>
+        private sealed class UopIdLookup
+        {
+            private readonly UopNameHasher _names;
+            private readonly UopNameHasher _olderNames;
+            private readonly int _maxId;
+            private readonly Dictionary<ulong, int> _ids = new Dictionary<ulong, int>();
+            private readonly Dictionary<ulong, int> _olderIds = new Dictionary<ulong, int>();
+            private int _nextId;
+
+            public UopIdLookup(UopNameHasher names, UopNameHasher olderNames, int maxId)
+            {
+                _names = names;
+                _olderNames = olderNames;
+                _maxId = maxId;
+            }
+
+            public bool TryGetId(ulong identifier, out int id)
+            {
+                while (true)
+                {
+                    // The current spelling wins over the older one, as it did with two full tables.
+                    if (_ids.TryGetValue(identifier, out id) || _olderIds.TryGetValue(identifier, out id))
+                    {
+                        return true;
+                    }
+
+                    if (_nextId >= _maxId)
+                    {
+                        return false;
+                    }
+
+                    HashNext();
+                }
+            }
+
+            private void HashNext()
+            {
+                int id = _nextId++;
+                _ids[_names.Hash(id)] = id;
+
+                if (_olderNames != null)
+                {
+                    _olderIds[_olderNames.Hash(id)] = id;
+                }
+            }
+        }
 
         /*
          * MUL row layout: [itemId:2][x:2][y:2][z:2][flag:4][extra:4] = 16 bytes (High Seas / 7.0.9+)

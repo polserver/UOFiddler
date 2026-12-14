@@ -10,9 +10,12 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Threading;
 using Ultima.Caching;
 using Ultima.Helpers;
 using Ultima.Uop;
@@ -49,6 +52,17 @@ namespace Ultima
         private readonly Dictionary<int, int[]> _sequenceReplacements = new();
         private bool _isLoaded;
 
+        /// <summary>
+        /// Guards the decoded entry below. A body action is one entry holding all five directions, and
+        /// callers ask for its directions one after another, so the last decoded entry is kept instead of
+        /// inflating the same bytes again for every direction.
+        /// </summary>
+        private readonly Lock _entryLock = new();
+        private ZLibDecoder _decoder;
+        private byte[] _entryBuffer;
+        private int _entryLength;
+        private ulong _entryHash;
+
         private struct UopEntry
         {
             public int FileIndex;
@@ -77,6 +91,7 @@ namespace Ultima
             _hashTable.Clear();
             _sequenceReplacements.Clear();
             _isLoaded = false;
+            ReleaseEntry();
 
             Initialize();
         }
@@ -99,6 +114,33 @@ namespace Ultima
         {
             CloseFiles();
             _uopFiles = new FileStream[6];
+            ReleaseEntry();
+        }
+
+        private void ReleaseEntry()
+        {
+            lock (_entryLock)
+            {
+                SetEntry(0, null, 0);
+                _decoder?.Dispose();
+                _decoder = null;
+            }
+        }
+
+        /// <summary>
+        /// Makes <paramref name="buffer"/>, rented from the shared pool, the kept entry and returns the
+        /// previous one to the pool.
+        /// </summary>
+        private void SetEntry(ulong hash, byte[] buffer, int length)
+        {
+            if (_entryBuffer != null)
+            {
+                ArrayPool<byte>.Shared.Return(_entryBuffer);
+            }
+
+            _entryBuffer = buffer;
+            _entryLength = length;
+            _entryHash = hash;
         }
 
         private void Initialize()
@@ -461,13 +503,17 @@ namespace Ultima
             bool flip = direction > 4;
             int readDir = direction <= 4 ? direction : direction - ((direction - 4) * 2);
 
-            byte[] data = ReadEntryData(entry);
-            if (data == null)
+            AnimationFrame[] frames;
+            lock (_entryLock)
             {
-                return null;
+                if (!TryGetEntryData(hash, entry, out ReadOnlySpan<byte> data))
+                {
+                    return null;
+                }
+
+                frames = ParseUopFrames(data, readDir, flip);
             }
 
-            AnimationFrame[] frames = ParseUopFrames(data, readDir, flip);
             if (frames == null || frames.Length == 0)
             {
                 return null;
@@ -496,54 +542,131 @@ namespace Ultima
             return result;
         }
 
-        private byte[] ReadEntryData(UopEntry entry)
+        /// <summary>
+        /// The decoded bytes of the entry named <paramref name="hash"/>: the kept entry when it is that one,
+        /// otherwise read and decoded into a pooled buffer that becomes the kept entry. Call under
+        /// <see cref="_entryLock"/>; the span is valid until the next call.
+        /// </summary>
+        private bool TryGetEntryData(ulong hash, UopEntry entry, out ReadOnlySpan<byte> data)
         {
+            if (_entryBuffer != null && _entryHash == hash)
+            {
+                data = _entryBuffer.AsSpan(0, _entryLength);
+                return true;
+            }
+
+            data = default;
+
             int idx = entry.FileIndex;
             if (idx < 0 || idx >= _uopFiles.Length || _uopFiles[idx] == null)
             {
-                return null;
+                return false;
             }
 
-            var fileStream = _uopFiles[idx];
-            byte[] buffer;
+            FileStream fileStream = _uopFiles[idx];
+            int size = entry.CompressedSize;
+            byte[] stored = ArrayPool<byte>.Shared.Rent(size);
 
             lock (fileStream)
             {
                 fileStream.Seek(entry.Position, SeekOrigin.Begin);
-                buffer = new byte[entry.CompressedSize];
-                _ = fileStream.Read(buffer, 0, buffer.Length);
+                int read = fileStream.Read(stored, 0, size);
+
+                // A payload the file cuts short reads as far as the file goes and leaves the rest zero.
+                stored.AsSpan(read, size - read).Clear();
             }
 
             if (entry.CompressionFlag == 0)
             {
-                return buffer;
+                SetEntry(hash, stored, size);
+                data = stored.AsSpan(0, size);
+                return true;
             }
 
-            var (ok, data) = UopUtils.Decompress(buffer);
-            if (!ok)
+            bool inflatedOk = TryInflate(stored.AsSpan(0, size), entry.DecompressedSize, out byte[] inflated, out int inflatedLength);
+            ArrayPool<byte>.Shared.Return(stored);
+            if (!inflatedOk)
             {
-                return null;
+                return false;
             }
 
-            if (entry.CompressionFlag != (int)CompressionFlag.Mythic)
+            if (entry.CompressionFlag == (int)CompressionFlag.Mythic)
             {
-                return data;
+                // Flag 3 is zlib wrapped around a Mythic stream, the same layering gumpart uses. No shipped
+                // AnimationFrame*.uop uses it, but ignoring it hands Mythic bytes to the frame parser as pixels.
+                bool mythicOk = TryDecodeMythic(inflated.AsSpan(0, inflatedLength), out byte[] mythic, out int mythicLength);
+                ArrayPool<byte>.Shared.Return(inflated);
+                if (!mythicOk)
+                {
+                    return false;
+                }
+
+                inflated = mythic;
+                inflatedLength = mythicLength;
             }
 
-            // Flag 3 is zlib wrapped around a Mythic stream, the same layering gumpart uses. No shipped
-            // AnimationFrame*.uop uses it, but ignoring it hands Mythic bytes to the frame parser as pixels.
-            uint mythicLength = MythicDecompress.PeekDecompressedLength(data);
-            if (mythicLength == 0 || mythicLength > int.MaxValue)
-            {
-                return null;
-            }
-
-            var mythic = new byte[(int)mythicLength];
-
-            return MythicDecompress.TryDecompress(data, mythic, out _) ? mythic : null;
+            SetEntry(hash, inflated, inflatedLength);
+            data = inflated.AsSpan(0, inflatedLength);
+            return true;
         }
 
-        private static AnimationFrame[] ParseUopFrames(byte[] data, int direction, bool flip)
+        /// <summary>
+        /// Inflates a zlib entry straight into a pooled buffer of its declared decompressed size. A size the
+        /// table gets wrong, or a stream that does not end cleanly, goes through the stream decoder instead,
+        /// which keeps whatever the stream yields.
+        /// </summary>
+        private bool TryInflate(ReadOnlySpan<byte> compressed, int declaredLength, out byte[] buffer, out int length)
+        {
+            if (declaredLength > 0)
+            {
+                buffer = ArrayPool<byte>.Shared.Rent(declaredLength);
+                _decoder ??= new ZLibDecoder();
+                if (UopUtils.TryInflate(compressed, buffer.AsSpan(0, declaredLength), out length, _decoder))
+                {
+                    return true;
+                }
+
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
+
+            (bool ok, byte[] data) = UopUtils.Decompress(compressed.ToArray());
+            if (!ok)
+            {
+                buffer = null;
+                length = 0;
+                return false;
+            }
+
+            buffer = ArrayPool<byte>.Shared.Rent(data.Length);
+            data.CopyTo(buffer, 0);
+            length = data.Length;
+            return true;
+        }
+
+        private static bool TryDecodeMythic(ReadOnlySpan<byte> source, out byte[] buffer, out int length)
+        {
+            buffer = null;
+            length = 0;
+
+            uint mythicLength = MythicDecompress.PeekDecompressedLength(source);
+            if (mythicLength == 0 || mythicLength > int.MaxValue)
+            {
+                return false;
+            }
+
+            byte[] mythic = ArrayPool<byte>.Shared.Rent((int)mythicLength);
+            if (!MythicDecompress.TryDecompress(source, mythic.AsSpan(0, (int)mythicLength), out _))
+            {
+                ArrayPool<byte>.Shared.Return(mythic);
+                return false;
+            }
+
+            buffer = mythic;
+            length = (int)mythicLength;
+            return true;
+        }
+
+        private static AnimationFrame[] ParseUopFrames(ReadOnlySpan<byte> data, int direction, bool flip)
         {
             // The header is 40 bytes; frame count and table offset sit at 32 and 36
             if (data.Length < 40)
