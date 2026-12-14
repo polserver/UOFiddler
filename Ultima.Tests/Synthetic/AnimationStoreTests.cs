@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Ultima.Tests.Fixtures;
@@ -112,6 +113,10 @@ namespace Ultima.Tests.Synthetic
 
         private static async Task AssertFrame(AnimationFrame actual, FixtureFrame expected, ushort[] palette, bool flip)
         {
+            await Assert.That(actual.Width).IsEqualTo(expected.Width);
+            await Assert.That(actual.Height).IsEqualTo(expected.Height);
+            await Assert.That(Pixels.Format(actual.Pixels.ToArray()))
+                .IsEqualTo(Pixels.Format(AnimationFixture.Pixels(expected, palette, flip)));
             await Assert.That(actual.Bitmap.Width).IsEqualTo(expected.Width);
             await Assert.That(actual.Bitmap.Height).IsEqualTo(expected.Height);
             await Assert.That(actual.Center.X).IsEqualTo(flip ? expected.Width - expected.CenterX : expected.CenterX);
@@ -328,6 +333,121 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(FileHandles.CanDelete(dir.FilePath("AnimationFrame1.uop"))).IsTrue();
             await Assert.That(() => animations.GetAnimation(1, 0, 1, ref hue, true, false)).Throws<ObjectDisposedException>();
             await Assert.That(() => animations.Reload()).Throws<ObjectDisposedException>();
+        }
+
+        /// <summary>
+        /// An AnimationFrameN.uop entry with the given frame ids in table order, each frame with
+        /// <paramref name="palette"/>; the table declares <paramref name="declaredCount"/> headers.
+        /// </summary>
+        private static byte[] UopEntryWithIds(ushort[] palette, (ushort Id, FixtureFrame Frame)[] frames, int declaredCount)
+        {
+            MemoryStream ms = new MemoryStream();
+            using (BinaryWriter writer = new BinaryWriter(ms))
+            {
+                writer.Write(0x554F4D41u); // AMOU
+                writer.Write(new byte[28]);
+                writer.Write(declaredCount);
+                writer.Write(40u);
+
+                long headers = ms.Position;
+                ms.Position = headers + (16L * frames.Length);
+                for (int i = 0; i < frames.Length; ++i)
+                {
+                    long headerPos = headers + (16L * i);
+                    long dataPos = ms.Position;
+                    foreach (ushort color in palette)
+                    {
+                        writer.Write((ushort)(color & 0x7FFF));
+                    }
+
+                    AnimationFixture.WriteFrame(writer, frames[i].Frame);
+                    long end = ms.Position;
+
+                    ms.Position = headerPos;
+                    writer.Write((ushort)0);
+                    writer.Write(frames[i].Id);
+                    writer.Write(0L);
+                    writer.Write((uint)(dataPos - headerPos));
+                    ms.Position = end;
+                }
+
+                return ms.ToArray();
+            }
+        }
+
+        private static UltimaClient OpenUopEntry(SyntheticDirectory dir, byte[] entry)
+        {
+            dir.Write("AnimationFrame1.uop", AnimationFixture.Uop((AnimationFixture.UopFrameName(_uopBody, 0), entry)));
+            BodyDefFixture.WriteMobTypes(dir, BodyDefFixture.MobTypeLine(_uopBody, "HUMAN", 0x10000));
+            return new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+        }
+
+        [Test]
+        public async Task Uop_frame_ids_missing_from_the_table_read_as_empty_frames()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            ushort[] palette = AnimationFixture.Palette(7);
+            FixtureFrame[] f = Enumerable.Range(0, 10).Select(i => AnimationFixture.Frame(70 + i, 3 + (i % 3), 2, 1, -1)).ToArray();
+
+            // Ten ids, two per direction, without 3 and 8: direction 1 starts with a gap, direction 3 ends with one.
+            (ushort, FixtureFrame)[] frames =
+            {
+                (1, f[0]), (2, f[1]), (4, f[3]), (5, f[4]), (6, f[5]), (7, f[6]), (9, f[8]), (10, f[9])
+            };
+            using UltimaClient client = OpenUopEntry(dir, UopEntryWithIds(palette, frames, frames.Length));
+
+            AnimationFrame[] first = Get(client.Animations, _uopBody, 0, 0);
+            AnimationFrame[] second = Get(client.Animations, _uopBody, 0, 1);
+            AnimationFrame[] fourth = Get(client.Animations, _uopBody, 0, 3);
+            AnimationFrame[] fifth = Get(client.Animations, _uopBody, 0, 4);
+
+            await Assert.That(first.Length).IsEqualTo(2);
+            await AssertFrame(first[1], f[1], palette, false);
+            await Assert.That(second.Length).IsEqualTo(2);
+            await Assert.That(second[0]).IsSameReferenceAs(AnimationFrame.Empty);
+            await AssertFrame(second[1], f[3], palette, false);
+            await Assert.That(fourth.Length).IsEqualTo(2);
+            await AssertFrame(fourth[0], f[6], palette, false);
+            await Assert.That(fourth[1]).IsSameReferenceAs(AnimationFrame.Empty);
+            await Assert.That(fifth.Length).IsEqualTo(2);
+            await AssertFrame(fifth[1], f[9], palette, false);
+        }
+
+        [Test]
+        public async Task Uop_frames_out_of_order_keep_the_run_up_to_a_later_direction()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            ushort[] palette = AnimationFixture.Palette(8);
+            FixtureFrame[] f = Enumerable.Range(0, 5).Select(i => AnimationFixture.Frame(80 + i)).ToArray();
+
+            // Ids 1, 3, 2, 4, 5 fill to 1, (2), 3, 2, (3), 4, 5: seven entries, one frame per direction.
+            // Direction 1 is the first placeholder; direction 2 is id 3, skips the late id 2, takes the second
+            // placeholder and stops at id 4.
+            (ushort, FixtureFrame)[] frames = { (1, f[0]), (3, f[2]), (2, f[1]), (4, f[3]), (5, f[4]) };
+            using UltimaClient client = OpenUopEntry(dir, UopEntryWithIds(palette, frames, frames.Length));
+
+            AnimationFrame[] second = Get(client.Animations, _uopBody, 0, 1);
+            AnimationFrame[] third = Get(client.Animations, _uopBody, 0, 2);
+            AnimationFrame[] fourth = Get(client.Animations, _uopBody, 0, 3);
+
+            await Assert.That(second.Length).IsEqualTo(1);
+            await Assert.That(second[0]).IsSameReferenceAs(AnimationFrame.Empty);
+            await Assert.That(third.Length).IsEqualTo(2);
+            await AssertFrame(third[0], f[2], palette, false);
+            await Assert.That(third[1]).IsSameReferenceAs(AnimationFrame.Empty);
+            await Assert.That(fourth.Length).IsEqualTo(1);
+            await AssertFrame(fourth[0], f[3], palette, false);
+        }
+
+        [Test]
+        public async Task A_uop_frame_table_the_entry_cuts_short_throws()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            ushort[] palette = AnimationFixture.Palette(9);
+            (ushort, FixtureFrame)[] frames = { (1, AnimationFixture.Frame(90)), (2, AnimationFixture.Frame(91)) };
+            using UltimaClient client = OpenUopEntry(dir, UopEntryWithIds(palette, frames, 100000));
+
+            await Assert.That(() => Get(client.Animations, _uopBody, 0, 0)).Throws<EndOfStreamException>();
         }
     }
 }

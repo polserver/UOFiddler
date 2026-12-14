@@ -105,59 +105,55 @@ namespace Ultima
             BitmapData bd = bmp.LockBits(
                 new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadWrite, PixelFormat.Format16bppArgb1555);
 
-            int stride = bd.Stride >> 1;
-            int width = bd.Width;
-            int height = bd.Height;
-            int delta = stride - width;
+            try
+            {
+                for (int y = 0; y < bd.Height; ++y)
+                {
+                    ApplyTo(new Span<ushort>((byte*)bd.Scan0 + ((long)y * bd.Stride), bd.Width), onlyHueGrayPixels);
+                }
+            }
+            finally
+            {
+                bmp.UnlockBits(bd);
+            }
+        }
 
-            var pBuffer = (ushort*)bd.Scan0;
-            ushort* pLineEnd = pBuffer + width;
-            ushort* pImageEnd = pBuffer + (stride * height);
+        /// <summary>
+        /// Tints ARGB1555 pixels: every non-zero pixel (or, with <paramref name="onlyHueGrayPixels"/>, every
+        /// non-zero gray pixel) takes the hue colour picked by its red channel.
+        /// </summary>
+        public void ApplyTo(Span<ushort> pixels, bool onlyHueGrayPixels)
+        {
+            ushort[] colors = Colors;
 
             if (onlyHueGrayPixels)
             {
-                while (pBuffer < pImageEnd)
+                for (int i = 0; i < pixels.Length; ++i)
                 {
-                    while (pBuffer < pLineEnd)
+                    int c = pixels[i];
+                    if (c != 0)
                     {
-                        int c = *pBuffer;
-                        if (c != 0)
+                        int r = (c >> 10) & 0x1F;
+                        int g = (c >> 5) & 0x1F;
+                        int b = c & 0x1F;
+                        if (r == g && r == b)
                         {
-                            int r = (c >> 10) & 0x1F;
-                            int g = (c >> 5) & 0x1F;
-                            int b = c & 0x1F;
-                            if (r == g && r == b)
-                            {
-                                *pBuffer = (ushort)(Colors[(c >> 10) & 0x1F] | 0x8000);
-                            }
+                            pixels[i] = (ushort)(colors[r] | 0x8000);
                         }
-                        ++pBuffer;
                     }
-
-                    pBuffer += delta;
-                    pLineEnd += stride;
                 }
             }
             else
             {
-                while (pBuffer < pImageEnd)
+                for (int i = 0; i < pixels.Length; ++i)
                 {
-                    while (pBuffer < pLineEnd)
+                    int c = pixels[i];
+                    if (c != 0)
                     {
-                        if (*pBuffer != 0)
-                        {
-                            *pBuffer = (ushort)(Colors[(*pBuffer >> 10) & 0x1F] | 0x8000);
-                        }
-
-                        ++pBuffer;
+                        pixels[i] = (ushort)(colors[(c >> 10) & 0x1F] | 0x8000);
                     }
-
-                    pBuffer += delta;
-                    pLineEnd += stride;
                 }
             }
-
-            bmp.UnlockBits(bd);
         }
 
         public void Export(string fileName)

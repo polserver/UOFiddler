@@ -228,7 +228,7 @@ namespace Ultima.Caching
             {
                 if (frame != null && !ReferenceEquals(frame, AnimationFrame.Empty))
                 {
-                    frame.Bitmap?.Dispose();
+                    frame.ReleaseBitmap();
                 }
             }
         }
