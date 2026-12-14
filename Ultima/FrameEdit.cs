@@ -37,18 +37,10 @@ namespace Ultima
         public readonly int Height;
 
         /// <summary>
-        /// Reads the frame at the reader's position, leaving the reader right after its end marker.
-        /// </summary>
-        public FrameEdit(BinaryReader bin)
-            : this(AnimationFrame.ReadFrameBytes(bin), 0)
-        {
-        }
-
-        /// <summary>
         /// Reads the frame that starts <paramref name="offset"/> bytes into <paramref name="data"/>.
         /// Running past the end of <paramref name="data"/> throws <see cref="EndOfStreamException"/>.
         /// </summary>
-        internal FrameEdit(ReadOnlySpan<byte> data, long offset)
+        public FrameEdit(ReadOnlySpan<byte> data, long offset)
         {
             SpanReader reader = new SpanReader(data);
             reader.Seek(offset);

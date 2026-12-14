@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -255,15 +256,23 @@ namespace Ultima.Tests.Synthetic
             return designs;
         }
 
+        /// <summary>MultiHelpers.ReadUOAString as it read a BinaryReader.</summary>
+        private static string OldReadUOAString(BinaryReader bin)
+        {
+            byte flag = bin.ReadByte();
+
+            return flag == 0 ? null : bin.ReadString();
+        }
+
         private static UoaDesign OldReadHeader(BinaryReader reader, string fileName, int index, bool countFollows)
         {
             UoaDesign design = new UoaDesign
             {
                 FileName = fileName,
                 Index = index,
-                Name = MultiHelpers.ReadUOAString(reader),
-                Category = MultiHelpers.ReadUOAString(reader),
-                Subsection = MultiHelpers.ReadUOAString(reader),
+                Name = OldReadUOAString(reader),
+                Category = OldReadUOAString(reader),
+                Subsection = OldReadUOAString(reader),
                 Width = reader.ReadInt32(),
                 Height = reader.ReadInt32()
             };
@@ -446,9 +455,9 @@ namespace Ultima.Tests.Synthetic
                         continue;
                     }
 
-                    string name = MultiHelpers.ReadUOAString(idxbin);
-                    name += "-" + MultiHelpers.ReadUOAString(idxbin);
-                    name += "-" + MultiHelpers.ReadUOAString(idxbin);
+                    string name = OldReadUOAString(idxbin);
+                    name += "-" + OldReadUOAString(idxbin);
+                    name += "-" + OldReadUOAString(idxbin);
                     idxbin.ReadInt32();
                     idxbin.ReadInt32();
                     idxbin.ReadInt32();
@@ -564,6 +573,19 @@ namespace Ultima.Tests.Synthetic
 
         // ------------------------------------------------------------------------------------------ WAV
 
+        /// <summary>BinaryExtensions.ReadString as SoundStore.CheckAndFixWave used it.</summary>
+        private static string OldReadString(BinaryReader reader, int length)
+        {
+            if (length < 0 || length > reader.BaseStream.Length + reader.BaseStream.Position)
+            {
+                throw new ArgumentException("Out of range.");
+            }
+
+            char[] buffer = new char[length];
+            reader.Read(buffer, 0, length);
+            return new string(buffer);
+        }
+
         /// <summary>SoundStore.CheckAndFixWave as it read a BinaryReader.</summary>
         private static byte[] OldCheckAndFixWave(byte[] inputBuffer)
         {
@@ -580,7 +602,7 @@ namespace Ultima.Tests.Synthetic
                 using (MemoryStream inputMemoryStream = new MemoryStream(inputBuffer))
                 using (BinaryReader input = new BinaryReader(inputMemoryStream))
                 {
-                    if (input.ReadString(4) != "RIFF")
+                    if (OldReadString(input, 4) != "RIFF")
                     {
                         throw new WaveFormatException("RIFF Header not found.");
                     }
@@ -588,7 +610,7 @@ namespace Ultima.Tests.Synthetic
                     output.WriteString("RIFF");
                     uint riffLength = input.ReadUInt32();
                     output.Write(riffLength);
-                    if (input.ReadString(4) != "WAVE")
+                    if (OldReadString(input, 4) != "WAVE")
                     {
                         throw new WaveFormatException("WAVE Format not found.");
                     }
@@ -597,7 +619,7 @@ namespace Ultima.Tests.Synthetic
                     bool fmtWritten = false;
                     while (inputMemoryStream.Position < inputMemoryStream.Length)
                     {
-                        string currentHeader = input.ReadString(4);
+                        string currentHeader = OldReadString(input, 4);
                         int currentLength = input.ReadInt32();
                         if (currentHeader == "fmt ")
                         {
@@ -825,6 +847,77 @@ namespace Ultima.Tests.Synthetic
             return result.ToString();
         }
 
+        /// <summary>
+        /// AnimIdx and FrameEdit as they read a .vd through a BinaryReader, described as <see cref="Describe"/> does.
+        /// </summary>
+        private static string OldDescribeAnimIdx(BinaryReader bin)
+        {
+            ushort[] palette = new ushort[0x100];
+            for (int i = 0; i < palette.Length; ++i)
+            {
+                palette[i] = (ushort)(bin.ReadUInt16() ^ 0x8000);
+            }
+
+            int start = (int)bin.BaseStream.Position;
+            int frameCount = bin.ReadInt32();
+
+            int[] lookups = new int[frameCount];
+
+            for (int i = 0; i < frameCount; ++i)
+            {
+                lookups[i] = start + bin.ReadInt32();
+            }
+
+            StringBuilder result = new StringBuilder();
+            result.Append(string.Join(",", palette)).Append(':');
+            for (int i = 0; i < frameCount; ++i)
+            {
+                bin.BaseStream.Seek(lookups[i], SeekOrigin.Begin);
+                result.Append(OldDescribeFrameEdit(bin));
+            }
+
+            return result.ToString();
+        }
+
+        private static string OldDescribeFrameEdit(BinaryReader bin)
+        {
+            const int doubleXor = (0x200 << 22) | (0x200 << 12);
+
+            int xCenter = bin.ReadInt16();
+            int yCenter = bin.ReadInt16();
+
+            int width = bin.ReadUInt16();
+            int height = bin.ReadUInt16();
+
+            StringBuilder result = new StringBuilder();
+            if (height == 0 || width == 0)
+            {
+                return result.Append('[').Append(default(Point)).Append(width).Append('x').Append(height).Append(']').ToString();
+            }
+
+            StringBuilder runs = new StringBuilder();
+            int header;
+            while ((header = bin.ReadInt32()) != 0x7FFF7FFF)
+            {
+                header ^= doubleXor;
+                int run = header & 0xFFF;
+                int offsetY = (header >> 12) & 0x3FF;
+                int offsetX = (header >> 22) & 0x3FF;
+
+                byte[] data = new byte[run];
+                for (int i = 0; i < run; ++i)
+                {
+                    data[i] = bin.ReadByte();
+                }
+
+                runs.Append('(').Append(run).Append(',').Append(offsetX).Append(',').Append(offsetY).Append(',')
+                    .Append(Convert.ToHexString(data)).Append(')');
+            }
+
+            return result.Append('[').Append(new Point(xCenter, yCenter)).Append(width).Append('x').Append(height)
+                .Append(runs).Append(']').ToString();
+        }
+
         private static byte[] ExportedBody(SyntheticDirectory dir, UltimaClient client)
         {
             string path = dir.FilePath("body.vd");
@@ -872,7 +965,7 @@ namespace Ultima.Tests.Synthetic
                     {
                         using BinaryReader bin = new BinaryReader(new MemoryStream(data));
                         bin.BaseStream.Seek(lookup, SeekOrigin.Begin);
-                        return Describe(new AnimIdx(bin, extra));
+                        return OldDescribeAnimIdx(bin);
                     }, false);
                     string actual = Outcome(() => Describe(new AnimIdx(data, lookup, extra)), false);
                     await Assert.That(actual).IsEqualTo(expected);
@@ -884,17 +977,17 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
-        public async Task A_vd_imports_the_same_from_a_span_and_from_a_binary_reader()
+        public async Task A_vd_imports_a_body_and_an_action_from_a_span()
         {
             using SyntheticDirectory sourceDir = new SyntheticDirectory();
             using SyntheticDirectory spanDir = new SyntheticDirectory();
-            using SyntheticDirectory readerDir = new SyntheticDirectory();
+            using SyntheticDirectory untouchedDir = new SyntheticDirectory();
             new AnimationEditStoreTests.Set(2).Write(sourceDir);
             new AnimationEditStoreTests.Set(11).Write(spanDir);
-            new AnimationEditStoreTests.Set(11).Write(readerDir);
+            new AnimationEditStoreTests.Set(11).Write(untouchedDir);
             using UltimaClient source = sourceDir.OpenClient();
             using UltimaClient viaSpan = spanDir.OpenClient();
-            using UltimaClient viaReader = readerDir.OpenClient();
+            using UltimaClient untouched = untouchedDir.OpenClient();
             byte[] vd = ExportedBody(sourceDir, source);
             string action = sourceDir.FilePath("action.vd");
             source.AnimationEdit.ExportActionToVD(1, 1, 2, action);
@@ -902,17 +995,6 @@ namespace Ultima.Tests.Synthetic
 
             viaSpan.AnimationEdit.LoadFromVD(1, 2, vd, 4);
             viaSpan.AnimationEdit.LoadActionFromVD(1, 1, 1, actionVd, 4);
-            using (BinaryReader bin = new BinaryReader(new MemoryStream(vd)))
-            {
-                bin.ReadInt32();
-                viaReader.AnimationEdit.LoadFromVD(1, 2, bin);
-            }
-
-            using (BinaryReader bin = new BinaryReader(new MemoryStream(actionVd)))
-            {
-                bin.ReadInt32();
-                viaReader.AnimationEdit.LoadActionFromVD(1, 1, 1, bin);
-            }
 
             for (int body = 1; body <= 2; ++body)
             {
@@ -923,10 +1005,9 @@ namespace Ultima.Tests.Synthetic
                         // Body 2 holds the exported body 1, action 1 of body 1 the exported action 2.
                         string expected = body == 2 ? Describe(source.AnimationEdit.GetAnimation(1, 1, act, direction))
                             : act == 1 ? Describe(source.AnimationEdit.GetAnimation(1, 1, 2, direction))
-                            : Describe(viaReader.AnimationEdit.GetAnimation(1, 1, act, direction));
+                            : Describe(untouched.AnimationEdit.GetAnimation(1, 1, act, direction));
 
                         await Assert.That(Describe(viaSpan.AnimationEdit.GetAnimation(1, body, act, direction))).IsEqualTo(expected);
-                        await Assert.That(Describe(viaReader.AnimationEdit.GetAnimation(1, body, act, direction))).IsEqualTo(expected);
                     }
                 }
             }

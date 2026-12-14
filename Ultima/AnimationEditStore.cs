@@ -357,39 +357,6 @@ namespace Ultima
         }
 
         /// <summary>
-        /// The whole stream of <paramref name="bin"/>, and the reader's position in it. A .vd's offsets count from
-        /// the start of the file, so the file is read from its start whatever the position.
-        /// </summary>
-        private static byte[] ReadWholeStream(BinaryReader bin, out int position)
-        {
-            ArgumentNullException.ThrowIfNull(bin);
-
-            Stream stream = bin.BaseStream;
-            long start = stream.Position;
-            if (start > int.MaxValue || stream.Length > int.MaxValue)
-            {
-                throw new IOException("The .vd file is too large.");
-            }
-
-            byte[] data = new byte[stream.Length];
-            stream.Position = 0;
-            stream.ReadExactly(data);
-            position = (int)start;
-            return data;
-        }
-
-        /// <summary>
-        /// Reads a body .vd, positioned after its 4-byte header, into <paramref name="body"/>. The file must
-        /// hold <see cref="GetVdActionCount"/> actions. Nothing changes if it can't be read.
-        /// </summary>
-        /// <exception cref="InvalidDataException">The file holds fewer entries than the body needs.</exception>
-        public void LoadFromVD(int fileType, int body, BinaryReader bin)
-        {
-            byte[] vd = ReadWholeStream(bin, out int position);
-            LoadFromVD(fileType, body, vd, position);
-        }
-
-        /// <summary>
         /// Reads a body .vd, the whole file in <paramref name="vd"/> with its entries at <paramref name="position"/>
         /// (after the 4-byte header), into <paramref name="body"/>. The file must hold
         /// <see cref="GetVdActionCount"/> actions. Nothing changes if it can't be read.
@@ -582,16 +549,6 @@ namespace Ultima
             }
 
             return anim.ScaledCopy(scale);
-        }
-
-        /// <summary>
-        /// Reads a single-action .vd, positioned after its 4-byte header, into the given action.
-        /// Directions the file leaves empty are cleared. Nothing changes if the file can't be read.
-        /// </summary>
-        public void LoadActionFromVD(int fileType, int body, int action, BinaryReader bin)
-        {
-            byte[] vd = ReadWholeStream(bin, out int position);
-            LoadActionFromVD(fileType, body, action, vd, position);
         }
 
         /// <summary>

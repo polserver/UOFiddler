@@ -44,31 +44,6 @@ namespace Ultima
                 (hue & 0x1f) * scale);
         }
 
-        /// <summary>
-        /// Reads one 88-byte hue record at the reader's position, colours as stored (not clamped).
-        /// A stream that ends first throws <see cref="EndOfStreamException"/>.
-        /// </summary>
-        public Hue(int index, BinaryReader bin)
-        {
-            ArgumentNullException.ThrowIfNull(bin);
-
-            Index = index;
-            Colors = new ushort[32];
-
-            Span<byte> buffer = stackalloc byte[88];
-            bin.BaseStream.ReadExactly(buffer);
-
-            SpanReader reader = new SpanReader(buffer);
-            reader.ReadArray<ushort>(Colors);
-            TableStart = reader.ReadUInt16();
-            TableEnd = reader.ReadUInt16();
-
-            ReadOnlySpan<byte> name = reader.ReadBytes(20);
-            int count = name.IndexOf((byte)0);
-            Name = Encoding.ASCII.GetString(count < 0 ? name : name.Slice(0, count));
-            Name = Name.Replace("\n", " ");
-        }
-
         public Hue(int index, HueDataMul mulStruct)
         {
             Index = index;

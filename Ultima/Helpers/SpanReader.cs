@@ -67,7 +67,7 @@ namespace Ultima.Helpers
         {
             if (position < 0)
             {
-                throw new IOException("An attempt was made to move the position before the beginning of the data.");
+                throw new IOException("An attempt was made to move the position before the beginning of the stream.");
             }
 
             ArgumentOutOfRangeException.ThrowIfGreaterThan(position, int.MaxValue);
@@ -210,9 +210,125 @@ namespace Ultima.Helpers
             Take(bytes.Length).CopyTo(bytes);
         }
 
+        // BinaryReader decodes a string of at most this many bytes in one go, longer ones in chunks.
+        private const int _maxCharBytesSize = 128;
+
+        /// <summary>
+        /// A 7-bit encoded int, as <see cref="BinaryReader.Read7BitEncodedInt"/>: a fifth byte above 0x0F
+        /// throws <see cref="FormatException"/>.
+        /// </summary>
+        public int Read7BitEncodedInt()
+        {
+            uint result = 0;
+            byte value;
+
+            for (int shift = 0; shift < 28; shift += 7)
+            {
+                value = ReadByte();
+                result |= (value & 0x7Fu) << shift;
+                if (value <= 0x7Fu)
+                {
+                    return (int)result;
+                }
+            }
+
+            value = ReadByte();
+            if (value > 0b_1111u)
+            {
+                throw new FormatException("Too many bytes in what should have been a 7-bit encoded integer.");
+            }
+
+            result |= (uint)value << 28;
+            return (int)result;
+        }
+
+        /// <summary>
+        /// A length-prefixed UTF-8 string, as <see cref="BinaryReader.ReadString"/>: a negative length throws
+        /// <see cref="IOException"/>, a string cut short <see cref="EndOfStreamException"/>. A string of more than
+        /// 128 bytes goes through <paramref name="decoder"/> without a flush, so an unfinished sequence at its end
+        /// is dropped and carried into the next such string, as the reader does. Pass one
+        /// <see cref="Decoder"/> (from <see cref="Encoding.UTF8"/>) for all reads of a file, as one
+        /// <see cref="BinaryReader"/> would have kept.
+        /// </summary>
+        public string ReadLengthPrefixedString(Decoder decoder)
+        {
+            ArgumentNullException.ThrowIfNull(decoder);
+
+            int length = Read7BitEncodedInt();
+            if (length < 0)
+            {
+                throw new IOException($"BinaryReader encountered an invalid string length of {length} characters.");
+            }
+
+            if (length == 0)
+            {
+                return string.Empty;
+            }
+
+            if (length <= _maxCharBytesSize && Remaining >= length)
+            {
+                return Encoding.UTF8.GetString(ReadBytes(length));
+            }
+
+            // The reader decodes what is there before it finds the end, so a short string still feeds the decoder.
+            ReadOnlySpan<byte> bytes = ReadBytesUpTo(length);
+            char[] chars = new char[Encoding.UTF8.GetMaxCharCount(bytes.Length)];
+            int count = decoder.GetChars(bytes, chars, flush: false);
+            if (bytes.Length < length)
+            {
+                ThrowEndOfStream();
+            }
+
+            return new string(chars, 0, count);
+        }
+
+        /// <summary>
+        /// <paramref name="count"/> characters, as <see cref="BinaryReader.Read(char[], int, int)"/> into a new
+        /// array of that size: it stops early at the end, leaving the rest '\0', and reads one byte less while
+        /// <paramref name="decoder"/> holds an unfinished sequence, so that no byte is read beyond the last char.
+        /// </summary>
+        public string ReadChars(Decoder decoder, int count)
+        {
+            ArgumentNullException.ThrowIfNull(decoder);
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
+
+            char[] buffer = new char[count];
+            Span<char> destination = buffer;
+            while (!destination.IsEmpty)
+            {
+                int byteCount = destination.Length;
+                if (byteCount > 1 && HasState(decoder))
+                {
+                    --byteCount;
+                }
+
+                byteCount = Math.Min(byteCount, _maxCharBytesSize);
+                ReadOnlySpan<byte> bytes = ReadBytesUpTo(byteCount);
+                if (bytes.IsEmpty)
+                {
+                    break;
+                }
+
+                int charsRead = decoder.GetChars(bytes, destination, flush: false);
+                destination = destination.Slice(charsRead);
+            }
+
+            return new string(buffer);
+        }
+
+        /// <summary>
+        /// True while the decoder holds the start of a sequence: flushing it would give a replacement char.
+        /// GetCharCount leaves the decoder as it is.
+        /// </summary>
+        private static bool HasState(Decoder decoder)
+        {
+            return decoder.GetCharCount(ReadOnlySpan<byte>.Empty, flush: true) > 0;
+        }
+
+        // Same text as BinaryReader's, so callers that show the message to the user see what they always saw.
         private static void ThrowEndOfStream()
         {
-            throw new EndOfStreamException();
+            throw new EndOfStreamException("Unable to read beyond the end of the stream.");
         }
     }
 }

@@ -17,6 +17,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Helpers;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Helpers;
@@ -698,17 +699,25 @@ namespace UoFiddler.Controls.UserControls
         private static Entry5D[] LoadVerdataFromFile(string path)
         {
             using var fs = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read);
-            using var bin = new System.IO.BinaryReader(fs);
 
-            int count = bin.ReadInt32();
+            Span<byte> header = stackalloc byte[4];
+            fs.ReadExactly(header);
+            int count = new SpanReader(header).ReadInt32();
             var patches = new Entry5D[count];
+
+            // The table only, in one read; a table the file cuts short fails on the same entry as before.
+            long tableLength = Math.Min(count * 20L, fs.Length - fs.Position);
+            byte[] table = new byte[tableLength];
+            fs.ReadExactly(table);
+
+            SpanReader reader = new SpanReader(table);
             for (int i = 0; i < count; i++)
             {
-                patches[i].File = bin.ReadInt32();
-                patches[i].Index = bin.ReadInt32();
-                patches[i].Lookup = bin.ReadInt32();
-                patches[i].Length = bin.ReadInt32();
-                patches[i].Extra = bin.ReadInt32();
+                patches[i].File = reader.ReadInt32();
+                patches[i].Index = reader.ReadInt32();
+                patches[i].Lookup = reader.ReadInt32();
+                patches[i].Length = reader.ReadInt32();
+                patches[i].Extra = reader.ReadInt32();
             }
             return patches;
         }

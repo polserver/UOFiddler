@@ -184,8 +184,7 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
-        public async Task A_frame_read_through_a_binary_reader_stops_after_its_end_marker()
-
+        public async Task A_frame_read_from_a_span_starts_at_its_offset()
         {
             ushort[] palette = AnimationFixture.Palette(3);
             FixtureFrame frame = AnimationFixture.Frame(7, 6, 4, 2, -1);
@@ -199,28 +198,18 @@ namespace Ultima.Tests.Synthetic
             }
 
             byte[] bytes = ms.ToArray();
-            ms.Position = 4;
-            using BinaryReader bin = new BinaryReader(ms);
-            AnimationFrame viaReader = new AnimationFrame(palette, bin, true);
-            uint after = bin.ReadUInt32();
             AnimationFrame viaSpan = new AnimationFrame(palette, bytes, 4, true);
 
-            await Assert.That(after).IsEqualTo(0xBEEFu);
-            await Assert.That(viaReader.Center).IsEqualTo(viaSpan.Center);
-            await Assert.That(Pixels.Format(Pixels.Read(viaReader.Bitmap)))
-                .IsEqualTo(Pixels.Format(AnimationFixture.Pixels(frame, palette, true)));
             await Assert.That(Pixels.Format(Pixels.Read(viaSpan.Bitmap)))
                 .IsEqualTo(Pixels.Format(AnimationFixture.Pixels(frame, palette, true)));
 
-            ms.Position = 4;
-            FrameEdit edit = new FrameEdit(bin);
-            await Assert.That(bin.ReadUInt32()).IsEqualTo(0xBEEFu);
+            FrameEdit edit = new FrameEdit(bytes, 4);
             await Assert.That(edit.Width).IsEqualTo(frame.Width);
             await Assert.That(edit.Height).IsEqualTo(frame.Height);
         }
 
         [Test]
-        public async Task A_frame_cut_short_throws_end_of_stream_either_way()
+        public async Task A_frame_cut_short_throws_end_of_stream()
         {
             ushort[] palette = AnimationFixture.Palette(3);
             MemoryStream ms = new MemoryStream();
@@ -232,9 +221,7 @@ namespace Ultima.Tests.Synthetic
             byte[] cut = ms.ToArray().AsSpan(0, (int)ms.Length - 6).ToArray();
 
             await Assert.That(() => new AnimationFrame(palette, cut, 0, false)).Throws<EndOfStreamException>();
-            await Assert.That(() => new AnimationFrame(palette, new BinaryReader(new MemoryStream(cut)), false))
-                .Throws<EndOfStreamException>();
-            await Assert.That(() => new FrameEdit(new BinaryReader(new MemoryStream(cut)))).Throws<EndOfStreamException>();
+            await Assert.That(() => new FrameEdit(cut, 0)).Throws<EndOfStreamException>();
         }
 
         [Test]

@@ -10,8 +10,6 @@
  ***************************************************************************/
 
 using System;
-using System.Buffers;
-using System.Buffers.Binary;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -35,19 +33,10 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Decodes the frame at the reader's position. Reads only what the frame holds, so the reader ends
-        /// right after its end marker, as before.
-        /// </summary>
-        public AnimationFrame(ushort[] palette, BinaryReader bin, bool flip)
-            : this(palette, ReadFrameBytes(bin), 0, flip)
-        {
-        }
-
-        /// <summary>
         /// Decodes the frame that starts <paramref name="offset"/> bytes into <paramref name="data"/>.
         /// Running past the end of <paramref name="data"/> throws <see cref="EndOfStreamException"/>.
         /// </summary>
-        internal unsafe AnimationFrame(ushort[] palette, ReadOnlySpan<byte> data, long offset, bool flip)
+        public unsafe AnimationFrame(ushort[] palette, ReadOnlySpan<byte> data, long offset, bool flip)
         {
             SpanReader reader = new SpanReader(data);
             reader.Seek(offset);
@@ -131,44 +120,6 @@ namespace Ultima
 
             Center = new Point(xCenter, yCenter);
             Bitmap = bmp;
-        }
-
-        /// <summary>
-        /// The bytes of the frame at the reader's position, header to end marker, read the way the frame
-        /// decoder reads them: a stream that ends first throws <see cref="EndOfStreamException"/>.
-        /// </summary>
-        internal static byte[] ReadFrameBytes(BinaryReader bin)
-        {
-            ArgumentNullException.ThrowIfNull(bin);
-
-            ArrayBufferWriter<byte> frame = new ArrayBufferWriter<byte>(64);
-            ReadExactly(bin, frame, 8);
-
-            ReadOnlySpan<byte> size = frame.WrittenSpan.Slice(4, 4);
-            if (BinaryPrimitives.ReadUInt16LittleEndian(size) == 0 || BinaryPrimitives.ReadUInt16LittleEndian(size.Slice(2)) == 0)
-            {
-                return frame.WrittenSpan.ToArray();
-            }
-
-            int header;
-            while ((header = bin.ReadInt32()) != 0x7FFF7FFF)
-            {
-                BinaryPrimitives.WriteInt32LittleEndian(frame.GetSpan(4), header);
-                frame.Advance(4);
-                ReadExactly(bin, frame, (header ^ _doubleXor) & 0xFFF);
-            }
-
-            BinaryPrimitives.WriteInt32LittleEndian(frame.GetSpan(4), header);
-            frame.Advance(4);
-
-            return frame.WrittenSpan.ToArray();
-        }
-
-        private static void ReadExactly(BinaryReader bin, ArrayBufferWriter<byte> destination, int count)
-        {
-            Span<byte> span = destination.GetSpan(count).Slice(0, count);
-            bin.BaseStream.ReadExactly(span);
-            destination.Advance(count);
         }
     }
 }
