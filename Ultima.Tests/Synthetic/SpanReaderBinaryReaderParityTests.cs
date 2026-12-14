@@ -22,7 +22,7 @@ namespace Ultima.Tests.Synthetic
     /// The span reads that replace <see cref="BinaryReader"/> string and byte reads, checked against a
     /// <see cref="BinaryReader"/> over the same bytes: same values, same position, same exception.
     /// </summary>
-    public class SpanReaderExtensionsTests
+    public class SpanReaderBinaryReaderParityTests
     {
         // In order, with nulls and control chars kept apart.
         private static string Joined(List<string> values)

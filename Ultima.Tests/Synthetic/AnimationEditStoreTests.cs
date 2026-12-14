@@ -174,13 +174,10 @@ namespace Ultima.Tests.Synthetic
             // a body exported from one client imports into the other
             string vd = Path.Combine(firstDir.Path, "body.vd");
             first.AnimationEdit.ExportToVD(1, 1, vd);
-            using (FileStream stream = File.OpenRead(vd))
-            using (BinaryReader reader = new BinaryReader(stream))
-            {
-                await Assert.That(reader.ReadInt16()).IsEqualTo((short)6);
-                await Assert.That(reader.ReadInt16()).IsEqualTo((short)0);
-                second.AnimationEdit.LoadFromVD(1, 2, reader);
-            }
+            byte[] vdBytes = File.ReadAllBytes(vd);
+            await Assert.That(BitConverter.ToInt16(vdBytes, 0)).IsEqualTo((short)6);
+            await Assert.That(BitConverter.ToInt16(vdBytes, 2)).IsEqualTo((short)0);
+            second.AnimationEdit.LoadFromVD(1, 2, vdBytes, 4);
 
             await Assert.That(second.AnimationEdit.IsActionDefined(1, 2, 0)).IsFalse();
             await AssertFrames(second.AnimationEdit.GetAnimation(1, 2, 0, 3), firstSet.Palette, firstSet.Side);

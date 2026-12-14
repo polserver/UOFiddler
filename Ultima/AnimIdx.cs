@@ -71,10 +71,10 @@ namespace Ultima
 
         /// <summary>
         /// Reads the animation that starts <paramref name="offset"/> bytes into <paramref name="data"/>, a whole
-        /// .vd file, as <see cref="AnimIdx(BinaryReader, int)"/> reads it from a stream at that position: frame
-        /// offsets are relative to the frame count, and running past the end throws <see cref="EndOfStreamException"/>.
+        /// .vd file: frame offsets are relative to the frame count, and running past the end throws
+        /// <see cref="EndOfStreamException"/>.
         /// </summary>
-        internal AnimIdx(ReadOnlySpan<byte> data, int offset, int extra)
+        public AnimIdx(ReadOnlySpan<byte> data, int offset, int extra)
         {
             _idxExtra = extra;
 
@@ -103,35 +103,6 @@ namespace Ultima
             for (int i = 0; i < frameCount; ++i)
             {
                 Frames.Add(new FrameEdit(data, lookups[i]));
-            }
-        }
-
-        public AnimIdx(BinaryReader bin, int extra)
-        {
-            _idxExtra = extra;
-
-            Palette = new ushort[PaletteCapacity];
-            for (int i = 0; i < PaletteCapacity; ++i)
-            {
-                Palette[i] = (ushort)(bin.ReadUInt16() ^ 0x8000);
-            }
-
-            var start = (int)bin.BaseStream.Position;
-            int frameCount = bin.ReadInt32();
-
-            var lookups = new int[frameCount];
-
-            for (int i = 0; i < frameCount; ++i)
-            {
-                lookups[i] = start + bin.ReadInt32();
-            }
-
-            Frames = new List<FrameEdit>();
-
-            for (int i = 0; i < frameCount; ++i)
-            {
-                bin.BaseStream.Seek(lookups[i], SeekOrigin.Begin);
-                Frames.Add(new FrameEdit(bin));
             }
         }
 
