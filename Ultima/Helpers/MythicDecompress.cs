@@ -244,44 +244,51 @@ namespace Ultima.Helpers
             }
         }
 
-        //
-        // Looking for max value in freq table, adding it index to output and erasing to find next max value except last one
-        //
-        static void Frequency(Span<int> input, Span<byte> output)
+        /// <summary>
+        /// Writes the symbols with a positive count to <paramref name="output"/>, highest count first; equal
+        /// counts keep ascending symbol order. Symbols with a zero or negative count are left out and the
+        /// rest of <paramref name="output"/> is not touched.
+        /// </summary>
+        private static void Frequency(ReadOnlySpan<int> input, Span<byte> output)
         {
-            Span<int> tmp = stackalloc int[256];
-            input.Slice(0, tmp.Length).CopyTo(tmp);
+            // Count in the high bits, the inverted symbol in the low byte: one ascending sort read backwards
+            // gives count descending, then symbol ascending.
+            Span<long> keys = stackalloc long[256];
+            int n = 0;
 
-            for (var i = 0; i < 256; i++)
+            for (int i = 0; i < 256; i++)
             {
-                uint value = 0;
-                byte index = 0;
-
-                for (var j = 0; j < 256; j++)
+                int count = input[i];
+                if (count > 0)
                 {
-                    if (tmp[j] > value)
-                    {
-                        index = (byte)j;
-                        value = (uint)tmp[j];
-                    }
+                    keys[n++] = ((long)count << 8) | (uint)(255 - i);
                 }
+            }
 
-                if (value == 0)
-                {
-                    break;
-                }
+            keys = keys[..n];
+            keys.Sort();
 
-                output[i] = index;
-                tmp[index] = 0;
+            for (int i = 0; i < n; i++)
+            {
+                output[i] = (byte)(255 - (int)(keys[n - 1 - i] & 0xFF));
             }
         }
 
         // element - this is index of element until which we re shifting our array to the left, destroying zero element
-        static void ShiftLeft(Span<byte> input, int element)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void ShiftLeft(Span<byte> input, int element)
         {
-            for (var i = 0; i < element; ++i)
+            // Short shifts are cheaper as a plain loop than as a memmove call.
+            if (element < 16)
             {
-                input[i] = input[i + 1];
+                for (int i = 0; i < element; ++i)
+                {
+                    input[i] = input[i + 1];
+                }
+            }
+            else
+            {
+                input.Slice(1, element).CopyTo(input);
             }
         }
 

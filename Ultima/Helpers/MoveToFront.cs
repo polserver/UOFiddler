@@ -18,7 +18,17 @@ namespace Ultima.Helpers
 
             for (int i = 0; i < input.Length; i++)
             {
-                int ind = MoveToFront(symbols, input[i]);
+                byte value = input[i];
+
+                // The output starts zeroed, which is already right for a symbol at the front.
+                if (symbols[0] == value)
+                {
+                    continue;
+                }
+
+                int ind = symbols.IndexOf(value);
+                symbols[..ind].CopyTo(symbols[1..]);
+                symbols[0] = value;
                 output[i] = (byte)ind;
             }
 
@@ -51,57 +61,30 @@ namespace Ultima.Helpers
             for (int i = 0; i < input.Length; i++)
             {
                 int ind = input[i];
-                output[i] = symbols[ind];
+                byte element = symbols[ind];
+                output[i] = element;
 
-                MoveToFront(symbols, ind);
-            }
-        }
-
-        // params : array, element to move
-        // get the index of the element and move it to the front
-        // best case : O(1), average and worst Case : O(N)
-        private static int MoveToFront(Span<byte> array, byte element)
-        {
-            if (array[0] == element)
-            {
-                return 0;
-            }
-
-            int elementInd = -1;
-
-            for (int i = array.Length - 1; i > 0; i--)
-            {
-                if (array[i] == element)
+                // Most indices are zero: the symbol is already at the front.
+                if (ind == 0)
                 {
-                    elementInd = i;
+                    continue;
                 }
 
-                if (elementInd != -1)
+                // Short moves are cheaper as a plain loop than as a memmove call.
+                if (ind < 16)
                 {
-                    array[i] = array[i - 1];
+                    for (int k = ind; k > 0; k--)
+                    {
+                        symbols[k] = symbols[k - 1];
+                    }
                 }
+                else
+                {
+                    symbols[..ind].CopyTo(symbols[1..]);
+                }
+
+                symbols[0] = element;
             }
-
-            array[0] = element;
-
-            return elementInd;
-        }
-
-        // params : array, index of the element
-        // move element to the front
-        // complexity : O(elementInd)
-        // best case : O(1), worst case : O(N)
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void MoveToFront(Span<byte> array, int elementInd)
-        {
-            byte element = array[elementInd];
-
-            for (int i = elementInd; i > 0; i--)
-            {
-                array[i] = array[i - 1];
-            }
-
-            array[0] = element;
         }
     }
 }
