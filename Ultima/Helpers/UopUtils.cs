@@ -1,6 +1,8 @@
-using System.IO.Compression;
-using System.IO;
 using System;
+using System.Buffers;
+using System.IO;
+using System.IO.Compression;
+using System.IO.Hashing;
 
 namespace Ultima.Helpers
 {
@@ -105,19 +107,7 @@ namespace Ultima.Helpers
         /// <summary>
         /// Adler32 of a UOP entry's bytes, as stored in the 32 bit hash field of its table row.
         /// </summary>
-        public static uint HashAdler32(ReadOnlySpan<byte> data)
-        {
-            uint a = 1;
-            uint b = 0;
-
-            for (int i = 0; i < data.Length; i++)
-            {
-                a = (a + data[i]) % 65521;
-                b = (b + a) % 65521;
-            }
-
-            return (b << 16) | a;
-        }
+        public static uint HashAdler32(ReadOnlySpan<byte> data) => Adler32.HashToUInt32(data);
 
         public static uint HashWord2(ReadOnlySpan<uint> data, uint initValue = 0)
         {
@@ -217,6 +207,11 @@ namespace Ultima.Helpers
 
             try
             {
+                if (TryInflate(compressedData.AsSpan(compressedOffset, compressedLength), destinationBuffer, out decompressedLength))
+                {
+                    return true;
+                }
+
                 using var compressedStream = new MemoryStream(compressedData, compressedOffset, compressedLength, writable: false);
                 return TryDecompressInto(compressedStream, destinationBuffer, out decompressedLength);
             }
@@ -238,11 +233,56 @@ namespace Ultima.Helpers
                 return false;
             }
 
+            if (TryInflate(compressedData, destinationBuffer, out decompressedLength))
+            {
+                return true;
+            }
+
             fixed (byte* source = compressedData)
             {
                 using var compressedStream = new UnmanagedMemoryStream(source, compressedData.Length);
                 return TryDecompressInto(compressedStream, destinationBuffer, out decompressedLength);
             }
+        }
+
+        /// <summary>
+        /// Inflates a zlib stream straight into <paramref name="destination"/>. True only when the stream ends
+        /// cleanly, checksum included, within <paramref name="destination"/>. Anything else - a truncated
+        /// stream, a destination that is too small, corrupt data - returns false, and the caller falls back to
+        /// <see cref="ZLibStream"/>, which keeps whatever a truncated stream yields.
+        /// </summary>
+        /// <param name="decoder">
+        /// A decoder the caller owns and reuses, or null to use one for this call only. The caller must not
+        /// share it between threads.
+        /// </param>
+        internal static bool TryInflate(ReadOnlySpan<byte> compressed, Span<byte> destination, out int written, ZLibDecoder decoder = null)
+        {
+            if (decoder != null)
+            {
+                return TryInflateWith(decoder, compressed, destination, out written);
+            }
+
+            using ZLibDecoder own = new ZLibDecoder();
+            return TryInflateWith(own, compressed, destination, out written);
+        }
+
+        private static bool TryInflateWith(ZLibDecoder decoder, ReadOnlySpan<byte> compressed, Span<byte> destination, out int written)
+        {
+            try
+            {
+                decoder.Reset();
+                if (decoder.Decompress(compressed, destination, out _, out written) == OperationStatus.Done)
+                {
+                    return true;
+                }
+            }
+            catch (Exception)
+            {
+                // The caller's fallback decides what a stream the decoder rejects is worth.
+            }
+
+            written = 0;
+            return false;
         }
 
         private static bool TryDecompressInto(Stream compressedStream, byte[] destinationBuffer, out int decompressedLength)
