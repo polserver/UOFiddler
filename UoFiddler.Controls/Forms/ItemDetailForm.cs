@@ -157,6 +157,12 @@ namespace UoFiddler.Controls.Forms
 
         private void AnimTick(object sender, EventArgs e)
         {
+            // A disabled form is locked out while a save reads the art on another thread.
+            if (!Enabled)
+            {
+                return;
+            }
+
             ++_frame;
             if (_frame >= _info.FrameCount)
             {

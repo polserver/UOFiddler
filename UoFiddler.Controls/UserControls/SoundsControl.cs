@@ -551,9 +551,9 @@ namespace UoFiddler.Controls.UserControls
                 MessageBoxDefaultButton.Button1);
         }
 
-        private void OnClickSave(object sender, EventArgs e)
+        private async void OnClickSave(object sender, EventArgs e)
         {
-            _saveCommand.Run(this, FileType.SoundLegacyMul, Client.Sounds.Save, FileChangeTracker.Sound);
+            await _saveCommand.RunAsync(this, FileType.SoundLegacyMul, Client.Sounds.Save, FileChangeTracker.Sound);
         }
 
         private void OnClickRemove(object sender, EventArgs e)

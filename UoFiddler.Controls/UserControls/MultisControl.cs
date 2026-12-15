@@ -721,9 +721,9 @@ namespace UoFiddler.Controls.UserControls
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
         }
 
-        private void OnClickSave(object sender, EventArgs e)
+        private async void OnClickSave(object sender, EventArgs e)
         {
-            _saveCommand.Run(this, FileType.MultiCollection, Client.Multis.Save, FileChangeTracker.Multis);
+            await _saveCommand.RunAsync(this, FileType.MultiCollection, Client.Multis.Save, FileChangeTracker.Multis);
         }
 
         private void OnClickRemove(object sender, EventArgs e)
