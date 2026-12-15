@@ -305,68 +305,51 @@ namespace Ultima
         /// <param name="fileName"></param>
         public void SaveStringList(string fileName)
         {
-            using (var memoryStream = new MemoryStream())
+            // Sort entries by number
+            Entries.Sort(new NumberComparer(false));
+
+            // The plain file: the two headers, then number, flag, UTF-8 length and text of each entry.
+            int size = 6;
+            foreach (StringEntry entry in Entries)
             {
-                using (var bin = new BinaryWriter(memoryStream))
-                {
-                    // Sort entries by number
-                    Entries.Sort(new NumberComparer(false));
+                size = checked(size + 7 + Encoding.UTF8.GetByteCount(entry.Text));
+            }
 
-                    // Write each entry to the memory stream
-                    foreach (StringEntry entry in Entries)
-                    {
-                        bin.Write(entry.Number);
-                        bin.Write((byte)entry.Flag);
-                        byte[] utf8String = Encoding.UTF8.GetBytes(entry.Text);
-                        var length = (ushort)utf8String.Length;
-                        bin.Write(length);
-                        bin.Write(utf8String);
-                    }
+            byte[] rented = ArrayPool<byte>.Shared.Rent(size);
+            try
+            {
+                Span<byte> plain = rented.AsSpan(0, size);
+                BinaryPrimitives.WriteInt32LittleEndian(plain, _header1);
+                BinaryPrimitives.WriteInt16LittleEndian(plain.Slice(4), _header2);
+
+                int cursor = 6;
+                foreach (StringEntry entry in Entries)
+                {
+                    int length = Encoding.UTF8.GetBytes(entry.Text, plain.Slice(cursor + 7));
+                    BinaryPrimitives.WriteInt32LittleEndian(plain.Slice(cursor), entry.Number);
+                    plain[cursor + 4] = (byte)entry.Flag;
+                    BinaryPrimitives.WriteUInt16LittleEndian(plain.Slice(cursor + 5), (ushort)length);
+                    cursor += 7 + length;
                 }
 
-                byte[] data = memoryStream.ToArray();
-                if (_decompress)
+                // A compressed file is the xored plain length, then the plain file transformed.
+                byte[] compressed = _decompress ? MythicDecompress.CompressFile(plain) : null;
+
+                using (var fileStream = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
-                    byte[] data2 = new byte[data.Length + 6];
-                    using (MemoryStream ms = new MemoryStream(data2))
+                    if (compressed != null)
                     {
-                        using (var bin = new BinaryWriter(ms))
-                        {
-                            bin.Write(_header1);
-                            bin.Write(_header2);
-
-                            bin.Write(data);
-                        }
+                        fileStream.Write(compressed);
                     }
-                    uint length = (uint)data2.Length;
-                    data2 = MythicDecompress.Transform(data2);
-                    byte[] data3 = new byte[data2.Length + 4];
-
-                    using (MemoryStream ms = new MemoryStream(data3))
-                    using (var bin = new BinaryWriter(ms))
+                    else
                     {
-                        bin.Write((uint)length ^ 0x8E2C9A3D); // xored decrypted data length
-                        bin.Write(data2);
-                    }
-                    using (var fileStream = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None))
-                    using (var bin = new BinaryWriter(fileStream))
-                    {
-                        bin.Write(data3);
+                        fileStream.Write(plain);
                     }
                 }
-                else
-                {
-                    // Write the final output to the file
-                    using (var fileStream = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None))
-                    using (var bin = new BinaryWriter(fileStream))
-                    {
-                        // Write the headers at the beginning
-                        bin.Write(_header1);
-                        bin.Write(_header2);
-
-                        bin.Write(data);
-                    }
-                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
             }
         }
 
