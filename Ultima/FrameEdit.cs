@@ -10,6 +10,8 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -27,10 +29,20 @@ namespace Ultima
             public int run;
             public int offsetX;
             public int offsetY;
-            public byte[] data;
+
+            /// <summary>
+            /// Index of the run's first pixel in <see cref="Pixels"/>.
+            /// </summary>
+            public int start;
         }
 
         public Raw[] RawData { get; }
+
+        /// <summary>
+        /// Palette indexes of every run, one run after another; a run's pixels are
+        /// <c>Pixels[start..start + run]</c>. Null when <see cref="RawData"/> is.
+        /// </summary>
+        public byte[] Pixels { get; }
         public Point Center { get; set; }
 
         public readonly int Width;
@@ -56,23 +68,37 @@ namespace Ultima
                 return;
             }
 
+            // Count the runs and pixels first, so both arrays are allocated once at their size. A frame
+            // cut short throws here, as the read below would.
+            SpanReader counter = reader;
+            int runCount = 0;
+            int pixelCount = 0;
             int header;
-
-            List<Raw> tmp = new List<Raw>();
-
-            while ((header = reader.ReadInt32()) != 0x7FFF7FFF)
+            while ((header = counter.ReadInt32()) != 0x7FFF7FFF)
             {
-                Raw raw = new Raw();
-                header ^= _doubleXor;
+                int run = (header ^ _doubleXor) & 0xFFF;
+                counter.ReadBytes(run);
+                pixelCount += run;
+                ++runCount;
+            }
+
+            Raw[] rawData = new Raw[runCount];
+            byte[] pixels = new byte[pixelCount];
+            int position = 0;
+            for (int i = 0; i < runCount; ++i)
+            {
+                header = reader.ReadInt32() ^ _doubleXor;
+                ref Raw raw = ref rawData[i];
                 raw.run = (header & 0xFFF);
                 raw.offsetY = ((header >> 12) & 0x3FF);
                 raw.offsetX = ((header >> 22) & 0x3FF);
-                raw.data = reader.ReadBytes(raw.run).ToArray();
-
-                tmp.Add(raw);
+                raw.start = position;
+                reader.ReadBytes(raw.run).CopyTo(pixels.AsSpan(position));
+                position += raw.run;
             }
 
-            RawData = tmp.ToArray();
+            RawData = rawData;
+            Pixels = pixels;
             Center = new Point(xCenter, yCenter);
         }
 
@@ -87,12 +113,8 @@ namespace Ultima
                 return;
             }
 
-            RawData = new Raw[source.RawData.Length];
-            for (int i = 0; i < RawData.Length; ++i)
-            {
-                RawData[i] = source.RawData[i];
-                RawData[i].data = (byte[])source.RawData[i].data.Clone();
-            }
+            RawData = (Raw[])source.RawData.Clone();
+            Pixels = (byte[])source.Pixels.Clone();
         }
 
         public unsafe FrameEdit(Bitmap bit, ushort[] palette, int centerX, int centerY)
@@ -106,6 +128,11 @@ namespace Ultima
             int delta = bd.Stride >> 1;
             var tmp = new List<Raw>();
             var indexCache = new Dictionary<ushort, byte>();
+
+            // Runs never overlap, so the frame holds at most Width * Height pixels; the scratch is
+            // trimmed to the pixels used once every row is read.
+            byte[] scratch = ArrayPool<byte>.Shared.Rent(Width * Height);
+            int position = 0;
 
             for (int y = 0; y < bit.Height; ++y, line += delta)
             {
@@ -150,7 +177,7 @@ namespace Ultima
                     raw.offsetY += 512;
 
                     int r = 0;
-                    raw.data = new byte[raw.run];
+                    raw.start = position;
                     while (r < raw.run)
                     {
                         ushort col = VisibleColor(cur[r + i]);
@@ -160,8 +187,9 @@ namespace Ultima
                             indexCache[col] = index;
                         }
 
-                        raw.data[r++] = index;
+                        scratch[position + r++] = index;
                     }
+                    position += raw.run;
                     tmp.Add(raw);
                     x = j + 1;
                     i = x;
@@ -169,6 +197,8 @@ namespace Ultima
             }
 
             RawData = tmp.ToArray();
+            Pixels = scratch.AsSpan(0, position).ToArray();
+            ArrayPool<byte>.Shared.Return(scratch);
             bit.UnlockBits(bd);
         }
 
@@ -283,10 +313,46 @@ namespace Ultima
 
         public void Save(BinaryWriter bin)
         {
-            bin.Write((short)Center.X);
-            bin.Write((short)Center.Y);
-            bin.Write((ushort)Width);
-            bin.Write((ushort)Height);
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(GetEncodedLength());
+            try
+            {
+                int length = Encode(buffer);
+                bin.Write(buffer, 0, length);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+
+        /// <summary>
+        /// Bytes <see cref="Encode"/> writes: the frame header, each run's header and pixels, and the terminator.
+        /// </summary>
+        internal int GetEncodedLength()
+        {
+            int length = 8 + 4;
+            if (RawData != null)
+            {
+                foreach (Raw raw in RawData)
+                {
+                    length += 4 + raw.run;
+                }
+            }
+
+            return length;
+        }
+
+        /// <summary>
+        /// Writes the frame as <see cref="Save"/> stores it into <paramref name="destination"/> and returns the
+        /// bytes written, <see cref="GetEncodedLength"/>.
+        /// </summary>
+        internal int Encode(Span<byte> destination)
+        {
+            BinaryPrimitives.WriteInt16LittleEndian(destination, (short)Center.X);
+            BinaryPrimitives.WriteInt16LittleEndian(destination.Slice(2), (short)Center.Y);
+            BinaryPrimitives.WriteUInt16LittleEndian(destination.Slice(4), (ushort)Width);
+            BinaryPrimitives.WriteUInt16LittleEndian(destination.Slice(6), (ushort)Height);
+            int position = 8;
 
             if (RawData != null)
             {
@@ -294,15 +360,16 @@ namespace Ultima
                 {
                     int newHeader = RawData[j].run | (RawData[j].offsetY << 12) | (RawData[j].offsetX << 22);
                     newHeader ^= _doubleXor;
-                    bin.Write(newHeader);
-                    foreach (byte b in RawData[j].data)
-                    {
-                        bin.Write(b);
-                    }
+                    BinaryPrimitives.WriteInt32LittleEndian(destination.Slice(position), newHeader);
+                    position += 4;
+
+                    Pixels.AsSpan(RawData[j].start, RawData[j].run).CopyTo(destination.Slice(position));
+                    position += RawData[j].run;
                 }
             }
 
-            bin.Write(0x7FFF7FFF);
+            BinaryPrimitives.WriteInt32LittleEndian(destination.Slice(position), 0x7FFF7FFF);
+            return position + 4;
         }
     }
 }

@@ -10,10 +10,12 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.InteropServices;
 using Ultima.Helpers;
 
 namespace Ultima
@@ -273,16 +275,21 @@ namespace Ultima
             string mul = Path.Combine(path, "texmaps.mul");
 
             // M3.5: xxHash128-keyed dedup index, replacing the old
-            // List<Checksums>+SHA256-bytes layout and its O(n²) linear scan.
+            // List<Checksums>+SHA256-bytes layout and its O(n^2) linear scan.
             Dictionary<UInt128, Checksums> checksums = new Dictionary<UInt128, Checksums>();
 
-            var memIdx = new MemoryStream();
-            var memMul = new MemoryStream();
-
-            using (var binIdx = new BinaryWriter(memIdx))
-            using (var binMul = new BinaryWriter(memMul))
+            int idxLength = GetIdxLength();
+            // Three ints per entry (lookup, length, extra).
+            int[] idxRecords = new int[idxLength * 3];
+            // The files are only created once every entry is encoded, so a failed save leaves them alone.
+            MemoryStream memMul = new MemoryStream();
+            ushort[] entry = ArrayPool<ushort>.Shared.Rent(128 * 128);
+            try
             {
-                for (int index = 0; index < GetIdxLength(); ++index)
+                // Offset of the next entry in texmaps.mul.
+                int position = 0;
+
+                for (int index = 0; index < idxLength; ++index)
                 {
                     if (_cache[index] == null)
                     {
@@ -290,72 +297,87 @@ namespace Ultima
                     }
 
                     Bitmap bmp = _cache[index];
+                    int record = index * 3;
                     if ((bmp == null) || (_removed[index]))
                     {
-                        binIdx.Write(0); // lookup
-                        binIdx.Write(0); // length
-                        binIdx.Write(0); // extra
+                        // lookup, length and extra stay 0
+                        continue;
                     }
-                    else
+
+                    int width = bmp.Width;
+                    int height = bmp.Height;
+                    BitmapData bd = bmp.LockBits(
+                        new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
+                        PixelFormat.Format16bppArgb1555);
+                    try
                     {
-                        BitmapData bd = bmp.LockBits(
-                            new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly,
-                            PixelFormat.Format16bppArgb1555);
-                        try
+                        UInt128 hash = bd.Hash128();
+                        if (checksums.TryGetValue(hash, out Checksums existing))
                         {
-                            UInt128 hash = bd.Hash128();
-                            if (checksums.TryGetValue(hash, out Checksums existing))
-                            {
-                                binIdx.Write(existing.Position); // lookup
-                                binIdx.Write(existing.Length); // length
-                                binIdx.Write(existing.Extra); // extra
-                                continue;
-                            }
-
-                            var line = (ushort*)bd.Scan0;
-                            int delta = bd.Stride >> 1;
-
-                            binIdx.Write((int)binMul.BaseStream.Position); // lookup
-                            var length = (int)binMul.BaseStream.Position;
-
-                            for (int y = 0; y < bmp.Height; ++y, line += delta)
-                            {
-                                ushort* cur = line;
-                                for (int x = 0; x < bmp.Width; ++x)
-                                {
-                                    binMul.Write((ushort)(cur[x] ^ 0x8000));
-                                }
-                            }
-
-                            int start = length;
-                            length = (int)binMul.BaseStream.Position - length;
-                            binIdx.Write(length);
-                            var extra = GetExtraFlag(length);
-                            binIdx.Write(extra);
-
-                            checksums[hash] = new Checksums
-                            {
-                                Position = start,
-                                Length = length,
-                                Extra = extra
-                            };
+                            idxRecords[record] = existing.Position; // lookup
+                            idxRecords[record + 1] = existing.Length; // length
+                            idxRecords[record + 2] = existing.Extra; // extra
+                            continue;
                         }
-                        finally
+
+                        int words = width * height;
+                        if (entry.Length < words)
                         {
-                            bmp.UnlockBits(bd);
+                            ArrayPool<ushort>.Shared.Return(entry);
+                            entry = null;
+                            entry = ArrayPool<ushort>.Shared.Rent(words);
                         }
+
+                        ushort* line = (ushort*)bd.Scan0;
+                        int delta = bd.Stride >> 1;
+                        int count = 0;
+                        for (int y = 0; y < height; ++y, line += delta)
+                        {
+                            ushort* cur = line;
+                            for (int x = 0; x < width; ++x)
+                            {
+                                entry[count++] = (ushort)(cur[x] ^ 0x8000);
+                            }
+                        }
+
+                        int length = words * 2;
+                        memMul.Write(MemoryMarshal.AsBytes(entry.AsSpan(0, words)));
+                        int extra = GetExtraFlag(length);
+
+                        idxRecords[record] = position; // lookup
+                        idxRecords[record + 1] = length;
+                        idxRecords[record + 2] = extra;
+
+                        checksums[hash] = new Checksums
+                        {
+                            Position = position,
+                            Length = length,
+                            Extra = extra
+                        };
+                        position += length;
+                    }
+                    finally
+                    {
+                        bmp.UnlockBits(bd);
                     }
                 }
 
-                using (var fileIdx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
-                using (var fileMul = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write))
+                using (FileStream fileIdx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
+                using (FileStream fileMul = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write))
                 {
-                    memIdx.WriteTo(fileIdx);
+                    fileIdx.Write(MemoryMarshal.AsBytes(idxRecords.AsSpan()));
                     memMul.WriteTo(fileMul);
                 }
             }
+            finally
+            {
+                if (entry != null)
+                {
+                    ArrayPool<ushort>.Shared.Return(entry);
+                }
 
-            memIdx.Dispose();
+                memMul.Dispose();
+            }
 
             _modified.Clear();
         }
