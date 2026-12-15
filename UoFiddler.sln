@@ -39,6 +39,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UoFiddler.Tests", "UoFiddle
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ultima.GoldenTests", "Ultima.GoldenTests\Ultima.GoldenTests.csproj", "{D47F56DC-3DF8-4FB1-A4EA-DF05CF1C206C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ultima.Benchmarks", "Ultima.Benchmarks\Ultima.Benchmarks.csproj", "{159C6DF0-C819-4E69-84F8-29353E9E7C18}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -217,6 +219,18 @@ Global
 		{D47F56DC-3DF8-4FB1-A4EA-DF05CF1C206C}.Release|x64.Build.0 = Release|Any CPU
 		{D47F56DC-3DF8-4FB1-A4EA-DF05CF1C206C}.Release|x86.ActiveCfg = Release|Any CPU
 		{D47F56DC-3DF8-4FB1-A4EA-DF05CF1C206C}.Release|x86.Build.0 = Release|Any CPU
+		{159C6DF0-C819-4E69-84F8-29353E9E7C18}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{159C6DF0-C819-4E69-84F8-29353E9E7C18}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{159C6DF0-C819-4E69-84F8-29353E9E7C18}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{159C6DF0-C819-4E69-84F8-29353E9E7C18}.Debug|x64.Build.0 = Debug|Any CPU
+		{159C6DF0-C819-4E69-84F8-29353E9E7C18}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{159C6DF0-C819-4E69-84F8-29353E9E7C18}.Debug|x86.Build.0 = Debug|Any CPU
+		{159C6DF0-C819-4E69-84F8-29353E9E7C18}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{159C6DF0-C819-4E69-84F8-29353E9E7C18}.Release|Any CPU.Build.0 = Release|Any CPU
+		{159C6DF0-C819-4E69-84F8-29353E9E7C18}.Release|x64.ActiveCfg = Release|Any CPU
+		{159C6DF0-C819-4E69-84F8-29353E9E7C18}.Release|x64.Build.0 = Release|Any CPU
+		{159C6DF0-C819-4E69-84F8-29353E9E7C18}.Release|x86.ActiveCfg = Release|Any CPU
+		{159C6DF0-C819-4E69-84F8-29353E9E7C18}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
