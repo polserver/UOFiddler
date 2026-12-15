@@ -17,6 +17,7 @@
 	<ItemGroup>
 		<InternalsVisibleTo Include="Ultima.Tests" />
 		<InternalsVisibleTo Include="Ultima.GoldenTests" />
+		<InternalsVisibleTo Include="Ultima.Benchmarks" />
 	</ItemGroup>
 	<PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
 		<OutputPath>bin\$(Configuration)\</OutputPath>
