@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.InteropServices;
 using Ultima.Caching;
 using Ultima.Helpers;
 
@@ -870,16 +871,20 @@ namespace Ultima
             string idx = Path.Combine(path, "artidx.mul");
             string mul = Path.Combine(path, "art.mul");
 
-            using (FileStream fsidx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (FileStream fsmul = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write))
+            int idxLength = GetIdxLength();
+            // Three ints per entry (lookup, length, extra), written in one call at the end.
+            int[] idxRecords = new int[idxLength * 3];
+            ushort[] entry = ArrayPool<ushort>.Shared.Rent(ArtCodec.LandTileBytes / 2);
+            try
             {
-                MemoryStream memidx = new MemoryStream();
-                MemoryStream memmul = new MemoryStream();
-
-                using (BinaryWriter binidx = new BinaryWriter(memidx))
-                using (BinaryWriter binmul = new BinaryWriter(memmul))
+                using (FileStream fsidx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
+                using (FileStream fsmul = new FileStream(
+                    mul, FileMode.Create, FileAccess.Write, FileShare.Write, SaveBufferSize))
                 {
-                    for (int index = 0; index < GetIdxLength(); index++)
+                    // Offset of the next entry in art.mul.
+                    int position = 0;
+
+                    for (int index = 0; index < idxLength; index++)
                     {
                         progress?.Report(index + 1);
                         // GetLand / GetStatic transparently check _replaced
@@ -887,197 +892,240 @@ namespace Ultima
                         Bitmap bmp = index < 0x4000
                             ? GetLand(index)
                             : GetStatic(index - 0x4000, false);
+                        int record = index * 3;
                         if (bmp == null || _removed[index])
                         {
-                            binidx.Write(-1); // lookup
-                            binidx.Write(0);  // Length
-                            binidx.Write(-1); // extra
+                            idxRecords[record] = -1;    // lookup
+                            idxRecords[record + 1] = 0;  // Length
+                            idxRecords[record + 2] = -1; // extra
+                            continue;
                         }
-                        else if (index < 0x4000)
+
+                        int width = bmp.Width;
+                        int height = bmp.Height;
+                        bool tooLarge = false;
+
+                        // Lock once: used for both hashing (dedup) and encoding.
+                        BitmapData bd = bmp.LockBits(
+                            new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
+                            PixelFormat.Format16bppArgb1555);
+                        try
                         {
-                            // Lock once: used for both hashing (dedup) and encoding.
-                            BitmapData bd = bmp.LockBits(
-                                new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly,
-                                PixelFormat.Format16bppArgb1555);
-                            try
+                            UInt128 hash = bd.Hash128();
+                            ImageData existing;
+                            bool duplicate = index < 0x4000
+                                ? landImageData.TryGetValue(hash, out existing)
+                                : staticImageData.TryGetValue((hash, width, height), out existing);
+                            if (duplicate)
                             {
-                                UInt128 hash = bd.Hash128();
-                                if (landImageData.TryGetValue(hash, out ImageData existing))
-                                {
-                                    binidx.Write(existing.Position); // lookup
-                                    binidx.Write(existing.Length);
-                                    binidx.Write(0);
-                                    continue;
-                                }
-
-                                ushort* line = (ushort*)bd.Scan0;
-                                int delta = bd.Stride >> 1;
-                                binidx.Write((int)binmul.BaseStream.Position); // lookup
-                                int length = (int)binmul.BaseStream.Position;
-                                int x = 22;
-                                int y = 0; // TODO: y is never used?
-                                int lineWidth = 2;
-                                for (int m = 0; m < 22; ++m, ++y, line += delta, lineWidth += 2)
-                                {
-                                    --x;
-                                    ushort* cur = line;
-                                    for (int n = 0; n < lineWidth; ++n)
-                                    {
-                                        binmul.Write((ushort)(cur[x + n] ^ 0x8000));
-                                    }
-                                }
-
-                                x = 0;
-                                lineWidth = 44;
-                                y = 22;
-                                line = (ushort*)bd.Scan0;
-                                line += delta * 22;
-                                for (int m = 0; m < 22; m++, y++, line += delta, ++x, lineWidth -= 2)
-                                {
-                                    ushort* cur = line;
-                                    for (int n = 0; n < lineWidth; n++)
-                                    {
-                                        binmul.Write((ushort)(cur[x + n] ^ 0x8000));
-                                    }
-                                }
-
-                                int start = length;
-                                length = (int)binmul.BaseStream.Position - length;
-                                binidx.Write(length);
-                                binidx.Write(0);
-
-                                landImageData[hash] = new ImageData
-                                {
-                                    Position = start,
-                                    Length = length,
-                                };
-                            }
-                            finally
-                            {
-                                bmp.UnlockBits(bd);
-                            }
-                        }
-                        else
-                        {
-                            // Validate static art size before encoding
-                            if (!ArtCodec.ValidateStaticSize(bmp, out int estimatedSize))
-                            {
-                                // Skip this image and write empty entry
-                                binidx.Write(-1); // lookup
-                                binidx.Write(0);  // Length
-                                binidx.Write(-1); // extra
-                                System.Diagnostics.Debug.WriteLine(
-                                    $"Warning: Skipping static art at index {index - 0x4000} - " +
-                                    $"image too large ({bmp.Width}x{bmp.Height}, estimated {estimatedSize} ushorts, max 65535)");
+                                idxRecords[record] = existing.Position; // lookup
+                                idxRecords[record + 1] = existing.Length;
+                                idxRecords[record + 2] = 0;
                                 continue;
                             }
 
-                            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-                            try
+                            int words = index < 0x4000
+                                ? EncodeLand(bd, entry)
+                                : EncodeStatic(bd, width, height, ref entry);
+                            if (words < 0)
                             {
-                                UInt128 hash = bd.Hash128();
-                                if (staticImageData.TryGetValue((hash, bmp.Width, bmp.Height), out ImageData existing))
+                                // More than the 16-bit row offsets can address: written as empty below.
+                                tooLarge = true;
+                            }
+                            else
+                            {
+                                int length = words * 2;
+                                fsmul.Write(MemoryMarshal.AsBytes(entry.AsSpan(0, words)));
+
+                                idxRecords[record] = position; // lookup
+                                idxRecords[record + 1] = length;
+                                idxRecords[record + 2] = 0;
+
+                                ImageData data = new ImageData
                                 {
-                                    binidx.Write(existing.Position); // lookup
-                                    binidx.Write(existing.Length);
-                                    binidx.Write(0);
-                                    continue;
-                                }
-
-                                ushort* line = (ushort*)bd.Scan0;
-                                int delta = bd.Stride >> 1;
-                                binidx.Write((int)binmul.BaseStream.Position); // lookup
-                                int length = (int)binmul.BaseStream.Position;
-                                binmul.Write(1234); // header //TODO: check what to write to header? Maybe different value will be better?
-                                binmul.Write((short)bmp.Width);
-                                binmul.Write((short)bmp.Height);
-                                int lookup = (int)binmul.BaseStream.Position;
-                                int streamLoc = lookup + (bmp.Height * 2);
-                                int width = 0;
-                                for (int i = 0; i < bmp.Height; ++i) // fill lookup
-                                {
-                                    binmul.Write((ushort)width);
-                                }
-
-                                for (int y = 0; y < bmp.Height; ++y, line += delta)
-                                {
-                                    ushort* cur = line;
-                                    width = (int)(binmul.BaseStream.Position - streamLoc) / 2;
-                                    binmul.BaseStream.Seek(lookup + (y * 2), SeekOrigin.Begin);
-                                    binmul.Write((ushort)width);
-                                    binmul.BaseStream.Seek(streamLoc + (width * 2), SeekOrigin.Begin);
-                                    int i = 0;
-                                    int x = 0;
-                                    while (i < bmp.Width)
-                                    {
-                                        for (i = x; i <= bmp.Width; ++i)
-                                        {
-                                            // first pixel set
-                                            if (i >= bmp.Width)
-                                            {
-                                                continue;
-                                            }
-
-                                            if ((cur[i] & 0x8000) != 0)
-                                            {
-                                                break;
-                                            }
-                                        }
-
-                                        if (i >= bmp.Width)
-                                        {
-                                            continue;
-                                        }
-
-                                        int j;
-                                        for (j = i + 1; j < bmp.Width; ++j)
-                                        {
-                                            // next non set pixel
-                                            if ((cur[j] & 0x8000) == 0)
-                                            {
-                                                break;
-                                            }
-                                        }
-
-                                        binmul.Write((short)(i - x)); // xOffset
-                                        binmul.Write((short)(j - i)); // run
-
-                                        for (int p = i; p < j; ++p)
-                                        {
-                                            binmul.Write((ushort)(cur[p] ^ 0x8000));
-                                        }
-
-                                        x = j;
-                                    }
-
-                                    binmul.Write((short)0); // xOffset
-                                    binmul.Write((short)0); // Run
-                                }
-
-                                int start = length;
-                                length = (int)binmul.BaseStream.Position - length;
-                                binidx.Write(length);
-                                binidx.Write(0);
-
-                                staticImageData[(hash, bmp.Width, bmp.Height)] = new ImageData
-                                {
-                                    Position = start,
+                                    Position = position,
                                     Length = length,
                                 };
+                                if (index < 0x4000)
+                                {
+                                    landImageData[hash] = data;
+                                }
+                                else
+                                {
+                                    staticImageData[(hash, width, height)] = data;
+                                }
+
+                                position += length;
                             }
-                            finally
-                            {
-                                bmp.UnlockBits(bd);
-                            }
+                        }
+                        finally
+                        {
+                            bmp.UnlockBits(bd);
+                        }
+
+                        if (tooLarge)
+                        {
+                            // Skip this image and write empty entry
+                            idxRecords[record] = -1;    // lookup
+                            idxRecords[record + 1] = 0;  // Length
+                            idxRecords[record + 2] = -1; // extra
+                            ReportOversizedStatic(bmp, index - 0x4000);
                         }
                     }
 
-                    memidx.WriteTo(fsidx);
-                    memmul.WriteTo(fsmul);
+                    fsidx.Write(MemoryMarshal.AsBytes(idxRecords.AsSpan()));
+                }
+            }
+            finally
+            {
+                if (entry != null)
+                {
+                    ArrayPool<ushort>.Shared.Return(entry);
                 }
             }
 
             _modified.Clear();
+        }
+
+        /// <summary>
+        /// Buffer size of the file streams <see cref="Save"/> writes through.
+        /// </summary>
+        private const int SaveBufferSize = 1 << 20;
+
+        /// <summary>
+        /// Most data words (runs and row ends, not the header or the row offsets) a static entry may
+        /// hold: its row offsets are 16 bits.
+        /// </summary>
+        private const int MaxStaticDataWords = 65535;
+
+        [System.Diagnostics.Conditional("DEBUG")]
+        private static void ReportOversizedStatic(Bitmap bmp, int staticIndex)
+        {
+            ArtCodec.ValidateStaticSize(bmp, out int estimatedSize);
+            System.Diagnostics.Debug.WriteLine(
+                $"Warning: Skipping static art at index {staticIndex} - " +
+                $"image too large ({bmp.Width}x{bmp.Height}, estimated {estimatedSize} ushorts, max 65535)");
+        }
+
+        /// <summary>
+        /// Encodes a locked 44x44 land tile into <paramref name="dest"/>: the diamond's 1012 pixels top
+        /// to bottom, bit 15 flipped. Returns the word count.
+        /// </summary>
+        private static unsafe int EncodeLand(BitmapData bd, ushort[] dest)
+        {
+            ushort* line = (ushort*)bd.Scan0;
+            int delta = bd.Stride >> 1;
+            int count = 0;
+
+            int x = 22;
+            int lineWidth = 2;
+            for (int m = 0; m < 22; ++m, line += delta, lineWidth += 2)
+            {
+                --x;
+                ushort* cur = line + x;
+                for (int n = 0; n < lineWidth; ++n)
+                {
+                    dest[count++] = (ushort)(cur[n] ^ 0x8000);
+                }
+            }
+
+            x = 0;
+            lineWidth = 44;
+            line = (ushort*)bd.Scan0 + (delta * 22);
+            for (int m = 0; m < 22; ++m, line += delta, ++x, lineWidth -= 2)
+            {
+                ushort* cur = line + x;
+                for (int n = 0; n < lineWidth; ++n)
+                {
+                    dest[count++] = (ushort)(cur[n] ^ 0x8000);
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// Encodes a locked static into <paramref name="buffer"/> (grown from the pool as needed): header
+        /// 1234, width, height, a row offset table, then per row (skip, run, colors...) runs of opaque
+        /// pixels ended by (0, 0), colors with bit 15 flipped. Returns the word count, or -1 when the
+        /// runs exceed <see cref="MaxStaticDataWords"/>.
+        /// </summary>
+        private static unsafe int EncodeStatic(BitmapData bd, int width, int height, ref ushort[] buffer)
+        {
+            // A row costs at most 2 * width + 3 words: every other pixel opaque, plus the row end.
+            long rowBound = (2L * width) + 3;
+            long dataBound = Math.Min(height * rowBound, MaxStaticDataWords + rowBound);
+            int dataStart = 4 + height;
+            long required = dataStart + dataBound;
+            if (buffer.Length < required)
+            {
+                ArrayPool<ushort>.Shared.Return(buffer);
+                buffer = null;
+                buffer = ArrayPool<ushort>.Shared.Rent((int)required);
+            }
+
+            ushort[] dest = buffer;
+            dest[0] = 1234; // header //TODO: check what to write to header? Maybe different value will be better?
+            dest[1] = 0;
+            dest[2] = (ushort)width;
+            dest[3] = (ushort)height;
+
+            ushort* line = (ushort*)bd.Scan0;
+            int delta = bd.Stride >> 1;
+            int count = dataStart;
+            for (int y = 0; y < height; ++y, line += delta)
+            {
+                int dataWords = count - dataStart;
+                if (dataWords > MaxStaticDataWords)
+                {
+                    return -1;
+                }
+
+                dest[4 + y] = (ushort)dataWords;
+
+                ushort* cur = line;
+                int x = 0;
+                while (true)
+                {
+                    // first pixel set
+                    int i = x;
+                    while (i < width && (cur[i] & 0x8000) == 0)
+                    {
+                        ++i;
+                    }
+
+                    if (i >= width)
+                    {
+                        break;
+                    }
+
+                    // next non set pixel
+                    int j = i + 1;
+                    while (j < width && (cur[j] & 0x8000) != 0)
+                    {
+                        ++j;
+                    }
+
+                    dest[count++] = (ushort)(i - x); // xOffset
+                    dest[count++] = (ushort)(j - i); // run
+                    for (int p = i; p < j; ++p)
+                    {
+                        dest[count++] = (ushort)(cur[p] ^ 0x8000);
+                    }
+
+                    x = j;
+                }
+
+                dest[count++] = 0; // xOffset
+                dest[count++] = 0; // Run
+            }
+
+            if (count - dataStart > MaxStaticDataWords)
+            {
+                return -1;
+            }
+
+            return count;
         }
 
         /// <summary>

@@ -1134,99 +1134,138 @@ namespace Ultima
             string idx = Path.Combine(path, "Gumpidx.mul");
             string mul = Path.Combine(path, "Gumpart.mul");
 
-            using (var fsidx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var fsmul = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var binidx = new BinaryWriter(fsidx))
-            using (var binmul = new BinaryWriter(fsmul))
+            // Three ints per entry (lookup, length, extra), written in one call at the end.
+            int[] idxRecords = new int[_indexLength * 3];
+            // One uint per row offset and per run: the color in the low half, the run length in the high.
+            uint[] entry = ArrayPool<uint>.Shared.Rent(4096);
+            try
             {
-                int lastRealIndex = -1;
-
-                for (int index = 0; index < _indexLength; index++)
+                using (FileStream fsidx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
+                using (FileStream fsmul = new FileStream(
+                    mul, FileMode.Create, FileAccess.Write, FileShare.Write, SaveBufferSize))
                 {
-                    progress?.Report(index + 1);
-                    // GetGump transparently checks _replaced first, then the
-                    // LRU cache, then decodes from disk.
-                    Bitmap bmp = GetGump(index);
-                    if ((bmp == null) || (_removed[index]))
-                    {
-                        binidx.Write(-1); // lookup
-                        binidx.Write(0); // length
-                        binidx.Write(0); // extra
-                    }
-                    else
-                    {
-                        BitmapData bd = bmp.LockBits(
-                            new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly,
-                            PixelFormat.Format16bppArgb1555);
+                    int lastRealIndex = -1;
+                    // Offset of the next entry in Gumpart.mul.
+                    int position = 0;
 
-                        var line = (ushort*)bd.Scan0;
-                        int delta = bd.Stride >> 1;
+                    for (int index = 0; index < _indexLength; index++)
+                    {
+                        progress?.Report(index + 1);
+                        // GetGump transparently checks _replaced first, then the
+                        // LRU cache, then decodes from disk.
+                        Bitmap bmp = GetGump(index);
+                        int record = index * 3;
+                        if ((bmp == null) || (_removed[index]))
+                        {
+                            idxRecords[record] = -1; // lookup
+                            idxRecords[record + 1] = 0; // length
+                            idxRecords[record + 2] = 0; // extra
+                            continue;
+                        }
+
+                        int width = bmp.Width;
+                        int height = bmp.Height;
+                        BitmapData bd = bmp.LockBits(
+                            new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
+                            PixelFormat.Format16bppArgb1555);
+                        int words;
+                        try
+                        {
+                            words = EncodeGump(bd, width, height, ref entry);
+                        }
+                        finally
+                        {
+                            bmp.UnlockBits(bd);
+                        }
 
                         lastRealIndex = index;
 
-                        binidx.Write((int)fsmul.Position); // lookup
-                        var length = (int)fsmul.Position;
-                        const int fill = 0;
-                        for (int i = 0; i < bmp.Height; ++i)
-                        {
-                            binmul.Write(fill);
-                        }
+                        int length = words * 4;
+                        fsmul.Write(MemoryMarshal.AsBytes(entry.AsSpan(0, words)));
 
-                        for (int y = 0; y < bmp.Height; ++y, line += delta)
-                        {
-                            ushort* cur = line;
-
-                            int x = 0;
-                            var current = (int)fsmul.Position;
-                            fsmul.Seek(length + (y * 4), SeekOrigin.Begin);
-                            int offset = (current - length) / 4;
-                            binmul.Write(offset);
-                            fsmul.Seek(length + (offset * 4), SeekOrigin.Begin);
-
-                            while (x < bd.Width)
-                            {
-                                int run = 1;
-                                ushort c = cur[x];
-                                while ((x + run) < bd.Width)
-                                {
-                                    if (c != cur[x + run])
-                                    {
-                                        break;
-                                    }
-
-                                    ++run;
-                                }
-
-                                if (c == 0)
-                                {
-                                    binmul.Write(c);
-                                }
-                                else
-                                {
-                                    binmul.Write((ushort)(c ^ 0x8000));
-                                }
-
-                                binmul.Write((short)run);
-                                x += run;
-                            }
-                        }
-
-                        length = (int)fsmul.Position - length;
-                        binidx.Write(length);
-                        binidx.Write((bmp.Width << 16) + bmp.Height);
-
-                        bmp.UnlockBits(bd);
+                        idxRecords[record] = position; // lookup
+                        idxRecords[record + 1] = length;
+                        idxRecords[record + 2] = (width << 16) + height;
+                        position += length;
                     }
-                }
 
-                // Drop the sentinel rows past the last real gump. Truncate only - extending would append rows of
-                // zeroes, which read as an entry at offset 0 rather than as an unused id.
-                long rows = Math.Min(_indexLength, Math.Max(_defaultIdxEntryCount, lastRealIndex + 1));
-                binidx.Flush();
-                fsidx.SetLength(rows * 12);
+                    // Drop the sentinel rows past the last real gump. Truncate only - extending would append rows of
+                    // zeroes, which read as an entry at offset 0 rather than as an unused id.
+                    long rows = Math.Min(_indexLength, Math.Max(_defaultIdxEntryCount, lastRealIndex + 1));
+                    fsidx.Write(MemoryMarshal.AsBytes(idxRecords.AsSpan(0, (int)(rows * 3))));
+                }
+            }
+            finally
+            {
+                if (entry != null)
+                {
+                    ArrayPool<uint>.Shared.Return(entry);
+                }
             }
 
             _modified.Clear();
+        }
+
+        /// <summary>
+        /// Buffer size of the file streams <see cref="Save"/> writes through.
+        /// </summary>
+        private const int SaveBufferSize = 1 << 20;
+
+        /// <summary>
+        /// Encodes a locked gump into <paramref name="buffer"/> (grown from the pool as needed): a table
+        /// of row offsets in dwords from the entry start, then per row the (color, run) pairs of equal
+        /// pixels, colors other than 0 with bit 15 flipped. Returns the dword count.
+        /// </summary>
+        private static unsafe int EncodeGump(BitmapData bd, int width, int height, ref uint[] buffer)
+        {
+            EnsureCapacity(ref buffer, 0, height);
+
+            ushort* line = (ushort*)bd.Scan0;
+            int delta = bd.Stride >> 1;
+            int count = height;
+            for (int y = 0; y < height; ++y, line += delta)
+            {
+                // A row is at most one run per pixel.
+                EnsureCapacity(ref buffer, count, width);
+                uint[] dest = buffer;
+                dest[y] = (uint)count;
+
+                ushort* cur = line;
+                int x = 0;
+                while (x < width)
+                {
+                    int run = 1;
+                    ushort c = cur[x];
+                    while ((x + run) < width && cur[x + run] == c)
+                    {
+                        ++run;
+                    }
+
+                    uint color = c == 0 ? 0u : (ushort)(c ^ 0x8000);
+                    dest[count++] = color | ((uint)(ushort)run << 16);
+                    x += run;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// Grows <paramref name="buffer"/> so that <paramref name="more"/> items fit after the first
+        /// <paramref name="used"/>, which are kept.
+        /// </summary>
+        private static void EnsureCapacity(ref uint[] buffer, int used, int more)
+        {
+            long required = (long)used + more;
+            if (buffer.Length >= required)
+            {
+                return;
+            }
+
+            uint[] grown = ArrayPool<uint>.Shared.Rent((int)Math.Max(required, 2L * buffer.Length));
+            buffer.AsSpan(0, used).CopyTo(grown);
+            ArrayPool<uint>.Shared.Return(buffer);
+            buffer = grown;
         }
 
         /// <summary>

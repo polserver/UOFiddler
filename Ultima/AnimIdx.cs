@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -60,7 +62,7 @@ namespace Ultima
                     lookups[i] = start + reader.ReadInt32();
                 }
 
-                Frames = new List<FrameEdit>();
+                Frames = new List<FrameEdit>(frameCount);
 
                 for (int i = 0; i < frameCount; ++i)
                 {
@@ -98,7 +100,7 @@ namespace Ultima
                 lookups[i] = start + reader.ReadInt32();
             }
 
-            Frames = new List<FrameEdit>();
+            Frames = new List<FrameEdit>(frameCount);
 
             for (int i = 0; i < frameCount; ++i)
             {
@@ -149,7 +151,7 @@ namespace Ultima
                     {
                         if (x >= 0 && x < width)
                         {
-                            row[x] = Palette[raw.data[k]];
+                            row[x] = Palette[frame.Pixels[raw.start + k]];
                         }
                     }
                 }
@@ -209,17 +211,14 @@ namespace Ultima
             {
                 for (int f = 0; f < Frames.Count; ++f)
                 {
-                    if (f == replacedFrame || Frames[f].RawData == null)
+                    if (f == replacedFrame || Frames[f].Pixels == null)
                     {
                         continue;
                     }
 
-                    foreach (FrameEdit.Raw raw in Frames[f].RawData)
+                    foreach (byte index in Frames[f].Pixels)
                     {
-                        foreach (byte index in raw.data)
-                        {
-                            usedCounts[index]++;
-                        }
+                        usedCounts[index]++;
                     }
                 }
             }
@@ -302,17 +301,15 @@ namespace Ultima
             {
                 foreach (FrameEdit frame in Frames)
                 {
-                    if (frame.RawData == null)
+                    byte[] pixels = frame.Pixels;
+                    if (pixels == null)
                     {
                         continue;
                     }
 
-                    foreach (FrameEdit.Raw raw in frame.RawData)
+                    for (int k = 0; k < pixels.Length; ++k)
                     {
-                        for (int k = 0; k < raw.data.Length; ++k)
-                        {
-                            raw.data[k] = remap[raw.data[k]];
-                        }
+                        pixels[k] = remap[pixels[k]];
                     }
                 }
             }
@@ -702,9 +699,79 @@ namespace Ultima
             Palette = palette;
         }
 
+        /// <summary>
+        /// True when the animation has frames to store; one without gets an empty (-1, -1, -1) idx record.
+        /// </summary>
+        internal bool HasFrames => (Frames != null) && (Frames.Count > 0);
+
+        /// <summary>
+        /// The idx extra field stored with the animation.
+        /// </summary>
+        internal int IdxExtra => _idxExtra;
+
+        /// <summary>
+        /// Bytes <see cref="Encode"/> writes: the palette, the frame count, the frame lookup table and the frames.
+        /// </summary>
+        internal int GetEncodedLength()
+        {
+            int length = (PaletteCapacity * 2) + 4 + (4 * Frames.Count);
+            foreach (FrameEdit frame in Frames)
+            {
+                length += frame.GetEncodedLength();
+            }
+
+            return length;
+        }
+
+        /// <summary>
+        /// Writes the animation as stored in anim.mul into <paramref name="destination"/>, which must hold
+        /// <see cref="GetEncodedLength"/> bytes, and returns that length. Frame offsets count from the frame count.
+        /// </summary>
+        internal int Encode(Span<byte> destination)
+        {
+            for (int i = 0; i < PaletteCapacity; ++i)
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(destination.Slice(i * 2), (ushort)(Palette[i] ^ 0x8000));
+            }
+
+            int countPosition = PaletteCapacity * 2;
+            BinaryPrimitives.WriteInt32LittleEndian(destination.Slice(countPosition), Frames.Count);
+
+            int lookup = countPosition + 4;
+            int position = lookup + (4 * Frames.Count);
+            foreach (FrameEdit frame in Frames)
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(destination.Slice(lookup), position - countPosition);
+                lookup += 4;
+                position += frame.Encode(destination.Slice(position));
+            }
+
+            return position;
+        }
+
+        /// <summary>
+        /// Encodes the animation into <paramref name="buffer"/>, a pooled array that is swapped for a larger
+        /// one when it is too small, and returns the length.
+        /// </summary>
+        internal int EncodePooled(ref byte[] buffer)
+        {
+            int length = GetEncodedLength();
+            if (buffer == null || buffer.Length < length)
+            {
+                if (buffer != null)
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                }
+
+                buffer = ArrayPool<byte>.Shared.Rent(length);
+            }
+
+            return Encode(buffer.AsSpan(0, length));
+        }
+
         public void Save(BinaryWriter bin, BinaryWriter idx)
         {
-            if ((Frames == null) || (Frames.Count == 0))
+            if (!HasFrames)
             {
                 idx.Write(-1);
                 idx.Write(-1);
@@ -716,25 +783,18 @@ namespace Ultima
             long start = bin.BaseStream.Position;
             idx.Write((int)start);
 
-            for (int i = 0; i < PaletteCapacity; ++i)
+            byte[] buffer = null;
+            try
             {
-                bin.Write((ushort)(Palette[i] ^ 0x8000));
+                int length = EncodePooled(ref buffer);
+                bin.Write(buffer, 0, length);
             }
-
-            long startPosition = bin.BaseStream.Position;
-            bin.Write(Frames.Count);
-
-            long seek = bin.BaseStream.Position;
-            long curr = bin.BaseStream.Position + (4 * Frames.Count);
-
-            foreach (FrameEdit frame in Frames)
+            finally
             {
-                bin.BaseStream.Seek(seek, SeekOrigin.Begin);
-                bin.Write((int)(curr - startPosition));
-                seek = bin.BaseStream.Position;
-                bin.BaseStream.Seek(curr, SeekOrigin.Begin);
-                frame.Save(bin);
-                curr = bin.BaseStream.Position;
+                if (buffer != null)
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                }
             }
 
             start = bin.BaseStream.Position - start;
@@ -745,7 +805,7 @@ namespace Ultima
         public void ExportToVD(BinaryWriter bin, ref long indexpos, ref long animpos)
         {
             bin.BaseStream.Seek(indexpos, SeekOrigin.Begin);
-            if ((Frames == null) || (Frames.Count == 0))
+            if (!HasFrames)
             {
                 bin.Write(-1);
                 bin.Write(-1);
@@ -758,23 +818,18 @@ namespace Ultima
             indexpos = bin.BaseStream.Position;
             bin.BaseStream.Seek(animpos, SeekOrigin.Begin);
 
-            for (int i = 0; i < PaletteCapacity; ++i)
+            byte[] buffer = null;
+            try
             {
-                bin.Write((ushort)(Palette[i] ^ 0x8000));
+                int encoded = EncodePooled(ref buffer);
+                bin.Write(buffer, 0, encoded);
             }
-
-            long startPosition = (int)bin.BaseStream.Position;
-            bin.Write(Frames.Count);
-            long seek = (int)bin.BaseStream.Position;
-            long curr = bin.BaseStream.Position + (4 * Frames.Count);
-            foreach (FrameEdit frame in Frames)
+            finally
             {
-                bin.BaseStream.Seek(seek, SeekOrigin.Begin);
-                bin.Write((int)(curr - startPosition));
-                seek = bin.BaseStream.Position;
-                bin.BaseStream.Seek(curr, SeekOrigin.Begin);
-                frame.Save(bin);
-                curr = bin.BaseStream.Position;
+                if (buffer != null)
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                }
             }
 
             long length = bin.BaseStream.Position - animpos;

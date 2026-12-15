@@ -10,6 +10,8 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using Ultima.Helpers;
@@ -652,34 +654,44 @@ namespace Ultima
                 EnsureFramesFit(cache[i], $"{filename} entry {i}");
             }
 
-            using (var fsidx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var fsmul = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var binidx = new BinaryWriter(fsidx))
-            using (var binmul = new BinaryWriter(fsmul))
+            using (FileStream fsidx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
+            using (FileStream fsmul = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write, 1 << 20))
             {
-                for (int idxc = 0; idxc < cache.Length; ++idxc)
+                // Each entry is encoded into one buffer and written with one call; the idx records
+                // (lookup, length, extra, or -1, -1, -1 for an entry without frames) are written at the end.
+                byte[] records = new byte[cache.Length * 12];
+                byte[] buffer = null;
+                long position = 0;
+                try
                 {
-                    AnimIdx anim;
-                    if (cache != null)
+                    for (int idxc = 0; idxc < cache.Length; ++idxc)
                     {
-                        anim = cache[idxc] != null ? cache[idxc] : cache[idxc] = new AnimIdx(idxc, fileIndex);
-                    }
-                    else
-                    {
-                        anim = cache[idxc] = new AnimIdx(idxc, fileIndex);
-                    }
+                        AnimIdx anim = cache[idxc] ??= new AnimIdx(idxc, fileIndex);
+                        Span<byte> record = records.AsSpan(idxc * 12, 12);
+                        if (!anim.HasFrames)
+                        {
+                            record.Fill(0xFF);
+                            continue;
+                        }
 
-                    if (anim == null)
-                    {
-                        binidx.Write(-1);
-                        binidx.Write(-1);
-                        binidx.Write(-1);
-                    }
-                    else
-                    {
-                        anim.Save(binmul, binidx);
+                        int length = anim.EncodePooled(ref buffer);
+                        fsmul.Write(buffer, 0, length);
+
+                        BinaryPrimitives.WriteInt32LittleEndian(record, (int)position);
+                        BinaryPrimitives.WriteInt32LittleEndian(record.Slice(4), length);
+                        BinaryPrimitives.WriteInt32LittleEndian(record.Slice(8), anim.IdxExtra);
+                        position += length;
                     }
                 }
+                finally
+                {
+                    if (buffer != null)
+                    {
+                        ArrayPool<byte>.Shared.Return(buffer);
+                    }
+                }
+
+                fsidx.Write(records, 0, records.Length);
             }
         }
 

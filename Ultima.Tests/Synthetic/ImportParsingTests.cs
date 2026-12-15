@@ -838,7 +838,7 @@ namespace Ultima.Tests.Synthetic
                 foreach (FrameEdit.Raw raw in frame.RawData ?? Array.Empty<FrameEdit.Raw>())
                 {
                     result.Append('(').Append(raw.run).Append(',').Append(raw.offsetX).Append(',').Append(raw.offsetY).Append(',')
-                        .Append(Convert.ToHexString(raw.data)).Append(')');
+                        .Append(Convert.ToHexString(frame.Pixels, raw.start, raw.run)).Append(')');
                 }
 
                 result.Append(']');

@@ -9,6 +9,7 @@
  *
  ***************************************************************************/
 
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -183,7 +184,7 @@ namespace Ultima.Benchmarks.Workloads
                             foreach (FrameEdit.Raw raw in frame.RawData)
                             {
                                 context.Add(raw.run ^ (raw.offsetX << 12) ^ (raw.offsetY << 22));
-                                context.AddBytes(raw.data);
+                                context.Add(frame.Pixels.AsSpan(raw.start, raw.run));
                             }
                         }
 

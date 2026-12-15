@@ -14,6 +14,7 @@ using System.Buffers;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace Ultima
 {
@@ -255,82 +256,123 @@ namespace Ultima
             string idx = Path.Combine(path, "lightidx.mul");
             string mul = Path.Combine(path, "light.mul");
 
-            using (var fsidx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var fsmul = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var binidx = new BinaryWriter(fsidx))
-            using (var binmul = new BinaryWriter(fsmul))
+            // Three ints per entry (lookup, length, extra), written in one call at the end.
+            int[] idxRecords = new int[_cache.Length * 3];
+            byte[] entry = ArrayPool<byte>.Shared.Rent(64 * 64);
+            try
             {
-                for (int index = 0; index < _cache.Length; index++)
+                using (FileStream fsidx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))
+                using (FileStream fsmul = new FileStream(mul, FileMode.Create, FileAccess.Write, FileShare.Write))
                 {
-                    if (_cache[index] == null)
+                    // Offset of the next entry in light.mul.
+                    int position = 0;
+
+                    for (int index = 0; index < _cache.Length; index++)
                     {
-                        _cache[index] = GetLight(index);
-                    }
-
-                    Bitmap bmp = _cache[index];
-
-                    if ((bmp == null) || (_removed[index]))
-                    {
-                        // TODO: check what should be here because ServUO version has the version below
-                        /*
-                        binidx.Write(-1); // lookup
-                        binidx.Write(-1); // length
-                        binidx.Write(-1); // extra
-                         */
-                        binidx.Write(-1); // lookup
-                        binidx.Write(0); // length
-                        binidx.Write(0); // extra
-                    }
-                    else
-                    {
-                        BitmapData bd = bmp.LockBits(
-                            new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly,
-                            PixelFormat.Format16bppArgb1555);
-                        var line = (ushort*)bd.Scan0;
-                        int delta = bd.Stride >> 1;
-
-                        binidx.Write((int)fsmul.Position); //lookup
-                        var length = (int)fsmul.Position;
-
-                        for (int y = 0; y < bmp.Height; ++y, line += delta)
+                        if (_cache[index] == null)
                         {
-                            ushort* cur = line;
-                            ushort* end = cur + bmp.Width;
-                            while (cur < end)
-                            {
-                                // TODO: maybe this below will be better replacement? Needs checking. It comes from ServUO Ultima.dll version
-                                /*
-                                var value = (sbyte)(((*cur++ >> 10) & 0xffff) - 0x1f);
-                                if (value > 0) // wtf? but it works...
-                                {
-                                    --value;
-                                }
-                                
-                                binmul.Write(value);
-                                */
-
-                                ushort ccur = *cur++;
-                                sbyte value = 0;
-
-                                if (ccur > 0) // Zero should stay zero cause it means transparence
-                                {
-                                    value = (sbyte)(((ccur >> 10) & 0xffff) - 0x1f);
-                                }
-
-                                if (value > 0) // wtf? but it works...
-                                {
-                                    --value;
-                                }
-
-                                binmul.Write(value);
-                            }
+                            _cache[index] = GetLight(index);
                         }
 
-                        length = (int)fsmul.Position - length;
-                        binidx.Write(length);
-                        binidx.Write((bmp.Height << 16) + bmp.Width); // TODO: first should be bmp.Width?
-                        bmp.UnlockBits(bd);
+                        Bitmap bmp = _cache[index];
+                        int record = index * 3;
+
+                        if ((bmp == null) || (_removed[index]))
+                        {
+                            // TODO: check what should be here because ServUO version has the version below
+                            /*
+                            binidx.Write(-1); // lookup
+                            binidx.Write(-1); // length
+                            binidx.Write(-1); // extra
+                             */
+                            idxRecords[record] = -1; // lookup
+                            idxRecords[record + 1] = 0; // length
+                            idxRecords[record + 2] = 0; // extra
+                            continue;
+                        }
+
+                        int width = bmp.Width;
+                        int height = bmp.Height;
+                        int length = width * height;
+                        if (entry.Length < length)
+                        {
+                            ArrayPool<byte>.Shared.Return(entry);
+                            entry = null;
+                            entry = ArrayPool<byte>.Shared.Rent(length);
+                        }
+
+                        BitmapData bd = bmp.LockBits(
+                            new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
+                            PixelFormat.Format16bppArgb1555);
+                        try
+                        {
+                            EncodeLight(bd, width, height, entry);
+                        }
+                        finally
+                        {
+                            bmp.UnlockBits(bd);
+                        }
+
+                        fsmul.Write(entry, 0, length);
+
+                        idxRecords[record] = position; //lookup
+                        idxRecords[record + 1] = length;
+                        idxRecords[record + 2] = (height << 16) + width; // TODO: first should be bmp.Width?
+                        position += length;
                     }
+
+                    fsidx.Write(MemoryMarshal.AsBytes(idxRecords.AsSpan()));
+                }
+            }
+            finally
+            {
+                if (entry != null)
+                {
+                    ArrayPool<byte>.Shared.Return(entry);
+                }
+            }
+        }
+
+        /// <summary>
+        /// One signed brightness byte per pixel of a locked light, row by row.
+        /// </summary>
+        private static unsafe void EncodeLight(BitmapData bd, int width, int height, byte[] dest)
+        {
+            ushort* line = (ushort*)bd.Scan0;
+            int delta = bd.Stride >> 1;
+            int count = 0;
+
+            for (int y = 0; y < height; ++y, line += delta)
+            {
+                ushort* cur = line;
+                ushort* end = cur + width;
+                while (cur < end)
+                {
+                    // TODO: maybe this below will be better replacement? Needs checking. It comes from ServUO Ultima.dll version
+                    /*
+                    var value = (sbyte)(((*cur++ >> 10) & 0xffff) - 0x1f);
+                    if (value > 0) // wtf? but it works...
+                    {
+                        --value;
+                    }
+
+                    binmul.Write(value);
+                    */
+
+                    ushort ccur = *cur++;
+                    sbyte value = 0;
+
+                    if (ccur > 0) // Zero should stay zero cause it means transparence
+                    {
+                        value = (sbyte)(((ccur >> 10) & 0xffff) - 0x1f);
+                    }
+
+                    if (value > 0) // wtf? but it works...
+                    {
+                        --value;
+                    }
+
+                    dest[count++] = (byte)value;
                 }
             }
         }
