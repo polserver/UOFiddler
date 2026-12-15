@@ -173,6 +173,18 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task Transform_and_the_whole_file_match_the_previous_encoder()
+        {
+            foreach (byte[] input in PlainInputs().Where(input => input.Length > 0))
+            {
+                byte[] expected = MoveToFrontCoding.Encode(Previous.InternalCompress(input));
+
+                await Assert.That(MythicDecompress.Transform(input).SequenceEqual(expected)).IsTrue();
+                await Assert.That(MythicDecompress.CompressFile(input).SequenceEqual(Compressed(input))).IsTrue();
+            }
+        }
+
+        [Test]
         public async Task Stage_two_matches_the_previous_decoder()
         {
             foreach (byte[] input in PlainInputs().Where(input => input.Length > 0))

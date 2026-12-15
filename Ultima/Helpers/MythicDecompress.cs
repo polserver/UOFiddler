@@ -14,7 +14,21 @@ namespace Ultima.Helpers
 
         public static byte[] Transform(byte[] buffer)
         {
-            return MoveToFrontCoding.Encode(InternalCompress(buffer));
+            byte[] output = Compress(buffer, 0);
+            MoveToFrontCoding.EncodeInPlace(output);
+            return output;
+        }
+
+        /// <summary>
+        /// A whole compressed file for <paramref name="input"/>: its xored length, then
+        /// <see cref="Transform"/> of it, built in one array.
+        /// </summary>
+        internal static byte[] CompressFile(ReadOnlySpan<byte> input)
+        {
+            byte[] output = Compress(input, 4);
+            MoveToFrontCoding.EncodeInPlace(output.AsSpan(4));
+            BinaryPrimitives.WriteUInt32LittleEndian(output, (uint)input.Length ^ HeaderXorKey);
+            return output;
         }
 
         public static byte[] Detransform(byte[] buffer)
@@ -294,6 +308,17 @@ namespace Ultima.Helpers
 
         public static byte[] InternalCompress(Span<byte> input)
         {
+            return Compress(input, 0);
+        }
+
+        /// <summary>
+        /// <see cref="InternalCompress"/> into a new array that starts with <paramref name="prefix"/> bytes
+        /// left zero for the caller.
+        /// </summary>
+        // Runs once per cliloc save over megabytes: compile it optimized on the first call instead of tiering up.
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private static byte[] Compress(ReadOnlySpan<byte> input, int prefix)
+        {
             Span<byte> symbolTable = stackalloc byte[256];
             Span<byte> frequency = stackalloc byte[256];
             Span<int> partialInput = stackalloc int[256 * 3];
@@ -315,7 +340,8 @@ namespace Ultima.Helpers
                 }
             }
 
-            byte[] output = new byte[input.Length + nonZeroCount + 1024];
+            byte[] output = new byte[prefix + input.Length + nonZeroCount + 1024];
+            int dataStart = prefix + 1024;
 
             for (int i = 0, m = 0; i < nonZeroCount; ++i)
             {
@@ -327,7 +353,7 @@ namespace Ultima.Helpers
 
             for (int i = 0; i < 256; ++i)
             {
-                BinaryPrimitives.WriteInt32LittleEndian(output.AsSpan(i * 4, 4), partialInput[i]);
+                BinaryPrimitives.WriteInt32LittleEndian(output.AsSpan(prefix + (i * 4), 4), partialInput[i]);
             }
 
             int count = input.Length - 1;
@@ -340,13 +366,12 @@ namespace Ultima.Helpers
                 var val = input[count];
 
                 ref int firstValRef = ref partialInput[val + 512];
-                var outputAddress = firstValRef + 1024;
+                var outputAddress = firstValRef + dataStart;
 
                 // first add, just put it in symbolTable from the left and assign 0 idx
                 if (!added[val])
                 {
-                    ShiftRight(symbolTable, addedCount);
-                    symbolTable[0] = val;
+                    MoveToFront(symbolTable, addedCount, val);
                     added[val] = true;
                     addedCount++;
                     output[outputAddress] = 0;
@@ -354,10 +379,10 @@ namespace Ultima.Helpers
                 // we're already have symbol in table, so getting it idx and putting it in output stream
                 else if (firstValRef >= partialInput[val + 256])
                 {
-                    var idx = GetIdx(symbolTable, val, addedCount);
-                    ShiftRight(symbolTable, idx);
-                    symbolTable[0] = val;
-                    output[outputAddress] = idx;
+                    // The symbol is in the table, so the first addedCount entries hold it.
+                    int idx = symbolTable[..addedCount].IndexOf(val);
+                    MoveToFront(symbolTable, idx, val);
+                    output[outputAddress] = (byte)idx;
                 }
                 firstValRef--;
 
@@ -367,11 +392,33 @@ namespace Ultima.Helpers
             for (int i = 0, m = 0; i < nonZeroCount; ++i)
             {
                 var freqIndex = frequency[i];
-                output[m + 1024] = GetIdx(symbolTable, freqIndex, nonZeroCount);
+                output[m + dataStart] = GetIdx(symbolTable, freqIndex, nonZeroCount);
                 m += partialInput[freqIndex];
             }
 
             return output;
+        }
+
+        /// <summary>
+        /// Shifts the first <paramref name="element"/> symbols one place right and puts
+        /// <paramref name="val"/> in front.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void MoveToFront(Span<byte> symbols, int element, byte val)
+        {
+            if (element < 16)
+            {
+                for (int i = element; i >= 1; --i)
+                {
+                    symbols[i] = symbols[i - 1];
+                }
+            }
+            else
+            {
+                symbols[..element].CopyTo(symbols[1..]);
+            }
+
+            symbols[0] = val;
         }
 
         private static byte GetIdx(Span<byte> input, byte val, int nonZeroCount)
@@ -385,14 +432,6 @@ namespace Ultima.Helpers
             }
 
             return 0;
-        }
-
-        static void ShiftRight(Span<byte> input, int element)
-        {
-            for (var i = element; i >= 1; --i)
-            {
-                input[i] = input[i - 1];
-            }
         }
     }
 }

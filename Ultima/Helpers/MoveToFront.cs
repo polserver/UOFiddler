@@ -35,6 +35,37 @@ namespace Ultima.Helpers
             return output;
         }
 
+        /// <summary>
+        /// <see cref="Encode"/> that overwrites <paramref name="data"/> with its encoding.
+        /// </summary>
+        // Runs once per cliloc save over megabytes: compile it optimized on the first call instead of tiering up.
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        internal static void EncodeInPlace(Span<byte> data)
+        {
+            Span<byte> symbols = stackalloc byte[256];
+
+            for (int i = 0; i < 256; i++)
+            {
+                symbols[i] = (byte)i;
+            }
+
+            for (int i = 0; i < data.Length; i++)
+            {
+                byte value = data[i];
+
+                if (symbols[0] == value)
+                {
+                    data[i] = 0;
+                    continue;
+                }
+
+                int ind = symbols.IndexOf(value);
+                symbols[..ind].CopyTo(symbols[1..]);
+                symbols[0] = value;
+                data[i] = (byte)ind;
+            }
+        }
+
         // complexity : O(256*N) -> O(N)
         public static byte[] Decode(byte[] input)
         {

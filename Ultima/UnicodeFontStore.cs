@@ -10,6 +10,8 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Drawing;
 using System.IO;
 using Ultima.Helpers;
@@ -144,28 +146,54 @@ namespace Ultima
         {
             string fileName = Path.Combine(path, _files[fileType]);
 
-            using (var fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.Write))
-            using (var bin = new BinaryWriter(fs))
-            {
-                fs.Seek(0x10000 * 4, SeekOrigin.Begin);
-                bin.Write(0);
+            // Layout: the 0x10000 lookup offsets, four zero bytes, then the glyph records of the characters
+            // that have bytes, in character order. A character without bytes keeps a zero offset.
+            const int headerSize = (0x10000 * 4) + 4;
 
-                // Set first data
+            using (FileStream fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.Write, 1 << 16))
+            {
+                UnicodeChar[] chars = Fonts[fileType].Chars;
+
+                byte[] header = ArrayPool<byte>.Shared.Rent(headerSize);
+                try
+                {
+                    Span<byte> table = header.AsSpan(0, headerSize);
+                    table.Clear();
+                    long position = headerSize;
+                    for (int c = 0; c < 0x10000; ++c)
+                    {
+                        byte[] bytes = chars[c].Bytes;
+                        if (bytes == null)
+                        {
+                            continue;
+                        }
+
+                        BinaryPrimitives.WriteInt32LittleEndian(table.Slice(c * 4), (int)position);
+                        position += 4 + bytes.Length;
+                    }
+
+                    fs.Write(table);
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(header);
+                }
+
+                Span<byte> record = stackalloc byte[4];
                 for (int c = 0; c < 0x10000; ++c)
                 {
-                    if (Fonts[fileType].Chars[c].Bytes == null)
+                    UnicodeChar character = chars[c];
+                    if (character.Bytes == null)
                     {
                         continue;
                     }
 
-                    fs.Seek(c * 4, SeekOrigin.Begin);
-                    bin.Write((int)fs.Length);
-                    fs.Seek(fs.Length, SeekOrigin.Begin);
-                    bin.Write(Fonts[fileType].Chars[c].XOffset);
-                    bin.Write(Fonts[fileType].Chars[c].YOffset);
-                    bin.Write((byte)Fonts[fileType].Chars[c].Width);
-                    bin.Write((byte)Fonts[fileType].Chars[c].Height);
-                    bin.Write(Fonts[fileType].Chars[c].Bytes);
+                    record[0] = (byte)character.XOffset;
+                    record[1] = (byte)character.YOffset;
+                    record[2] = (byte)character.Width;
+                    record[3] = (byte)character.Height;
+                    fs.Write(record);
+                    fs.Write(character.Bytes, 0, character.Bytes.Length);
                 }
             }
 
