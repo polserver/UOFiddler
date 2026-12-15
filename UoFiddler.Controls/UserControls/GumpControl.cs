@@ -35,6 +35,9 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly ClientFileSaveCommand _saveCommand;
+
+        // Tells the save command the preload reads the gumps; held from its start to its completed event.
+        private IDisposable _preloadRead;
         private readonly AppEvents _events;
 
         /// <summary>
@@ -758,7 +761,7 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private void OnClickSave(object sender, EventArgs e)
+        private async void OnClickSave(object sender, EventArgs e)
         {
             DialogResult result = MessageBox.Show("Are you sure? Will take a while", "Save", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
@@ -767,7 +770,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _saveCommand.Run(this, FileType.GumpartLegacyMul, (path, progress) => Client.Gumps.Save(path, progress), FileChangeTracker.Gumps,
+            await _saveCommand.RunAsync(this, FileType.GumpartLegacyMul, (path, progress) => Client.Gumps.Save(path, progress), FileChangeTracker.Gumps,
                 createProgress: () => new ProgressBarDialog(Client.Gumps.GetCount(), "Save"));
         }
 
@@ -1024,6 +1027,8 @@ namespace UoFiddler.Controls.UserControls
             ProgressBar.Step = 1;
             ProgressBar.Value = 1;
             ProgressBar.Visible = true;
+            // Saves of the gumps are refused until the workers are done (see PreLoaderCompleted).
+            _preloadRead = _saveCommand.BeginBackgroundRead(FileType.GumpartLegacyMul);
             PreLoader.RunWorkerAsync();
         }
 
@@ -1039,6 +1044,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void PreLoaderCompleted(object sender, RunWorkerCompletedEventArgs e)
         {
+            _preloadRead?.Dispose();
+            _preloadRead = null;
             ProgressBar.Visible = false;
         }
 

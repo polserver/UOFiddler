@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using Ultima;
@@ -33,6 +34,13 @@ namespace UoFiddler.Controls.Classes
         private readonly FileChangeTracker _changes;
         private readonly ILogger<ClientFileSaveCommand> _log;
 
+        // True from the format question until the outcome has been reported.
+        private bool _saving;
+
+        // Running background readers per file type. Touched on the UI thread only: readers begin when they are
+        // started and end in their completion event, and the save checks it before it starts.
+        private readonly Dictionary<FileType, int> _backgroundReads = new Dictionary<FileType, int>();
+
         /// <param name="client">The client whose files are saved.</param>
         /// <param name="settings">The profile's settings: the output path and the save format option.</param>
         /// <param name="changes">The session's change tracker, whose dirty keys are cleared on success.</param>
@@ -52,33 +60,127 @@ namespace UoFiddler.Controls.Classes
         }
 
         /// <summary>
-        /// Resolves the container, writes the files and reports the outcome. Returns false when the
-        /// user cancelled or the save failed, in which case the dirty flag is left alone.
+        /// Tells the user a save was refused because a background reader is running. Replaceable so tests do
+        /// not show a message box.
         /// </summary>
+        internal Action<Control> BusyNotifier { get; set; } = owner => MessageBox.Show(owner?.FindForm(),
+            "Wait for the preload to finish before saving.", "Save", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+        /// <summary>
+        /// Registers a reader that reads the store of <paramref name="type"/> on a thread of its own (a
+        /// preload). A save of that type is refused until the returned token is disposed. Call and dispose on
+        /// the UI thread, e.g. when the worker starts and in its completed event; disposing twice is harmless.
+        /// </summary>
+        public IDisposable BeginBackgroundRead(FileType type)
+        {
+            _backgroundReads.TryGetValue(type, out int count);
+            _backgroundReads[type] = count + 1;
+
+            return new BackgroundReadToken(this, type);
+        }
+
+        /// <summary>
+        /// True while a reader registered with <see cref="BeginBackgroundRead"/> for <paramref name="type"/> runs.
+        /// </summary>
+        public bool IsBackgroundReadRunning(FileType type)
+        {
+            return _backgroundReads.TryGetValue(type, out int count) && count > 0;
+        }
+
+        private void EndBackgroundRead(FileType type)
+        {
+            if (_backgroundReads.TryGetValue(type, out int count) && count > 0)
+            {
+                _backgroundReads[type] = count - 1;
+            }
+        }
+
+        private sealed class BackgroundReadToken : IDisposable
+        {
+            private ClientFileSaveCommand _owner;
+            private readonly FileType _type;
+
+            public BackgroundReadToken(ClientFileSaveCommand owner, FileType type)
+            {
+                _owner = owner;
+                _type = type;
+            }
+
+            public void Dispose()
+            {
+                _owner?.EndBackgroundRead(_type);
+                _owner = null;
+            }
+        }
+
+        /// <summary>
+        /// Resolves the container, writes the files on a worker thread and reports the outcome. Returns false
+        /// when the user cancelled, the save failed or another save is still running; the dirty flag is then
+        /// left alone. Call on the UI thread.
+        /// </summary>
+        /// <remarks>
+        /// The questions and the outcome are asked and shown on the UI thread; only the writing runs on the
+        /// worker. Meanwhile every open form but the progress dialog is disabled and does not repaint (see
+        /// <see cref="OpenFormsLock"/>), so the UI thread keeps pumping messages without touching the stores
+        /// the save reads.
+        /// </remarks>
         /// <param name="owner">Control the dialogs belong to.</param>
         /// <param name="type">What is being saved.</param>
         /// <param name="writeMul">
-        /// The domain's own save method. It is handed a directory to write its mul and idx into, which
-        /// is not necessarily the output directory - a uop save writes the mul somewhere temporary.
+        /// The domain's own save method, called on the worker thread. It is handed a directory to write its
+        /// mul and idx into, which is not necessarily the output directory - a uop save writes the mul
+        /// somewhere temporary.
         /// </param>
         /// <param name="dirtyKey">A <see cref="FileChangeTracker"/> key to clear on success.</param>
         /// <param name="createProgress">
         /// Optional progress dialog for the slow types. It is created before the save and disposed after,
-        /// and its caption carries the pack percentage once the mul has been written.
+        /// and its caption carries the pack percentage once the mul has been written. Without one, a dialog
+        /// with a marquee bar shows that the save is running.
         /// </param>
-        public bool Run(Control owner, FileType type, Action<string> writeMul, string dirtyKey = null, int mapIndex = 0,
+        public Task<bool> RunAsync(Control owner, FileType type, Action<string> writeMul, string dirtyKey = null, int mapIndex = 0,
             Func<ProgressBarDialog> createProgress = null)
         {
-            return Run(owner, type, (path, _) => writeMul(path), dirtyKey, mapIndex, createProgress);
+            ArgumentNullException.ThrowIfNull(writeMul);
+
+            return RunAsync(owner, type, (path, _) => writeMul(path), dirtyKey, mapIndex, createProgress);
         }
 
         /// <summary>
-        /// As <see cref="Run(Control, FileType, Action{string}, string, int, Func{ProgressBarDialog})"/>,
-        /// with the progress dialog handed to the save method as its per-entry progress sink (null when
-        /// there is no dialog).
+        /// As <see cref="RunAsync(Control, FileType, Action{string}, string, int, Func{ProgressBarDialog})"/>,
+        /// with the save method handed a per-entry progress sink that advances the progress dialog's bar (null
+        /// when there is no dialog). The sink may be called on the worker thread as often as it likes.
         /// </summary>
-        public bool Run(Control owner, FileType type, Action<string, IProgress<int>> writeMul, string dirtyKey = null,
+        public async Task<bool> RunAsync(Control owner, FileType type, Action<string, IProgress<int>> writeMul, string dirtyKey = null,
             int mapIndex = 0, Func<ProgressBarDialog> createProgress = null)
+        {
+            ArgumentNullException.ThrowIfNull(writeMul);
+
+            if (_saving)
+            {
+                return false;
+            }
+
+            // A preload reads the same store on its own thread; the save must not run beside it.
+            if (IsBackgroundReadRunning(type))
+            {
+                BusyNotifier(owner);
+                return false;
+            }
+
+            _saving = true;
+
+            try
+            {
+                return await RunCoreAsync(owner, type, writeMul, dirtyKey, mapIndex, createProgress);
+            }
+            finally
+            {
+                _saving = false;
+            }
+        }
+
+        private async Task<bool> RunCoreAsync(Control owner, FileType type, Action<string, IProgress<int>> writeMul, string dirtyKey,
+            int mapIndex, Func<ProgressBarDialog> createProgress)
         {
             string outputDirectory = _settings.OutputPath;
 
@@ -99,24 +201,17 @@ namespace UoFiddler.Controls.Classes
             {
                 using (new WaitCursorScope(owner))
                 {
-                    ProgressBarDialog progressDialog = createProgress?.Invoke();
-
-                    try
-                    {
-                        IProgress<int> packProgress = progressDialog == null || format != ContainerFormat.Uop
-                            ? null
-                            : new CaptionProgress(progressDialog, uopName);
-
-                        result = ClientFileSaver.Save(_client, type, outputDirectory, format, path => writeMul(path, progressDialog), mapIndex, packProgress);
-                    }
-                    finally
-                    {
-                        progressDialog?.Dispose();
-                    }
+                    result = await SaveInBackgroundAsync(owner, type, writeMul, outputDirectory, format, uopName, mapIndex, createProgress);
                 }
             }
             catch (Exception error)
             {
+                if (IsGone(owner))
+                {
+                    _log.LogError(error, "Saving {Type} failed after its window was closed.", type);
+                    return false;
+                }
+
                 ShowError(owner, type, error);
                 return false;
             }
@@ -126,9 +221,91 @@ namespace UoFiddler.Controls.Classes
                 _changes.SetChanged(dirtyKey, false);
             }
 
-            FileSavedDialog.Show(owner?.FindForm(), outputDirectory, BuildMessage(result));
+            if (!IsGone(owner))
+            {
+                FileSavedDialog.Show(owner?.FindForm(), outputDirectory, BuildMessage(result));
+            }
 
             return true;
+        }
+
+        /// <summary>
+        /// Runs <see cref="ClientFileSaver.Save"/> on a worker thread with every other form locked, and the
+        /// progress dialog live on top of the owner until it returns.
+        /// </summary>
+        private async Task<ClientFileSaveResult> SaveInBackgroundAsync(Control owner, FileType type, Action<string, IProgress<int>> writeMul,
+            string outputDirectory, ContainerFormat format, string uopName, int mapIndex, Func<ProgressBarDialog> createProgress)
+        {
+            ProgressBarDialog progressDialog = createProgress?.Invoke();
+            bool counted = progressDialog != null;
+
+            if (!counted)
+            {
+                progressDialog = new ProgressBarDialog(0, "Save");
+                progressDialog.SetIndeterminate();
+            }
+
+            Form ownerForm = owner?.FindForm();
+
+            if (ownerForm != null && !ownerForm.IsDisposed && progressDialog.Owner == null)
+            {
+                progressDialog.Owner = ownerForm;
+            }
+
+            progressDialog.FormClosing += KeepOpen;
+
+            // Says what is being written from the start; a uop save replaces it with the pack percentage once
+            // the mul has been written.
+            progressDialog.Text = $"Saving {(format == ContainerFormat.Uop ? uopName : UopFileNames.For(type, mapIndex).Mul)}...";
+
+            CoalescedProgress entryProgress = counted ? progressDialog.CreateBackgroundProgress() : null;
+            CoalescedProgress packProgress = counted && format == ContainerFormat.Uop
+                ? new CoalescedProgress(percent => SetPackCaption(progressDialog, uopName, percent), false, 30)
+                : null;
+
+            try
+            {
+                using (new OpenFormsLock(progressDialog))
+                {
+                    return await Task.Run(() => ClientFileSaver.Save(_client, type, outputDirectory, format,
+                        path => writeMul(path, entryProgress), mapIndex, packProgress));
+                }
+            }
+            finally
+            {
+                packProgress?.Dispose();
+                entryProgress?.Dispose();
+                progressDialog.FormClosing -= KeepOpen;
+                progressDialog.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// The progress dialog's close box does not stop the save, so it does not close the dialog either.
+        /// </summary>
+        private static void KeepOpen(object sender, FormClosingEventArgs e)
+        {
+            if (e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+            }
+        }
+
+        private static void SetPackCaption(ProgressBarDialog dialog, string fileName, int percent)
+        {
+            if (!dialog.IsDisposed)
+            {
+                dialog.Text = $"Packing {fileName} - {percent}%";
+            }
+        }
+
+        /// <summary>
+        /// True when the owner was closed while the save ran (the session ended), so there is nothing left to
+        /// show the outcome on.
+        /// </summary>
+        private static bool IsGone(Control owner)
+        {
+            return owner != null && (owner.IsDisposed || owner.FindForm()?.IsDisposed == true);
         }
 
         /// <summary>
@@ -220,37 +397,6 @@ namespace UoFiddler.Controls.Classes
 
             MessageBox.Show(owner?.FindForm(), sb.ToString(), "Save failed", MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
-        }
-
-        /// <summary>
-        /// Puts the pack percentage in the progress dialog's caption. The save blocks the UI thread, so
-        /// the report has to be applied and repainted where it happens rather than posted back.
-        /// </summary>
-        private sealed class CaptionProgress : IProgress<int>
-        {
-            private readonly ProgressBarDialog _dialog;
-            private readonly string _fileName;
-
-            private int _lastReported = -1;
-
-            public CaptionProgress(ProgressBarDialog dialog, string fileName)
-            {
-                _dialog = dialog;
-                _fileName = fileName;
-            }
-
-            public void Report(int value)
-            {
-                if (value == _lastReported || _dialog.IsDisposed)
-                {
-                    return;
-                }
-
-                _lastReported = value;
-
-                _dialog.Text = $"Packing {_fileName} - {value}%";
-                _dialog.Refresh();
-            }
         }
     }
 }

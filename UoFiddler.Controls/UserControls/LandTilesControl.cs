@@ -716,7 +716,7 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private void OnClickSave(object sender, EventArgs e)
+        private async void OnClickSave(object sender, EventArgs e)
         {
             DialogResult result =
                         MessageBox.Show("Are you sure? Will take a while", "Save",
@@ -726,7 +726,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _saveCommand.Run(this, FileType.ArtLegacyMul, path => Client.Art.Save(path), FileChangeTracker.Art);
+            await _saveCommand.RunAsync(this, FileType.ArtLegacyMul, path => Client.Art.Save(path), FileChangeTracker.Art);
         }
 
         private void OnClickExportBmp(object sender, EventArgs e)

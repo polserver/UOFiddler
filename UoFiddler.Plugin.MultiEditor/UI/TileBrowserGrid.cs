@@ -664,6 +664,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private void TipTimer_Tick(object sender, EventArgs e)
         {
             _tipTimer.Stop();
+
+            // A save is reading the art on another thread (the form is disabled); skip the tip.
+            if (FindForm() is { Enabled: false })
+            {
+                return;
+            }
+
             if (_hoverIndex < 0 || _hoverIndex >= _items.Count || !IsHandleCreated)
             {
                 return;

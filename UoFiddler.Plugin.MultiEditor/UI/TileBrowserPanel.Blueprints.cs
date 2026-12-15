@@ -270,6 +270,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// </summary>
         private void ThumbTimer_Tick(object sender, EventArgs e)
         {
+            // The top-level form is disabled while a save reads the art on another thread; the timer keeps
+            // running and carries on once the form is enabled again.
+            if (FindForm() is { Enabled: false })
+            {
+                return;
+            }
+
             if (!_blueprintList.Visible || _thumbsPending.Count == 0)
             {
                 _thumbTimer.Stop();

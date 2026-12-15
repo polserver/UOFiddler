@@ -179,6 +179,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void PreviewTimer_Tick(object sender, EventArgs e)
         {
+            // The top-level form is disabled while a save reads the art on another thread; the timer keeps
+            // running and carries on once the form is enabled again.
+            if (FindForm() is { Enabled: false })
+            {
+                return;
+            }
+
             _previewTimer.Stop();
             ShowPreview();
         }
