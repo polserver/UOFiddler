@@ -981,7 +981,7 @@ namespace UoFiddler.Plugin.MultiEditor.Model
 
             foreach (MultiTile tile in RealTiles)
             {
-                if (!ArtMetrics.TryGetSize(_client.Art, tile.Id, out int width, out int height))
+                if (tile.ArtWidth == 0)
                 {
                     continue;
                 }
@@ -991,8 +991,8 @@ namespace UoFiddler.Plugin.MultiEditor.Model
 
                 XMin = Math.Min(XMin, px);
                 YMin = Math.Min(YMin, py);
-                XMax = Math.Max(XMax, px + width);
-                YMax = Math.Max(YMax, py + height);
+                XMax = Math.Max(XMax, px + tile.ArtWidth);
+                YMax = Math.Max(YMax, py + tile.ArtHeight);
                 ZMax = Math.Max(ZMax, tile.Z);
                 ZMin = Math.Min(ZMin, tile.Z);
             }

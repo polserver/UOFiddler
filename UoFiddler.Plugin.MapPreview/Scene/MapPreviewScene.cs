@@ -54,6 +54,7 @@ namespace UoFiddler.Plugin.MapPreview.Scene
         private readonly sbyte[] _heights;
         private readonly int _heightsWidth;
         private readonly UltimaClient _client;
+        private readonly Dictionary<ushort, bool> _textureTests = new Dictionary<ushort, bool>();
 
         private MapPreviewScene(UltimaClient client, Map map, Rectangle area, sbyte[] heights, int heightsWidth)
         {
@@ -92,7 +93,7 @@ namespace UoFiddler.Plugin.MapPreview.Scene
             int heightsWidth = area.Width + (margin * 2);
             int heightsHeight = area.Height + (margin * 2);
             sbyte[] heights = new sbyte[heightsWidth * heightsHeight];
-            TileMatrix tiles = map.Tiles;
+            var blocks = new AreaBlocks(map.Tiles);
 
             for (int hy = 0; hy < heightsHeight; hy++)
             {
@@ -100,7 +101,7 @@ namespace UoFiddler.Plugin.MapPreview.Scene
                 for (int hx = 0; hx < heightsWidth; hx++)
                 {
                     int x = Math.Clamp(area.X - margin + hx, 0, map.Width - 1);
-                    heights[(hy * heightsWidth) + hx] = tiles.GetLandTile(x, y).Z;
+                    heights[(hy * heightsWidth) + hx] = blocks.LandTile(x, y).Z;
                 }
             }
 
@@ -112,9 +113,9 @@ namespace UoFiddler.Plugin.MapPreview.Scene
                 {
                     int x = area.X + dx;
                     int y = area.Y + dy;
-                    scene.Land[(dy * area.Width) + dx] = scene.MakeLand(dx, dy, tiles.GetLandTile(x, y).Id);
+                    scene.Land[(dy * area.Width) + dx] = scene.MakeLand(dx, dy, blocks.LandTile(x, y).Id);
 
-                    foreach (HuedTile tile in tiles.GetStaticTiles(x, y))
+                    foreach (HuedTile tile in blocks.StaticTiles(x, y))
                     {
                         if (IsNoDraw(tile.Id))
                         {
@@ -239,7 +240,7 @@ namespace UoFiddler.Plugin.MapPreview.Scene
             land.TextureId = id < _client.TileData.LandTable.Length ? _client.TileData.LandTable[id].TextureId : (ushort)0;
 
             // Land without a texmap has nothing to stretch, and stays flat whatever its corners say.
-            bool canStretch = land.TextureId != 0 && _client.Textures.TestTexture(land.TextureId);
+            bool canStretch = land.TextureId != 0 && HasTexture(land.TextureId);
 
             // A level tile next to a slope still stretches, so its corners share the slope's light.
             land.Stretched = canStretch &&
@@ -247,6 +248,20 @@ namespace UoFiddler.Plugin.MapPreview.Scene
                               !IsFlatAround(dx, dy) || !IsFlatAround(dx + 1, dy) ||
                               !IsFlatAround(dx + 1, dy + 1) || !IsFlatAround(dx, dy + 1));
             return land;
+        }
+
+        /// <summary>
+        /// Whether the texmap exists, asked of the client once per texmap of the build.
+        /// </summary>
+        private bool HasTexture(ushort textureId)
+        {
+            if (!_textureTests.TryGetValue(textureId, out bool exists))
+            {
+                exists = _client.Textures.TestTexture(textureId);
+                _textureTests[textureId] = exists;
+            }
+
+            return exists;
         }
 
         /// <summary>
@@ -292,6 +307,48 @@ namespace UoFiddler.Plugin.MapPreview.Scene
         {
             float length = MathF.Sqrt((x * x) + (y * y) + (z * z));
             return (x / length, y / length, z / length);
+        }
+    }
+
+    /// <summary>
+    /// The blocks under one build's area, each read once and not kept in the map's block cache: the
+    /// same tiles as <see cref="TileMatrix.GetLandTile(int, int)"/> and
+    /// <see cref="TileMatrix.GetStaticTiles(int, int)"/>.
+    /// </summary>
+    internal sealed class AreaBlocks
+    {
+        private readonly TileMatrix _tiles;
+        private readonly Dictionary<(int X, int Y), Tile[]> _land = new Dictionary<(int X, int Y), Tile[]>();
+        private readonly Dictionary<(int X, int Y), HuedTile[][][]> _statics = new Dictionary<(int X, int Y), HuedTile[][][]>();
+
+        public AreaBlocks(TileMatrix tiles)
+        {
+            _tiles = tiles;
+        }
+
+        public Tile LandTile(int x, int y)
+        {
+            (int X, int Y) key = (x >> 3, y >> 3);
+            if (!_land.TryGetValue(key, out Tile[] block))
+            {
+                block = new Tile[64];
+                _tiles.ReadLandBlock(key.X, key.Y, true, block);
+                _land[key] = block;
+            }
+
+            return block[((y & 0x7) << 3) + (x & 0x7)];
+        }
+
+        public HuedTile[] StaticTiles(int x, int y)
+        {
+            (int X, int Y) key = (x >> 3, y >> 3);
+            if (!_statics.TryGetValue(key, out HuedTile[][][] block))
+            {
+                block = _tiles.ReadStaticBlock(key.X, key.Y, true);
+                _statics[key] = block;
+            }
+
+            return block[x & 0x7][y & 0x7];
         }
     }
 

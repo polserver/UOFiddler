@@ -7,6 +7,8 @@
  *
  ***************************************************************************/
 
+using System;
+using System.Buffers;
 using System.Drawing;
 using System.Drawing.Imaging;
 using Ultima;
@@ -21,16 +23,99 @@ namespace UoFiddler.Rendering
     {
         public const int FloorSize = 44;
 
+        // A static bigger than this goes through its bitmap.
+        private const int _maxDecodePixels = 1 << 24;
+
         /// <summary>Top-down RGBA8 pixels of a static, or null when it has no art.</summary>
+        /// <remarks>
+        /// Art not edited in memory is decoded straight from the file, without a bitmap; the pixels are
+        /// the ones its bitmap would hold.
+        /// </remarks>
         public static byte[] LoadStatic(IArtStore art, ushort id, out int width, out int height)
         {
-            return ToRgba(id != 0xFFFF ? art.GetStatic(id) : null, out width, out height);
+            if (id == 0xFFFF)
+            {
+                return ToRgba(null, out width, out height);
+            }
+
+            if (art.IsStaticEditedInMemory(id))
+            {
+                return ToRgba(art.GetStatic(id), out width, out height);
+            }
+
+            if (!art.TryGetStaticDimensions(id, out width, out height))
+            {
+                width = 0;
+                height = 0;
+                return null;
+            }
+
+            if ((long)width * height > _maxDecodePixels)
+            {
+                return ToRgba(art.GetStatic(id), out width, out height);
+            }
+
+            int count = width * height;
+
+            ushort[] pixels = ArrayPool<ushort>.Shared.Rent(count);
+            try
+            {
+                // The decoder writes only the runs: the rest stays transparent black, as in a new bitmap.
+                Span<ushort> span = pixels.AsSpan(0, count);
+                span.Clear();
+                if (!art.TryGetStaticPixels(id, span, out width, out height, out _))
+                {
+                    width = 0;
+                    height = 0;
+                    return null;
+                }
+
+                return ToRgba(span, width * height);
+            }
+            finally
+            {
+                ArrayPool<ushort>.Shared.Return(pixels);
+            }
         }
 
         /// <summary>Top-down RGBA8 pixels of a land tile (a 44x44 diamond), or null when it has no art.</summary>
+        /// <remarks>
+        /// As <see cref="LoadStatic"/>: art not edited in memory is decoded straight from the file.
+        /// </remarks>
         public static byte[] LoadLand(IArtStore art, int id, out int width, out int height)
         {
-            return ToRgba(art.GetLand(id), out width, out height);
+            if (art.IsLandEditedInMemory(id))
+            {
+                return ToRgba(art.GetLand(id), out width, out height);
+            }
+
+            Span<ushort> pixels = stackalloc ushort[44 * 44];
+            if (!art.TryGetLandPixels(id, pixels, out _))
+            {
+                width = 0;
+                height = 0;
+                return null;
+            }
+
+            width = 44;
+            height = 44;
+            return ToRgba(pixels, 44 * 44);
+        }
+
+        private static byte[] ToRgba(ReadOnlySpan<ushort> pixels, int count)
+        {
+            byte[] rgba = new byte[count * 4];
+            int i = 0;
+            for (int p = 0; p < count; p++)
+            {
+                ushort c = pixels[p];
+                rgba[i++] = Expand5((c >> 10) & 0x1F);
+                rgba[i++] = Expand5((c >> 5) & 0x1F);
+                rgba[i++] = Expand5(c & 0x1F);
+                rgba[i++] = (c & 0x8000) != 0 ? (byte)255 : (byte)0;
+            }
+
+            return rgba;
         }
 
         /// <summary>RGBA8 pixels of a texmap (64x64 or 128x128), or null when there is none.</summary>

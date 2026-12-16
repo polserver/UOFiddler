@@ -531,9 +531,47 @@ namespace UoFiddler.Plugin.MapPreview.Rendering
 
         private bool IsOpaque(ushort id, int x, int y)
         {
-            Bitmap art = Client.Art.GetStatic(id);
-            return art != null && x >= 0 && y >= 0 && x < art.Width && y < art.Height && art.GetPixel(x, y).A != 0;
+            if (x < 0 || y < 0)
+            {
+                return false;
+            }
+
+            // Art edited in memory is only in its bitmap, which may be in any pixel format.
+            bool edited = Client.Art.IsStaticEditedInMemory(id);
+            int width = 0;
+            int height = 0;
+            if (!edited && !Client.Art.TryGetStaticDimensions(id, out width, out height))
+            {
+                return false;
+            }
+
+            if (edited || (long)width * height > _maxOpaqueTestPixels)
+            {
+                Bitmap art = Client.Art.GetStatic(id);
+                return art != null && x < art.Width && y < art.Height && art.GetPixel(x, y).A != 0;
+            }
+
+            if (x >= width || y >= height)
+            {
+                return false;
+            }
+
+            int count = width * height;
+            if (_opaqueTestPixels.Length < count)
+            {
+                _opaqueTestPixels = new ushort[count];
+            }
+
+            // The decoder writes only the runs: the rest stays transparent, as in the static's bitmap.
+            Span<ushort> pixels = _opaqueTestPixels.AsSpan(0, count);
+            pixels.Clear();
+            return Client.Art.TryGetStaticPixels(id, pixels, out width, out height, out _) &&
+                   (pixels[(y * width) + x] & 0x8000) != 0;
         }
+
+        // Statics are decoded into this for the hover test; larger ones go through their bitmap.
+        private const int _maxOpaqueTestPixels = 1 << 24;
+        private ushort[] _opaqueTestPixels = new ushort[44 * 44];
 
         /// <summary>Point in a convex quad given clockwise on screen: top, right, bottom, left.</summary>
         private static bool InQuad(PointF p, in MeshItem item)

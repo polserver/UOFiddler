@@ -246,15 +246,15 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
             float bottom = EditorSession.CellCorner(list.Width, list.Height, 0).Y;
             foreach (var tile in list.RealTiles)
             {
-                if (!MultiEditor.Rendering.ArtMetrics.TryGetSize(_session.Client.Art, tile.Id, out int width, out int height))
+                if (tile.ArtWidth == 0)
                 {
                     continue;
                 }
 
                 left = Math.Min(left, tile.XMod);
                 top = Math.Min(top, tile.YMod);
-                right = Math.Max(right, tile.XMod + width);
-                bottom = Math.Max(bottom, tile.YMod + height);
+                right = Math.Max(right, tile.XMod + tile.ArtWidth);
+                bottom = Math.Max(bottom, tile.YMod + tile.ArtHeight);
             }
 
             return RectangleF.FromLTRB(left, top, right, bottom);
