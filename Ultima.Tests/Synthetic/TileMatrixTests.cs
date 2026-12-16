@@ -180,6 +180,42 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task A_sparse_block_keeps_file_order_per_cell_and_reads_its_empty_cells_as_empty()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            List<WorldStatic> statics = new List<WorldStatic>
+            {
+                new WorldStatic(9, 10, 0x30, 5, 2),
+                new WorldStatic(15, 8, 0x31, 0, 0),
+                new WorldStatic(9, 10, 0x32, -3, 7),
+                new WorldStatic(9, 10, 0x33, 5, 1)
+            };
+            ArtFixture.WriteIndexOnly(dir, ArtFixture.ClassicSlots);
+            dir.Write("map0.mul", MapFixture.BuildMap(_blocks, _blocks, (x, y) => MapFixture.Land(1, x, y)));
+            (byte[] index, byte[] data) = MapFixture.BuildStatics(_blocks, _blocks, statics);
+            dir.Write("staidx0.mul", index);
+            dir.Write("statics0.mul", data);
+            using UltimaClient client = dir.OpenClient();
+            using TileMatrix tiles = new TileMatrix(client, 0, 0, _size, _size, dir.Path);
+
+            HuedTile[][][] block = tiles.ReadStaticBlock(1, 1, false);
+            HuedTile[][][] again = tiles.ReadStaticBlock(1, 1, false);
+
+            await Assert.That(block[1][2].Select(t => (t.Id, t.Z, t.Hue)).ToArray())
+                .IsEquivalentTo(new[] { ((ushort)0x30, (sbyte)5, 2), ((ushort)0x32, (sbyte)-3, 7), ((ushort)0x33, (sbyte)5, 1) });
+            await Assert.That(block[1][2][1].Id).IsEqualTo((ushort)0x32);
+            await Assert.That(block[7][0].Single().Id).IsEqualTo((ushort)0x31);
+            await Assert.That(block.SelectMany(column => column).Count(cell => cell.Length == 0)).IsEqualTo(62);
+
+            // Each read is its own block: replacing a cell of one leaves the other as read.
+            await Assert.That(again).IsNotSameReferenceAs(block);
+            block[0][0] = new[] { new HuedTile(1, 0, 0) };
+            block[1][2][0] = new HuedTile(2, 0, 0);
+            await Assert.That(again[0][0].Length).IsEqualTo(0);
+            await Assert.That(again[1][2][0].Id).IsEqualTo((ushort)0x30);
+        }
+
+        [Test]
         public async Task A_disposed_matrix_throws_instead_of_reopening_its_files()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();

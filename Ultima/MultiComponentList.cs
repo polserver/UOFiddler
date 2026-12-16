@@ -1106,44 +1106,55 @@ namespace Ultima
             Width = (_max.X - _min.X) + 1;
             Height = (_max.Y - _min.Y) + 1;
 
-            var tiles = new MTileList[Width][];
+            // Count each cell's tiles first so every cell gets an array of its exact size, filled in list order.
+            int[][] counts = new int[Width][];
             Tiles = new MTile[Width][][];
 
             for (int x = 0; x < Width; ++x)
             {
-                tiles[x] = new MTileList[Height];
+                counts[x] = new int[Height];
                 Tiles[x] = new MTile[Height][];
-
-                for (int y = 0; y < Height; ++y)
-                {
-                    tiles[x][y] = new MTileList();
-                }
             }
 
             for (int i = 0; i < SortedTiles.Length; ++i)
             {
-                int xOffset = SortedTiles[i].OffsetX + _center.X;
-                int yOffset = SortedTiles[i].OffsetY + _center.Y;
-
-                tiles[xOffset][yOffset].Add(Sources.Art, SortedTiles[i].ItemId, (sbyte)SortedTiles[i].OffsetZ,
-                    (sbyte)SortedTiles[i].Flags, SortedTiles[i].Unk1);
+                ++counts[SortedTiles[i].OffsetX + _center.X][SortedTiles[i].OffsetY + _center.Y];
             }
-
-            Surface = 0;
 
             for (int x = 0; x < Width; ++x)
             {
                 for (int y = 0; y < Height; ++y)
                 {
-                    Tiles[x][y] = tiles[x][y].ToArray();
-                    for (int i = 0; i < Tiles[x][y].Length; ++i)
-                    {
-                        Tiles[x][y][i].Solver = i;
-                    }
+                    Tiles[x][y] = new MTile[counts[x][y]];
+                    counts[x][y] = 0;
+                }
+            }
 
+            IArtStore art = SortedTiles.Length > 0 ? Sources.Art : null;
+            for (int i = 0; i < SortedTiles.Length; ++i)
+            {
+                int xOffset = SortedTiles[i].OffsetX + _center.X;
+                int yOffset = SortedTiles[i].OffsetY + _center.Y;
+                int slot = counts[xOffset][yOffset]++;
+
+                Tiles[xOffset][yOffset][slot] = new MTile(art, SortedTiles[i].ItemId, (sbyte)SortedTiles[i].OffsetZ,
+                    (sbyte)SortedTiles[i].Flags, SortedTiles[i].Unk1)
+                {
+                    Solver = slot
+                };
+            }
+
+            Surface = 0;
+            Comparison<MTile> compare = null;
+
+            for (int x = 0; x < Width; ++x)
+            {
+                for (int y = 0; y < Height; ++y)
+                {
                     if (Tiles[x][y].Length > 1)
                     {
-                        Array.Sort(Tiles[x][y], (a, b) => MTile.Compare(a, b, Sources.TileData));
+                        compare ??= (a, b) => MTile.Compare(a, b, Sources.TileData);
+                        Array.Sort(Tiles[x][y], compare);
                     }
 
                     if (Tiles[x][y].Length > 0)

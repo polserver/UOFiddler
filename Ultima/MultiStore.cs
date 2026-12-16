@@ -441,6 +441,7 @@ namespace Ultima
                 }
 
                 byte[] scratch = null;
+                List<MultiComponentList.MultiTileEntry> tiles = null;
 
                 foreach ((long dataOffset, uint compressedSize, uint decompressedSize) in entries)
                 {
@@ -493,7 +494,10 @@ namespace Ultima
                         continue;
                     }
 
-                    List<MultiComponentList.MultiTileEntry> tiles = new List<MultiComponentList.MultiTileEntry>(componentCount);
+                    // The list constructor copies the tiles out and clears the list, so one list serves every entry.
+                    tiles ??= new List<MultiComponentList.MultiTileEntry>(componentCount);
+                    tiles.Clear();
+                    tiles.EnsureCapacity(componentCount);
                     for (int j = 0; j < componentCount; j++)
                     {
                         ushort graphic = multi.ReadUInt16();

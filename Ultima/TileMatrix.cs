@@ -30,9 +30,6 @@ namespace Ultima
         private readonly Tile[] _invalidLandBlock = new Tile[64];
         private readonly HuedTile[][][] _emptyStaticBlock = CreateEmptyStaticBlock();
 
-        // Scratch space of ReadStaticBlock, per matrix so two maps can be read on two threads.
-        private HuedTileList[][] _lists;
-
         private bool _disposed;
 
         // Guards the mapped files (no span over them leaves the lock), the scratch lists and the lazily
@@ -599,27 +596,21 @@ namespace Ultima
                 return _emptyStaticBlock;
             }
 
-            if (_lists == null)
-            {
-                _lists = new HuedTileList[8][];
+            return BuildStaticBlock(staticTiles, Owner.Art);
+        }
 
-                for (int i = 0; i < 8; ++i)
-                {
-                    _lists[i] = new HuedTileList[8];
-
-                    for (int j = 0; j < 8; ++j)
-                    {
-                        _lists[i][j] = new HuedTileList();
-                    }
-                }
-            }
-
-            HuedTileList[][] lists = _lists;
-            IArtStore art = Owner.Art;
-
+        /// <summary>
+        /// The 8 x 8 cells of <paramref name="staticTiles"/>, each in file order with ids made legal by
+        /// <paramref name="art"/>. A cell without statics holds the shared empty array, as the cells of an
+        /// empty block do.
+        /// </summary>
+        internal static HuedTile[][][] BuildStaticBlock(ReadOnlySpan<StaticTile> staticTiles, IArtStore art)
+        {
+            // Count each cell's statics first so every cell gets an array of its exact size.
+            Span<int> counts = stackalloc int[64];
             foreach (StaticTile cur in staticTiles)
             {
-                lists[cur.X & 0x7][cur.Y & 0x7].Add(art.GetLegalItemId(cur.Id), cur.Hue, cur.Z);
+                ++counts[((cur.X & 0x7) << 3) | (cur.Y & 0x7)];
             }
 
             var tiles = new HuedTile[8][][];
@@ -630,8 +621,18 @@ namespace Ultima
 
                 for (int j = 0; j < 8; ++j)
                 {
-                    tiles[i][j] = lists[i][j].ToArray();
+                    int count = counts[(i << 3) | j];
+                    tiles[i][j] = count == 0 ? Array.Empty<HuedTile>() : new HuedTile[count];
                 }
+            }
+
+            counts.Clear();
+
+            foreach (StaticTile cur in staticTiles)
+            {
+                int cellX = cur.X & 0x7;
+                int cellY = cur.Y & 0x7;
+                tiles[cellX][cellY][counts[(cellX << 3) | cellY]++] = new HuedTile(art.GetLegalItemId(cur.Id), cur.Hue, cur.Z);
             }
 
             return tiles;
