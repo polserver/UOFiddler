@@ -14,6 +14,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
@@ -68,6 +69,12 @@ namespace UoFiddler.Controls.UserControls
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             // TODO can this be moved into the control itself?
             listView1.Height += SystemInformation.HorizontalScrollBarHeight;
+
+            Disposed += (_, _) =>
+            {
+                _tileLabelFormat.Dispose();
+                _tileBackBrush?.Dispose();
+            };
         }
 
         public string[][] GetActionNames { get; } = {
@@ -840,14 +847,30 @@ namespace UoFiddler.Controls.UserControls
             }
             Point itemPoint = new Point(e.Bounds.X + listView.TilePadding.Left, e.Bounds.Y + listView.TilePadding.Top);
             Rectangle tileRect = new Rectangle(itemPoint, listView.TileSize);
-            using var previousClip = e.Graphics.Clip;
-            using var clipRegion = new Region(tileRect);
-            e.Graphics.Clip = clipRegion;
+            GraphicsState state = e.Graphics.Save();
+            try
+            {
+                DrawAnimationTile(e, graphic, action, tileRect);
+            }
+            finally
+            {
+                e.Graphics.Restore(state);
+            }
+        }
+
+        private void DrawAnimationTile(TileViewControl.DrawTileListItemEventArgs e, int graphic, int action, Rectangle tileRect)
+        {
+            e.Graphics.SetClip(tileRect);
 
             if (!listView.SelectedIndices.Contains(e.Index))
             {
-                using var bgBrush = new SolidBrush(listView.BackColor);
-                e.Graphics.FillRectangle(bgBrush, tileRect);
+                if (_tileBackBrush == null || _tileBackBrush.Color != listView.BackColor)
+                {
+                    _tileBackBrush?.Dispose();
+                    _tileBackBrush = new SolidBrush(listView.BackColor);
+                }
+
+                e.Graphics.FillRectangle(_tileBackBrush, tileRect);
             }
 
             int hue = 0;
@@ -870,15 +893,18 @@ namespace UoFiddler.Controls.UserControls
                 e.Graphics.DrawImage(bmp, drawX, drawY, drawWidth, drawHeight);
             }
 
-            using var stringFormat = new StringFormat();
-            stringFormat.Alignment = StringAlignment.Center;
-            stringFormat.LineAlignment = StringAlignment.Far;
-
             e.Graphics.DrawString($"({graphic})", listView.Font, SystemBrushes.ControlText,
-                new RectangleF(tileRect.X, tileRect.Y, tileRect.Width, tileRect.Height), stringFormat);
-
-            e.Graphics.Clip = previousClip;
+                new RectangleF(tileRect.X, tileRect.Y, tileRect.Width, tileRect.Height), _tileLabelFormat);
         }
+
+        // Tile drawing helpers, created once and disposed with the control.
+        private readonly StringFormat _tileLabelFormat = new StringFormat
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Far
+        };
+
+        private SolidBrush _tileBackBrush;
 
         private HuePopUpForm _showForm;
 
