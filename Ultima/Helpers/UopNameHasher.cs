@@ -58,6 +58,38 @@ namespace Ultima.Helpers
         }
 
         /// <summary>
+        /// The hash of <c>build/animationlegacyframe/{body:D6}/{action:D2}.bin</c>, built on the stack. A
+        /// number wider than its pad is written in full, as the interpolated string did.
+        /// </summary>
+        public static ulong HashAnimationFrame(int body, int action)
+        {
+            const string prefix = "build/animationlegacyframe/";
+            const string suffix = ".bin";
+
+            if (body >= 0 && action >= 0)
+            {
+                // Prefix, two numbers of at most 10 digits, the separator and the suffix.
+                Span<char> name = stackalloc char[prefix.Length + 10 + 1 + 10 + suffix.Length];
+                prefix.CopyTo(name);
+                int length = prefix.Length;
+
+                body.TryFormat(name[length..], out int written, "D6", CultureInfo.InvariantCulture);
+                length += written;
+                name[length++] = '/';
+                action.TryFormat(name[length..], out written, "D2", CultureInfo.InvariantCulture);
+                length += written;
+                suffix.CopyTo(name[length..]);
+                length += suffix.Length;
+
+                return UopUtils.HashFileName(name[..length]);
+            }
+
+            // A negative number takes the culture's sign, as the interpolated string did.
+            return UopUtils.HashFileName(string.Concat(prefix, body.ToString("D6", CultureInfo.CurrentCulture), "/",
+                action.ToString("D2", CultureInfo.CurrentCulture), suffix));
+        }
+
+        /// <summary>
         /// Maps the hash of every id in [0, <paramref name="count"/>) to the id; the first id wins on a
         /// (never observed) hash collision.
         /// </summary>
