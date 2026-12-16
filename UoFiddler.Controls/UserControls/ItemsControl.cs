@@ -19,6 +19,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
 using Ultima.Uop;
@@ -39,6 +40,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly ClientFileSaveCommand _saveCommand;
+        private readonly BulkExportRunner _exportRunner = new BulkExportRunner();
 
         // Tells the save command the preload reads the art; held from its start to its completed event.
         private IDisposable _preloadRead;
@@ -1209,27 +1211,27 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private void OnClick_SaveAllBmp(object sender, EventArgs e)
+        private async void OnClick_SaveAllBmp(object sender, EventArgs e)
         {
-            ExportAllItemImages(ImageFormat.Bmp);
+            await ExportAllItemImages(ImageFormat.Bmp);
         }
 
-        private void OnClick_SaveAllTiff(object sender, EventArgs e)
+        private async void OnClick_SaveAllTiff(object sender, EventArgs e)
         {
-            ExportAllItemImages(ImageFormat.Tiff);
+            await ExportAllItemImages(ImageFormat.Tiff);
         }
 
-        private void OnClick_SaveAllJpg(object sender, EventArgs e)
+        private async void OnClick_SaveAllJpg(object sender, EventArgs e)
         {
-            ExportAllItemImages(ImageFormat.Jpeg);
+            await ExportAllItemImages(ImageFormat.Jpeg);
         }
 
-        private void OnClick_SaveAllPng(object sender, EventArgs e)
+        private async void OnClick_SaveAllPng(object sender, EventArgs e)
         {
-            ExportAllItemImages(ImageFormat.Png);
+            await ExportAllItemImages(ImageFormat.Png);
         }
 
-        private void ExportAllItemImages(ImageFormat imageFormat)
+        private async Task ExportAllItemImages(ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
@@ -1242,39 +1244,37 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                using (new WaitCursorScope(this))
+                // All items, not only the ones the name filter shows
+                List<int> allIds = GetAllItemIds();
+                string folder = dialog.SelectedPath;
+
+                bool done = await _exportRunner.RunAsync(this, $"Export to {fileExtension}", allIds.Count, i =>
                 {
-                    // All items, not only the ones the name filter shows
-                    List<int> allIds = GetAllItemIds();
-                    using (new ProgressBarDialog(allIds.Count, $"Export to {fileExtension}", _events))
+                    int index = allIds[i];
+                    if (index < 0)
                     {
-                        foreach (int artItemIndex in allIds)
-                        {
-                            _events.RaiseProgressChanged();
-                            Application.DoEvents();
-
-                            int index = artItemIndex;
-                            if (index < 0)
-                            {
-                                continue;
-                            }
-
-                            string fileName = Path.Combine(dialog.SelectedPath, $"Item {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
-                            var artBitmap = Client.Art.GetStatic(index);
-                            if (artBitmap is null)
-                            {
-                                continue;
-                            }
-
-                            using (Bitmap bit = new Bitmap(artBitmap))
-                            {
-                                bit.Save(fileName, imageFormat);
-                            }
-                        }
+                        return;
                     }
-                }
 
-                FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All items saved successfully.");
+                    Bitmap artBitmap = Client.Art.GetStatic(index);
+                    if (artBitmap is null)
+                    {
+                        return;
+                    }
+
+                    string fileName = Path.Combine(folder, $"Item {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
+
+                    // The copy is 32bpp ARGB, which is what the encoders write; the cached art is 16bpp.
+                    using (Bitmap bit = new Bitmap(artBitmap))
+                    {
+                        bit.Save(fileName, imageFormat);
+                    }
+                });
+
+                if (done)
+                {
+                    FileSavedDialog.Show(FindForm(), folder, "All items saved successfully.");
+                }
             }
         }
 

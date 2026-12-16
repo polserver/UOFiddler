@@ -17,6 +17,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
@@ -30,6 +31,7 @@ namespace UoFiddler.Controls.UserControls
     {
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
+        private readonly BulkExportRunner _exportRunner = new BulkExportRunner();
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
@@ -838,27 +840,27 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private void ExportAllAsBmp_Click(object sender, EventArgs e)
+        private async void ExportAllAsBmp_Click(object sender, EventArgs e)
         {
-            ExportAllTextures(ImageFormat.Bmp);
+            await ExportAllTextures(ImageFormat.Bmp);
         }
 
-        private void ExportAllAsTiff_Click(object sender, EventArgs e)
+        private async void ExportAllAsTiff_Click(object sender, EventArgs e)
         {
-            ExportAllTextures(ImageFormat.Tiff);
+            await ExportAllTextures(ImageFormat.Tiff);
         }
 
-        private void ExportAllAsJpeg_Click(object sender, EventArgs e)
+        private async void ExportAllAsJpeg_Click(object sender, EventArgs e)
         {
-            ExportAllTextures(ImageFormat.Jpeg);
+            await ExportAllTextures(ImageFormat.Jpeg);
         }
 
-        private void ExportAllAsPng_Click(object sender, EventArgs e)
+        private async void ExportAllAsPng_Click(object sender, EventArgs e)
         {
-            ExportAllTextures(ImageFormat.Png);
+            await ExportAllTextures(ImageFormat.Png);
         }
 
-        private void ExportAllTextures(ImageFormat imageFormat)
+        private async Task ExportAllTextures(ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
@@ -871,31 +873,37 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                using (new WaitCursorScope(this))
+                int[] ids = _textureList.ToArray();
+                string folder = dialog.SelectedPath;
+
+                bool done = await _exportRunner.RunAsync(this, $"Export to {fileExtension}", ids.Length, i =>
                 {
-                    foreach (var index in _textureList)
+                    int index = ids[i];
+                    if (!Client.Textures.TestTexture(index))
                     {
-                        if (!Client.Textures.TestTexture(index))
-                        {
-                            continue;
-                        }
-
-                        string fileName = Path.Combine(dialog.SelectedPath, $"Texture {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
-                        var texture = Client.Textures.GetTexture(index);
-                        if (texture is null)
-                        {
-                            continue;
-                        }
-
-                        using (Bitmap bit = new Bitmap(texture))
-                        {
-                            bit.Save(fileName, imageFormat);
-                        }
+                        return;
                     }
-                }
 
-                MessageBox.Show($"All textures saved to {dialog.SelectedPath}", "Saved", MessageBoxButtons.OK,
-                    MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
+                    Bitmap texture = Client.Textures.GetTexture(index);
+                    if (texture is null)
+                    {
+                        return;
+                    }
+
+                    string fileName = Path.Combine(folder, $"Texture {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
+
+                    // The copy is 32bpp ARGB, which is what the encoders write; the cached texture is 16bpp.
+                    using (Bitmap bit = new Bitmap(texture))
+                    {
+                        bit.Save(fileName, imageFormat);
+                    }
+                });
+
+                if (done)
+                {
+                    MessageBox.Show($"All textures saved to {folder}", "Saved", MessageBoxButtons.OK,
+                        MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
+                }
             }
         }
 

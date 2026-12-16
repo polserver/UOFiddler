@@ -20,6 +20,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
 using Ultima;
@@ -36,6 +37,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly UltimaClient _client;
         private readonly AppPaths _paths;
         private readonly AppSettings _appSettings;
+        private readonly BulkExportRunner _exportRunner = new BulkExportRunner();
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
@@ -1345,27 +1347,27 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private void OnClickExportAllThumbnailsBmp(object sender, EventArgs e)
+        private async void OnClickExportAllThumbnailsBmp(object sender, EventArgs e)
         {
-            ExportAllThumbnails(ImageFormat.Bmp);
+            await ExportAllThumbnails(ImageFormat.Bmp);
         }
 
-        private void OnClickExportAllThumbnailsTiff(object sender, EventArgs e)
+        private async void OnClickExportAllThumbnailsTiff(object sender, EventArgs e)
         {
-            ExportAllThumbnails(ImageFormat.Tiff);
+            await ExportAllThumbnails(ImageFormat.Tiff);
         }
 
-        private void OnClickExportAllThumbnailsJpg(object sender, EventArgs e)
+        private async void OnClickExportAllThumbnailsJpg(object sender, EventArgs e)
         {
-            ExportAllThumbnails(ImageFormat.Jpeg);
+            await ExportAllThumbnails(ImageFormat.Jpeg);
         }
 
-        private void OnClickExportAllThumbnailsPng(object sender, EventArgs e)
+        private async void OnClickExportAllThumbnailsPng(object sender, EventArgs e)
         {
-            ExportAllThumbnails(ImageFormat.Png);
+            await ExportAllThumbnails(ImageFormat.Png);
         }
 
-        private void ExportAllThumbnails(ImageFormat imageFormat)
+        private async Task ExportAllThumbnails(ImageFormat imageFormat)
         {
             if (_listViewGraphics.Count == 0)
             {
@@ -1381,57 +1383,58 @@ namespace UoFiddler.Controls.UserControls
             string what = _displayType == 1 ? "Equipment" : "Mob";
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
-            using (new WaitCursorScope(this))
-            using (new ProgressBarDialog(_listViewGraphics.Count, $"Export to {fileExtension}", _events))
+            // Taken from the tree nodes here: the export runs on a worker thread.
+            int count = _listViewGraphics.Count;
+            int[] graphics = _listViewGraphics.ToArray();
+            int[] actions = new int[count];
+            for (int i = 0; i < count; ++i)
             {
-                for (int i = 0; i < _listViewGraphics.Count; ++i)
-                {
-                    _events.RaiseProgressChanged();
-                    Application.DoEvents();
-
-                    int graphic = _listViewGraphics[i];
-                    int action = ((int[])_listViewNodes[i].Tag)[2];
-                    if (action < 0)
-                    {
-                        action = 0;
-                    }
-
-                    int hue = 0;
-                    // Cache-owned bitmap — clone before saving, never save/dispose it directly.
-                    Bitmap sourceBitmap = Client.Animations.GetAnimation(graphic, action, 1, ref hue, false, true)?[0].Bitmap;
-                    if (sourceBitmap == null)
-                    {
-                        continue;
-                    }
-
-                    string fileName = Path.Combine(thumbnailPath, $"{what} {Utils.FormatExportId(graphic, _appSettings)}.{fileExtension}");
-
-                    if (imageFormat == ImageFormat.Png)
-                    {
-                        // Only Png preserves transparency - clone as-is instead of flattening onto white.
-                        using (Bitmap bit = new Bitmap(sourceBitmap))
-                        {
-                            bit.Save(fileName, imageFormat);
-                        }
-
-                        continue;
-                    }
-
-                    using (Bitmap newBitmap = new Bitmap(sourceBitmap.Width, sourceBitmap.Height))
-                    {
-                        using (Graphics newGraph = Graphics.FromImage(newBitmap))
-                        {
-                            newGraph.FillRectangle(Brushes.White, 0, 0, newBitmap.Width, newBitmap.Height);
-                            newGraph.DrawImage(sourceBitmap, new Point(0, 0));
-                            newGraph.Save();
-                        }
-
-                        newBitmap.Save(fileName, imageFormat);
-                    }
-                }
+                actions[i] = Math.Max(0, ((int[])_listViewNodes[i].Tag)[2]);
             }
 
-            FileSavedDialog.Show(FindForm(), thumbnailPath, "All thumbnails saved successfully.");
+            bool done = await _exportRunner.RunAsync(this, $"Export to {fileExtension}", count, i =>
+            {
+                int graphic = graphics[i];
+                int action = actions[i];
+
+                int hue = 0;
+                // Cache-owned bitmap — clone before saving, never save/dispose it directly.
+                Bitmap sourceBitmap = Client.Animations.GetAnimation(graphic, action, 1, ref hue, false, true)?[0].Bitmap;
+                if (sourceBitmap == null)
+                {
+                    return;
+                }
+
+                string fileName = Path.Combine(thumbnailPath, $"{what} {Utils.FormatExportId(graphic, _appSettings)}.{fileExtension}");
+
+                if (imageFormat == ImageFormat.Png)
+                {
+                    // Only Png preserves transparency - clone as-is instead of flattening onto white.
+                    using (Bitmap bit = new Bitmap(sourceBitmap))
+                    {
+                        bit.Save(fileName, imageFormat);
+                    }
+
+                    return;
+                }
+
+                using (Bitmap newBitmap = new Bitmap(sourceBitmap.Width, sourceBitmap.Height))
+                {
+                    using (Graphics newGraph = Graphics.FromImage(newBitmap))
+                    {
+                        newGraph.FillRectangle(Brushes.White, 0, 0, newBitmap.Width, newBitmap.Height);
+                        newGraph.DrawImage(sourceBitmap, new Point(0, 0));
+                        newGraph.Save();
+                    }
+
+                    newBitmap.Save(fileName, imageFormat);
+                }
+            });
+
+            if (done)
+            {
+                FileSavedDialog.Show(FindForm(), thumbnailPath, "All thumbnails saved successfully.");
+            }
         }
 
         private void ExportAnimatedGif(bool looping)

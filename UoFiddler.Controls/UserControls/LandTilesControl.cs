@@ -19,6 +19,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
 using Ultima.Uop;
@@ -36,6 +37,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly ClientFileSaveCommand _saveCommand;
+        private readonly BulkExportRunner _exportRunner = new BulkExportRunner();
         private readonly AppEvents _events;
         private readonly TabNavigator _navigator;
 
@@ -864,27 +866,27 @@ namespace UoFiddler.Controls.UserControls
             selectInTexturesTabToolStripMenuItem.Enabled = hasTexture;
         }
 
-        private void OnClick_SaveAllBmp(object sender, EventArgs e)
+        private async void OnClick_SaveAllBmp(object sender, EventArgs e)
         {
-            ExportAllLandTiles(ImageFormat.Bmp);
+            await ExportAllLandTiles(ImageFormat.Bmp);
         }
 
-        private void OnClick_SaveAllTiff(object sender, EventArgs e)
+        private async void OnClick_SaveAllTiff(object sender, EventArgs e)
         {
-            ExportAllLandTiles(ImageFormat.Tiff);
+            await ExportAllLandTiles(ImageFormat.Tiff);
         }
 
-        private void OnClick_SaveAllJpg(object sender, EventArgs e)
+        private async void OnClick_SaveAllJpg(object sender, EventArgs e)
         {
-            ExportAllLandTiles(ImageFormat.Jpeg);
+            await ExportAllLandTiles(ImageFormat.Jpeg);
         }
 
-        private void OnClick_SaveAllPng(object sender, EventArgs e)
+        private async void OnClick_SaveAllPng(object sender, EventArgs e)
         {
-            ExportAllLandTiles(ImageFormat.Png);
+            await ExportAllLandTiles(ImageFormat.Png);
         }
 
-        private void ExportAllLandTiles(ImageFormat imageFormat)
+        private async Task ExportAllLandTiles(ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
@@ -897,31 +899,35 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                using (new WaitCursorScope(this))
+                string folder = dialog.SelectedPath;
+
+                // All land tiles, not only the ones the name filter shows
+                bool done = await _exportRunner.RunAsync(this, $"Export to {fileExtension}", _landTileMax, index =>
                 {
-                    // All land tiles, not only the ones the name filter shows
-                    for (int index = 0; index < _landTileMax; ++index)
+                    if (!Client.Art.IsValidLand(index))
                     {
-                        if (!Client.Art.IsValidLand(index))
-                        {
-                            continue;
-                        }
-
-                        string fileName = Path.Combine(dialog.SelectedPath, $"Landtile {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
-                        var landTile = Client.Art.GetLand(index);
-                        if (landTile is null)
-                        {
-                            continue;
-                        }
-
-                        using (Bitmap bit = new Bitmap(landTile))
-                        {
-                            bit.Save(fileName, imageFormat);
-                        }
+                        return;
                     }
-                }
 
-                FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All land tiles saved successfully.");
+                    Bitmap landTile = Client.Art.GetLand(index);
+                    if (landTile is null)
+                    {
+                        return;
+                    }
+
+                    string fileName = Path.Combine(folder, $"Landtile {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
+
+                    // The copy is 32bpp ARGB, which is what the encoders write; the cached art is 16bpp.
+                    using (Bitmap bit = new Bitmap(landTile))
+                    {
+                        bit.Save(fileName, imageFormat);
+                    }
+                });
+
+                if (done)
+                {
+                    FileSavedDialog.Show(FindForm(), folder, "All land tiles saved successfully.");
+                }
             }
         }
 
