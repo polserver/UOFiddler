@@ -209,6 +209,28 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        [Arguments(0xFFFF, 0xFFFF)]
+        [Arguments(0x8000, 0x8000)]
+        [Arguments(0x13FF, 0x400)]
+        public async Task A_frame_too_large_for_its_runs_has_no_image(int width, int height)
+        {
+            MemoryStream ms = new MemoryStream();
+            using (BinaryWriter writer = new BinaryWriter(ms))
+            {
+                writer.Write((short)2);
+                writer.Write((short)-1);
+                writer.Write((ushort)width);
+                writer.Write((ushort)height);
+            }
+
+            AnimationFrame frame = new AnimationFrame(AnimationFixture.Palette(1), ms.ToArray(), 0, false);
+
+            await Assert.That(frame.HasImage).IsFalse();
+            await Assert.That(frame.Bitmap).IsNull();
+            await Assert.That(frame.Pixels.Length).IsEqualTo(0);
+        }
+
+        [Test]
         public async Task Empty_is_one_transparent_pixel()
         {
             await Assert.That(AnimationFrame.Empty.Width).IsEqualTo(1);

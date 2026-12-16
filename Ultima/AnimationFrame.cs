@@ -27,6 +27,12 @@ namespace Ultima
     {
         private const int _doubleXor = (0x200 << 22) | (0x200 << 12);
 
+        /// <summary>
+        /// The most pixels a frame is decoded with: what its runs can reach, 0x400 rows of 0x400 start
+        /// columns plus a run of 0xFFF. A header that declares more is read as a frame without an image.
+        /// </summary>
+        internal const int MaxPixels = 0x400 * (0x3FF + 0xFFF);
+
         private readonly ushort[] _pixels;
         private readonly bool _isEmpty;
         private Bitmap _bitmap;
@@ -110,8 +116,9 @@ namespace Ultima
 
             int width = reader.ReadUInt16();
             int height = reader.ReadUInt16();
-            if (height == 0 || width == 0)
+            if (height == 0 || width == 0 || (long)width * height > MaxPixels)
             {
+                // No size, or one a damaged header declares: more pixels than a frame's runs can reach.
                 _pixels = [];
                 return;
             }

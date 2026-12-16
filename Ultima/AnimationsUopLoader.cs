@@ -708,7 +708,8 @@ namespace Ultima
         /// </summary>
         private bool TryInflate(ReadOnlySpan<byte> compressed, int declaredLength, out byte[] buffer, out int length)
         {
-            if (declaredLength > 0)
+            // Deflate cannot expand past about 1032:1: a declared size beyond that is wrong, and not rented.
+            if (declaredLength > 0 && declaredLength <= compressed.Length * 1032L)
             {
                 buffer = ArrayPool<byte>.Shared.Rent(declaredLength);
                 _decoder ??= new ZLibDecoder();
