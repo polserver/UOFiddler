@@ -228,6 +228,8 @@ namespace UoFiddler.Controls.Forms
             // PackOptionsForm
             //
             AcceptButton = OkButton;
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             CancelButton = CancelDialogButton;
             ClientSize = new System.Drawing.Size(386, 349);
             Controls.Add(DirectionsLabel);

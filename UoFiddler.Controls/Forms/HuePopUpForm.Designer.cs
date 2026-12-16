@@ -100,6 +100,7 @@ namespace UoFiddler.Controls.Forms
             this.DoubleBuffered = true;
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.SizableToolWindow;
             this.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            this.MinimumSize = new System.Drawing.Size(400, 250);
             this.Name = "HuePopUpForm";
             this.Text = "Hue Picker";
             this.toolStrip1.ResumeLayout(false);

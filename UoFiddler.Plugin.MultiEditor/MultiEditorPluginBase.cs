@@ -146,7 +146,8 @@ namespace UoFiddler.Plugin.MultiEditor
             _page = new TabPage
             {
                 Tag = tabControl.TabCount + 1, // dock/undock order
-                Text = "Multi Editor"
+                Text = "Multi Editor",
+                Padding = new Padding(4, 3, 4, 3)
             };
 
             // The editor is built when the page is first shown, not at startup.

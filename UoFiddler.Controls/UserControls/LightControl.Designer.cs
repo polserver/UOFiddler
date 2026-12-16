@@ -74,6 +74,7 @@ namespace UoFiddler.Controls.UserControls
             // splitContainer
             // 
             splitContainer.Dock = System.Windows.Forms.DockStyle.Fill;
+            splitContainer.FixedPanel = System.Windows.Forms.FixedPanel.Panel1;
             splitContainer.Location = new System.Drawing.Point(0, 0);
             splitContainer.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             splitContainer.Name = "splitContainer";
@@ -81,6 +82,7 @@ namespace UoFiddler.Controls.UserControls
             // splitContainer.Panel1
             // 
             splitContainer.Panel1.Controls.Add(listViewLights);
+            splitContainer.Panel1MinSize = 100;
             // 
             // splitContainer.Panel2
             // 

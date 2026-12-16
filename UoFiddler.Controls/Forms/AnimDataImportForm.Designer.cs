@@ -54,7 +54,7 @@
             btnBrowse.Location = new System.Drawing.Point(369, 7);
             btnBrowse.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             btnBrowse.Name = "btnBrowse";
-            btnBrowse.Size = new System.Drawing.Size(26, 25);
+            btnBrowse.Size = new System.Drawing.Size(28, 27);
             btnBrowse.TabIndex = 16;
             btnBrowse.Text = "...";
             btnBrowse.UseVisualStyleBackColor = true;
@@ -112,6 +112,7 @@
             //
             // AnimDataImportForm
             //
+            AcceptButton = btnImport;
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             ClientSize = new System.Drawing.Size(415, 162);

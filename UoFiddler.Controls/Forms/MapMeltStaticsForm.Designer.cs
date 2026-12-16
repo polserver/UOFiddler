@@ -87,7 +87,7 @@ namespace UoFiddler.Controls.Forms
             // label5
             // 
             this.label5.AutoSize = true;
-            this.label5.Location = new System.Drawing.Point(147, 48);
+            this.label5.Location = new System.Drawing.Point(147, 45);
             this.label5.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.label5.Name = "label5";
             this.label5.Size = new System.Drawing.Size(20, 15);
@@ -115,7 +115,7 @@ namespace UoFiddler.Controls.Forms
             // 
             // numericUpDownX2
             // 
-            this.numericUpDownX2.Location = new System.Drawing.Point(68, 40);
+            this.numericUpDownX2.Location = new System.Drawing.Point(68, 43);
             this.numericUpDownX2.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.numericUpDownX2.Name = "numericUpDownX2";
             this.numericUpDownX2.Size = new System.Drawing.Size(69, 23);

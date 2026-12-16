@@ -181,6 +181,7 @@ namespace UoFiddler.Controls.UserControls
             // splitContainer1
             // 
             splitContainer1.Dock = DockStyle.Fill;
+            splitContainer1.FixedPanel = FixedPanel.Panel2;
             splitContainer1.Location = new System.Drawing.Point(0, 36);
             splitContainer1.Margin = new Padding(4, 3, 4, 3);
             splitContainer1.Name = "splitContainer1";
@@ -192,6 +193,7 @@ namespace UoFiddler.Controls.UserControls
             // splitContainer1.Panel2
             // 
             splitContainer1.Panel2.Controls.Add(splitContainer2);
+            splitContainer1.Panel2MinSize = 100;
             splitContainer1.Size = new System.Drawing.Size(983, 411);
             splitContainer1.SplitterDistance = 724;
             splitContainer1.SplitterWidth = 5;

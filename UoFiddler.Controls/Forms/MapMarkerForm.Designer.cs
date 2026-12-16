@@ -85,7 +85,7 @@ namespace UoFiddler.Controls.Forms
             this.button1.Location = new System.Drawing.Point(149, 98);
             this.button1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.button1.Name = "button1";
-            this.button1.Size = new System.Drawing.Size(88, 27);
+            this.button1.Size = new System.Drawing.Size(100, 27);
             this.button1.TabIndex = 3;
             this.button1.Text = "Choose Color";
             this.button1.UseVisualStyleBackColor = true;
@@ -139,6 +139,7 @@ namespace UoFiddler.Controls.Forms
             // 
             // MapMarkerForm
             // 
+            this.AcceptButton = this.button2;
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(344, 171);

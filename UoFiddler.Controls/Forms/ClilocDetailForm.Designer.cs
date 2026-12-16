@@ -95,6 +95,7 @@ namespace UoFiddler.Controls.Forms
             this.DoubleBuffered = true;
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.SizableToolWindow;
             this.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            this.MinimumSize = new System.Drawing.Size(250, 150);
             this.Name = "ClilocDetailForm";
             this.Text = "ClilocDetail";
             this.toolStrip1.ResumeLayout(false);

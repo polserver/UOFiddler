@@ -181,6 +181,7 @@ namespace UoFiddler.Controls.Forms
             this.DoubleBuffered = true;
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.SizableToolWindow;
             this.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            this.MinimumSize = new System.Drawing.Size(200, 150);
             this.Name = "ItemDetailForm";
             this.Text = "ItemDetail";
             this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.OnClose);

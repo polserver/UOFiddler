@@ -132,9 +132,9 @@ namespace UoFiddler.Controls.Forms
             //
             applyButton.Anchor = System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right;
             applyButton.DialogResult = System.Windows.Forms.DialogResult.OK;
-            applyButton.Location = new System.Drawing.Point(497, 428);
+            applyButton.Location = new System.Drawing.Point(490, 428);
             applyButton.Name = "applyButton";
-            applyButton.Size = new System.Drawing.Size(85, 27);
+            applyButton.Size = new System.Drawing.Size(88, 27);
             applyButton.TabIndex = 5;
             applyButton.Text = "Apply";
             applyButton.UseVisualStyleBackColor = true;
@@ -143,9 +143,9 @@ namespace UoFiddler.Controls.Forms
             //
             cancelButton.Anchor = System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right;
             cancelButton.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            cancelButton.Location = new System.Drawing.Point(587, 428);
+            cancelButton.Location = new System.Drawing.Point(584, 428);
             cancelButton.Name = "cancelButton";
-            cancelButton.Size = new System.Drawing.Size(85, 27);
+            cancelButton.Size = new System.Drawing.Size(88, 27);
             cancelButton.TabIndex = 6;
             cancelButton.Text = "Cancel";
             cancelButton.UseVisualStyleBackColor = true;

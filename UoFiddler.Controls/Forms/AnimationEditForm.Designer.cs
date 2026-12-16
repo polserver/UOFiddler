@@ -218,6 +218,7 @@
             // MainSplitContainer
             // 
             MainSplitContainer.Dock = System.Windows.Forms.DockStyle.Fill;
+            MainSplitContainer.FixedPanel = System.Windows.Forms.FixedPanel.Panel1;
             MainSplitContainer.Location = new System.Drawing.Point(0, 0);
             MainSplitContainer.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             MainSplitContainer.Name = "MainSplitContainer";
@@ -226,6 +227,7 @@
             // 
             MainSplitContainer.Panel1.Controls.Add(AnimationListTreeView);
             MainSplitContainer.Panel1.Controls.Add(AnimationFileToolStrip);
+            MainSplitContainer.Panel1MinSize = 100;
             // 
             // MainSplitContainer.Panel2
             // 
@@ -1340,7 +1342,7 @@
             CenterXNumericUpDown.Minimum = new decimal(new int[] { 32768, 0, 0, int.MinValue });
             CenterXNumericUpDown.Name = "CenterXNumericUpDown";
             CenterXNumericUpDown.Size = new System.Drawing.Size(50, 23);
-            CenterXNumericUpDown.TabIndex = 5;
+            CenterXNumericUpDown.TabIndex = 4;
             CenterXNumericUpDown.ValueChanged += OnCenterXValueChanged;
             CenterXNumericUpDown.KeyDown += TxtSendData_KeyDown;
             // 
@@ -1353,7 +1355,7 @@
             CenterYNumericUpDown.Minimum = new decimal(new int[] { 32768, 0, 0, int.MinValue });
             CenterYNumericUpDown.Name = "CenterYNumericUpDown";
             CenterYNumericUpDown.Size = new System.Drawing.Size(50, 23);
-            CenterYNumericUpDown.TabIndex = 4;
+            CenterYNumericUpDown.TabIndex = 5;
             CenterYNumericUpDown.ValueChanged += OnCenterYValueChanged;
             CenterYNumericUpDown.KeyDown += TxtSendData_KeyDown;
             //
@@ -1447,7 +1449,7 @@
             RefXNumericUpDown.Minimum = new decimal(new int[] { 32768, 0, 0, int.MinValue });
             RefXNumericUpDown.Name = "RefXNumericUpDown";
             RefXNumericUpDown.Size = new System.Drawing.Size(50, 23);
-            RefXNumericUpDown.TabIndex = 7;
+            RefXNumericUpDown.TabIndex = 6;
             RefXNumericUpDown.ValueChanged += ReferencePointX;
             RefXNumericUpDown.KeyDown += TxtSendData_KeyDown2;
             // 
@@ -1460,7 +1462,7 @@
             RefYNumericUpDown.Minimum = new decimal(new int[] { 32768, 0, 0, int.MinValue });
             RefYNumericUpDown.Name = "RefYNumericUpDown";
             RefYNumericUpDown.Size = new System.Drawing.Size(50, 23);
-            RefYNumericUpDown.TabIndex = 6;
+            RefYNumericUpDown.TabIndex = 7;
             RefYNumericUpDown.ValueChanged += ReferencePointY;
             RefYNumericUpDown.KeyDown += TxtSendData_KeyDown2;
             // 

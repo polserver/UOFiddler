@@ -82,7 +82,8 @@ namespace UoFiddler.Plugin.UopPacker
             _page = new TabPage
             {
                 Tag = tabControl.TabCount + 1, // at end used for undock/dock feature to define the order
-                Text = "UOP Packer"
+                Text = "UOP Packer",
+                Padding = new Padding(4, 3, 4, 3)
             };
 
             // The packer is built when the page is first shown, not at startup.

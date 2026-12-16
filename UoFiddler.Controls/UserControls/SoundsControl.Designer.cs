@@ -354,7 +354,7 @@ namespace UoFiddler.Controls.UserControls
             exportAllSoundsButton.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             exportAllSoundsButton.Name = "exportAllSoundsButton";
             exportAllSoundsButton.Size = new System.Drawing.Size(144, 24);
-            exportAllSoundsButton.TabIndex = 9;
+            exportAllSoundsButton.TabIndex = 3;
             exportAllSoundsButton.Text = "Export all sounds";
             exportAllSoundsButton.UseVisualStyleBackColor = true;
             exportAllSoundsButton.Click += ExportAllSoundsButton_Click;
@@ -378,7 +378,7 @@ namespace UoFiddler.Controls.UserControls
             SaveFileButton.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             SaveFileButton.Name = "SaveFileButton";
             SaveFileButton.Size = new System.Drawing.Size(85, 27);
-            SaveFileButton.TabIndex = 1;
+            SaveFileButton.TabIndex = 2;
             SaveFileButton.Text = "Save";
             SaveFileButton.UseVisualStyleBackColor = true;
             SaveFileButton.Click += OnClickSave;
@@ -392,7 +392,7 @@ namespace UoFiddler.Controls.UserControls
             includeSoundIdCheckBox.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             includeSoundIdCheckBox.Name = "includeSoundIdCheckBox";
             includeSoundIdCheckBox.Size = new System.Drawing.Size(200, 29);
-            includeSoundIdCheckBox.TabIndex = 10;
+            includeSoundIdCheckBox.TabIndex = 4;
             includeSoundIdCheckBox.Text = "Export with sound id in file name";
             includeSoundIdCheckBox.UseVisualStyleBackColor = true;
             // 
@@ -404,7 +404,7 @@ namespace UoFiddler.Controls.UserControls
             SortByNameCheckbox.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             SortByNameCheckbox.Name = "SortByNameCheckbox";
             SortByNameCheckbox.Size = new System.Drawing.Size(119, 29);
-            SortByNameCheckbox.TabIndex = 2;
+            SortByNameCheckbox.TabIndex = 1;
             SortByNameCheckbox.Text = "Sort tree by name";
             SortByNameCheckbox.UseVisualStyleBackColor = true;
             SortByNameCheckbox.CheckedChanged += OnChangeSort;
@@ -419,7 +419,7 @@ namespace UoFiddler.Controls.UserControls
             SelectedSoundGroup.Name = "SelectedSoundGroup";
             SelectedSoundGroup.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             SelectedSoundGroup.Size = new System.Drawing.Size(424, 190);
-            SelectedSoundGroup.TabIndex = 1;
+            SelectedSoundGroup.TabIndex = 2;
             SelectedSoundGroup.TabStop = false;
             SelectedSoundGroup.Text = "Current Sound";
             // 
@@ -515,7 +515,7 @@ namespace UoFiddler.Controls.UserControls
             groupBox2.Name = "groupBox2";
             groupBox2.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             groupBox2.Size = new System.Drawing.Size(424, 115);
-            groupBox2.TabIndex = 2;
+            groupBox2.TabIndex = 1;
             groupBox2.TabStop = false;
             groupBox2.Text = "Search";
             // 
@@ -550,7 +550,7 @@ namespace UoFiddler.Controls.UserControls
             GoPrevResultButton.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             GoPrevResultButton.Name = "GoPrevResultButton";
             GoPrevResultButton.Size = new System.Drawing.Size(76, 29);
-            GoPrevResultButton.TabIndex = 5;
+            GoPrevResultButton.TabIndex = 3;
             GoPrevResultButton.Text = "Prev";
             GoPrevResultButton.UseVisualStyleBackColor = true;
             GoPrevResultButton.Click += GoPrevResultButton_Click;
@@ -572,7 +572,7 @@ namespace UoFiddler.Controls.UserControls
             GoNextResultButton.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             GoNextResultButton.Name = "GoNextResultButton";
             GoNextResultButton.Size = new System.Drawing.Size(76, 29);
-            GoNextResultButton.TabIndex = 3;
+            GoNextResultButton.TabIndex = 4;
             GoNextResultButton.Text = "Next";
             GoNextResultButton.UseVisualStyleBackColor = true;
             GoNextResultButton.Click += GoNextResultButton_Click;
@@ -584,7 +584,7 @@ namespace UoFiddler.Controls.UserControls
             SearchByIdButton.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             SearchByIdButton.Name = "SearchByIdButton";
             SearchByIdButton.Size = new System.Drawing.Size(94, 29);
-            SearchByIdButton.TabIndex = 4;
+            SearchByIdButton.TabIndex = 1;
             SearchByIdButton.Text = "Search by Id";
             SearchByIdButton.UseVisualStyleBackColor = true;
             SearchByIdButton.Click += SearchByIdButton_Click;
@@ -596,7 +596,7 @@ namespace UoFiddler.Controls.UserControls
             SearchByNameButton.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             SearchByNameButton.Name = "SearchByNameButton";
             SearchByNameButton.Size = new System.Drawing.Size(120, 29);
-            SearchByNameButton.TabIndex = 1;
+            SearchByNameButton.TabIndex = 2;
             SearchByNameButton.Text = "Search by Name";
             SearchByNameButton.UseVisualStyleBackColor = true;
             SearchByNameButton.Click += SearchByNameButton_Click;

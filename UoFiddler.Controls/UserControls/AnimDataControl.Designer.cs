@@ -323,11 +323,11 @@ namespace UoFiddler.Controls.UserControls
             // button8
             // 
             button8.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
-            button8.Location = new System.Drawing.Point(16, 22);
+            button8.Location = new System.Drawing.Point(14, 22);
             button8.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             button8.Name = "button8";
-            button8.Size = new System.Drawing.Size(66, 27);
-            button8.TabIndex = 8;
+            button8.Size = new System.Drawing.Size(88, 27);
+            button8.TabIndex = 0;
             button8.Text = "Export...";
             button8.UseVisualStyleBackColor = true;
             button8.Click += OnClickExport;
@@ -335,11 +335,11 @@ namespace UoFiddler.Controls.UserControls
             // button7
             // 
             button7.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
-            button7.Location = new System.Drawing.Point(92, 22);
+            button7.Location = new System.Drawing.Point(108, 22);
             button7.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             button7.Name = "button7";
-            button7.Size = new System.Drawing.Size(66, 27);
-            button7.TabIndex = 7;
+            button7.Size = new System.Drawing.Size(88, 27);
+            button7.TabIndex = 1;
             button7.Text = "Import...";
             button7.UseVisualStyleBackColor = true;
             button7.Click += OnClickImport;
@@ -347,11 +347,11 @@ namespace UoFiddler.Controls.UserControls
             // button6
             // 
             button6.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
-            button6.Location = new System.Drawing.Point(168, 22);
+            button6.Location = new System.Drawing.Point(202, 22);
             button6.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             button6.Name = "button6";
-            button6.Size = new System.Drawing.Size(66, 27);
-            button6.TabIndex = 6;
+            button6.Size = new System.Drawing.Size(88, 27);
+            button6.TabIndex = 2;
             button6.Text = "Save";
             button6.UseVisualStyleBackColor = true;
             button6.Click += OnClickSave;
@@ -381,7 +381,7 @@ namespace UoFiddler.Controls.UserControls
             button5.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             button5.Name = "button5";
             button5.Size = new System.Drawing.Size(88, 27);
-            button5.TabIndex = 4;
+            button5.TabIndex = 6;
             button5.Text = "Remove";
             button5.UseVisualStyleBackColor = true;
             button5.Click += OnClickRemove;
@@ -392,7 +392,7 @@ namespace UoFiddler.Controls.UserControls
             button2.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             button2.Name = "button2";
             button2.Size = new System.Drawing.Size(88, 27);
-            button2.TabIndex = 2;
+            button2.TabIndex = 5;
             button2.Text = "Add";
             button2.UseVisualStyleBackColor = true;
             button2.Click += OnClickAdd;
@@ -404,7 +404,7 @@ namespace UoFiddler.Controls.UserControls
             button4.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             button4.Name = "button4";
             button4.Size = new System.Drawing.Size(26, 36);
-            button4.TabIndex = 3;
+            button4.TabIndex = 2;
             button4.Text = "▼";
             button4.UseVisualStyleBackColor = true;
             button4.Click += OnClickFrameDown;
@@ -416,7 +416,7 @@ namespace UoFiddler.Controls.UserControls
             checkBoxRelative.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             checkBoxRelative.Name = "checkBoxRelative";
             checkBoxRelative.Size = new System.Drawing.Size(67, 19);
-            checkBoxRelative.TabIndex = 1;
+            checkBoxRelative.TabIndex = 4;
             checkBoxRelative.Text = "Relative";
             checkBoxRelative.UseVisualStyleBackColor = true;
             checkBoxRelative.CheckedChanged += OnCheckChange;
@@ -428,7 +428,7 @@ namespace UoFiddler.Controls.UserControls
             button3.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             button3.Name = "button3";
             button3.Size = new System.Drawing.Size(26, 36);
-            button3.TabIndex = 2;
+            button3.TabIndex = 1;
             button3.Text = "▲";
             button3.UseVisualStyleBackColor = true;
             button3.Click += OnClickFrameUp;
@@ -439,7 +439,7 @@ namespace UoFiddler.Controls.UserControls
             textBoxAddFrame.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             textBoxAddFrame.Name = "textBoxAddFrame";
             textBoxAddFrame.Size = new System.Drawing.Size(83, 23);
-            textBoxAddFrame.TabIndex = 0;
+            textBoxAddFrame.TabIndex = 3;
             textBoxAddFrame.TextChanged += OnTextChanged;
             // 
             // treeViewFrames
@@ -449,7 +449,7 @@ namespace UoFiddler.Controls.UserControls
             treeViewFrames.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             treeViewFrames.Name = "treeViewFrames";
             treeViewFrames.Size = new System.Drawing.Size(220, 326);
-            treeViewFrames.TabIndex = 1;
+            treeViewFrames.TabIndex = 0;
             treeViewFrames.AfterSelect += AfterSelectTreeViewFrames;
             // 
             // groupBox2

@@ -125,6 +125,7 @@ namespace UoFiddler.Forms
             DoubleBuffered = true;
             FormBorderStyle = System.Windows.Forms.FormBorderStyle.SizableToolWindow;
             Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            MinimumSize = new System.Drawing.Size(540, 200);
             Name = "ExceptionForm";
             Text = "Exception";
             buttonPanel.ResumeLayout(false);

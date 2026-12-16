@@ -131,7 +131,8 @@ namespace UoFiddler.Plugin.Compare
             _page = new TabPage
             {
                 Tag = tabControl.TabCount + 1,
-                Text = "Compare"
+                Text = "Compare",
+                Padding = new Padding(4, 3, 4, 3)
             };
 
             // The sub-tabs are built when the page is first shown, not at startup.

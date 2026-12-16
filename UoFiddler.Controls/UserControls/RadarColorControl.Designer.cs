@@ -497,7 +497,7 @@ namespace UoFiddler.Controls.UserControls
             buttonSelectAllLand.Location = new System.Drawing.Point(0, 0);
             buttonSelectAllLand.Name = "buttonSelectAllLand";
             buttonSelectAllLand.Size = new System.Drawing.Size(80, 25);
-            buttonSelectAllLand.TabIndex = 1;
+            buttonSelectAllLand.TabIndex = 0;
             buttonSelectAllLand.Text = "Select All";
             buttonSelectAllLand.UseVisualStyleBackColor = true;
             buttonSelectAllLand.Click += OnClickSelectAllLand;
@@ -508,7 +508,7 @@ namespace UoFiddler.Controls.UserControls
             buttonSelectNoneLand.Location = new System.Drawing.Point(85, 0);
             buttonSelectNoneLand.Name = "buttonSelectNoneLand";
             buttonSelectNoneLand.Size = new System.Drawing.Size(85, 25);
-            buttonSelectNoneLand.TabIndex = 0;
+            buttonSelectNoneLand.TabIndex = 1;
             buttonSelectNoneLand.Text = "Select None";
             buttonSelectNoneLand.UseVisualStyleBackColor = true;
             buttonSelectNoneLand.Click += OnClickSelectNoneLand;
@@ -554,7 +554,7 @@ namespace UoFiddler.Controls.UserControls
             numericUpDownShortCol.Maximum = new decimal(new int[] { 32767, 0, 0, 0 });
             numericUpDownShortCol.Name = "numericUpDownShortCol";
             numericUpDownShortCol.Size = new System.Drawing.Size(116, 23);
-            numericUpDownShortCol.TabIndex = 3;
+            numericUpDownShortCol.TabIndex = 1;
             numericUpDownShortCol.ValueChanged += OnNumericShortColChanged;
             // 
             // labelRgb
@@ -563,7 +563,7 @@ namespace UoFiddler.Controls.UserControls
             labelRgb.Location = new System.Drawing.Point(10, 52);
             labelRgb.Name = "labelRgb";
             labelRgb.Size = new System.Drawing.Size(32, 15);
-            labelRgb.TabIndex = 4;
+            labelRgb.TabIndex = 2;
             labelRgb.Text = "RGB:";
             // 
             // numericUpDownR
@@ -573,7 +573,7 @@ namespace UoFiddler.Controls.UserControls
             numericUpDownR.Maximum = new decimal(new int[] { 255, 0, 0, 0 });
             numericUpDownR.Name = "numericUpDownR";
             numericUpDownR.Size = new System.Drawing.Size(55, 23);
-            numericUpDownR.TabIndex = 4;
+            numericUpDownR.TabIndex = 3;
             numericUpDownR.ValueChanged += OnChangeR;
             // 
             // numericUpDownG
@@ -583,7 +583,7 @@ namespace UoFiddler.Controls.UserControls
             numericUpDownG.Maximum = new decimal(new int[] { 255, 0, 0, 0 });
             numericUpDownG.Name = "numericUpDownG";
             numericUpDownG.Size = new System.Drawing.Size(55, 23);
-            numericUpDownG.TabIndex = 5;
+            numericUpDownG.TabIndex = 4;
             numericUpDownG.ValueChanged += OnChangeG;
             // 
             // numericUpDownB
@@ -593,7 +593,7 @@ namespace UoFiddler.Controls.UserControls
             numericUpDownB.Maximum = new decimal(new int[] { 255, 0, 0, 0 });
             numericUpDownB.Name = "numericUpDownB";
             numericUpDownB.Size = new System.Drawing.Size(55, 23);
-            numericUpDownB.TabIndex = 6;
+            numericUpDownB.TabIndex = 5;
             numericUpDownB.ValueChanged += OnChangeB;
             // 
             // groupSingleTile
@@ -615,7 +615,7 @@ namespace UoFiddler.Controls.UserControls
             buttonMean.Location = new System.Drawing.Point(10, 22);
             buttonMean.Margin = new System.Windows.Forms.Padding(4);
             buttonMean.Name = "buttonMean";
-            buttonMean.Size = new System.Drawing.Size(88, 26);
+            buttonMean.Size = new System.Drawing.Size(100, 26);
             buttonMean.TabIndex = 0;
             buttonMean.Text = "Average Color";
             buttonMean.UseVisualStyleBackColor = true;
@@ -624,7 +624,7 @@ namespace UoFiddler.Controls.UserControls
             // buttonRevert
             // 
             buttonRevert.Enabled = false;
-            buttonRevert.Location = new System.Drawing.Point(104, 22);
+            buttonRevert.Location = new System.Drawing.Point(116, 22);
             buttonRevert.Name = "buttonRevert";
             buttonRevert.Size = new System.Drawing.Size(88, 26);
             buttonRevert.TabIndex = 1;
@@ -640,7 +640,7 @@ namespace UoFiddler.Controls.UserControls
             comboMeanStrategy.Margin = new System.Windows.Forms.Padding(4);
             comboMeanStrategy.Name = "comboMeanStrategy";
             comboMeanStrategy.Size = new System.Drawing.Size(182, 23);
-            comboMeanStrategy.TabIndex = 19;
+            comboMeanStrategy.TabIndex = 2;
             comboMeanStrategy.TabStop = false;
             comboMeanStrategy.SelectedIndexChanged += OnSelectedMeanStrategyChanged;
             // 
@@ -650,7 +650,7 @@ namespace UoFiddler.Controls.UserControls
             buttonStrategyHelp.Margin = new System.Windows.Forms.Padding(0);
             buttonStrategyHelp.Name = "buttonStrategyHelp";
             buttonStrategyHelp.Size = new System.Drawing.Size(24, 23);
-            buttonStrategyHelp.TabIndex = 21;
+            buttonStrategyHelp.TabIndex = 3;
             buttonStrategyHelp.TabStop = false;
             buttonStrategyHelp.Text = "?";
             toolTip.SetToolTip(buttonStrategyHelp, "About these averaging strategies");
@@ -663,7 +663,7 @@ namespace UoFiddler.Controls.UserControls
             buttonSaveColor.Margin = new System.Windows.Forms.Padding(4);
             buttonSaveColor.Name = "buttonSaveColor";
             buttonSaveColor.Size = new System.Drawing.Size(210, 26);
-            buttonSaveColor.TabIndex = 2;
+            buttonSaveColor.TabIndex = 4;
             buttonSaveColor.Text = "Save Color";
             buttonSaveColor.UseVisualStyleBackColor = true;
             buttonSaveColor.Click += OnClickSaveColor;
@@ -692,7 +692,7 @@ namespace UoFiddler.Controls.UserControls
             radioUseSelection.Location = new System.Drawing.Point(10, 22);
             radioUseSelection.Name = "radioUseSelection";
             radioUseSelection.Size = new System.Drawing.Size(154, 19);
-            radioUseSelection.TabIndex = 7;
+            radioUseSelection.TabIndex = 0;
             radioUseSelection.TabStop = true;
             radioUseSelection.Text = "Selection / Checked tiles";
             radioUseSelection.UseVisualStyleBackColor = true;
@@ -704,7 +704,7 @@ namespace UoFiddler.Controls.UserControls
             radioUseRange.Location = new System.Drawing.Point(10, 50);
             radioUseRange.Name = "radioUseRange";
             radioUseRange.Size = new System.Drawing.Size(61, 19);
-            radioUseRange.TabIndex = 8;
+            radioUseRange.TabIndex = 1;
             radioUseRange.Text = "Range:";
             radioUseRange.UseVisualStyleBackColor = true;
             radioUseRange.CheckedChanged += OnCheckedChangeUseRange;
@@ -718,7 +718,7 @@ namespace UoFiddler.Controls.UserControls
             textBoxMeanFrom.Name = "textBoxMeanFrom";
             textBoxMeanFrom.PlaceholderText = "from";
             textBoxMeanFrom.Size = new System.Drawing.Size(60, 23);
-            textBoxMeanFrom.TabIndex = 9;
+            textBoxMeanFrom.TabIndex = 2;
             // 
             // label4
             // 
@@ -726,7 +726,7 @@ namespace UoFiddler.Controls.UserControls
             label4.Location = new System.Drawing.Point(145, 53);
             label4.Name = "label4";
             label4.Size = new System.Drawing.Size(17, 15);
-            label4.TabIndex = 27;
+            label4.TabIndex = 3;
             label4.Text = "→";
             // 
             // textBoxMeanTo
@@ -738,7 +738,7 @@ namespace UoFiddler.Controls.UserControls
             textBoxMeanTo.Name = "textBoxMeanTo";
             textBoxMeanTo.PlaceholderText = "to";
             textBoxMeanTo.Size = new System.Drawing.Size(60, 23);
-            textBoxMeanTo.TabIndex = 10;
+            textBoxMeanTo.TabIndex = 4;
             // 
             // buttonCurrentToRangeAverage
             // 
@@ -746,7 +746,7 @@ namespace UoFiddler.Controls.UserControls
             buttonCurrentToRangeAverage.Margin = new System.Windows.Forms.Padding(4);
             buttonCurrentToRangeAverage.Name = "buttonCurrentToRangeAverage";
             buttonCurrentToRangeAverage.Size = new System.Drawing.Size(232, 26);
-            buttonCurrentToRangeAverage.TabIndex = 11;
+            buttonCurrentToRangeAverage.TabIndex = 5;
             buttonCurrentToRangeAverage.Text = "Current tile to selection average";
             buttonCurrentToRangeAverage.UseVisualStyleBackColor = true;
             buttonCurrentToRangeAverage.Click += OnClickCurrentToRangeAverage;
@@ -756,7 +756,7 @@ namespace UoFiddler.Controls.UserControls
             buttonRangeToIndividualAverage.Location = new System.Drawing.Point(10, 108);
             buttonRangeToIndividualAverage.Name = "buttonRangeToIndividualAverage";
             buttonRangeToIndividualAverage.Size = new System.Drawing.Size(232, 26);
-            buttonRangeToIndividualAverage.TabIndex = 12;
+            buttonRangeToIndividualAverage.TabIndex = 6;
             buttonRangeToIndividualAverage.Text = "Selected tiles to individual average";
             buttonRangeToIndividualAverage.UseVisualStyleBackColor = true;
             buttonRangeToIndividualAverage.Click += OnClickRangeToIndividualAverage;
@@ -766,7 +766,7 @@ namespace UoFiddler.Controls.UserControls
             buttonRangeToRangeAverage.Location = new System.Drawing.Point(10, 140);
             buttonRangeToRangeAverage.Name = "buttonRangeToRangeAverage";
             buttonRangeToRangeAverage.Size = new System.Drawing.Size(232, 26);
-            buttonRangeToRangeAverage.TabIndex = 13;
+            buttonRangeToRangeAverage.TabIndex = 7;
             buttonRangeToRangeAverage.Text = "Selected tiles to selection average";
             buttonRangeToRangeAverage.UseVisualStyleBackColor = true;
             buttonRangeToRangeAverage.Click += OnClickRangeToRangeAverage;
@@ -795,7 +795,7 @@ namespace UoFiddler.Controls.UserControls
             buttonSaveFile.Margin = new System.Windows.Forms.Padding(4);
             buttonSaveFile.Name = "buttonSaveFile";
             buttonSaveFile.Size = new System.Drawing.Size(100, 26);
-            buttonSaveFile.TabIndex = 15;
+            buttonSaveFile.TabIndex = 0;
             buttonSaveFile.Text = "Save File";
             buttonSaveFile.UseVisualStyleBackColor = true;
             buttonSaveFile.Click += OnClickSaveFile;
@@ -806,7 +806,7 @@ namespace UoFiddler.Controls.UserControls
             buttonRevertAll.Location = new System.Drawing.Point(117, 22);
             buttonRevertAll.Name = "buttonRevertAll";
             buttonRevertAll.Size = new System.Drawing.Size(100, 26);
-            buttonRevertAll.TabIndex = 14;
+            buttonRevertAll.TabIndex = 1;
             buttonRevertAll.Text = "Revert All";
             buttonRevertAll.UseVisualStyleBackColor = true;
             buttonRevertAll.Click += OnClickRevertAll;
@@ -817,29 +817,29 @@ namespace UoFiddler.Controls.UserControls
             buttonExport.Margin = new System.Windows.Forms.Padding(4);
             buttonExport.Name = "buttonExport";
             buttonExport.Size = new System.Drawing.Size(100, 26);
-            buttonExport.TabIndex = 16;
+            buttonExport.TabIndex = 2;
             buttonExport.Text = "Export..";
             buttonExport.UseVisualStyleBackColor = true;
             buttonExport.Click += OnClickExport;
             // 
             // buttonImport
             // 
-            buttonImport.Location = new System.Drawing.Point(332, 22);
+            buttonImport.Location = new System.Drawing.Point(331, 22);
             buttonImport.Margin = new System.Windows.Forms.Padding(4);
             buttonImport.Name = "buttonImport";
             buttonImport.Size = new System.Drawing.Size(100, 26);
-            buttonImport.TabIndex = 17;
+            buttonImport.TabIndex = 3;
             buttonImport.Text = "Import..";
             buttonImport.UseVisualStyleBackColor = true;
             buttonImport.Click += OnClickImport;
             // 
             // buttonAverageAll
             // 
-            buttonAverageAll.Location = new System.Drawing.Point(11, 55);
+            buttonAverageAll.Location = new System.Drawing.Point(10, 55);
             buttonAverageAll.Margin = new System.Windows.Forms.Padding(4);
             buttonAverageAll.Name = "buttonAverageAll";
             buttonAverageAll.Size = new System.Drawing.Size(160, 26);
-            buttonAverageAll.TabIndex = 18;
+            buttonAverageAll.TabIndex = 4;
             buttonAverageAll.TabStop = false;
             buttonAverageAll.Text = "Auto-fill empty entries";
             buttonAverageAll.UseVisualStyleBackColor = true;
@@ -851,7 +851,7 @@ namespace UoFiddler.Controls.UserControls
             label1.Location = new System.Drawing.Point(178, 57);
             label1.Name = "label1";
             label1.Size = new System.Drawing.Size(39, 15);
-            label1.TabIndex = 20;
+            label1.TabIndex = 5;
             label1.Text = "Items:";
             // 
             // progressBar1
@@ -859,7 +859,7 @@ namespace UoFiddler.Controls.UserControls
             progressBar1.Location = new System.Drawing.Point(222, 55);
             progressBar1.Name = "progressBar1";
             progressBar1.Size = new System.Drawing.Size(125, 22);
-            progressBar1.TabIndex = 18;
+            progressBar1.TabIndex = 6;
             // 
             // label2
             // 
@@ -867,7 +867,7 @@ namespace UoFiddler.Controls.UserControls
             label2.Location = new System.Drawing.Point(353, 57);
             label2.Name = "label2";
             label2.Size = new System.Drawing.Size(36, 15);
-            label2.TabIndex = 21;
+            label2.TabIndex = 7;
             label2.Text = "Land:";
             // 
             // progressBar2
@@ -875,7 +875,7 @@ namespace UoFiddler.Controls.UserControls
             progressBar2.Location = new System.Drawing.Point(393, 55);
             progressBar2.Name = "progressBar2";
             progressBar2.Size = new System.Drawing.Size(85, 22);
-            progressBar2.TabIndex = 19;
+            progressBar2.TabIndex = 8;
             //
             // RadarColorControl
             //
