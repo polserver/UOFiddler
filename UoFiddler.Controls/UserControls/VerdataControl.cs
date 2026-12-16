@@ -49,6 +49,8 @@ namespace UoFiddler.Controls.UserControls
             _changes = changes;
             _events = events;
             InitializeComponent();
+            _reload = new DeferredReload(this, ReloadFromClient);
+            Disposed += (_, _) => pictureBoxMulti.Image?.Dispose();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
         }
 
@@ -132,7 +134,15 @@ namespace UoFiddler.Controls.UserControls
             _loaded = true;
         }
 
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
+
         private void OnFilePathChangeEvent()
+        {
+            _reload.Request();
+        }
+
+        private void ReloadFromClient()
         {
             // Client path changed — drop any custom file and go back to the default
             _customPatches = null;
@@ -467,8 +477,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             // Preview tab — original-size image in scrollable panel
-            var bmp = multi.GetImage();
-            pictureBoxMulti.Image = bmp;
+            SetMultiImage(multi.GetImage());
 
             // Components tab — same format as MultisControl.ChangeComponentList
             richTextBoxMultiComponents.Clear();
@@ -613,6 +622,17 @@ namespace UoFiddler.Controls.UserControls
             richTextBoxDetails.Text = sb.ToString();
         }
 
+        /// <summary>
+        /// Shows a multi image, disposing the one it replaces: <see cref="MultiComponentList.GetImage"/> draws a new
+        /// bitmap for the caller each time, unlike the store bitmaps <see cref="ShowImage"/> shows.
+        /// </summary>
+        private void SetMultiImage(Bitmap bmp)
+        {
+            Image old = pictureBoxMulti.Image;
+            pictureBoxMulti.Image = bmp;
+            old?.Dispose();
+        }
+
         private void ShowImage(Bitmap bmp, string info)
         {
             panelAnimation.Visible = false;
@@ -670,7 +690,7 @@ namespace UoFiddler.Controls.UserControls
             panelAnimation.Visible = false;
             buttonPlayStop.Text = "Play";
             panelMulti.Visible = false;
-            pictureBoxMulti.Image = null;
+            SetMultiImage(null);
             richTextBoxMultiComponents.Text = string.Empty;
             pictureBoxPreview.Image = null;
             pictureBoxPreview.Visible = false;

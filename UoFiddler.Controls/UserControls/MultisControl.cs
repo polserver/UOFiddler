@@ -460,23 +460,27 @@ namespace UoFiddler.Controls.UserControls
                 SetMulStatus($"Size: {multi.Width},{multi.Height} MaxHeight: {multi.MaxHeight} MultiRegion: {multi.Min.X},{multi.Min.Y},{multi.Max.X},{multi.Max.Y} Surface: {multi.Surface}");
             }
             ChangeComponentList(multi);
-            RefreshMulBitmap();
+            RefreshMulBitmap(multi);
             UpdateMulPictureBox();
         }
 
         private void RefreshMulBitmap()
         {
+            int id = GetSelectedMulId();
+            RefreshMulBitmap(id >= 0 ? Client.Multis.GetComponents(id) : MultiComponentList.Empty);
+        }
+
+        /// <summary>
+        /// Draws <paramref name="multi"/>, the selected multi's components, up to the chosen height.
+        /// </summary>
+        private void RefreshMulBitmap(MultiComponentList multi)
+        {
             _mulBitmap?.Dispose();
             _mulBitmap = null;
-            int id = GetSelectedMulId();
-            if (id >= 0)
+            if (multi != MultiComponentList.Empty)
             {
-                MultiComponentList multi = Client.Multis.GetComponents(id);
-                if (multi != MultiComponentList.Empty)
-                {
-                    int h = HeightChangeMulti.Maximum - HeightChangeMulti.Value;
-                    _mulBitmap = multi.GetImage(h);
-                }
+                int h = HeightChangeMulti.Maximum - HeightChangeMulti.Value;
+                _mulBitmap = multi.GetImage(h);
             }
         }
 
