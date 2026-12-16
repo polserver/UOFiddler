@@ -371,5 +371,35 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(() => client.Multis.Reload()).Throws<ObjectDisposedException>();
             await Assert.That(() => client.Multis.GetUopComponents(0)).Throws<ObjectDisposedException>();
         }
+
+        [Test]
+        public async Task Cells_hold_their_tiles_in_list_order_and_empty_cells_hold_none()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, false, 1, House);
+            using UltimaClient client = Open(dir);
+
+            MultiComponentList multi = new MultiComponentList(client, new List<MultiComponentList.MultiTileEntry>
+            {
+                new MultiComponentList.MultiTileEntry { ItemId = 0x10, OffsetZ = 4, Flags = 1 },
+                new MultiComponentList.MultiTileEntry { ItemId = 0x11, OffsetX = 1, OffsetY = 1, Flags = 1 },
+                new MultiComponentList.MultiTileEntry { ItemId = 0x12, OffsetZ = 4, Flags = 1 }
+            });
+
+            await Assert.That(multi.Width).IsEqualTo(2);
+            await Assert.That(multi.Height).IsEqualTo(2);
+            await Assert.That(multi.Surface).IsEqualTo(2);
+            await Assert.That(multi.Tiles[0][1].Length).IsEqualTo(0);
+            await Assert.That(multi.Tiles[1][0].Length).IsEqualTo(0);
+            await Assert.That(multi.Tiles[1][1].Length).IsEqualTo(1);
+            await Assert.That(multi.Tiles[1][1][0].Id).IsEqualTo((ushort)0x11);
+            await Assert.That(multi.Tiles[0][0].Length).IsEqualTo(2);
+
+            // Equal tiles keep the order they were listed in; Solver is that order.
+            await Assert.That(multi.Tiles[0][0][0].Id).IsEqualTo((ushort)0x10);
+            await Assert.That(multi.Tiles[0][0][0].Solver).IsEqualTo(0);
+            await Assert.That(multi.Tiles[0][0][1].Id).IsEqualTo((ushort)0x12);
+            await Assert.That(multi.Tiles[0][0][1].Solver).IsEqualTo(1);
+        }
     }
 }

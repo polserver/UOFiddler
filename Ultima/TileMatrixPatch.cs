@@ -224,18 +224,6 @@ namespace Ultima
                 SpanReader lookupReader = new SpanReader(WholeFile(lookup));
                 int count = Math.Min((int)(index.Length / 4), (int)(lookup.Length / 12));
 
-                HuedTileList[][] lists = new HuedTileList[8][];
-
-                for (int x = 0; x < 8; ++x)
-                {
-                    lists[x] = new HuedTileList[8];
-
-                    for (int y = 0; y < 8; ++y)
-                    {
-                        lists[x][y] = new HuedTileList();
-                    }
-                }
-
                 for (int i = 0; i < count; ++i)
                 {
                     int blockId = indexReader.ReadInt32();
@@ -272,23 +260,7 @@ namespace Ultima
                         ? ReadOnlySpan<StaticTile>.Empty
                         : MemoryMarshal.Cast<byte, StaticTile>(data.GetSpan(offset, tileCount * 7));
 
-                    for (int j = 0; j < staTiles.Length; ++j)
-                    {
-                        StaticTile cur = staTiles[j];
-                        lists[cur.X & 0x7][cur.Y & 0x7].Add(art.GetLegalItemId(cur.Id), cur.Hue, cur.Z);
-                    }
-
-                    HuedTile[][][] tiles = new HuedTile[8][][];
-
-                    for (int x = 0; x < 8; ++x)
-                    {
-                        tiles[x] = new HuedTile[8][];
-
-                        for (int y = 0; y < 8; ++y)
-                        {
-                            tiles[x][y] = lists[x][y].ToArray();
-                        }
-                    }
+                    HuedTile[][][] tiles = TileMatrix.BuildStaticBlock(staTiles, art);
 
                     if (StaticBlocks[blockX] == null)
                     {
