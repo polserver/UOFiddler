@@ -48,6 +48,7 @@ namespace UoFiddler.Forms
             this.ClientSize = new System.Drawing.Size(724, 381);
             this.DoubleBuffered = true;
             this.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            this.MinimumSize = new System.Drawing.Size(400, 300);
             this.Name = "UnDockedForm";
             this.Text = "UnDocked";
             this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.OnClose);

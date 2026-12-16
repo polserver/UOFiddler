@@ -353,6 +353,7 @@ namespace UoFiddler.Forms
             LightTab.Location = new System.Drawing.Point(4, 24);
             LightTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             LightTab.Name = "LightTab";
+            LightTab.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             LightTab.Size = new System.Drawing.Size(906, 598);
             LightTab.TabIndex = 12;
             LightTab.Tag = 12;
@@ -364,6 +365,7 @@ namespace UoFiddler.Forms
             SpeechTab.Location = new System.Drawing.Point(4, 24);
             SpeechTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             SpeechTab.Name = "SpeechTab";
+            SpeechTab.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             SpeechTab.Size = new System.Drawing.Size(906, 598);
             SpeechTab.TabIndex = 17;
             SpeechTab.Tag = 13;
@@ -387,6 +389,7 @@ namespace UoFiddler.Forms
             AnimDataTab.Location = new System.Drawing.Point(4, 24);
             AnimDataTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             AnimDataTab.Name = "AnimDataTab";
+            AnimDataTab.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             AnimDataTab.Size = new System.Drawing.Size(906, 598);
             AnimDataTab.TabIndex = 18;
             AnimDataTab.Tag = 15;
@@ -422,6 +425,7 @@ namespace UoFiddler.Forms
             TileDataTab.Location = new System.Drawing.Point(4, 24);
             TileDataTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TileDataTab.Name = "TileDataTab";
+            TileDataTab.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TileDataTab.Size = new System.Drawing.Size(906, 598);
             TileDataTab.TabIndex = 16;
             TileDataTab.Tag = 18;
@@ -433,6 +437,7 @@ namespace UoFiddler.Forms
             RadarColTab.Location = new System.Drawing.Point(4, 24);
             RadarColTab.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             RadarColTab.Name = "RadarColTab";
+            RadarColTab.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             RadarColTab.Size = new System.Drawing.Size(906, 598);
             RadarColTab.TabIndex = 19;
             RadarColTab.Tag = 19;

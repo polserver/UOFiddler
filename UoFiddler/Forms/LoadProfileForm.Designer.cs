@@ -127,7 +127,7 @@ namespace UoFiddler.Forms
             this.label1.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(57, 15);
-            this.label1.TabIndex = 5;
+            this.label1.TabIndex = 4;
             this.label1.Text = "Based On";
             // 
             // comboBoxBasedOn
@@ -137,7 +137,7 @@ namespace UoFiddler.Forms
             this.comboBoxBasedOn.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.comboBoxBasedOn.Name = "comboBoxBasedOn";
             this.comboBoxBasedOn.Size = new System.Drawing.Size(140, 23);
-            this.comboBoxBasedOn.TabIndex = 4;
+            this.comboBoxBasedOn.TabIndex = 5;
             // 
             // LoadProfileForm
             // 

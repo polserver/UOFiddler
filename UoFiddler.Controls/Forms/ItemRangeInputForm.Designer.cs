@@ -72,6 +72,8 @@ namespace UoFiddler.Controls.Forms
             // ItemRangeInputForm
             //
             AcceptButton = OkButton;
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             CancelButton = CancelDialogButton;
             ClientSize = new System.Drawing.Size(344, 103);
             Controls.Add(PromptLabel);

@@ -125,7 +125,7 @@ namespace UoFiddler.Forms
             this.button2.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.button2.Name = "button2";
             this.button2.Size = new System.Drawing.Size(88, 27);
-            this.button2.TabIndex = 5;
+            this.button2.TabIndex = 4;
             this.button2.Text = "Add";
             this.button2.UseVisualStyleBackColor = true;
             this.button2.Click += new System.EventHandler(this.OnAddTool);
@@ -145,7 +145,7 @@ namespace UoFiddler.Forms
             // button4
             // 
             this.button4.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-            this.button4.Location = new System.Drawing.Point(357, 147);
+            this.button4.Location = new System.Drawing.Point(357, 145);
             this.button4.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.button4.Name = "button4";
             this.button4.Size = new System.Drawing.Size(88, 27);
@@ -157,6 +157,7 @@ namespace UoFiddler.Forms
             // splitContainer1
             // 
             this.splitContainer1.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.splitContainer1.FixedPanel = System.Windows.Forms.FixedPanel.Panel2;
             this.splitContainer1.Location = new System.Drawing.Point(4, 3);
             this.splitContainer1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.splitContainer1.Name = "splitContainer1";
@@ -165,10 +166,12 @@ namespace UoFiddler.Forms
             // 
             this.splitContainer1.Panel1.Controls.Add(this.splitContainer3);
             this.splitContainer1.Panel1.Controls.Add(this.label1);
+            this.splitContainer1.Panel1MinSize = 200;
             // 
             // splitContainer1.Panel2
             // 
             this.splitContainer1.Panel2.Controls.Add(this.splitContainer2);
+            this.splitContainer1.Panel2MinSize = 200;
             this.splitContainer1.Size = new System.Drawing.Size(726, 355);
             this.splitContainer1.SplitterDistance = 453;
             this.splitContainer1.SplitterWidth = 5;
@@ -267,7 +270,7 @@ namespace UoFiddler.Forms
             this.button5.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.button5.Name = "button5";
             this.button5.Size = new System.Drawing.Size(88, 27);
-            this.button5.TabIndex = 6;
+            this.button5.TabIndex = 3;
             this.button5.Text = "Save";
             this.button5.UseVisualStyleBackColor = true;
             this.button5.Click += new System.EventHandler(this.OnClickSaveTool);
@@ -280,7 +283,7 @@ namespace UoFiddler.Forms
             this.textBoxToolFile.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.textBoxToolFile.Name = "textBoxToolFile";
             this.textBoxToolFile.Size = new System.Drawing.Size(211, 23);
-            this.textBoxToolFile.TabIndex = 2;
+            this.textBoxToolFile.TabIndex = 1;
             // 
             // button1
             // 
@@ -289,7 +292,7 @@ namespace UoFiddler.Forms
             this.button1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.button1.Name = "button1";
             this.button1.Size = new System.Drawing.Size(30, 27);
-            this.button1.TabIndex = 3;
+            this.button1.TabIndex = 2;
             this.button1.Text = "...";
             this.button1.UseVisualStyleBackColor = true;
             this.button1.Click += new System.EventHandler(this.OnClickChangeToolFile);
@@ -328,7 +331,7 @@ namespace UoFiddler.Forms
             this.button7.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.button7.Name = "button7";
             this.button7.Size = new System.Drawing.Size(88, 27);
-            this.button7.TabIndex = 7;
+            this.button7.TabIndex = 2;
             this.button7.Text = "Save";
             this.button7.UseVisualStyleBackColor = true;
             this.button7.Click += new System.EventHandler(this.OnClickSaveArg);
@@ -341,7 +344,7 @@ namespace UoFiddler.Forms
             this.textBoxArgName.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.textBoxArgName.Name = "textBoxArgName";
             this.textBoxArgName.Size = new System.Drawing.Size(249, 23);
-            this.textBoxArgName.TabIndex = 6;
+            this.textBoxArgName.TabIndex = 0;
             // 
             // textBoxArgParam
             // 
@@ -351,7 +354,7 @@ namespace UoFiddler.Forms
             this.textBoxArgParam.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.textBoxArgParam.Name = "textBoxArgParam";
             this.textBoxArgParam.Size = new System.Drawing.Size(249, 23);
-            this.textBoxArgParam.TabIndex = 8;
+            this.textBoxArgParam.TabIndex = 1;
             // 
             // button6
             // 
@@ -360,7 +363,7 @@ namespace UoFiddler.Forms
             this.button6.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.button6.Name = "button6";
             this.button6.Size = new System.Drawing.Size(88, 27);
-            this.button6.TabIndex = 9;
+            this.button6.TabIndex = 3;
             this.button6.Text = "Add";
             this.button6.UseVisualStyleBackColor = true;
             this.button6.Click += new System.EventHandler(this.OnAddArg);
@@ -374,6 +377,7 @@ namespace UoFiddler.Forms
             this.DoubleBuffered = true;
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.SizableToolWindow;
             this.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            this.MinimumSize = new System.Drawing.Size(600, 350);
             this.Name = "ManageToolsForm";
             this.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.Text = "Manage Tools";

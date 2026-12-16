@@ -97,6 +97,7 @@ namespace UoFiddler.Forms
             this.DoubleBuffered = true;
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.SizableToolWindow;
             this.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            this.MinimumSize = new System.Drawing.Size(400, 200);
             this.Name = "ManagePluginsForm";
             this.Text = "Manage Plugins (restart Needed)";
             this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.OnClosing);

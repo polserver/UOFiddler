@@ -91,6 +91,8 @@ namespace UoFiddler.Controls.Forms
             // TileGroupNameForm
             //
             AcceptButton = OkButton;
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             CancelButton = CancelDialogButton;
             ClientSize = new System.Drawing.Size(344, 155);
             Controls.Add(PromptLabel);

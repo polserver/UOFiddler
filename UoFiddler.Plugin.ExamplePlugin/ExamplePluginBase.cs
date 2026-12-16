@@ -112,7 +112,8 @@ namespace UoFiddler.Plugin.ExamplePlugin
             TabPage page = new TabPage
             {
                 Tag = tabControl.TabCount + 1, // at end used for undock/dock feature to define the order
-                Text = "PluginTest"
+                Text = "PluginTest",
+                Padding = new Padding(4, 3, 4, 3)
             };
             page.Controls.Add(new ExampleControl(_gameClient));
             tabControl.TabPages.Add(page);

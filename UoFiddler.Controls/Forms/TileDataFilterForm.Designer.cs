@@ -394,7 +394,7 @@ namespace UoFiddler.Controls.Forms
             // label1
             // 
             label1.AutoSize = true;
-            label1.Location = new System.Drawing.Point(4, 12);
+            label1.Location = new System.Drawing.Point(5, 12);
             label1.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label1.Name = "label1";
             label1.Size = new System.Drawing.Size(39, 15);
@@ -403,7 +403,7 @@ namespace UoFiddler.Controls.Forms
             // 
             // textBoxName
             // 
-            textBoxName.Location = new System.Drawing.Point(51, 8);
+            textBoxName.Location = new System.Drawing.Point(52, 8);
             textBoxName.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             textBoxName.MaxLength = 20;
             textBoxName.Name = "textBoxName";
@@ -483,7 +483,7 @@ namespace UoFiddler.Controls.Forms
             // label23
             // 
             label23.AutoSize = true;
-            label23.Location = new System.Drawing.Point(4, 12);
+            label23.Location = new System.Drawing.Point(5, 12);
             label23.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label23.Name = "label23";
             label23.Size = new System.Drawing.Size(39, 15);
@@ -492,7 +492,7 @@ namespace UoFiddler.Controls.Forms
             // 
             // textBoxNameLand
             // 
-            textBoxNameLand.Location = new System.Drawing.Point(51, 8);
+            textBoxNameLand.Location = new System.Drawing.Point(52, 8);
             textBoxNameLand.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             textBoxNameLand.MaxLength = 20;
             textBoxNameLand.Name = "textBoxNameLand";
@@ -553,7 +553,7 @@ namespace UoFiddler.Controls.Forms
             // 
             // button3
             // 
-            button3.Location = new System.Drawing.Point(102, 7);
+            button3.Location = new System.Drawing.Point(102, 8);
             button3.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             button3.Name = "button3";
             button3.Size = new System.Drawing.Size(88, 27);
@@ -564,7 +564,7 @@ namespace UoFiddler.Controls.Forms
             // 
             // button4
             // 
-            button4.Location = new System.Drawing.Point(7, 7);
+            button4.Location = new System.Drawing.Point(6, 8);
             button4.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             button4.Name = "button4";
             button4.Size = new System.Drawing.Size(88, 27);

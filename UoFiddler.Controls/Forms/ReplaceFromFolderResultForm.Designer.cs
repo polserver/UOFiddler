@@ -59,8 +59,8 @@ namespace UoFiddler.Controls.Forms
             // 
             // ReplaceFromFolderResultForm
             // 
-            AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             ClientSize = new System.Drawing.Size(384, 261);
             Controls.Add(reportTextBox);
             Controls.Add(buttonPanel);

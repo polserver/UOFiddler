@@ -528,7 +528,7 @@ namespace UoFiddler.Controls.UserControls
             FacingBar.Maximum = 7;
             FacingBar.Name = "FacingBar";
             FacingBar.Size = new System.Drawing.Size(140, 23);
-            FacingBar.TabIndex = 5;
+            FacingBar.TabIndex = 9;
             FacingBar.Scroll += OnScrollFacing;
             // 
             // tabPage2

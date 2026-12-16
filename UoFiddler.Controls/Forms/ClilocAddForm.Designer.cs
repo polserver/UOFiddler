@@ -51,7 +51,7 @@ namespace UoFiddler.Controls.Forms
             NumberBox.Location = new System.Drawing.Point(45, 14);
             NumberBox.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             NumberBox.Name = "NumberBox";
-            NumberBox.Size = new System.Drawing.Size(95, 23);
+            NumberBox.Size = new System.Drawing.Size(85, 23);
             NumberBox.TabIndex = 0;
             // 
             // label1
@@ -88,10 +88,10 @@ namespace UoFiddler.Controls.Forms
             // 
             // NextFree_Button
             // 
-            NextFree_Button.Location = new System.Drawing.Point(148, 12);
+            NextFree_Button.Location = new System.Drawing.Point(138, 12);
             NextFree_Button.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             NextFree_Button.Name = "NextFree_Button";
-            NextFree_Button.Size = new System.Drawing.Size(64, 25);
+            NextFree_Button.Size = new System.Drawing.Size(74, 25);
             NextFree_Button.TabIndex = 1;
             NextFree_Button.Text = "Next free";
             NextFree_Button.UseVisualStyleBackColor = true;
@@ -99,8 +99,10 @@ namespace UoFiddler.Controls.Forms
             // 
             // ClilocAddForm
             // 
+            AcceptButton = Add_Button;
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            CancelButton = Cancel_Button;
             ClientSize = new System.Drawing.Size(224, 81);
             Controls.Add(Cancel_Button);
             Controls.Add(Add_Button);

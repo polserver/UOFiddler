@@ -72,10 +72,10 @@ namespace UoFiddler.Controls.Forms
             // 
             this.button1.AutoSize = true;
             this.button1.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-            this.button1.Location = new System.Drawing.Point(296, 42);
+            this.button1.Location = new System.Drawing.Point(294, 40);
             this.button1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.button1.Name = "button1";
-            this.button1.Size = new System.Drawing.Size(26, 25);
+            this.button1.Size = new System.Drawing.Size(28, 27);
             this.button1.TabIndex = 3;
             this.button1.Text = "...";
             this.button1.UseVisualStyleBackColor = true;
@@ -94,6 +94,7 @@ namespace UoFiddler.Controls.Forms
             // 
             // MultiImportForm
             // 
+            this.AcceptButton = this.importButton;
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(337, 109);

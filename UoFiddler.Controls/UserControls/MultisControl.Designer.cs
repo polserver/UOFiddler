@@ -188,6 +188,7 @@ namespace UoFiddler.Controls.UserControls
             // splitContainer2
             // 
             splitContainer2.Dock = System.Windows.Forms.DockStyle.Fill;
+            splitContainer2.FixedPanel = System.Windows.Forms.FixedPanel.Panel1;
             splitContainer2.Location = new System.Drawing.Point(0, 0);
             splitContainer2.Margin = new System.Windows.Forms.Padding(0);
             splitContainer2.Name = "splitContainer2";
@@ -196,6 +197,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             splitContainer2.Panel1.Controls.Add(listViewMulti);
             splitContainer2.Panel1.Controls.Add(toolStrip1);
+            splitContainer2.Panel1MinSize = 100;
             // 
             // splitContainer2.Panel2
             // 
@@ -485,6 +487,7 @@ namespace UoFiddler.Controls.UserControls
             // splitContainer3
             // 
             splitContainer3.Dock = System.Windows.Forms.DockStyle.Fill;
+            splitContainer3.FixedPanel = System.Windows.Forms.FixedPanel.Panel1;
             splitContainer3.Location = new System.Drawing.Point(4, 3);
             splitContainer3.Margin = new System.Windows.Forms.Padding(0);
             splitContainer3.Name = "splitContainer3";
@@ -774,6 +777,7 @@ namespace UoFiddler.Controls.UserControls
             // splitContainerUop
             // 
             splitContainerUop.Dock = System.Windows.Forms.DockStyle.Fill;
+            splitContainerUop.FixedPanel = System.Windows.Forms.FixedPanel.Panel1;
             splitContainerUop.Location = new System.Drawing.Point(0, 0);
             splitContainerUop.Margin = new System.Windows.Forms.Padding(0);
             splitContainerUop.Name = "splitContainerUop";
@@ -782,6 +786,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             splitContainerUop.Panel1.Controls.Add(listViewUop);
             splitContainerUop.Panel1.Controls.Add(toolStripUop);
+            splitContainerUop.Panel1MinSize = 100;
             // 
             // splitContainerUop.Panel2
             // 
@@ -969,6 +974,7 @@ namespace UoFiddler.Controls.UserControls
             // splitContainerUop3
             // 
             splitContainerUop3.Dock = System.Windows.Forms.DockStyle.Fill;
+            splitContainerUop3.FixedPanel = System.Windows.Forms.FixedPanel.Panel1;
             splitContainerUop3.Location = new System.Drawing.Point(4, 3);
             splitContainerUop3.Margin = new System.Windows.Forms.Padding(0);
             splitContainerUop3.Name = "splitContainerUop3";

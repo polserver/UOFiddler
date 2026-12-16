@@ -110,7 +110,7 @@ namespace UoFiddler.Forms
             groupBox1.Name = "groupBox1";
             groupBox1.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             groupBox1.Size = new System.Drawing.Size(258, 118);
-            groupBox1.TabIndex = 1;
+            groupBox1.TabIndex = 2;
             groupBox1.TabStop = false;
             groupBox1.Text = "Item Tab";
             // 
@@ -122,7 +122,7 @@ namespace UoFiddler.Forms
             numericUpDownItemSizeHeight.Minimum = new decimal(new int[] { 48, 0, 0, 0 });
             numericUpDownItemSizeHeight.Name = "numericUpDownItemSizeHeight";
             numericUpDownItemSizeHeight.Size = new System.Drawing.Size(71, 23);
-            numericUpDownItemSizeHeight.TabIndex = 3;
+            numericUpDownItemSizeHeight.TabIndex = 2;
             toolTip1.SetToolTip(numericUpDownItemSizeHeight, "Height");
             numericUpDownItemSizeHeight.Value = new decimal(new int[] { 96, 0, 0, 0 });
             // 
@@ -133,7 +133,7 @@ namespace UoFiddler.Forms
             checkBoxItemClip.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             checkBoxItemClip.Name = "checkBoxItemClip";
             checkBoxItemClip.Size = new System.Drawing.Size(74, 19);
-            checkBoxItemClip.TabIndex = 2;
+            checkBoxItemClip.TabIndex = 3;
             checkBoxItemClip.Text = "Item Clip";
             toolTip1.SetToolTip(checkBoxItemClip, "ItemClip images in items tab shrinked or clipped");
             checkBoxItemClip.UseVisualStyleBackColor = true;
@@ -145,7 +145,7 @@ namespace UoFiddler.Forms
             label1.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label1.Name = "label1";
             label1.Size = new System.Drawing.Size(54, 15);
-            label1.TabIndex = 1;
+            label1.TabIndex = 0;
             label1.Text = "Item Size";
             toolTip1.SetToolTip(label1, "ItemSize controls the size of images in items tab");
             // 
@@ -157,7 +157,7 @@ namespace UoFiddler.Forms
             numericUpDownItemSizeWidth.Minimum = new decimal(new int[] { 48, 0, 0, 0 });
             numericUpDownItemSizeWidth.Name = "numericUpDownItemSizeWidth";
             numericUpDownItemSizeWidth.Size = new System.Drawing.Size(76, 23);
-            numericUpDownItemSizeWidth.TabIndex = 0;
+            numericUpDownItemSizeWidth.TabIndex = 1;
             toolTip1.SetToolTip(numericUpDownItemSizeWidth, "Width");
             numericUpDownItemSizeWidth.Value = new decimal(new int[] { 96, 0, 0, 0 });
             // 
@@ -184,7 +184,7 @@ namespace UoFiddler.Forms
             groupBox2.Name = "groupBox2";
             groupBox2.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             groupBox2.Size = new System.Drawing.Size(258, 132);
-            groupBox2.TabIndex = 3;
+            groupBox2.TabIndex = 0;
             groupBox2.TabStop = false;
             groupBox2.Text = "Misc";
             // 
@@ -230,7 +230,7 @@ namespace UoFiddler.Forms
             buttonApply.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonApply.Name = "buttonApply";
             buttonApply.Size = new System.Drawing.Size(88, 27);
-            buttonApply.TabIndex = 4;
+            buttonApply.TabIndex = 6;
             buttonApply.Text = "Apply";
             buttonApply.UseVisualStyleBackColor = true;
             buttonApply.Click += OnClickApply;
@@ -282,7 +282,7 @@ namespace UoFiddler.Forms
             // label6
             // 
             label6.AutoSize = true;
-            label6.Location = new System.Drawing.Point(7, 142);
+            label6.Location = new System.Drawing.Point(7, 143);
             label6.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label6.Name = "label6";
             label6.Size = new System.Drawing.Size(72, 15);
@@ -297,7 +297,7 @@ namespace UoFiddler.Forms
             label7.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label7.Name = "label7";
             label7.Size = new System.Drawing.Size(33, 15);
-            label7.TabIndex = 11;
+            label7.TabIndex = 13;
             label7.Text = "Cmd";
             toolTip1.SetToolTip(label7, "Defines the cmd to send Client to loc");
             // 
@@ -308,18 +308,18 @@ namespace UoFiddler.Forms
             label8.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label8.Name = "label8";
             label8.Size = new System.Drawing.Size(31, 15);
-            label8.TabIndex = 13;
+            label8.TabIndex = 15;
             label8.Text = "Args";
             toolTip1.SetToolTip(label8, "{1} = x, {2} = y, {3} = z, {4} = mapid, {5} = mapname");
             // 
             // label9
             // 
             label9.AutoSize = true;
-            label9.Location = new System.Drawing.Point(7, 172);
+            label9.Location = new System.Drawing.Point(7, 173);
             label9.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label9.Name = "label9";
             label9.Size = new System.Drawing.Size(72, 15);
-            label9.TabIndex = 15;
+            label9.TabIndex = 11;
             label9.Text = "map5 Name";
             toolTip1.SetToolTip(label9, "Defines the map name");
             // 
@@ -330,7 +330,7 @@ namespace UoFiddler.Forms
             FocusColorLabel.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             FocusColorLabel.Name = "FocusColorLabel";
             FocusColorLabel.Size = new System.Drawing.Size(59, 15);
-            FocusColorLabel.TabIndex = 11;
+            FocusColorLabel.TabIndex = 0;
             FocusColorLabel.Text = "Tile Focus";
             toolTip1.SetToolTip(FocusColorLabel, "ItemSize controls the size of images in items tab");
             // 
@@ -341,7 +341,7 @@ namespace UoFiddler.Forms
             SelectedColorLabel.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             SelectedColorLabel.Name = "SelectedColorLabel";
             SelectedColorLabel.Size = new System.Drawing.Size(76, 15);
-            SelectedColorLabel.TabIndex = 14;
+            SelectedColorLabel.TabIndex = 3;
             SelectedColorLabel.Text = "Tile Selection";
             toolTip1.SetToolTip(SelectedColorLabel, "ItemSize controls the size of images in items tab");
             // 
@@ -407,17 +407,17 @@ namespace UoFiddler.Forms
             groupBox3.Name = "groupBox3";
             groupBox3.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             groupBox3.Size = new System.Drawing.Size(220, 276);
-            groupBox3.TabIndex = 5;
+            groupBox3.TabIndex = 1;
             groupBox3.TabStop = false;
             groupBox3.Text = "Map";
             // 
             // map5Nametext
             // 
-            map5Nametext.Location = new System.Drawing.Point(89, 168);
+            map5Nametext.Location = new System.Drawing.Point(89, 170);
             map5Nametext.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             map5Nametext.Name = "map5Nametext";
             map5Nametext.Size = new System.Drawing.Size(116, 23);
-            map5Nametext.TabIndex = 14;
+            map5Nametext.TabIndex = 10;
             // 
             // argstext
             // 
@@ -425,7 +425,7 @@ namespace UoFiddler.Forms
             argstext.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             argstext.Name = "argstext";
             argstext.Size = new System.Drawing.Size(116, 23);
-            argstext.TabIndex = 12;
+            argstext.TabIndex = 14;
             // 
             // cmdtext
             // 
@@ -433,11 +433,11 @@ namespace UoFiddler.Forms
             cmdtext.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             cmdtext.Name = "cmdtext";
             cmdtext.Size = new System.Drawing.Size(116, 23);
-            cmdtext.TabIndex = 10;
+            cmdtext.TabIndex = 12;
             // 
             // map4Nametext
             // 
-            map4Nametext.Location = new System.Drawing.Point(89, 138);
+            map4Nametext.Location = new System.Drawing.Point(89, 140);
             map4Nametext.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             map4Nametext.Name = "map4Nametext";
             map4Nametext.Size = new System.Drawing.Size(116, 23);
@@ -487,7 +487,7 @@ namespace UoFiddler.Forms
             groupBox4.Name = "groupBox4";
             groupBox4.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             groupBox4.Size = new System.Drawing.Size(486, 86);
-            groupBox4.TabIndex = 6;
+            groupBox4.TabIndex = 4;
             groupBox4.TabStop = false;
             groupBox4.Text = "Output";
             // 
@@ -555,7 +555,7 @@ namespace UoFiddler.Forms
             ColorsGroupBox.Name = "ColorsGroupBox";
             ColorsGroupBox.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             ColorsGroupBox.Size = new System.Drawing.Size(486, 125);
-            ColorsGroupBox.TabIndex = 7;
+            ColorsGroupBox.TabIndex = 3;
             ColorsGroupBox.TabStop = false;
             ColorsGroupBox.Text = "Tile view settings";
             // 
@@ -566,7 +566,7 @@ namespace UoFiddler.Forms
             checkboxRemoveTileBorder.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             checkboxRemoveTileBorder.Name = "checkboxRemoveTileBorder";
             checkboxRemoveTileBorder.Size = new System.Drawing.Size(126, 19);
-            checkboxRemoveTileBorder.TabIndex = 17;
+            checkboxRemoveTileBorder.TabIndex = 2;
             checkboxRemoveTileBorder.Text = "Remove tile border";
             checkboxRemoveTileBorder.UseVisualStyleBackColor = true;
             // 
@@ -576,7 +576,7 @@ namespace UoFiddler.Forms
             RestoreDefaultsButton.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             RestoreDefaultsButton.Name = "RestoreDefaultsButton";
             RestoreDefaultsButton.Size = new System.Drawing.Size(117, 27);
-            RestoreDefaultsButton.TabIndex = 15;
+            RestoreDefaultsButton.TabIndex = 5;
             RestoreDefaultsButton.Text = "Restore defaults";
             RestoreDefaultsButton.UseVisualStyleBackColor = true;
             RestoreDefaultsButton.Click += RestoreDefaultsButton_Click;
@@ -588,7 +588,7 @@ namespace UoFiddler.Forms
             TileSelectionColorComboBox.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TileSelectionColorComboBox.Name = "TileSelectionColorComboBox";
             TileSelectionColorComboBox.Size = new System.Drawing.Size(153, 23);
-            TileSelectionColorComboBox.TabIndex = 13;
+            TileSelectionColorComboBox.TabIndex = 4;
             // 
             // TileFocusColorComboBox
             // 
@@ -597,7 +597,7 @@ namespace UoFiddler.Forms
             TileFocusColorComboBox.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TileFocusColorComboBox.Name = "TileFocusColorComboBox";
             TileFocusColorComboBox.Size = new System.Drawing.Size(153, 23);
-            TileFocusColorComboBox.TabIndex = 9;
+            TileFocusColorComboBox.TabIndex = 1;
             // 
             // PreviewBackgroundColorLabel
             // 
@@ -606,7 +606,7 @@ namespace UoFiddler.Forms
             PreviewBackgroundColorLabel.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             PreviewBackgroundColorLabel.Name = "PreviewBackgroundColorLabel";
             PreviewBackgroundColorLabel.Size = new System.Drawing.Size(101, 15);
-            PreviewBackgroundColorLabel.TabIndex = 18;
+            PreviewBackgroundColorLabel.TabIndex = 6;
             PreviewBackgroundColorLabel.Text = "Background color";
             // 
             // PreviewBackgroundColorButton
@@ -616,7 +616,7 @@ namespace UoFiddler.Forms
             PreviewBackgroundColorButton.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             PreviewBackgroundColorButton.Name = "PreviewBackgroundColorButton";
             PreviewBackgroundColorButton.Size = new System.Drawing.Size(134, 23);
-            PreviewBackgroundColorButton.TabIndex = 19;
+            PreviewBackgroundColorButton.TabIndex = 7;
             PreviewBackgroundColorButton.UseVisualStyleBackColor = false;
             PreviewBackgroundColorButton.Click += PreviewBackgroundColorButton_Click;
             // 
@@ -626,7 +626,7 @@ namespace UoFiddler.Forms
             buttonClose.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonClose.Name = "buttonClose";
             buttonClose.Size = new System.Drawing.Size(88, 27);
-            buttonClose.TabIndex = 8;
+            buttonClose.TabIndex = 7;
             buttonClose.Text = "Close";
             buttonClose.UseVisualStyleBackColor = true;
             buttonClose.Click += OnClickClose;
@@ -641,14 +641,16 @@ namespace UoFiddler.Forms
             ExportFilenamesGroupBox.Name = "ExportFilenamesGroupBox";
             ExportFilenamesGroupBox.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             ExportFilenamesGroupBox.Size = new System.Drawing.Size(486, 69);
-            ExportFilenamesGroupBox.TabIndex = 9;
+            ExportFilenamesGroupBox.TabIndex = 5;
             ExportFilenamesGroupBox.TabStop = false;
             ExportFilenamesGroupBox.Text = "Export Filenames";
             // 
             // OptionsForm
             // 
+            AcceptButton = buttonApply;
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            CancelButton = buttonClose;
             ClientSize = new System.Drawing.Size(518, 625);
             Controls.Add(buttonClose);
             Controls.Add(ExportFilenamesGroupBox);

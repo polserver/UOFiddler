@@ -433,7 +433,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             miscDataLabel.AutoSize = true;
             miscDataLabel.Cursor = System.Windows.Forms.Cursors.Help;
-            miscDataLabel.Location = new System.Drawing.Point(270, 96);
+            miscDataLabel.Location = new System.Drawing.Point(270, 97);
             miscDataLabel.Name = "miscDataLabel";
             miscDataLabel.Size = new System.Drawing.Size(12, 15);
             miscDataLabel.TabIndex = 42;
@@ -463,7 +463,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             unknown2Label.AutoSize = true;
             unknown2Label.Cursor = System.Windows.Forms.Cursors.Help;
-            unknown2Label.Location = new System.Drawing.Point(418, 96);
+            unknown2Label.Location = new System.Drawing.Point(418, 97);
             unknown2Label.Name = "unknown2Label";
             unknown2Label.Size = new System.Drawing.Size(12, 15);
             unknown2Label.TabIndex = 39;
@@ -503,7 +503,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             weightLabel.AutoSize = true;
             weightLabel.Cursor = System.Windows.Forms.Cursors.Help;
-            weightLabel.Location = new System.Drawing.Point(118, 36);
+            weightLabel.Location = new System.Drawing.Point(118, 37);
             weightLabel.Name = "weightLabel";
             weightLabel.Size = new System.Drawing.Size(12, 15);
             weightLabel.TabIndex = 35;
@@ -523,7 +523,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             heightLabel.AutoSize = true;
             heightLabel.Cursor = System.Windows.Forms.Cursors.Help;
-            heightLabel.Location = new System.Drawing.Point(118, 96);
+            heightLabel.Location = new System.Drawing.Point(118, 97);
             heightLabel.Name = "heightLabel";
             heightLabel.Size = new System.Drawing.Size(12, 15);
             heightLabel.TabIndex = 33;
@@ -533,7 +533,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             unknown3Label.AutoSize = true;
             unknown3Label.Cursor = System.Windows.Forms.Cursors.Help;
-            unknown3Label.Location = new System.Drawing.Point(118, 126);
+            unknown3Label.Location = new System.Drawing.Point(118, 127);
             unknown3Label.Name = "unknown3Label";
             unknown3Label.Size = new System.Drawing.Size(12, 15);
             unknown3Label.TabIndex = 32;
@@ -541,7 +541,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             // textBoxName
             // 
-            textBoxName.Location = new System.Drawing.Point(51, 3);
+            textBoxName.Location = new System.Drawing.Point(52, 3);
             textBoxName.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             textBoxName.MaxLength = 20;
             textBoxName.Name = "textBoxName";
@@ -723,7 +723,7 @@ namespace UoFiddler.Controls.UserControls
             // label1
             // 
             label1.AutoSize = true;
-            label1.Location = new System.Drawing.Point(4, 7);
+            label1.Location = new System.Drawing.Point(5, 7);
             label1.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label1.Name = "label1";
             label1.Size = new System.Drawing.Size(39, 15);
@@ -924,7 +924,7 @@ namespace UoFiddler.Controls.UserControls
             // label23
             // 
             label23.AutoSize = true;
-            label23.Location = new System.Drawing.Point(4, 7);
+            label23.Location = new System.Drawing.Point(5, 7);
             label23.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label23.Name = "label23";
             label23.Size = new System.Drawing.Size(39, 15);
@@ -933,7 +933,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             // textBoxNameLand
             // 
-            textBoxNameLand.Location = new System.Drawing.Point(51, 3);
+            textBoxNameLand.Location = new System.Drawing.Point(52, 3);
             textBoxNameLand.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             textBoxNameLand.MaxLength = 20;
             textBoxNameLand.Name = "textBoxNameLand";
@@ -981,7 +981,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             landTexIdLabel.AutoSize = true;
             landTexIdLabel.Cursor = System.Windows.Forms.Cursors.Help;
-            landTexIdLabel.Location = new System.Drawing.Point(343, 6);
+            landTexIdLabel.Location = new System.Drawing.Point(343, 7);
             landTexIdLabel.Name = "landTexIdLabel";
             landTexIdLabel.Size = new System.Drawing.Size(12, 15);
             landTexIdLabel.TabIndex = 38;
@@ -989,7 +989,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             // textBoxTexID
             // 
-            textBoxTexID.Location = new System.Drawing.Point(269, 2);
+            textBoxTexID.Location = new System.Drawing.Point(269, 3);
             textBoxTexID.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             textBoxTexID.Name = "textBoxTexID";
             textBoxTexID.Size = new System.Drawing.Size(67, 23);
@@ -1000,7 +1000,7 @@ namespace UoFiddler.Controls.UserControls
             // label24
             // 
             label24.AutoSize = true;
-            label24.Location = new System.Drawing.Point(220, 6);
+            label24.Location = new System.Drawing.Point(220, 7);
             label24.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label24.Name = "label24";
             label24.Size = new System.Drawing.Size(35, 15);

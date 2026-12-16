@@ -159,6 +159,8 @@ namespace UoFiddler.Controls.Forms
             // VdRemapForm
             //
             AcceptButton = OkButton;
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             CancelButton = CancelDialogButton;
             ClientSize = new System.Drawing.Size(500, 559);
             Controls.Add(SourceLabel);

@@ -95,7 +95,7 @@ namespace UoFiddler.Controls.Forms
             // buttonOpenFolder
             //
             this.buttonOpenFolder.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-            this.buttonOpenFolder.Location = new System.Drawing.Point(452, 442);
+            this.buttonOpenFolder.Location = new System.Drawing.Point(448, 442);
             this.buttonOpenFolder.Name = "buttonOpenFolder";
             this.buttonOpenFolder.Size = new System.Drawing.Size(130, 27);
             this.buttonOpenFolder.TabIndex = 4;
@@ -107,9 +107,9 @@ namespace UoFiddler.Controls.Forms
             //
             this.buttonClose.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
             this.buttonClose.DialogResult = System.Windows.Forms.DialogResult.OK;
-            this.buttonClose.Location = new System.Drawing.Point(588, 442);
+            this.buttonClose.Location = new System.Drawing.Point(584, 442);
             this.buttonClose.Name = "buttonClose";
-            this.buttonClose.Size = new System.Drawing.Size(84, 27);
+            this.buttonClose.Size = new System.Drawing.Size(88, 27);
             this.buttonClose.TabIndex = 5;
             this.buttonClose.Text = "Close";
             this.buttonClose.UseVisualStyleBackColor = true;

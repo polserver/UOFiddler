@@ -255,7 +255,6 @@ namespace UoFiddler.Controls.UserControls
             ForeColor = System.Drawing.SystemColors.ControlText;
             Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             Name = "HuesControl";
-            Padding = new System.Windows.Forms.Padding(1);
             Size = new System.Drawing.Size(742, 392);
             Load += OnLoad;
             contextMenuStrip1.ResumeLayout(false);

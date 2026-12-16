@@ -284,7 +284,7 @@ namespace UoFiddler.Controls.UserControls
             checkBoxHuman.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             checkBoxHuman.Name = "checkBoxHuman";
             checkBoxHuman.Size = new System.Drawing.Size(65, 19);
-            checkBoxHuman.TabIndex = 5;
+            checkBoxHuman.TabIndex = 2;
             checkBoxHuman.TabStop = true;
             checkBoxHuman.Text = "Human";
             checkBoxHuman.UseVisualStyleBackColor = true;
@@ -309,7 +309,7 @@ namespace UoFiddler.Controls.UserControls
             button1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             button1.Name = "button1";
             button1.Size = new System.Drawing.Size(104, 29);
-            button1.TabIndex = 1;
+            button1.TabIndex = 6;
             button1.Text = "Export Report";
             button1.UseVisualStyleBackColor = true;
             button1.Click += OnClickBuildAnimationList;
@@ -321,7 +321,7 @@ namespace UoFiddler.Controls.UserControls
             LayerSort.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             LayerSort.Name = "LayerSort";
             LayerSort.Size = new System.Drawing.Size(78, 19);
-            LayerSort.TabIndex = 3;
+            LayerSort.TabIndex = 0;
             LayerSort.Text = "Layer Sort";
             LayerSort.UseVisualStyleBackColor = true;
             LayerSort.CheckedChanged += OnChangeSort;
@@ -333,7 +333,7 @@ namespace UoFiddler.Controls.UserControls
             checkBoxElve.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             checkBoxElve.Name = "checkBoxElve";
             checkBoxElve.Size = new System.Drawing.Size(38, 19);
-            checkBoxElve.TabIndex = 2;
+            checkBoxElve.TabIndex = 3;
             checkBoxElve.Text = "Elf";
             checkBoxElve.UseVisualStyleBackColor = true;
             checkBoxElve.CheckedChanged += OnChangeElve;
@@ -356,7 +356,7 @@ namespace UoFiddler.Controls.UserControls
             buttonDress.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonDress.Name = "buttonDress";
             buttonDress.Size = new System.Drawing.Size(88, 27);
-            buttonDress.TabIndex = 0;
+            buttonDress.TabIndex = 5;
             buttonDress.Text = "Dress Item";
             buttonDress.UseVisualStyleBackColor = true;
             buttonDress.Click += OnClick_Dress;
@@ -480,6 +480,7 @@ namespace UoFiddler.Controls.UserControls
             // splitContainer5
             // 
             splitContainer5.Dock = System.Windows.Forms.DockStyle.Fill;
+            splitContainer5.FixedPanel = System.Windows.Forms.FixedPanel.Panel2;
             splitContainer5.Location = new System.Drawing.Point(0, 0);
             splitContainer5.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             splitContainer5.Name = "splitContainer5";
