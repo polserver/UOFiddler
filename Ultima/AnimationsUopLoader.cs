@@ -276,7 +276,7 @@ namespace Ultima
 
                     if (entry.CompressionFlag >= 1)
                     {
-                        (bool ok, byte[] dec) = UopUtils.Decompress(buffer);
+                        (bool ok, byte[] dec) = UopUtils.Decompress(buffer, entry.DecompressedSize);
                         if (!ok)
                         {
                             continue;
@@ -633,7 +633,7 @@ namespace Ultima
                 ArrayPool<byte>.Shared.Return(buffer);
             }
 
-            (bool ok, byte[] data) = UopUtils.Decompress(compressed.ToArray());
+            (bool ok, byte[] data) = UopUtils.Decompress(compressed.ToArray(), declaredLength);
             if (!ok)
             {
                 buffer = null;

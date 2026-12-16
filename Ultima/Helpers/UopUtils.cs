@@ -162,8 +162,12 @@ namespace Ultima.Helpers
         /// Method for decompressing zlib byte arrays inside .uop
         /// </summary>
         /// <param name="compressedData">Input compressed array of bytes</param>
+        /// <param name="expectedLength">
+        /// The decompressed length the entry declares, or 0 when unknown. Only sizes the result buffer up
+        /// front; a wrong value costs a copy, never data.
+        /// </param>
         /// <returns>decompressed byte[] data</returns>
-        public static (bool success, byte[] data) Decompress(byte[] compressedData)
+        public static (bool success, byte[] data) Decompress(byte[] compressedData, int expectedLength = 0)
         {
             if (compressedData == null || compressedData.Length == 0)
             {
@@ -172,13 +176,20 @@ namespace Ultima.Helpers
 
             try
             {
+                // Deflate cannot expand past about 1032:1, so a declared length beyond that is not believed.
+                int capacity = (int)Math.Clamp(expectedLength, 0L, Math.Min(Array.MaxLength, compressedData.Length * 1032L));
+
                 using var compressedStream = new MemoryStream(compressedData);
                 using var zlibStream = new ZLibStream(compressedStream, CompressionMode.Decompress, false);
-                using var resultStream = new MemoryStream();
+                using var resultStream = new MemoryStream(capacity);
                 zlibStream.CopyTo(resultStream);
                 resultStream.Flush();
                 zlibStream.Close();
-                return (true, resultStream.ToArray());
+
+                // A stream that filled the presized buffer exactly is the result as it stands.
+                return (true, capacity > 0 && resultStream.Length == capacity && resultStream.Capacity == capacity
+                    ? resultStream.GetBuffer()
+                    : resultStream.ToArray());
             }
             catch (Exception)
             {
@@ -336,27 +347,52 @@ namespace Ultima.Helpers
                 return (false, Array.Empty<byte>());
             }
 
+            // The compressed bytes land in a pooled buffer sized for the worst case, so the only allocation
+            // that outlives the call is the exact-size result. Should the estimate ever fall short, the
+            // fixed stream throws and the growable one below takes over.
+            long bound = rawData.Length + (rawData.Length / 1000L) + 64;
+            if (bound <= Array.MaxLength)
+            {
+                byte[] rented = ArrayPool<byte>.Shared.Rent((int)bound);
+                try
+                {
+                    using var pooledStream = new MemoryStream(rented, 0, rented.Length, writable: true);
+                    CompressTo(rawData, zlibLevel, pooledStream);
+                    return (true, rented.AsSpan(0, (int)pooledStream.Position).ToArray());
+                }
+                catch (Exception)
+                {
+                    // Retried below.
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(rented);
+                }
+            }
+
             try
             {
-                using var dataStream = new MemoryStream(rawData);
                 using var resultStream = new MemoryStream();
-
-                // Keep feeding the compressor through CopyTo: its chunking affects deflate block
-                // boundaries, so switching to a single Write silently changes the output of every
-                // existing caller.
-                using (Stream zlibStream = zlibLevel.HasValue
-                           ? new ZLibStream(resultStream, new ZLibCompressionOptions { CompressionLevel = zlibLevel.Value }, leaveOpen: true)
-                           : new ZLibStream(resultStream, CompressionLevel.Optimal, leaveOpen: true))
-                {
-                    dataStream.CopyTo(zlibStream);
-                }
-
+                CompressTo(rawData, zlibLevel, resultStream);
                 return (true, resultStream.ToArray());
             }
             catch (Exception)
             {
                 return (false, Array.Empty<byte>());
             }
+        }
+
+        private static void CompressTo(byte[] rawData, int? zlibLevel, Stream resultStream)
+        {
+            using var dataStream = new MemoryStream(rawData);
+
+            // Keep feeding the compressor through CopyTo: its chunking affects deflate block
+            // boundaries, so switching to a single Write silently changes the output of every
+            // existing caller.
+            using Stream zlibStream = zlibLevel.HasValue
+                ? new ZLibStream(resultStream, new ZLibCompressionOptions { CompressionLevel = zlibLevel.Value }, leaveOpen: true)
+                : new ZLibStream(resultStream, CompressionLevel.Optimal, leaveOpen: true);
+            dataStream.CopyTo(zlibStream);
         }
     }
 }

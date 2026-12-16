@@ -135,6 +135,76 @@ namespace Ultima.Tests.Synthetic
             }
         }
 
+        /// <summary>
+        /// Compress as it was before it wrote into a pooled buffer, kept as the oracle.
+        /// </summary>
+        private static byte[] PreviousCompress(byte[] raw, int? zlibLevel)
+        {
+            using MemoryStream source = new MemoryStream(raw);
+            using MemoryStream result = new MemoryStream();
+            using (Stream zlib = zlibLevel.HasValue
+                       ? new ZLibStream(result, new ZLibCompressionOptions { CompressionLevel = zlibLevel.Value }, leaveOpen: true)
+                       : new ZLibStream(result, CompressionLevel.Optimal, leaveOpen: true))
+            {
+                source.CopyTo(zlib);
+            }
+
+            return result.ToArray();
+        }
+
+        [Test]
+        public async Task Compress_writes_the_bytes_the_growable_stream_wrote()
+        {
+            Random random = new Random(33);
+            foreach (int size in new[] { 1, 7, 100, 5000, 70000, 200000, 1500000 })
+            {
+                byte[] incompressible = new byte[size];
+                random.NextBytes(incompressible);
+
+                byte[] mixed = new byte[size];
+                random.NextBytes(mixed.AsSpan(0, size / 3));
+
+                foreach (byte[] raw in new[] { incompressible, mixed, new byte[size] })
+                {
+                    foreach (int? level in new int?[] { null, 0, 1, 6, 9 })
+                    {
+                        (bool ok, byte[] compressed) = UopUtils.Compress(raw, level);
+
+                        await Assert.That(ok).IsTrue();
+                        await Assert.That(compressed.AsSpan().SequenceEqual(PreviousCompress(raw, level))).IsTrue();
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public async Task Decompress_returns_the_same_bytes_whatever_length_it_is_told_to_expect()
+        {
+            Random random = new Random(34);
+            foreach (int size in new[] { 1, 100, 5000, 70000 })
+            {
+                byte[] raw = new byte[size];
+                random.NextBytes(raw.AsSpan(0, size / 2));
+                byte[] compressed = Deflate(raw);
+
+                foreach (int expected in new[] { 0, -5, 1, size - 1, size, size + 1, size * 4, int.MaxValue })
+                {
+                    (bool ok, byte[] data) = UopUtils.Decompress(compressed, expected);
+
+                    await Assert.That(ok).IsTrue();
+                    await Assert.That(data.Length).IsEqualTo(size);
+                    await Assert.That(data.AsSpan().SequenceEqual(raw)).IsTrue();
+                }
+
+                // A cut stream still fails or yields what it did without a hint.
+                byte[] cut = compressed[..(compressed.Length / 2)];
+                (bool plainOk, byte[] plain) = UopUtils.Decompress(cut);
+                (bool hintedOk, byte[] hinted) = UopUtils.Decompress(cut, size);
+                await Assert.That(hintedOk).IsEqualTo(plainOk);
+                await Assert.That(hinted.AsSpan().SequenceEqual(plain)).IsTrue();
+            }
+        }
+
         [Test]
         public async Task A_slice_of_a_larger_array_inflates_like_the_whole_stream()
         {

@@ -470,7 +470,7 @@ namespace Ultima
                         }
                         else
                         {
-                            (bool success, byte[] decompressed) = UopUtils.Decompress(compressed.ToArray());
+                            (bool success, byte[] decompressed) = UopUtils.Decompress(compressed.ToArray(), (int)Math.Min(decompressedSize, int.MaxValue));
                             if (!success)
                             {
                                 continue;

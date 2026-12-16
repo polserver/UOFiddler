@@ -472,7 +472,8 @@ namespace Ultima
                 SpanReader input = new SpanReader(inputBuffer);
                 Decoder decoder = Encoding.UTF8.GetDecoder();
 
-                using (var outputMemoryStream = new MemoryStream())
+                // Chunks are copied or dropped, so the output never outgrows the input.
+                using (var outputMemoryStream = new MemoryStream(inputBuffer.Length))
                 using (var output = new BinaryWriter(outputMemoryStream))
                 {
                     // RIFF HEADER
@@ -580,7 +581,10 @@ namespace Ultima
                     outputMemoryStream.Position = 4;
                     output.Write((uint)(riffLength - croppedByteCount));
 
-                    return outputMemoryStream.ToArray();
+                    // Nothing dropped: the presized buffer is the result as it stands.
+                    return outputMemoryStream.Length == inputBuffer.Length && outputMemoryStream.Capacity == inputBuffer.Length
+                        ? outputMemoryStream.GetBuffer()
+                        : outputMemoryStream.ToArray();
                 }
             }
             catch (EndOfStreamException ex)
