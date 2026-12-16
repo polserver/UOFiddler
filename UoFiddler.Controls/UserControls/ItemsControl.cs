@@ -87,9 +87,14 @@ namespace UoFiddler.Controls.UserControls
 
             _nameSearchDebouncer = new InputDebouncer(this, OnNameSearchDebounced);
             searchByNameToolStripTextBox.TextChanged += SearchByNameToolStripTextBox_TextChanged;
+
+            _reload = new DeferredReload(this, Reload);
         }
 
         private static readonly Regex _hexIndexRegex = new(@"0[xX][0-9a-fA-F]+", RegexOptions.Compiled);
+
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
 
         private List<int> _itemList = new List<int>();
         private bool _showFreeSlots;
@@ -142,6 +147,19 @@ namespace UoFiddler.Controls.UserControls
         public bool IsLoaded { get; private set; }
 
         /// <summary>
+        /// Loaded and not waiting for a reload: the list matches the client files.
+        /// </summary>
+        private bool IsCurrent => IsLoaded && !_reload.IsPending;
+
+        /// <summary>
+        /// Runs a reload held while the tab was hidden, so a caller from outside the tab reads current data.
+        /// </summary>
+        public void FlushPendingReload()
+        {
+            _reload.Flush();
+        }
+
+        /// <summary>
         /// Updates if TileSize is changed
         /// </summary>
         public void UpdateTileView()
@@ -186,6 +204,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 OnLoad(this, EventArgs.Empty);
             }
+
+            _reload.Flush();
 
             ClearNameFilterFor(graphic);
 
@@ -317,7 +337,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         private void OnPreviewBackgroundColorChanged()
@@ -332,7 +352,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnTileDataChangeEvent(object sender, int id)
         {
-            if (!IsLoaded)
+            // A pending reload rebuilds the list and the selection's details from the files anyway.
+            if (!IsCurrent)
             {
                 return;
             }
@@ -367,7 +388,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnItemChangeEvent(object sender, int index)
         {
-            if (!IsLoaded)
+            if (!IsCurrent)
             {
                 return;
             }
@@ -430,7 +451,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!IsLoaded)
+            if (!IsCurrent)
             {
                 return;
             }
@@ -902,7 +923,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!IsLoaded)
+            if (!IsCurrent)
             {
                 return;
             }

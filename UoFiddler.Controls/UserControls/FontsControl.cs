@@ -59,9 +59,14 @@ namespace UoFiddler.Controls.UserControls
             splitContainer2.SplitterDistance = splitContainer2.Height - 40;
 
             Disposed += (_, _) => ClearGlyphCache();
+
+            _reload = new DeferredReload(this, Reload);
         }
 
         private bool _loaded;
+
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
         private List<int> _fonts = new List<int>();
 
         private sealed record GlyphImage(UnicodeChar Character, byte[] Bytes, int Width, int Height, Bitmap Image);
@@ -187,7 +192,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         private void OnSelect(object sender, TreeViewEventArgs e)

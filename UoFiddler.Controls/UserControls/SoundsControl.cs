@@ -113,12 +113,25 @@ namespace UoFiddler.Controls.UserControls
             listView.SearchForVirtualItem += ListView_SearchForVirtualItem;
 
             _soundIdOffset = GetSoundIdOffset();
+
+            _reload = new DeferredReload(this, ReloadNow);
         }
 
+        // A reload after the client files or the sound options changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
+
         /// <summary>
-        /// ReLoads if loaded
+        /// Reloads if loaded: now when the tab is shown, else when it is next shown.
         /// </summary>
         public void Reload()
+        {
+            if (_loaded)
+            {
+                _reload.Request();
+            }
+        }
+
+        private void ReloadNow()
         {
             if (!_loaded)
             {
@@ -437,7 +450,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 showFreeSlotsToolStripMenuItem.Checked = false;
                 nextFreeSlotToolStripMenuItem.Enabled = false;
-                Reload();
+                ReloadNow();
                 nameSortToolStripMenuItem.Checked = true;
             }
 
@@ -625,7 +638,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ShowFreeSlotsClick(object sender, EventArgs e)
         {
-            Reload();
+            ReloadNow();
 
             nextFreeSlotToolStripMenuItem.Enabled = showFreeSlotsToolStripMenuItem.Checked;
         }

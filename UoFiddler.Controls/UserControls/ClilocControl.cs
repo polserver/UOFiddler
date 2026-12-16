@@ -51,7 +51,12 @@ namespace UoFiddler.Controls.UserControls
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
             FindEntry.TextBox.PreviewKeyDown += FindEntry_PreviewKeyDown;
+
+            _reload = new DeferredReload(this, Reload);
         }
+
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
 
         private const string _searchNumberPlaceholder = "Enter Number";
         private const string _searchTextPlaceholder = "Enter Text";
@@ -156,7 +161,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         private void TestCustomLang(string what)
@@ -476,6 +481,9 @@ namespace UoFiddler.Controls.UserControls
 
         public void SaveEntry(int number, string text)
         {
+            // The detail and add forms may answer after the tab was hidden and its reload held.
+            _reload.Flush();
+
             for (int i = 0; i < _cliloc.Entries.Count; ++i)
             {
                 if (_cliloc.Entries[i].Number != number)
@@ -498,6 +506,8 @@ namespace UoFiddler.Controls.UserControls
 
         public bool IsNumberFree(int number)
         {
+            _reload.Flush();
+
             foreach (StringEntry entry in _cliloc.Entries)
             {
                 if (entry.Number == number)
@@ -511,6 +521,8 @@ namespace UoFiddler.Controls.UserControls
 
         public int GetNextFreeNumber(int? startFrom)
         {
+            _reload.Flush();
+
             var clilocIds = new System.Collections.Generic.List<int>(_cliloc.Entries.Count);
             clilocIds.AddRange(_cliloc.Entries.Select(entry => entry.Number));
             clilocIds.Sort();
@@ -533,6 +545,8 @@ namespace UoFiddler.Controls.UserControls
 
         public void AddEntry(int number)
         {
+            _reload.Flush();
+
             int index = 0;
 
             foreach (StringEntry entry in _cliloc.Entries)

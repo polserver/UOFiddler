@@ -794,7 +794,33 @@ namespace UoFiddler.Controls.UserControls
                 Interval = 150  // 1000 / count;
             };
             _animationTimer.Tick += AnimTick;
-            _animationTimer.Start();
+            if (Visible)
+            {
+                _animationTimer.Start();
+            }
+        }
+
+        /// <summary>
+        /// Pauses the in-game animation while the tab is hidden and resumes it when shown again,
+        /// on its tab or in an undocked window.
+        /// </summary>
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+
+            if (_animationTimer == null)
+            {
+                return;
+            }
+
+            if (Visible)
+            {
+                _animationTimer.Start();
+            }
+            else
+            {
+                _animationTimer.Stop();
+            }
         }
 
         private void AnimTick(object sender, EventArgs e)

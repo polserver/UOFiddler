@@ -77,6 +77,8 @@ namespace UoFiddler.Controls.UserControls
                 _tileLabelFormat.Dispose();
                 _tileBackBrush?.Dispose();
             };
+
+            _reload = new DeferredReload(this, Reload);
         }
 
         public string[][] GetActionNames { get; } = {
@@ -189,6 +191,10 @@ namespace UoFiddler.Controls.UserControls
         private bool _sortAlpha;
         private int _displayType;
         private bool _loaded;
+
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
+
         private readonly List<int> _listViewGraphics = new List<int>();
         // Tree nodes backing each thumbnail, parallel to _listViewGraphics, so selection and per-tile
         // rendering can map back to the correct node.
@@ -274,7 +280,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         /// <summary>
@@ -283,6 +289,8 @@ namespace UoFiddler.Controls.UserControls
         /// <param name="select"></param>
         public void ChangeHue(int select)
         {
+            // The hue pop-up may answer after the tab was hidden and its reload held.
+            _reload.Flush();
             _customHue = select + 1;
             CurrentSelect = CurrentSelect;
         }
@@ -294,6 +302,7 @@ namespace UoFiddler.Controls.UserControls
         /// <returns></returns>
         public bool IsAlreadyDefined(int graphic)
         {
+            _reload.Flush();
             return TreeViewMobs.Nodes[0].Nodes.Cast<TreeNode>().Any(node => ((int[])node.Tag)[0] == graphic) ||
                    TreeViewMobs.Nodes[1].Nodes.Cast<TreeNode>().Any(node => ((int[])node.Tag)[0] == graphic);
         }
@@ -306,6 +315,7 @@ namespace UoFiddler.Controls.UserControls
         /// <param name="name"></param>
         public void AddGraphic(int graphic, int type, string name)
         {
+            _reload.Flush();
             TreeViewMobs.BeginUpdate();
             TreeViewMobs.TreeViewNodeSorter = null;
 

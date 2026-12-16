@@ -16,19 +16,31 @@ using UoFiddler.Controls.UserControls.TileView;
 namespace UoFiddler.Controls.Plugin
 {
     /// <summary>
-    /// <see cref="IItemsSelection"/> over the session's <see cref="UserControls.ItemsControl"/>.
+    /// <see cref="IItemsSelection"/> over the session's <see cref="UserControls.ItemsControl"/>. Each member first runs
+    /// a reload the Items tab holds while hidden, so a plugin never reads a list older than the client files.
     /// </summary>
     public sealed class ItemsSelection : IItemsSelection
     {
+        private readonly ItemsControl _itemsControl;
+
         public ItemsSelection(ItemsControl itemsControl)
         {
-            ItemsControl = itemsControl ?? throw new ArgumentNullException(nameof(itemsControl));
+            _itemsControl = itemsControl ?? throw new ArgumentNullException(nameof(itemsControl));
         }
 
-        public int SelectedGraphicId => ItemsControl.SelectedGraphicId;
+        public int SelectedGraphicId => Current.SelectedGraphicId;
 
-        public ItemsControl ItemsControl { get; }
+        public ItemsControl ItemsControl => Current;
 
-        public TileViewControl TileView => ItemsControl.ItemsTileViewControl;
+        public TileViewControl TileView => Current.ItemsTileViewControl;
+
+        private ItemsControl Current
+        {
+            get
+            {
+                _itemsControl.FlushPendingReload();
+                return _itemsControl;
+            }
+        }
     }
 }

@@ -71,9 +71,19 @@ namespace UoFiddler.Controls.UserControls
 
             _nameSearchDebouncer = new InputDebouncer(this, OnNameSearchDebounced);
             searchByNameToolStripTextBox.TextChanged += SearchByNameToolStripTextBox_TextChanged;
+
+            _reload = new DeferredReload(this, Reload);
         }
 
         public bool IsLoaded { get; private set; }
+
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
+
+        /// <summary>
+        /// Loaded and not waiting for a reload: the list matches the client files.
+        /// </summary>
+        private bool IsCurrent => IsLoaded && !_reload.IsPending;
 
         private static readonly Regex _hexIndexRegex = new(@"0[xX][0-9a-fA-F]+", RegexOptions.Compiled);
 
@@ -113,6 +123,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 OnLoad(this, EventArgs.Empty);
             }
+
+            _reload.Flush();
 
             ClearNameFilterFor(graphic);
 
@@ -242,7 +254,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         private void OnPreviewBackgroundColorChanged()
@@ -253,7 +265,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void UpdateToolStripLabels(int graphic)
         {
-            if (!IsLoaded)
+            if (!IsCurrent)
             {
                 return;
             }
@@ -265,7 +277,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnTileDataChangeEvent(object sender, int id)
         {
-            if (!IsLoaded)
+            // A pending reload rebuilds the list and the labels from the files anyway.
+            if (!IsCurrent)
             {
                 return;
             }
@@ -297,7 +310,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnLandTileChangeEvent(object sender, int index)
         {
-            if (!IsLoaded)
+            if (!IsCurrent)
             {
                 return;
             }

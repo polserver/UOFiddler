@@ -460,6 +460,12 @@ namespace UoFiddler.Tests
                         NavigatorJumps(scope.ServiceProvider.GetRequiredService<TabNavigator>(), tabPanel, tabs, client);
                     }
 
+                    // With unsaved flags Reload Files would ask, and it clears them: the close step reports them instead.
+                    if (!_closeRequested && !scope.ServiceProvider.GetRequiredService<FileChangeTracker>().AnyChanged)
+                    {
+                        ReloadFilesDeferred(form, tabPanel, tabs, scope.ServiceProvider.GetRequiredService<TabNavigator>(), client);
+                    }
+
                     SetStep("close");
                     CheckNoStrayForms(form);
                     FileChangeTracker changes = scope.ServiceProvider.GetRequiredService<FileChangeTracker>();
@@ -1020,6 +1026,110 @@ namespace UoFiddler.Tests
                 int texture = client.TileData.LandTable[land].TextureId;
                 Jump("navigate: texture", tabPanel, 5, () => navigator.ShowTexture(texture),
                     () => Private<int>(tabs.Textures, "SelectedTextureId") == texture, () => $"Textures selection, expected {texture}");
+            }
+
+            /// <summary>
+            /// Reload Files with the Items tab in front: Items reloads at once, every other deferred tab holds its reload;
+            /// a jump flushes its target's, and showing a tab runs its own.
+            /// </summary>
+            private void ReloadFilesDeferred(MainForm form, TabControl tabPanel, MainFormTabs tabs, TabNavigator navigator, UltimaClient client)
+            {
+                SetStep("reload files");
+                (string Name, Control Control)[] deferred =
+                {
+                    ("Items", tabs.Items), ("Land Tiles", tabs.LandTiles), ("Textures", tabs.Textures), ("Gumps", tabs.Gumps),
+                    ("Sounds", tabs.Sounds), ("Multis", tabs.Multis), ("Animations", tabs.Animations), ("Fonts", tabs.Fonts),
+                    ("Cliloc", tabs.Cliloc), ("Map", tabs.Map)
+                };
+
+                int errorsBefore = ErrorCount;
+                try
+                {
+                    ToolStripItem reload = FindToolStripItem(form, "reloadFilesMenuItem");
+                    if (reload == null)
+                    {
+                        Fail("no Reload Files menu item");
+                        return;
+                    }
+
+                    tabPanel.SelectedTab = (TabPage)tabs.Items.Parent;
+                    Pump(200);
+
+                    Stopwatch watch = Stopwatch.StartNew();
+                    reload.PerformClick();
+                    _notes.Add($"Reload Files with Items in front: {watch.ElapsedMilliseconds} ms");
+                    Pump(200);
+
+                    foreach ((string name, Control control) in deferred)
+                    {
+                        bool shown = ReferenceEquals(control, tabs.Items);
+                        if (IsReloadPending(control) == shown)
+                        {
+                            Fail($"after Reload Files: {name} reload {(shown ? "held although shown" : "not held although hidden")}");
+                        }
+                    }
+
+                    // Jumps flush their target first.
+                    IReadOnlyList<int> items = tabs.Items.ItemList;
+                    int item = items.Count > 2 ? items[(items.Count / 2) + 2] : -1;
+                    if (item >= 0)
+                    {
+                        Jump("reload: navigate item", tabPanel, 3, () => navigator.ShowItem(item),
+                            () => tabs.Items.SelectedGraphicId == item, () => $"Items selection {tabs.Items.SelectedGraphicId}, expected {item}");
+                    }
+
+                    const int land = 4;
+                    Jump("reload: navigate land tile", tabPanel, 4, () => navigator.ShowLandTile(land),
+                        () => tabs.LandTiles.SelectedGraphicId == land, () => $"Land Tiles selection {tabs.LandTiles.SelectedGraphicId}, expected {land}");
+
+                    // Asks without showing the tab.
+                    navigator.HasGump(0);
+                    if (IsReloadPending(tabs.Gumps))
+                    {
+                        Fail("HasGump did not run the Gumps tab's held reload");
+                    }
+
+                    int texture = client.TileData.LandTable[land].TextureId;
+                    Jump("reload: navigate texture", tabPanel, 5, () => navigator.ShowTexture(texture),
+                        () => Private<int>(tabs.Textures, "SelectedTextureId") == texture, () => $"Textures selection, expected {texture}");
+
+                    // Showing a tab runs its held reload.
+                    foreach ((string name, Control control) in deferred)
+                    {
+                        if (!IsReloadPending(control))
+                        {
+                            continue;
+                        }
+
+                        SetStep($"reload: show {name}");
+                        tabPanel.SelectedTab = (TabPage)control.Parent;
+                        Pump(300);
+                        if (IsReloadPending(control))
+                        {
+                            Fail($"after Reload Files: showing {name} did not run its held reload");
+                        }
+                    }
+
+                    _notes.Add("Reload Files: hidden tabs held their reload until shown or jumped to");
+                }
+                catch (Exception ex)
+                {
+                    RecordError("reload files", ex);
+                }
+                finally
+                {
+                    if (ErrorCount > errorsBefore)
+                    {
+                        SaveScreenshots(form, "error-reload");
+                    }
+                }
+            }
+
+            private static bool IsReloadPending(Control control)
+            {
+                object reload = control.GetType().GetField("_reload", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(control)
+                    ?? throw new MissingFieldException(control.GetType().Name, "_reload");
+                return ((DeferredReload)reload).IsPending;
             }
 
             private void Jump(string step, TabControl tabPanel, int expectedTabTag, Func<bool> jump, Func<bool> selected, Func<string> selectionText)
