@@ -16,7 +16,8 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
@@ -60,10 +61,23 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _session = sessions.Create("compare:gumps");
             InitializeComponent();
 
+            _reload = new DeferredReload(this, Reload);
+
+            _scanStatus = new Label
+            {
+                AutoSize = true,
+                Visible = false,
+                Location = new Point(chkMultiSelect.Right + 8, chkMultiSelect.Top + 2)
+            };
+            splitContainer1.Panel2.Controls.Add(_scanStatus);
+
             // The second client's stores own the bitmaps shown in pictureBox2: let go before they close.
+            // A running scan reads its files: stop it first.
+            _session.Closing += CancelScan;
             _session.Closing += () => pictureBox2.BackgroundImage = null;
             Disposed += (s, e) =>
             {
+                CancelScan();
                 _session.Dispose();
                 _rowBrush.Dispose();
             };
@@ -71,24 +85,22 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private readonly CompareSession _session;
 
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
+
+        // The "show only differences" scan runs on a worker; the newest request alone may publish its result.
+        private readonly Label _scanStatus;
+        private CancellationTokenSource _scanCancel;
+        private Task _scanTask;
+        private CoalescedProgress _scanProgress;
+        private int _scanVersion;
+
         // Fills the list rows; its color is set per row.
         private readonly SolidBrush _rowBrush = new SolidBrush(Color.Black);
 
         private bool SecValid(int i) => _session.Client?.Gumps.IsValidIndex(i) ?? false;
 
         private Bitmap SecGet(int i) => _session.Client?.Gumps.GetGumpOrNull(i);
-
-        private byte[] SecRaw(int i, out int width, out int height)
-        {
-            UltimaClient client = _session.Client;
-            if (client == null)
-            {
-                width = height = -1;
-                return null;
-            }
-
-            return client.Gumps.GetRawGumpOrNull(i, out width, out height);
-        }
 
         // GumpStore swallows a bad index and falls back to an empty one. Build the index once more here
         // so a corrupt gump file is reported on load, as it was before the store took over.
@@ -102,7 +114,6 @@ namespace UoFiddler.Plugin.Compare.UserControls
         }
 
         private readonly Dictionary<int, bool> _compare = new Dictionary<int, bool>();
-        private readonly SHA256 _sha256 = SHA256.Create();
         private readonly List<int> _displayIndices = new List<int>();
         private bool _syncingSelection;
         private bool _loaded;
@@ -231,7 +242,9 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            // The scan reads the old files: drop it now, shown or not.
+            CancelScan();
+            _reload.Request();
         }
 
         private void Reload()
@@ -462,31 +475,39 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return same;
             }
 
-            byte[] org = Primary.Gumps.GetRawGump(index, out int width1, out int height1);
-            byte[] sec = SecRaw(index, out int width2, out int height2);
-            bool res;
+            bool res = SameRaw(Primary.Gumps, _session.Client?.Gumps, index);
+            _compare[index] = res;
+            return res;
+        }
+
+        /// <summary>
+        /// Compares gump <paramref name="index"/> of two stores by the bytes in their files (in-memory edits
+        /// are not seen). A null <paramref name="second"/> has no such gump. Safe on a worker: raw reads go
+        /// through the file index, which serves several threads at once.
+        /// </summary>
+        private static bool SameRaw(GumpStore primary, GumpStore second, int index)
+        {
+            byte[] org = primary.GetRawGump(index, out int width1, out int height1);
+            int width2 = -1;
+            int height2 = -1;
+            byte[] sec = second?.GetRawGumpOrNull(index, out width2, out height2);
 
             if (org == null && sec == null)
             {
-                res = true;
-            }
-            else if (org == null || sec == null || org.Length != sec.Length)
-            {
-                res = false;
-            }
-            else if (width1 != width2 || height1 != height2)
-            {
-                res = false;
-            }
-            else
-            {
-                string hash1 = BitConverter.ToString(_sha256.ComputeHash(org));
-                string hash2 = BitConverter.ToString(_sha256.ComputeHash(sec));
-                res = hash1 == hash2;
+                return true;
             }
 
-            _compare[index] = res;
-            return res;
+            if (org == null || sec == null || org.Length != sec.Length)
+            {
+                return false;
+            }
+
+            if (width1 != width2 || height1 != height2)
+            {
+                return false;
+            }
+
+            return org.AsSpan().SequenceEqual(sec);
         }
 
         private static unsafe bool SamePixels(Bitmap a, Bitmap b)
@@ -544,30 +565,221 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            using (new WaitCursorScope(this))
+            CancelScan();
+
+            if (!checkBoxShowDiff.Checked)
             {
                 _displayIndices.Clear();
-                if (checkBoxShowDiff.Checked)
+                for (int i = 0; i < _idRange; i++)
                 {
-                    for (int i = 0; i < _idRange; i++)
-                    {
-                        if (!Compare(i))
-                        {
-                            _displayIndices.Add(i);
-                        }
-                    }
-                }
-                else
-                {
-                    for (int i = 0; i < _idRange; i++)
-                    {
-                        _displayIndices.Add(i);
-                    }
+                    _displayIndices.Add(i);
                 }
 
                 tileView1.VirtualListSize = _displayIndices.Count;
                 tileView2.VirtualListSize = _displayIndices.Count;
+                return;
             }
+
+            StartScan();
+        }
+
+        /// <summary>
+        /// Starts comparing, on a worker, every gump whose result is not known yet, and lists the differing
+        /// ones once that is done. Gumps edited in memory are compared here, through their bitmaps. When
+        /// every result is known already the list is rebuilt at once.
+        /// </summary>
+        private void StartScan()
+        {
+            GumpStore primary = Primary.Gumps;
+            GumpStore second = _session.Client?.Gumps;
+            List<int> pending = new List<int>();
+
+            using (new WaitCursorScope(this))
+            {
+                for (int i = 0; i < _idRange; i++)
+                {
+                    if (_compare.ContainsKey(i))
+                    {
+                        continue;
+                    }
+
+                    if (primary.IsEditedInMemory(i))
+                    {
+                        // Cached bitmaps the panes draw too: compared on this thread only.
+                        Compare(i);
+                        continue;
+                    }
+
+                    pending.Add(i);
+                }
+            }
+
+            if (pending.Count == 0)
+            {
+                ShowDifferences();
+                return;
+            }
+
+            int[] ids = pending.ToArray();
+            int version = ++_scanVersion;
+            CancellationTokenSource cancel = new CancellationTokenSource();
+            CancellationToken token = cancel.Token;
+            CoalescedProgress progress = new CoalescedProgress(done => ShowScanProgress(done, ids.Length), false, 100);
+
+            _scanCancel = cancel;
+            _scanProgress = progress;
+            ShowScanProgress(0, ids.Length);
+
+            Task<bool[]> task = Task.Run(() => ScanRaw(primary, second, ids, progress, token), token);
+            _scanTask = task;
+
+            _ = PublishScanAsync(task, version, primary, second, ids);
+        }
+
+        /// <summary>
+        /// Compares <paramref name="ids"/> by their raw bytes; one result per id. Runs on a worker.
+        /// </summary>
+        private static bool[] ScanRaw(GumpStore primary, GumpStore second, int[] ids, CoalescedProgress progress,
+            CancellationToken cancellationToken)
+        {
+            bool[] same = new bool[ids.Length];
+            for (int k = 0; k < ids.Length; k++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                same[k] = SameRaw(primary, second, ids[k]);
+                progress.Report(k + 1);
+            }
+
+            return same;
+        }
+
+        /// <summary>
+        /// Waits for <paramref name="task"/> and, on the UI thread, records its results and lists the differing
+        /// gumps unless a newer request or a cancellation superseded it. Observes every exception of the worker.
+        /// </summary>
+        private async Task PublishScanAsync(Task<bool[]> task, int version, GumpStore primary, GumpStore second, int[] ids)
+        {
+            bool[] same = null;
+            Exception error = null;
+
+            try
+            {
+                same = await task;
+            }
+            catch (OperationCanceledException)
+            {
+                // Superseded.
+            }
+            catch (ObjectDisposedException)
+            {
+                // A client was closed under the worker.
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
+
+            if (version != _scanVersion || IsDisposed)
+            {
+                return;
+            }
+
+            EndScanRun();
+
+            if (error != null)
+            {
+                MessageBox.Show(FindForm(), error.Message, "Show only Differences", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                checkBoxShowDiff.Checked = false;
+                ShowDiff_OnClick(this, EventArgs.Empty);
+                return;
+            }
+
+            if (same == null || !ReferenceEquals(primary, Primary.Gumps) || !ReferenceEquals(second, _session.Client?.Gumps))
+            {
+                return;
+            }
+
+            for (int k = 0; k < ids.Length; k++)
+            {
+                int id = ids[k];
+
+                // A result made meanwhile on this thread (a paint, a copy) is as new; an edit made meanwhile is
+                // compared through its bitmap when the list is built.
+                if (_compare.ContainsKey(id) || primary.IsEditedInMemory(id))
+                {
+                    continue;
+                }
+
+                _compare[id] = same[k];
+            }
+
+            ShowDifferences();
+        }
+
+        /// <summary>
+        /// Lists the gumps that differ. Results not known yet are made here.
+        /// </summary>
+        private void ShowDifferences()
+        {
+            _displayIndices.Clear();
+            for (int i = 0; i < _idRange; i++)
+            {
+                if (!Compare(i))
+                {
+                    _displayIndices.Add(i);
+                }
+            }
+
+            tileView1.VirtualListSize = _displayIndices.Count;
+            tileView2.VirtualListSize = _displayIndices.Count;
+            tileView1.Invalidate();
+            tileView2.Invalidate();
+        }
+
+        /// <summary>
+        /// Drops the result of a running scan and waits for its worker to stop, so that it no longer reads the
+        /// clients' files. The worker stops at the next gump.
+        /// </summary>
+        private void CancelScan()
+        {
+            ++_scanVersion;
+
+            Task task = _scanTask;
+            if (task != null)
+            {
+                _scanCancel.Cancel();
+                try
+                {
+                    task.Wait();
+                }
+                catch (AggregateException)
+                {
+                    // Cancelled or failed: the result is dropped either way.
+                }
+            }
+
+            EndScanRun();
+        }
+
+        private void EndScanRun()
+        {
+            _scanTask = null;
+            _scanCancel?.Dispose();
+            _scanCancel = null;
+            _scanProgress?.Dispose();
+            _scanProgress = null;
+
+            if (!_scanStatus.IsDisposed)
+            {
+                _scanStatus.Visible = false;
+            }
+        }
+
+        private void ShowScanProgress(int done, int total)
+        {
+            int percent = total > 0 ? (int)(Math.Max(0, done) * 100L / total) : 0;
+            _scanStatus.Text = $"Comparing gumps: {percent}%";
+            _scanStatus.Visible = true;
         }
 
         private void Export_Bmp(object sender, EventArgs e)

@@ -1545,32 +1545,44 @@ namespace UoFiddler.Controls.UserControls
             pictureBox.Invalidate();
         }
 
-        private void OnClickRewriteMap(object sender, EventArgs e)
+        // Runs the whole-facet rewrite and reports on a worker, with the forms locked meanwhile.
+        private readonly BulkExportRunner _facetWorkRunner = new BulkExportRunner();
+
+        private async void OnClickRewriteMap(object sender, EventArgs e)
         {
-            using (new WaitCursorScope(this))
+            // Everything the worker reads, taken on the UI thread.
+            MapStore maps = Client.Maps;
+            string outputPath = _settings.OutputPath;
+            int mapId = _currentMapId;
+            int width = CurrentMap.Width;
+            int height = CurrentMap.Height;
+
+            if (await _facetWorkRunner.RunAsync(this, "Rewrite map", 1, _ => maps.RewriteMap(outputPath, mapId, width, height)))
             {
-                Client.Maps.RewriteMap(_settings.OutputPath,
-                    _currentMapId, CurrentMap.Width, CurrentMap.Height);
+                FileSavedDialog.Show(FindForm(), outputPath, "Files saved successfully.");
             }
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Files saved successfully.");
         }
 
-        private void OnClickReportInvisStatics(object sender, EventArgs e)
+        private async void OnClickReportInvisStatics(object sender, EventArgs e)
         {
-            using (new WaitCursorScope(this))
+            Map map = CurrentMap;
+            string outputPath = _settings.OutputPath;
+
+            if (await _facetWorkRunner.RunAsync(this, "Report invisible statics", 1, _ => map.ReportInvisibleStatics(outputPath)))
             {
-                CurrentMap.ReportInvisibleStatics(_settings.OutputPath);
+                FileSavedDialog.Show(FindForm(), outputPath, "Report saved successfully.");
             }
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Report saved successfully.");
         }
 
-        private void OnClickReportInvalidMapIDs(object sender, EventArgs e)
+        private async void OnClickReportInvalidMapIDs(object sender, EventArgs e)
         {
-            using (new WaitCursorScope(this))
+            Map map = CurrentMap;
+            string outputPath = _settings.OutputPath;
+
+            if (await _facetWorkRunner.RunAsync(this, "Report invalid map ids", 1, _ => map.ReportInvalidMapIDs(outputPath)))
             {
-                CurrentMap.ReportInvalidMapIDs(_settings.OutputPath);
+                FileSavedDialog.Show(FindForm(), outputPath, "Report saved successfully.");
             }
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Report saved successfully.");
         }
 
         private MapReplaceForm _showForm;
