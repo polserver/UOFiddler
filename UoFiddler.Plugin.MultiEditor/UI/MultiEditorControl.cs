@@ -70,6 +70,11 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         // The client's custom house foundations, found on the first New and kept until the client files change.
         private List<NewMultiDialog.FoundationEntry> _foundations;
+
+        // Art, tiledata or client file changes, applied while the editor shows and held until it is next shown
+        // otherwise. _clientFilesChanged says whether the held one is a full client reload or only new art.
+        private readonly DeferredReload _clientReload;
+        private bool _clientFilesChanged;
         private readonly GlCanvas _canvas;
         private readonly TileBrowserPanel _browser;
         private readonly InspectorPanel _inspector;
@@ -113,6 +118,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _rotationTable = new Lazy<RotationTable>(() => RotationTable.LoadDefault(paths));
             InitializeComponent();
             _docTabs.DarkMode = appSettings.DarkMode;
+            _clientReload = new DeferredReload(this, ReloadClientData);
 
             // The canvas and the side panels are created here rather than in the designer: they need the client.
             SuspendLayout();
@@ -193,6 +199,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         public void OpenMulti(int id)
         {
             EnsureBuilt();
+            _clientReload.Flush();
             MultiComponentList list = Client.Multis.GetComponents(id);
             if (!_built || list == null || list == MultiComponentList.Empty)
             {
@@ -206,6 +213,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         public void SelectDrawTile(ushort id)
         {
             EnsureBuilt();
+            _clientReload.Flush();
             if (Session != null)
             {
                 Session.SetDrawTile(id);
@@ -217,6 +225,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         public void ExtractFromMap(Map map, Point location)
         {
             EnsureBuilt();
+            _clientReload.Flush();
             if (!_built)
             {
                 return;
@@ -434,14 +443,29 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void OnClientFilesChanged()
         {
-            _foundations = null;
-            ResetArt();
-            ReloadHouseStylesForClient();
+            _clientFilesChanged = true;
+            _clientReload.Request();
         }
 
         private void OnItemChanged(object sender, int id)
         {
+            _clientReload.Request();
+        }
+
+        private void ReloadClientData()
+        {
+            bool clientFiles = _clientFilesChanged;
+            _clientFilesChanged = false;
+            if (clientFiles)
+            {
+                _foundations = null;
+            }
+
             ResetArt();
+            if (clientFiles)
+            {
+                ReloadHouseStylesForClient();
+            }
         }
 
         private void ResetArt()

@@ -45,6 +45,7 @@ namespace UoFiddler.Controls.UserControls
             _settings = settings;
             _events = events;
             InitializeComponent();
+            _reload = new DeferredReload(this, Reload);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
             multiMapToolStripMenuItem.Tag = -1;
@@ -209,9 +210,12 @@ namespace UoFiddler.Controls.UserControls
             Cursor = Cursors.Default;
         }
 
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
+
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         private void OnClickExportBmp(object sender, EventArgs e)

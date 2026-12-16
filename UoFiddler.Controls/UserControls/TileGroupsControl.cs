@@ -59,6 +59,7 @@ namespace UoFiddler.Controls.UserControls
             _events = events;
             _cliloc = new TileGroupCliloc(client);
             InitializeComponent();
+            _reload = new DeferredReload(this, ReloadFiles);
         }
 
         private void OnControlLoad(object sender, EventArgs e)
@@ -77,8 +78,11 @@ namespace UoFiddler.Controls.UserControls
             base.OnHandleDestroyed(e);
         }
 
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
+
         /// <summary>Another client's files are in use: drop these groups, their edits and the cliloc.</summary>
-        private void OnFilePathChangeEvent() => ReloadFiles();
+        private void OnFilePathChangeEvent() => _reload.Request();
 
         private void ApplyPreviewBackgroundColor()
         {

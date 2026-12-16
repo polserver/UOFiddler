@@ -62,6 +62,7 @@ namespace UoFiddler.Controls.UserControls
             _events = events;
             _navigator = navigator;
             InitializeComponent();
+            _reload = new DeferredReload(this, Reload);
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -468,6 +469,8 @@ namespace UoFiddler.Controls.UserControls
                 OnLoad(this, EventArgs.Empty);
             }
 
+            _reload.Flush();
+
             TabPageNavigator.ActivateOwningTabPage(this);
 
             if (IsHandleCreated)
@@ -781,9 +784,12 @@ namespace UoFiddler.Controls.UserControls
                 "Options.OutputPath\\radarcol_eval.csv.\r\n";
         }
 
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
+
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         private void ChangeBackgroundColorToolStripMenuItem_Click(object sender, EventArgs e)

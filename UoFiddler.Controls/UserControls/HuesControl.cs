@@ -58,6 +58,7 @@ namespace UoFiddler.Controls.UserControls
             _changes = changes;
             _events = events;
             InitializeComponent();
+            _reload = new DeferredReload(this, Reload);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
             Disposed += (_, _) => _colorBrush.Dispose();
@@ -158,9 +159,12 @@ namespace UoFiddler.Controls.UserControls
             _loaded = true;
         }
 
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
+
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         private void OnHueChangeEvent()
