@@ -351,7 +351,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (sender.Equals(this))
+            // This control updated itself before raising the event; a null sender (ChangeMulti) is not this control.
+            if (ReferenceEquals(sender, this))
             {
                 return;
             }

@@ -1119,7 +1119,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (sender.Equals(this))
+            if (ReferenceEquals(sender, this))
             {
                 return;
             }
