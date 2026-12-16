@@ -30,12 +30,15 @@ namespace UoFiddler.Plugin.MassImport.Forms
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly ClientFileSaveCommand _saveCommand;
 
-        public MassImportForm(UltimaClient client, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
+        public MassImportForm(UltimaClient client, ProfileSettings settings, FileChangeTracker changes, AppEvents events,
+            ClientFileSaveCommand saveCommand)
         {
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(saveCommand);
 
             InitializeComponent();
 
@@ -43,6 +46,7 @@ namespace UoFiddler.Plugin.MassImport.Forms
             _settings = settings;
             _changes = changes;
             _events = events;
+            _saveCommand = saveCommand;
 
             Icon = AppIcon.Get();
             _importList = new List<ImportEntry>();
@@ -190,6 +194,9 @@ namespace UoFiddler.Plugin.MassImport.Forms
 
             int currBoxLength = 0;
 
+            // Many entries may name one CSV: each is read once for this list.
+            TileDataCsvCache csvCache = new TileDataCsvCache();
+
             // Relative file paths are relative to the XML file, not to the working directory.
             string baseDirectory = Path.GetDirectoryName(Path.GetFullPath(fileName));
 
@@ -250,6 +257,7 @@ namespace UoFiddler.Plugin.MassImport.Forms
 
                 entry.Remove = bool.TryParse(xNode.Attributes?["remove"]?.InnerText, out bool remove) && remove;
                 entry.Valid = true;
+                entry.CsvCache = csvCache;
 
                 string message = entry.Test();
 
@@ -317,12 +325,17 @@ namespace UoFiddler.Plugin.MassImport.Forms
 
                 OutputBox.AppendText("Importing");
 
+                // The CSVs may have been edited since the list was loaded: read each afresh, once for this run.
+                TileDataCsvCache csvCache = new TileDataCsvCache();
+
                 foreach (ImportEntry entry in _importList)
                 {
                     if (!entry.Valid)
                     {
                         continue;
                     }
+
+                    entry.CsvCache = csvCache;
 
                     try
                     {
@@ -387,6 +400,14 @@ namespace UoFiddler.Plugin.MassImport.Forms
         /// </summary>
         private void SaveInChosenFormat(FileType type, Action<string> writeMul)
         {
+            // A preload still reads this file on its own thread: the tabs' own saves are refused meanwhile too.
+            if (_saveCommand.IsBackgroundReadRunning(type))
+            {
+                OutputBox.AppendText(
+                    $"Could not save {type}: a preload is still reading it. Save it from its tab when the preload is done.{Environment.NewLine}");
+                return;
+            }
+
             ContainerFormat format = SaveFormatResolver.Resolve(_client, _settings.SaveFormat, type);
 
             try

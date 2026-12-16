@@ -10,7 +10,6 @@
 //  ***************************************************************************/
 
 using System.Collections.Generic;
-using System.IO;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MassImport.Imports
@@ -119,56 +118,28 @@ namespace UoFiddler.Plugin.MassImport.Imports
         /// </summary>
         protected Dictionary<int, Ultima.TileFlag> FlagColumns { get; private set; }
 
+        /// <summary>
+        /// The tiledata CSVs read so far by the import this entry belongs to, shared by its entries so
+        /// each file is read once. Null reads the file for this entry alone.
+        /// </summary>
+        public TileDataCsvCache CsvCache { get; set; }
+
         protected bool GetTileDataInfo(string fileName, ref string message, ref string[] tiledata)
         {
             ItemValueColumn = -1;
             FlagColumns = null;
-            try
+
+            TileDataCsvRow row;
+            bool found = CsvCache != null
+                ? CsvCache.TryGetRow(fileName, Index, out row)
+                : TileDataCsvCache.Read(fileName).TryGetValue(Index, out row);
+
+            if (found)
             {
-                using (StreamReader sr = Ultima.TileDataCsv.OpenCsv(fileName))
-                {
-                    while (sr.ReadLine() is { } line)
-                    {
-                        line = line.Trim();
-
-                        if (line.Length == 0 || line.StartsWith('#'))
-                        {
-                            continue;
-                        }
-
-                        if (line.StartsWith("ID;"))
-                        {
-                            ItemValueColumn = Ultima.TileDataCsv.FindItemValueColumn(line);
-                            FlagColumns = Ultima.TileDataCsv.FindFlagColumns(line);
-                            continue;
-                        }
-
-                        string[] split = line.Split(';');
-
-                        if (split.Length < 35)
-                        {
-                            continue;
-                        }
-
-                        if (!Utils.ConvertStringToInt(split[0], out int id))
-                        {
-                            continue;
-                        }
-
-                        if (Index != id)
-                        {
-                            continue;
-                        }
-
-                        tiledata = split;
-
-                        return true;
-                    }
-                }
-            }
-            catch
-            {
-                // ignored
+                ItemValueColumn = row.ItemValueColumn;
+                FlagColumns = row.FlagColumns;
+                tiledata = row.Fields;
+                return true;
             }
 
             message += " No Tiledata information found";

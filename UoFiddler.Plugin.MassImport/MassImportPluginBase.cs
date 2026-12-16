@@ -60,12 +60,21 @@ namespace UoFiddler.Plugin.MassImport
         /// </summary>
         private readonly AppEvents _events;
 
-        public MassImportPluginBase(UltimaClient client, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
+        /// <summary>
+        /// The profile session's save command, which knows when a preload still reads a file.
+        /// </summary>
+        private readonly ClientFileSaveCommand _saveCommand;
+
+        public MassImportPluginBase(UltimaClient client, ProfileSettings settings, FileChangeTracker changes, AppEvents events,
+            ClientFileSaveCommand saveCommand)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(saveCommand);
+
+            _saveCommand = saveCommand;
 
             _client = client;
             _settings = settings;
@@ -109,7 +118,7 @@ namespace UoFiddler.Plugin.MassImport
                 return;
             }
 
-            _importForm = new Forms.MassImportForm(_client, _settings, _changes, _events)
+            _importForm = new Forms.MassImportForm(_client, _settings, _changes, _events, _saveCommand)
             {
                 TopMost = true
             };
