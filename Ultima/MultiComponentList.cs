@@ -73,6 +73,9 @@ namespace Ultima
             int xMin = 1000, yMin = 1000;
             int xMax = -1000, yMax = -1000;
 
+            // One pass fetches each tile's art once: it measures the bounds and keeps the tiles to draw.
+            List<(Bitmap Bitmap, int X, int Y)> draws = new List<(Bitmap Bitmap, int X, int Y)>(SortedTiles.Length);
+
             for (int x = 0; x < Width; ++x)
             {
                 for (int y = 0; y < Height; ++y)
@@ -92,6 +95,12 @@ namespace Ultima
                         px -= (bmp.Width / 2);
                         py -= mTile.Z << 2;
                         py -= bmp.Height;
+
+                        // Tiles above the height are measured but not drawn.
+                        if (mTile.Z <= maximumHeight)
+                        {
+                            draws.Add((bmp, px, py));
+                        }
 
                         if (px < xMin)
                         {
@@ -123,36 +132,9 @@ namespace Ultima
             Graphics gfx = Graphics.FromImage(canvas);
             gfx.Clear(Color.Transparent);
 
-            for (int x = 0; x < Width; ++x)
+            foreach ((Bitmap bmp, int px, int py) in draws)
             {
-                for (int y = 0; y < Height; ++y)
-                {
-                    foreach (var mTile in Tiles[x][y])
-                    {
-                        Bitmap bmp = Sources.Art.GetStatic(mTile.Id);
-
-                        if (bmp == null)
-                        {
-                            continue;
-                        }
-
-                        if (mTile.Z > maximumHeight)
-                        {
-                            continue;
-                        }
-
-                        int px = (x - y) * 22;
-                        int py = (x + y) * 22;
-
-                        px -= (bmp.Width / 2);
-                        py -= mTile.Z << 2;
-                        py -= bmp.Height;
-                        px -= xMin;
-                        py -= yMin;
-
-                        gfx.DrawImageUnscaled(bmp, px, py, bmp.Width, bmp.Height);
-                    }
-                }
+                gfx.DrawImageUnscaled(bmp, px - xMin, py - yMin, bmp.Width, bmp.Height);
             }
 
             gfx.Dispose();
@@ -1125,7 +1107,7 @@ namespace Ultima
             {
                 for (int y = 0; y < Height; ++y)
                 {
-                    Tiles[x][y] = new MTile[counts[x][y]];
+                    Tiles[x][y] = counts[x][y] == 0 ? Array.Empty<MTile>() : new MTile[counts[x][y]];
                     counts[x][y] = 0;
                 }
             }

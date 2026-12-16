@@ -30,6 +30,7 @@ namespace Ultima.Benchmarks.Workloads
             yield return new Workload("open", "A new client, then each store's first use, one stage per store.", Open);
             yield return new Workload("multis", "MultiStore.Load of every multi index (multi.mul).", Multis);
             yield return new Workload("multis-uop", "MultiStore.ReloadUop + GetUopComponents of every index (MultiCollection.uop).", MultisUop);
+            yield return new Workload("multi-image", "GetImage of every multi with tiles (multi.mul, then MultiCollection.uop), uncached art.", MultiImage);
             yield return new Workload("hues", "new HueStore (hues.mul).", Hues);
             yield return new Workload("verdata", "new VerdataPatches (verdata.mul).", Verdata);
             yield return new Workload("lights", "GetRawLight + GetLight of light ids 0-99, uncached.", Lights);
@@ -137,6 +138,73 @@ namespace Ultima.Benchmarks.Workloads
                     HashMulti(context, client.Multis.GetUopComponents(i));
                 }
             }, client.Dispose);
+        }
+
+        private static Prepared MultiImage(BenchSession session)
+        {
+            Helpers.RequireAny(session, "multi.mul", "MultiCollection.uop");
+            UltimaClient client = session.OpenClient(false);
+            List<MultiComponentList> mul = new List<MultiComponentList>();
+            List<MultiComponentList> uop = new List<MultiComponentList>();
+            for (int i = 0; i < MultiStore.MaximumMultiIndex; i++)
+            {
+                AddWithTiles(mul, client.Multis.GetComponents(i));
+                if (client.Multis.HasUopFile)
+                {
+                    AddWithTiles(uop, client.Multis.GetUopComponents(i));
+                }
+            }
+
+            return new Prepared(context =>
+            {
+                using (context.Stage("mul"))
+                {
+                    HashImages(context, mul);
+                }
+
+                using (context.Stage("uop"))
+                {
+                    HashImages(context, uop);
+                }
+            }, client.Dispose);
+        }
+
+        private static void AddWithTiles(List<MultiComponentList> multis, MultiComponentList multi)
+        {
+            if (multi != null && !ReferenceEquals(multi, MultiComponentList.Empty) && multi.SortedTiles.Length > 0)
+            {
+                multis.Add(multi);
+            }
+        }
+
+        private static void HashImages(IterationContext context, List<MultiComponentList> multis)
+        {
+            context.Add(multis.Count);
+            foreach (MultiComponentList multi in multis)
+            {
+                Bitmap image;
+                try
+                {
+                    image = multi.GetImage();
+                }
+                catch (ArgumentException)
+                {
+                    // No tile of the multi has art: the canvas size is negative.
+                    context.Add(-2);
+                    continue;
+                }
+
+                if (image == null)
+                {
+                    context.Add(-1);
+                    continue;
+                }
+
+                using (image)
+                {
+                    context.AddBitmap(image);
+                }
+            }
         }
 
         private static Prepared Hues(BenchSession session)
