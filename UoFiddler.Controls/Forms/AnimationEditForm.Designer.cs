@@ -65,7 +65,7 @@
             fromTxtToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             fromGifToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             fromImageToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            FramesListView = new System.Windows.Forms.ListView();
+            FramesListView = new UoFiddler.Controls.UserControls.BufferedListView();
             ContextMenuStripListView = new System.Windows.Forms.ContextMenuStrip(components);
             allDirectionsAddToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             allDirectionsAddWithCanvasToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -1786,7 +1786,7 @@
         private System.Windows.Forms.Label ColorRedLabel;
         private System.Windows.Forms.Label ColorGreenLabel;
         private System.Windows.Forms.Label ColorBlueLabel;
-        private System.Windows.Forms.ListView FramesListView;
+        private UoFiddler.Controls.UserControls.BufferedListView FramesListView;
         private System.Windows.Forms.NumericUpDown numericUpDown6;
         private System.Windows.Forms.NumericUpDown numericUpDown7;
         private System.Windows.Forms.NumericUpDown numericUpDown8;

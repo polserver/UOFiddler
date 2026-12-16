@@ -50,6 +50,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private int _hover = -1;
         private int _contentHeight;
 
+        // Painting objects, made once and remade when the font or the system colours change.
+        private Font _headerFont;
+        private Pen _headerLinePen;
+        private SolidBrush _selectedFill;
+        private Pen _selectedBorder;
+        private SolidBrush _hoverFill;
+
         private readonly UltimaClient _client;
 
         /// <summary>The client whose art the pieces are drawn from.</summary>
@@ -63,6 +70,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
                      ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             BackColor = SystemColors.Window;
+            CreatePaintObjects();
             _scroll = new VScrollBar { Dock = DockStyle.Right, SmallChange = 32 };
             _scroll.ValueChanged += (_, _) => Invalidate();
             Controls.Add(_scroll);
@@ -152,6 +160,40 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             Relayout();
         }
 
+        protected override void OnFontChanged(EventArgs e)
+        {
+            base.OnFontChanged(e);
+            _headerFont?.Dispose();
+            _headerFont = new Font(Font, FontStyle.Bold);
+            Invalidate();
+        }
+
+        protected override void OnSystemColorsChanged(EventArgs e)
+        {
+            base.OnSystemColorsChanged(e);
+            DisposePaintObjects();
+            CreatePaintObjects();
+            Invalidate();
+        }
+
+        private void CreatePaintObjects()
+        {
+            _headerFont = new Font(Font, FontStyle.Bold);
+            _headerLinePen = new Pen(SystemColors.ControlLight);
+            _selectedFill = new SolidBrush(Color.FromArgb(70, SystemColors.Highlight));
+            _selectedBorder = new Pen(SystemColors.Highlight, 2);
+            _hoverFill = new SolidBrush(Color.FromArgb(35, SystemColors.Highlight));
+        }
+
+        private void DisposePaintObjects()
+        {
+            _headerFont?.Dispose();
+            _headerLinePen?.Dispose();
+            _selectedFill?.Dispose();
+            _selectedBorder?.Dispose();
+            _hoverFill?.Dispose();
+        }
+
         private void Relayout()
         {
             _slots.Clear();
@@ -216,7 +258,6 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             int top = _scroll.Value;
             int bottom = top + ClientSize.Height;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            using var headerFont = new Font(Font, FontStyle.Bold);
 
             for (int i = 0; i < _slots.Count; i++)
             {
@@ -230,10 +271,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 bounds.Offset(0, -top);
                 if (slot.Item == null)
                 {
-                    TextRenderer.DrawText(g, slot.Header, headerFont, new Rectangle(bounds.X + 4, bounds.Y, bounds.Width - 8, bounds.Height),
+                    TextRenderer.DrawText(g, slot.Header, _headerFont, new Rectangle(bounds.X + 4, bounds.Y, bounds.Width - 8, bounds.Height),
                         SystemColors.GrayText, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                    using var line = new Pen(SystemColors.ControlLight);
-                    g.DrawLine(line, bounds.X + 4, bounds.Bottom - 2, bounds.Right - 4, bounds.Bottom - 2);
+                    g.DrawLine(_headerLinePen, bounds.X + 4, bounds.Bottom - 2, bounds.Right - 4, bounds.Bottom - 2);
                     continue;
                 }
 
@@ -241,15 +281,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 Rectangle inner = Rectangle.Inflate(bounds, -2, -2);
                 if (selected)
                 {
-                    using var fill = new SolidBrush(Color.FromArgb(70, SystemColors.Highlight));
-                    g.FillRectangle(fill, inner);
-                    using var border = new Pen(SystemColors.Highlight, 2);
-                    g.DrawRectangle(border, inner);
+                    g.FillRectangle(_selectedFill, inner);
+                    g.DrawRectangle(_selectedBorder, inner);
                 }
                 else if (i == _hover)
                 {
-                    using var fill = new SolidBrush(Color.FromArgb(35, SystemColors.Highlight));
-                    g.FillRectangle(fill, inner);
+                    g.FillRectangle(_hoverFill, inner);
                 }
 
                 DrawArt(g, slot.Item.IconId, new Rectangle(bounds.X + 4, bounds.Y + 4, bounds.Width - 8, _imageHeight));
@@ -289,6 +326,17 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             return -1;
         }
 
+        /// <summary>Repaints one slot where it is shown now.</summary>
+        private void InvalidateSlot(int index)
+        {
+            if (index >= 0 && index < _slots.Count)
+            {
+                Rectangle bounds = _slots[index].Bounds;
+                bounds.Offset(0, -_scroll.Value);
+                Invalidate(bounds);
+            }
+        }
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
@@ -298,8 +346,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return;
             }
 
+            InvalidateSlot(_hover);
             _hover = hover;
-            Invalidate();
+            InvalidateSlot(_hover);
             if (hover >= 0)
             {
                 HouseGalleryItem item = _slots[hover].Item;
@@ -318,8 +367,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             base.OnMouseLeave(e);
             if (_hover != -1)
             {
+                InvalidateSlot(_hover);
                 _hover = -1;
-                Invalidate();
             }
         }
 
@@ -427,6 +476,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             if (disposing)
             {
                 _toolTip.Dispose();
+                DisposePaintObjects();
             }
 
             base.Dispose(disposing);

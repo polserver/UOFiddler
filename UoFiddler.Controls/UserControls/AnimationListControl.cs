@@ -985,17 +985,13 @@ namespace UoFiddler.Controls.UserControls
 
             if (listView1.SelectedItems.Contains(e.Item))
             {
-                using var highlightBrush = new SolidBrush(SystemColors.Highlight);
-                e.Graphics.FillRectangle(highlightBrush, e.Bounds);
+                e.Graphics.FillRectangle(SystemBrushes.Highlight, e.Bounds);
             }
 
             e.Graphics.DrawImage(bmp, e.Bounds.X, e.Bounds.Y, width, height);
             TextRenderer.DrawText(e.Graphics, e.Item.Text, listView1.Font, e.Bounds, SystemColors.ControlText, TextFormatFlags.Bottom | TextFormatFlags.HorizontalCenter);
 
-            using (var pen = new Pen(SystemColors.ControlText))
-            {
-                e.Graphics.DrawRectangle(pen, e.Bounds.X, e.Bounds.Y, e.Bounds.Width, e.Bounds.Height);
-            }
+            e.Graphics.DrawRectangle(SystemPens.ControlText, e.Bounds.X, e.Bounds.Y, e.Bounds.Width, e.Bounds.Height);
         }
 
         private void OnScrollFacing(object sender, EventArgs e)

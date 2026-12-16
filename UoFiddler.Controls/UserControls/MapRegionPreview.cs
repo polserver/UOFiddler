@@ -63,6 +63,12 @@ namespace UoFiddler.Controls.UserControls
         private readonly System.Windows.Forms.Timer _debounce = new System.Windows.Forms.Timer { Interval = 120 };
         private readonly BackgroundWorker _worker = new BackgroundWorker();
 
+        // Paint resources, created on first use and kept for the life of the control.
+        private SolidBrush _highlightBrush;
+        private SolidBrush _noteBrush;
+        private Pen _shadowPen;
+        private Pen _selectionPen;
+
         private Bitmap _rendered;
         private Bitmap _overlayRendered;
         private RenderRequest _renderedRequest;
@@ -573,22 +579,21 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            using (var brush = new SolidBrush(Color.FromArgb(90, Color.Gold)))
-            {
-                for (int x = window.BlockX1; x <= window.BlockX2; ++x)
-                {
-                    for (int y = window.BlockY1; y <= window.BlockY2; ++y)
-                    {
-                        if (!BlockHighlight(x, y))
-                        {
-                            continue;
-                        }
+            _highlightBrush ??= new SolidBrush(Color.FromArgb(90, Color.Gold));
 
-                        g.FillRectangle(brush,
-                            origin.X + ((x - window.BlockX1) * scale),
-                            origin.Y + ((y - window.BlockY1) * scale),
-                            Math.Max(1f, scale), Math.Max(1f, scale));
+            for (int x = window.BlockX1; x <= window.BlockX2; ++x)
+            {
+                for (int y = window.BlockY1; y <= window.BlockY2; ++y)
+                {
+                    if (!BlockHighlight(x, y))
+                    {
+                        continue;
                     }
+
+                    g.FillRectangle(_highlightBrush,
+                        origin.X + ((x - window.BlockX1) * scale),
+                        origin.Y + ((y - window.BlockY1) * scale),
+                        Math.Max(1f, scale), Math.Max(1f, scale));
                 }
             }
         }
@@ -607,12 +612,12 @@ namespace UoFiddler.Controls.UserControls
         {
             RectangleF rectangle = BlockRect(origin, window, scale, _selection);
 
-            using (var shadow = new Pen(Color.FromArgb(160, Color.Black), 3f))
-            using (var pen = new Pen(DarkMode ? Color.OrangeRed : Color.Red, 1.5f))
-            {
-                g.DrawRectangle(shadow, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);
-                g.DrawRectangle(pen, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);
-            }
+            _shadowPen ??= new Pen(Color.FromArgb(160, Color.Black), 3f);
+            _selectionPen ??= new Pen(DarkMode ? Color.OrangeRed : Color.Red, 1.5f);
+            _selectionPen.Color = DarkMode ? Color.OrangeRed : Color.Red;
+
+            g.DrawRectangle(_shadowPen, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);
+            g.DrawRectangle(_selectionPen, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);
         }
 
         private void DrawCentredText(Graphics g, string text)
@@ -627,10 +632,8 @@ namespace UoFiddler.Controls.UserControls
         {
             SizeF size = g.MeasureString(text, Font);
 
-            using (var brush = new SolidBrush(Color.FromArgb(170, Color.Black)))
-            {
-                g.FillRectangle(brush, 0, ClientSize.Height - size.Height, ClientSize.Width, size.Height);
-            }
+            _noteBrush ??= new SolidBrush(Color.FromArgb(170, Color.Black));
+            g.FillRectangle(_noteBrush, 0, ClientSize.Height - size.Height, ClientSize.Width, size.Height);
 
             g.DrawString(text, Font, Brushes.White, 2, ClientSize.Height - size.Height);
         }
@@ -852,6 +855,10 @@ namespace UoFiddler.Controls.UserControls
                 _worker.Dispose();
                 _rendered?.Dispose();
                 _overlayRendered?.Dispose();
+                _highlightBrush?.Dispose();
+                _noteBrush?.Dispose();
+                _shadowPen?.Dispose();
+                _selectionPen?.Dispose();
 
                 components?.Dispose();
             }
