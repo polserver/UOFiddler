@@ -58,8 +58,26 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             _diffStatusLabel = new ToolStripLabel { Visible = false };
             toolStrip1.Items.Add(_diffStatusLabel);
+            _resizeDebouncer = new InputDebouncer(this, OnResizeSettled, ResizeSettleDelayMs);
             Disposed += OnDisposed;
         }
+
+        // While the box is being resized, paints show the last frame; the map is drawn again once
+        // the size settles.
+        private const int ResizeSettleDelayMs = 120;
+        private readonly InputDebouncer _resizeDebouncer;
+
+        // The last frame drawn and what it was drawn for: reused only while resizing, and only when
+        // nothing else changed since.
+        private Bitmap _lastFrame;
+        private Point _lastFrameOffset;
+        private Map _lastFrameMap;
+        private int _lastFrameScrollX;
+        private int _lastFrameScrollY;
+        private double _lastFrameZoom;
+        private bool _lastFrameShowDiff;
+        private bool _lastFrameMarkDiff;
+        private ulong[] _lastFrameDiffMasks;
 
         // The difference masks are calculated on a worker; the newest request alone may publish its masks.
         private readonly ToolStripLabel _diffStatusLabel;
@@ -405,6 +423,15 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
+            if (_resizeDebouncer.IsPending && IsLastFrameCurrent(drawMap))
+            {
+                e.Graphics.DrawImageUnscaled(_lastFrame, _lastFrameOffset.X, _lastFrameOffset.Y);
+                return;
+            }
+
+            // The buffers are about to be redrawn (or replaced): the old frame is gone either way.
+            _lastFrame = null;
+
             int blockX = hScrollBar.Value >> 3;
             int blockY = vScrollBar.Value >> 3;
             // +16 (2 blocks of padding) so the sub-block scroll offset never reveals empty space
@@ -469,6 +496,32 @@ namespace UoFiddler.Plugin.Compare.UserControls
             int drawOffsetY = (int)Math.Round(subTileY * _zoom);
 
             e.Graphics.DrawImageUnscaled(toDraw, -drawOffsetX, -drawOffsetY);
+
+            _lastFrame = toDraw;
+            _lastFrameOffset = new Point(-drawOffsetX, -drawOffsetY);
+            _lastFrameMap = drawMap;
+            _lastFrameScrollX = hScrollBar.Value;
+            _lastFrameScrollY = vScrollBar.Value;
+            _lastFrameZoom = _zoom;
+            _lastFrameShowDiff = showDifferencesToolStripMenuItem.Checked;
+            _lastFrameMarkDiff = markDiffToolStripMenuItem.Checked;
+            _lastFrameDiffMasks = _diffMasks;
+        }
+
+        /// <summary>
+        /// Whether the last frame still shows <paramref name="drawMap"/> as it would be drawn now, apart
+        /// from the box's size.
+        /// </summary>
+        private bool IsLastFrameCurrent(Map drawMap)
+        {
+            return _lastFrame != null
+                && ReferenceEquals(_lastFrameMap, drawMap)
+                && _lastFrameScrollX == hScrollBar.Value
+                && _lastFrameScrollY == vScrollBar.Value
+                && _lastFrameZoom == _zoom
+                && _lastFrameShowDiff == showDifferencesToolStripMenuItem.Checked
+                && _lastFrameMarkDiff == markDiffToolStripMenuItem.Checked
+                && ReferenceEquals(_lastFrameDiffMasks, _diffMasks);
         }
 
         /// <summary>
@@ -584,6 +637,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             ChangeScrollBar();
+            _resizeDebouncer.Restart();
+            pictureBox.Invalidate();
+        }
+
+        private void OnResizeSettled()
+        {
             pictureBox.Invalidate();
         }
 
