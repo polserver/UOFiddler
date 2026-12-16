@@ -52,6 +52,15 @@ namespace Ultima
         public int CacheCapacityAnimations { get; set; } = 1024;
 
         /// <summary>
+        /// How many decoded land blocks, and separately how many decoded static blocks, each facet's
+        /// <see cref="TileMatrix"/> keeps once read. Default 4096 of each; when more are read, the
+        /// oldest is dropped (first in, first out) and decoded again on its next read. Edited land
+        /// blocks (<see cref="TileMatrix.SetLandBlock"/>) and removed static blocks are always kept and
+        /// do not count. 0 keeps no decoded block. Read when the map store is created.
+        /// </summary>
+        public int CacheCapacityMapBlocks { get; set; } = 4096;
+
+        /// <summary>
         /// Item ids a WSC multi import marks as dynamic (flags 0). Null marks none.
         /// </summary>
         public HashSet<ushort> DynamicMultiItemIds { get; set; }

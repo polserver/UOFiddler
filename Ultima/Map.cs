@@ -1026,6 +1026,10 @@ namespace Ultima
             reportFile = Path.Combine(reportFile, $"ReportInvalidMapIDs-{_mapId}.csv");
             IArtStore art = Store.Art;
 
+            // Each id is asked once per report: 0 not asked yet, 1 valid, 2 invalid.
+            byte[] landValid = new byte[0x10000];
+            byte[] staticValid = new byte[0x10000];
+
             Encoding encoding = Encoding.GetEncoding(1252);
             using (var tex = new StreamWriter(new FileStream(reportFile, FileMode.Create, FileAccess.ReadWrite), encoding))
             {
@@ -1033,14 +1037,26 @@ namespace Ultima
 
                 WalkTiles((x, y, currentTile, statics) =>
                 {
-                    if (!art.IsValidLand(currentTile.Id))
+                    ref byte land = ref landValid[currentTile.Id];
+                    if (land == 0)
+                    {
+                        land = art.IsValidLand(currentTile.Id) ? (byte)1 : (byte)2;
+                    }
+
+                    if (land == 2)
                     {
                         tex.WriteLine("{0};{1};{2};0;0x{3:X}", x, y, currentTile.Z, currentTile.Id);
                     }
 
                     foreach (CellStatic currentStatics in statics)
                     {
-                        if (!art.IsValidStatic(currentStatics.Id))
+                        ref byte known = ref staticValid[currentStatics.Id];
+                        if (known == 0)
+                        {
+                            known = art.IsValidStatic(currentStatics.Id) ? (byte)1 : (byte)2;
+                        }
+
+                        if (known == 2)
                         {
                             tex.WriteLine("{0};{1};{2};0x{3:X};0", x, y, currentStatics.Z, currentStatics.Id);
                         }

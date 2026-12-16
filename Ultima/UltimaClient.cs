@@ -46,7 +46,7 @@ namespace Ultima
         private readonly LazyPart<MultiStore> _multis = new(c =>
             new MultiStore(c.Files, () => c.Verdata, c.Options, () => c.Art, () => c.TileData));
         private readonly LazyPart<MapStore> _maps = new(c =>
-            new MapStore(c.Files, () => c.Art, () => c.TileData, () => c.Hues, () => c.RadarColors));
+            new MapStore(c.Files, () => c.Art, () => c.TileData, () => c.Hues, () => c.RadarColors, c.Options));
         private readonly LazyPart<HueStore> _hues = new(c => new HueStore(c.Files));
         private readonly LazyPart<RadarColorStore> _radarColors = new(c => new RadarColorStore(c.Files));
         private readonly LazyPart<ArtStore> _art = new(c => new ArtStore(c.Files, () => c.Verdata, c.Options));
