@@ -61,7 +61,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             _hue2Loaded = false;
 
-            Disposed += (s, e) => _session.Dispose();
+            Disposed += (s, e) =>
+            {
+                _session.Dispose();
+                _bmp1?.Dispose();
+                _bmp2?.Dispose();
+            };
         }
 
         private readonly CompareSession _session;
@@ -92,8 +97,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             vScrollBar.SmallChange = 1;
             vScrollBar.LargeChange = 10;
             _selected = 0;
-            _bmp1 = new Bitmap(pictureBox1.Width, pictureBox1.Height);
-            _bmp2 = new Bitmap(pictureBox2.Width, pictureBox2.Height);
+            RecreateBitmaps();
             if (!_loaded)
             {
                 _events.HueChanged += OnHueChangeEvent;
@@ -110,6 +114,30 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     : "Apply Hue to left";
             };
             PaintBox1();
+        }
+
+        /// <summary>
+        /// New list bitmaps at the boxes' size; the old ones, shown until now, are disposed.
+        /// </summary>
+        private void RecreateBitmaps()
+        {
+            Bitmap old1 = _bmp1;
+            Bitmap old2 = _bmp2;
+            _bmp1 = new Bitmap(pictureBox1.Width, pictureBox1.Height);
+            _bmp2 = new Bitmap(pictureBox2.Width, pictureBox2.Height);
+
+            if (old1 != null && pictureBox1.Image == old1)
+            {
+                pictureBox1.Image = _bmp1;
+            }
+
+            if (old2 != null && pictureBox2.Image == old2)
+            {
+                pictureBox2.Image = _bmp2;
+            }
+
+            old1?.Dispose();
+            old2?.Dispose();
         }
 
         // The event carries no id, so drop every cached result.
@@ -261,8 +289,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             _row = pictureBox1.Height / _itemHeight;
-            _bmp1 = new Bitmap(pictureBox1.Width, pictureBox1.Height);
-            _bmp2 = new Bitmap(pictureBox2.Width, pictureBox2.Height);
+            RecreateBitmaps();
 
             PaintBox1();
 

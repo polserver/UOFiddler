@@ -16,7 +16,6 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
@@ -62,13 +61,16 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             // The second client's stores own the bitmaps shown in pictureBoxSec: let go before they close.
             _session.Closing += () => pictureBoxSec.BackgroundImage = null;
-            Disposed += (s, e) => _session.Dispose();
+            Disposed += (s, e) =>
+            {
+                _session.Dispose();
+                _comparer.Dispose();
+            };
         }
 
         private readonly CompareSession _session;
         private readonly Dictionary<int, bool> _compare = new Dictionary<int, bool>();
-        private readonly ImageConverter _ic = new ImageConverter();
-        private readonly SHA256 _sha256 = SHA256.Create();
+        private readonly ImageComparer _comparer = new ImageComparer();
         private readonly List<int> _displayIndices = new List<int>();
         private bool _syncingSelection;
         private bool _secondLoaded;
@@ -377,23 +379,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return _compare[index];
             }
 
-            Bitmap bitorg = OrgStatic(index);
-            Bitmap bitsec = SecGet(index);
-            if (bitorg == null && bitsec == null)
+            ArtStore org = index <= Primary.Art.GetMaxItemId() ? Primary.Art : null;
+            ArtStore sec = _session.Client?.Art;
+            if (sec != null && !sec.HasStaticSlot(index))
             {
-                _compare[index] = true;
-                return true;
+                sec = null;
             }
 
-            if (bitorg == null || bitsec == null || bitorg.Size != bitsec.Size)
-            {
-                _compare[index] = false;
-                return false;
-            }
-
-            byte[] b1 = (byte[])_ic.ConvertTo(bitorg, typeof(byte[]));
-            byte[] b2 = (byte[])_ic.ConvertTo(bitsec, typeof(byte[]));
-            bool res = BitConverter.ToString(_sha256.ComputeHash(b1)) == BitConverter.ToString(_sha256.ComputeHash(b2));
+            bool res = _comparer.SameStatic(org, true, sec, false, index, () => OrgStatic(index), () => SecGet(index));
             _compare[index] = res;
             return res;
         }
