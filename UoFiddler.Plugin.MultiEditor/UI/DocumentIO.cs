@@ -87,12 +87,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             Cursor.Current = Cursors.WaitCursor;
             try
             {
+                // Listed from the index alone; a multi is parsed when the list shows or opens it.
+                MultiStore multis = client.Multis;
                 for (int i = 0; i < MultiStore.MaximumMultiIndex; ++i)
                 {
-                    MultiComponentList comp = client.Multis.GetComponents(i);
-                    if (comp != MultiComponentList.Empty)
+                    if (multis.HasComponents(i))
                     {
-                        entries.Add(new MultiPickEntry(i, NameFor(names, i), "multi.mul", comp));
+                        int id = i;
+                        entries.Add(new MultiPickEntry(id, NameFor(names, id), "multi.mul", () => multis.GetComponents(id)));
                     }
                 }
 
