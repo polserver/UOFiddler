@@ -88,7 +88,8 @@ namespace UoFiddler.Controls.Forms
                 {
                     for (int y = blockY1; y <= blockY2; ++y)
                     {
-                        HuedTile[][][] tiles = _map.Tiles.GetStaticBlock(x, y, false);
+                        // Read once and removed below: not worth a place in the block cache.
+                        HuedTile[][][] tiles = _map.Tiles.ReadStaticBlock(x, y, false);
 
                         for (int ix = 0; ix < 8; ++ix)
                         {

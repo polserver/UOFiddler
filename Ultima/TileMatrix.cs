@@ -17,7 +17,15 @@ namespace Ultima
         private readonly HuedTile[][][][][] _staticTiles;
         private readonly Tile[][][] _landTiles;
         private bool[][] _removedStaticBlock;
+        private bool[][] _editedLandBlock;
         private List<StaticTile>[][] _staticTilesToAdd;
+
+        // The blocks decoded into _landTiles / _staticTiles, oldest first. Only these are ever dropped
+        // from the arrays: edits and removals are not recorded, and a slot is cleared only while it still
+        // holds the recorded block. Null until the first block is kept.
+        private readonly int _blockCacheCapacity;
+        private DecodedBlockRing<Tile[]> _decodedLand;
+        private DecodedBlockRing<HuedTile[][][]> _decodedStatics;
 
         /// <summary>
         /// The map store whose files, art and diff setting this matrix reads.
@@ -146,6 +154,7 @@ namespace Ultima
             ArgumentNullException.ThrowIfNull(maps);
 
             _maps = maps;
+            _blockCacheCapacity = maps.MapBlockCacheCapacity;
             ClientFiles files = path == null ? Owner.Files : null;
 
             Width = width;
@@ -236,6 +245,10 @@ namespace Ultima
         //    _staticTiles[x][y] = value;
         //}
 
+        /// <summary>
+        /// The static block (<paramref name="x"/>, <paramref name="y"/>), kept in the matrix's bounded
+        /// block cache (see <see cref="GetStaticBlock(int, int, bool, bool)"/>).
+        /// </summary>
         public HuedTile[][][] GetStaticBlock(int x, int y, bool patch = true)
         {
             return GetStaticBlock(x, y, patch, true);
@@ -245,9 +258,12 @@ namespace Ultima
         /// <param name="y">Block y</param>
         /// <param name="patch">Apply the diff files</param>
         /// <param name="keepInCache">
-        /// False reads a block that is not cached without caching it, for a caller that keeps its
-        /// own result (the map renderer). A cached block - edited, removed or read before - is still
-        /// returned.
+        /// True keeps a decoded block in a bounded cache of the last
+        /// <see cref="ClientOptions.CacheCapacityMapBlocks"/> decoded static blocks; an older one is
+        /// dropped and decoded again, as a new array, on its next read. False reads a block that is not
+        /// cached without caching it, for a caller that keeps its own result (the map renderer). Either
+        /// way a cached block - removed, or read before and not dropped yet - is returned as it is held,
+        /// so treat the result as read-only.
         /// </param>
         public HuedTile[][][] GetStaticBlock(int x, int y, bool patch, bool keepInCache)
         {
@@ -259,18 +275,16 @@ namespace Ultima
             HuedTile[][][] tiles;
             lock (_sync)
             {
-                if (keepInCache)
-                {
-                    if (_staticTiles[x] == null)
-                    {
-                        _staticTiles[x] = new HuedTile[BlockHeight][][][];
-                    }
+                tiles = _staticTiles[x]?[y];
 
-                    tiles = _staticTiles[x][y] ?? (_staticTiles[x][y] = DecodeStaticBlock(x, y));
-                }
-                else
+                if (tiles == null)
                 {
-                    tiles = _staticTiles[x]?[y] ?? DecodeStaticBlock(x, y);
+                    tiles = DecodeStaticBlock(x, y);
+
+                    if (keepInCache)
+                    {
+                        KeepStaticBlock(x, y, tiles);
+                    }
                 }
             }
 
@@ -278,11 +292,108 @@ namespace Ultima
         }
 
         /// <summary>
+        /// Stores a freshly decoded static block and records it, dropping the oldest recorded block
+        /// when the cache is full. The shared empty block is stored without a record: it costs nothing.
+        /// </summary>
+        private void KeepStaticBlock(int x, int y, HuedTile[][][] tiles)
+        {
+            if (_blockCacheCapacity == 0)
+            {
+                return;
+            }
+
+            if (_staticTiles[x] == null)
+            {
+                _staticTiles[x] = new HuedTile[BlockHeight][][][];
+            }
+
+            _staticTiles[x][y] = tiles;
+
+            if (ReferenceEquals(tiles, _emptyStaticBlock))
+            {
+                return;
+            }
+
+            _decodedStatics ??= new DecodedBlockRing<HuedTile[][][]>(_blockCacheCapacity);
+
+            if (_decodedStatics.Add(x, y, tiles, out int oldX, out int oldY, out HuedTile[][][] old)
+                && ReferenceEquals(_staticTiles[oldX][oldY], old)
+                && _removedStaticBlock?[oldX]?[oldY] != true)
+            {
+                _staticTiles[oldX][oldY] = null;
+            }
+        }
+
+        /// <summary>
+        /// Stores a freshly decoded land block and records it, dropping the oldest recorded block when
+        /// the cache is full. An edited block (<see cref="SetLandBlock"/>) is never dropped.
+        /// </summary>
+        private void KeepLandBlock(int x, int y, Tile[] tiles)
+        {
+            if (_blockCacheCapacity == 0)
+            {
+                return;
+            }
+
+            if (_landTiles[x] == null)
+            {
+                _landTiles[x] = new Tile[BlockHeight][];
+            }
+
+            _landTiles[x][y] = tiles;
+
+            _decodedLand ??= new DecodedBlockRing<Tile[]>(_blockCacheCapacity);
+
+            if (_decodedLand.Add(x, y, tiles, out int oldX, out int oldY, out Tile[] old)
+                && ReferenceEquals(_landTiles[oldX][oldY], old)
+                && _editedLandBlock?[oldX]?[oldY] != true)
+            {
+                _landTiles[oldX][oldY] = null;
+            }
+        }
+
+        /// <summary>
+        /// A fixed number of (block x, block y, decoded array) records, first in first out.
+        /// </summary>
+        private sealed class DecodedBlockRing<T>
+            where T : class
+        {
+            private readonly int[] _x;
+            private readonly int[] _y;
+            private readonly T[] _blocks;
+            private int _next;
+
+            public DecodedBlockRing(int capacity)
+            {
+                _x = new int[capacity];
+                _y = new int[capacity];
+                _blocks = new T[capacity];
+            }
+
+            /// <summary>
+            /// Records a block; true, with the dropped record, when the ring was full.
+            /// </summary>
+            public bool Add(int x, int y, T block, out int oldX, out int oldY, out T oldBlock)
+            {
+                oldX = _x[_next];
+                oldY = _y[_next];
+                oldBlock = _blocks[_next];
+
+                _x[_next] = x;
+                _y[_next] = y;
+                _blocks[_next] = block;
+                _next = (_next + 1) % _blocks.Length;
+
+                return oldBlock != null;
+            }
+        }
+
+        /// <summary>
         /// Reads a static block without caching it: the same cells as
         /// <see cref="GetStaticBlock(int, int, bool)"/>, for a caller that walks many blocks once (a
-        /// whole-facet diff, say) and should not leave them all in memory. A block that is cached
-        /// anyway - edited, removed or read before - is returned as it is, so treat the result as
-        /// read-only.
+        /// whole-facet diff, say) and should not push other blocks out of the bounded block cache. A
+        /// block that is cached anyway - removed, or read before and not dropped yet - is returned as it
+        /// is, so treat the result as read-only.
         /// </summary>
         /// <param name="x">Block x</param>
         /// <param name="y">Block y</param>
@@ -382,6 +493,12 @@ namespace Ultima
             return GetStaticBlock(x >> 3, y >> 3)[x & 0x7][y & 0x7];
         }
 
+        /// <summary>
+        /// Replaces land block (<paramref name="x"/>, <paramref name="y"/>) with <paramref name="value"/>
+        /// for every later read of this matrix. An edited block is kept for the matrix's lifetime: the
+        /// bounded block cache never drops it, even when <paramref name="value"/> is an array the matrix
+        /// returned before.
+        /// </summary>
         public void SetLandBlock(int x, int y, Tile[] value)
         {
             if (x < 0 || y < 0 || x >= BlockWidth || y >= BlockHeight)
@@ -397,9 +514,17 @@ namespace Ultima
                 }
 
                 _landTiles[x][y] = value;
+
+                _editedLandBlock ??= new bool[BlockWidth][];
+                _editedLandBlock[x] ??= new bool[BlockHeight];
+                _editedLandBlock[x][y] = true;
             }
         }
 
+        /// <summary>
+        /// The land block (<paramref name="x"/>, <paramref name="y"/>), kept in the matrix's bounded
+        /// block cache (see <see cref="GetLandBlock(int, int, bool, bool)"/>).
+        /// </summary>
         public Tile[] GetLandBlock(int x, int y, bool patch = true)
         {
             return GetLandBlock(x, y, patch, true);
@@ -409,8 +534,12 @@ namespace Ultima
         /// <param name="y">Block y</param>
         /// <param name="patch">Apply the diff files</param>
         /// <param name="keepInCache">
-        /// False reads a block that is not cached without caching it, for a caller that keeps its
-        /// own result (the map renderer). A cached block - edited or read before - is still returned.
+        /// True keeps a decoded block in a bounded cache of the last
+        /// <see cref="ClientOptions.CacheCapacityMapBlocks"/> decoded land blocks; an older one is
+        /// dropped and decoded again, as a new array, on its next read. False reads a block that is not
+        /// cached without caching it, for a caller that keeps its own result (the map renderer). Either
+        /// way a cached block - edited, or read before and not dropped yet - is returned as it is held,
+        /// so change a block through <see cref="SetLandBlock"/>, not by writing into the result.
         /// </param>
         public Tile[] GetLandBlock(int x, int y, bool patch, bool keepInCache)
         {
@@ -422,18 +551,16 @@ namespace Ultima
             Tile[] tiles;
             lock (_sync)
             {
-                if (keepInCache)
-                {
-                    if (_landTiles[x] == null)
-                    {
-                        _landTiles[x] = new Tile[BlockHeight][];
-                    }
+                tiles = _landTiles[x]?[y];
 
-                    tiles = _landTiles[x][y] ?? (_landTiles[x][y] = DecodeLandBlock(x, y));
-                }
-                else
+                if (tiles == null)
                 {
-                    tiles = _landTiles[x]?[y] ?? DecodeLandBlock(x, y);
+                    tiles = DecodeLandBlock(x, y);
+
+                    if (keepInCache)
+                    {
+                        KeepLandBlock(x, y, tiles);
+                    }
                 }
             }
 
@@ -646,44 +773,21 @@ namespace Ultima
         public bool IsUOPFormat { get; set; }
         public bool IsUOPAlreadyRead { get; set; }
 
-        private MapUopEntry[] UOPFiles { get; set; }
+        private MapUopOffsetTable _uopOffsets;
         private long UOPLength { get { return _map.Length; } }
 
         private void ReadUOPFiles(string pattern)
         {
             using (Stream stream = _map.CreateStream())
             {
-                UOPFiles = MapUopReader.ReadEntryTable(stream, pattern);
-            }
-
-            _uopFullChunk = 0;
-            foreach (MapUopEntry t in UOPFiles)
-            {
-                _uopFullChunk = Math.Max(_uopFullChunk, t.Length);
+                _uopOffsets = new MapUopOffsetTable(MapUopReader.ReadEntryTable(stream, pattern));
             }
         }
 
-        private long _uopFullChunk;
-
         private long CalculateOffsetFromUOP(long offset)
         {
-            long pos = 0;
-
-            // An absent chunk still covers its blocks: give it the size of a full chunk so the blocks
-            // after it keep their place, and read the ones inside it as empty.
-            foreach (MapUopEntry t in UOPFiles)
-            {
-                long currentPosition = pos + (t.IsPresent ? t.Length : _uopFullChunk);
-
-                if (offset < currentPosition)
-                {
-                    return t.IsPresent ? t.Offset + (offset - pos) : UOPLength;
-                }
-
-                pos = currentPosition;
-            }
-
-            return UOPLength;
+            // An absent chunk still covers its blocks and reads them as empty (past the end of the file).
+            return _uopOffsets.Resolve(offset, UOPLength);
         }
 
         /// <summary>

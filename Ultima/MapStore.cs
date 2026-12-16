@@ -34,10 +34,11 @@ namespace Ultima
 
         /// <summary>
         /// The six facets of the map files in <paramref name="files"/>. Art, tile data, hues and radar
-        /// colors are asked for only when a facet reads or draws blocks.
+        /// colors are asked for only when a facet reads or draws blocks. <paramref name="options"/> gives
+        /// <see cref="ClientOptions.CacheCapacityMapBlocks"/>; null uses the defaults.
         /// </summary>
         public MapStore(ClientFiles files, Func<IArtStore> art, Func<ITileDataStore> tileData, Func<IHueStore> hues,
-            Func<IRadarColorStore> radarColors)
+            Func<IRadarColorStore> radarColors, ClientOptions options = null)
         {
             ArgumentNullException.ThrowIfNull(files);
             ArgumentNullException.ThrowIfNull(art);
@@ -50,6 +51,7 @@ namespace Ultima
             _tileData = tileData;
             _hues = hues;
             _radarColors = radarColors;
+            MapBlockCacheCapacity = Math.Max(0, (options ?? new ClientOptions()).CacheCapacityMapBlocks);
 
             Felucca = new Map(this, 0, 0, 6144, 4096);
             Trammel = new Map(this, 0, 1, 6144, 4096);
@@ -63,6 +65,12 @@ namespace Ultima
         /// The client files the facets read, unless a facet was made from a folder.
         /// </summary>
         internal ClientFiles Files { get; }
+
+        /// <summary>
+        /// How many decoded land blocks, and how many decoded static blocks, each facet's
+        /// <see cref="TileMatrix"/> keeps (<see cref="ClientOptions.CacheCapacityMapBlocks"/>).
+        /// </summary>
+        internal int MapBlockCacheCapacity { get; }
 
         internal IArtStore Art => _art();
 
