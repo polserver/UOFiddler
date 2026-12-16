@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
@@ -403,6 +404,23 @@ namespace UoFiddler.Controls.UserControls
             _events.RaisePreviewBackgroundColorChanged();
         }
 
+        /// <summary>
+        /// The detail picture box's own bitmap, reused while the box keeps its size; the caller redraws all of it.
+        /// </summary>
+        private Bitmap GetDetailBuffer()
+        {
+            Size size = DetailPictureBox.Size;
+            if (DetailPictureBox.Image is Bitmap current && current.Size == size)
+            {
+                return current;
+            }
+
+            Bitmap buffer = new Bitmap(size.Width, size.Height);
+            DetailPictureBox.Image?.Dispose();
+            DetailPictureBox.Image = buffer;
+            return buffer;
+        }
+
         private void UpdateDetail(int graphic)
         {
             if (IsAncestorSiteInDesignMode || FormsDesignerHelper.IsInDesignMode())
@@ -432,29 +450,27 @@ namespace UoFiddler.Controls.UserControls
             if (bit == null)
             {
                 splitContainer2.SplitterDistance = defaultSplitterDistance;
-                Bitmap newBit = new Bitmap(DetailPictureBox.Size.Width, DetailPictureBox.Size.Height);
-                using (Graphics newGraph = Graphics.FromImage(newBit))
+                Bitmap detail = GetDetailBuffer();
+                using (Graphics newGraph = Graphics.FromImage(detail))
                 {
                     newGraph.Clear(_settings.PreviewBackgroundColor);
                 }
 
-                DetailPictureBox.Image?.Dispose();
-                DetailPictureBox.Image = newBit;
+                DetailPictureBox.Invalidate();
             }
             else
             {
                 var distance = bit.Size.Height + 10;
                 splitContainer2.SplitterDistance = distance < defaultSplitterDistance ? defaultSplitterDistance : distance;
 
-                Bitmap newBit = new Bitmap(DetailPictureBox.Size.Width, DetailPictureBox.Size.Height);
-                using (Graphics newGraph = Graphics.FromImage(newBit))
+                Bitmap detail = GetDetailBuffer();
+                using (Graphics newGraph = Graphics.FromImage(detail))
                 {
                     newGraph.Clear(_settings.PreviewBackgroundColor);
                     newGraph.DrawImage(bit, (DetailPictureBox.Size.Width - bit.Width) / 2, 5);
                 }
 
-                DetailPictureBox.Image?.Dispose();
-                DetailPictureBox.Image = newBit;
+                DetailPictureBox.Invalidate();
 
                 ArtCodec.Measure(bit, out xMin, out yMin, out xMax, out yMax);
             }
@@ -1618,10 +1634,20 @@ namespace UoFiddler.Controls.UserControls
 
             Rectangle rect = new Rectangle(itemPoint, ItemsTileView.TileSize);
 
-            using var previousClip = e.Graphics.Clip;
+            GraphicsState state = e.Graphics.Save();
+            try
+            {
+                DrawItemTile(e, itemPoint, rect);
+            }
+            finally
+            {
+                e.Graphics.Restore(state);
+            }
+        }
 
-            using var clipRegion = new Region(rect);
-            e.Graphics.Clip = clipRegion;
+        private void DrawItemTile(TileViewControl.DrawTileListItemEventArgs e, Point itemPoint, Rectangle rect)
+        {
+            e.Graphics.SetClip(rect);
 
             var selected = ItemsTileView.SelectedIndices.Contains(e.Index);
             if (!selected)
@@ -1639,7 +1665,6 @@ namespace UoFiddler.Controls.UserControls
                 rect.Height -= 10;
 
                 e.Graphics.FillRectangle(Brushes.Red, rect);
-                e.Graphics.Clip = previousClip;
             }
             else
             {
@@ -1675,8 +1700,6 @@ namespace UoFiddler.Controls.UserControls
                 {
                     ModifiedMarker.Draw(e.Graphics, rect);
                 }
-
-                e.Graphics.Clip = previousClip;
             }
         }
 

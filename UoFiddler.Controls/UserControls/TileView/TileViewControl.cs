@@ -25,6 +25,9 @@ namespace UoFiddler.Controls.UserControls.TileView
 
         private int _selectionAnchorIndex = -1;
 
+        // Above this many changed indices a selection change repaints the whole view instead of each tile.
+        private const int BulkRedrawThreshold = 256;
+
         /// <summary>
         /// Get or Set SelectedIndex, setting this property to -1 will remove selection, -2 is reserved for "do nothing".
         /// </summary>
@@ -426,19 +429,20 @@ namespace UoFiddler.Controls.UserControls.TileView
                     return;
                 }
 
-                RedrawItems(e.ItemsChanged);
-
-                if (ItemSelectionChanged == null)
+                if (e.ItemsChanged.Count > BulkRedrawThreshold)
                 {
-                    return;
+                    Invalidate();
+                }
+                else
+                {
+                    RedrawItems(e.ItemsChanged);
                 }
 
-                foreach (Delegate del in ItemSelectionChanged.GetInvocationList())
-                {
-                    del.DynamicInvoke(this,
-                        new ListViewItemSelectionChangedEventArgs(null, e.ItemsChanged[0],
-                            e.Action == IndicesCollection.NotifyCollectionChangedAction.Add));
-                }
+                // One notification per change, also for a bulk one. An addition reports the last added index,
+                // which is what the last of one-by-one additions reported.
+                bool added = e.Action == IndicesCollection.NotifyCollectionChangedAction.Add;
+                int reported = added ? e.ItemsChanged[e.ItemsChanged.Count - 1] : e.ItemsChanged[0];
+                ItemSelectionChanged?.Invoke(this, new ListViewItemSelectionChangedEventArgs(null, reported, added));
             };
         }
 
@@ -627,13 +631,16 @@ namespace UoFiddler.Controls.UserControls.TileView
             int start = Math.Min(fromIndex, toIndex);
             int end = Math.Max(fromIndex, toIndex);
 
+            List<int> toAdd = new List<int>();
             for (int i = start; i <= end; ++i)
             {
                 if (!SelectedIndices.Contains(i))
                 {
-                    SelectedIndices.Add(i);
+                    toAdd.Add(i);
                 }
             }
+
+            SelectedIndices.AddRange(toAdd);
         }
 
         /// <summary>
@@ -646,17 +653,22 @@ namespace UoFiddler.Controls.UserControls.TileView
             int start = Math.Min(fromIndex, toIndex);
             int end = Math.Max(fromIndex, toIndex);
 
+            List<int> changed = new List<int>();
             for (int i = start; i <= end; ++i)
             {
-                bool contains = SelectedIndices.Contains(i);
-                if (select && !contains)
+                if (SelectedIndices.Contains(i) != select)
                 {
-                    SelectedIndices.Add(i);
+                    changed.Add(i);
                 }
-                else if (!select && contains)
-                {
-                    SelectedIndices.Remove(i);
-                }
+            }
+
+            if (select)
+            {
+                SelectedIndices.AddRange(changed);
+            }
+            else
+            {
+                SelectedIndices.RemoveRange(changed);
             }
         }
 
@@ -839,7 +851,8 @@ namespace UoFiddler.Controls.UserControls.TileView
                     // TODO: Add text drawing?
                 }
 
-                if (SelectedIndices.Contains(i))
+                bool selected = SelectedIndices.Contains(i);
+                if (selected)
                 {
                     using (var brush = new SolidBrush(Color.FromArgb((int)(TileHighLightOpacity * 255), _tileHighlightColor)))
                     {
@@ -857,7 +870,7 @@ namespace UoFiddler.Controls.UserControls.TileView
                 {
                     Rectangle focusRec = new Rectangle(marginPoint + single, _tileSize + _tilePadding.Size - single);
 
-                    if (!SelectedIndices.Contains(_focusIndex))
+                    if (!selected)
                     {
                         using (var brush = new SolidBrush(Color.FromArgb(32, TileFocusColor)))
                         {
@@ -875,7 +888,7 @@ namespace UoFiddler.Controls.UserControls.TileView
                 if (_showCheckBoxes)
                 {
                     Rectangle cb = GetCheckBoxRect(i);
-                    ButtonState state = SelectedIndices.Contains(i) ? ButtonState.Checked : ButtonState.Normal;
+                    ButtonState state = selected ? ButtonState.Checked : ButtonState.Normal;
                     ControlPaint.DrawCheckBox(e.Graphics, cb, state);
                 }
             }

@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
@@ -946,10 +947,20 @@ namespace UoFiddler.Controls.UserControls
             Size itemSize = new Size(LandTileSize, LandTileSize);
             Rectangle itemRec = new Rectangle(itemPoint, itemSize);
 
-            using var previousClip = e.Graphics.Clip;
+            GraphicsState state = e.Graphics.Save();
+            try
+            {
+                DrawLandTile(e, itemRec);
+            }
+            finally
+            {
+                e.Graphics.Restore(state);
+            }
+        }
 
-            using var clipRegion = new Region(itemRec);
-            e.Graphics.Clip = clipRegion;
+        private void DrawLandTile(TileView.TileViewControl.DrawTileListItemEventArgs e, Rectangle itemRec)
+        {
+            e.Graphics.SetClip(itemRec);
 
             var selected = LandTilesTileView.SelectedIndices.Contains(e.Index);
             if (!selected)
@@ -968,7 +979,6 @@ namespace UoFiddler.Controls.UserControls
                 itemRec.Height -= 10;
 
                 e.Graphics.FillRectangle(Brushes.Red, itemRec);
-                e.Graphics.Clip = previousClip;
             }
             else
             {
@@ -984,8 +994,6 @@ namespace UoFiddler.Controls.UserControls
                 {
                     ModifiedMarker.Draw(e.Graphics, itemRec);
                 }
-
-                e.Graphics.Clip = previousClip;
             }
         }
 

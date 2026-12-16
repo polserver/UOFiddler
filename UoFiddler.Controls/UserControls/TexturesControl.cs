@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
@@ -146,7 +147,8 @@ namespace UoFiddler.Controls.UserControls
 
                 _textureList.Clear();
 
-                for (int i = 0; i < Client.Textures.GetIdxLength(); ++i)
+                int length = Client.Textures.GetIdxLength();
+                for (int i = 0; i < length; ++i)
                 {
                     if (Client.Textures.TestTexture(i))
                     {
@@ -783,10 +785,22 @@ namespace UoFiddler.Controls.UserControls
             Size defaultTileSize = new Size(defaultTileWidth, defaultTileWidth);
             Rectangle tileRectangle = new Rectangle(itemPoint, defaultTileSize);
 
-            using var previousClip = e.Graphics.Clip;
+            GraphicsState state = e.Graphics.Save();
+            try
+            {
+                DrawTextureTile(e, itemPoint, tileRectangle);
+            }
+            finally
+            {
+                e.Graphics.Restore(state);
+            }
+        }
 
-            using var clipRegion = new Region(tileRectangle);
-            e.Graphics.Clip = clipRegion;
+        private void DrawTextureTile(TileView.TileViewControl.DrawTileListItemEventArgs e, Point itemPoint, Rectangle tileRectangle)
+        {
+            const int defaultTileWidth = 128;
+
+            e.Graphics.SetClip(tileRectangle);
 
             Bitmap bitmap = Client.Textures.GetTexture(_textureList[e.Index], out bool patched);
 
@@ -799,7 +813,6 @@ namespace UoFiddler.Controls.UserControls
                 tileRectangle.Height -= 10;
 
                 e.Graphics.FillRectangle(Brushes.Red, tileRectangle);
-                e.Graphics.Clip = previousClip;
             }
             else
             {
@@ -822,8 +835,6 @@ namespace UoFiddler.Controls.UserControls
                 {
                     ModifiedMarker.Draw(e.Graphics, tileRectangle);
                 }
-
-                e.Graphics.Clip = previousClip;
             }
         }
 
@@ -1018,7 +1029,8 @@ namespace UoFiddler.Controls.UserControls
 
             if (_showFreeSlots)
             {
-                for (int j = 0; j < Client.Textures.GetIdxLength(); ++j)
+                int length = Client.Textures.GetIdxLength();
+                for (int j = 0; j < length; ++j)
                 {
                     if (_textureList.Count > j)
                     {
