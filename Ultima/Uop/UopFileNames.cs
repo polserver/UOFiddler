@@ -66,8 +66,10 @@ namespace Ultima.Uop
         /// for this type at all, so the choice is fixed rather than merely defaulted
         /// (see <see cref="IsCompressionFixed"/>).
         /// Every art, map and sound entry of every shipped client is stored uncompressed, and UOFiddler's
-        /// own map reader can only address stored entries. Gumpart is stored in the shipped files too, but
-        /// the client does accept zlib and Mythic there, so that one is a default rather than a rule.
+        /// own map reader can only address stored entries. Gumpart differs per build: stored on 7.0.50.0,
+        /// zlib + Mythic (flag 3) on every entry of 7.0.114.4. So for gumpart this is a default rather than
+        /// a rule, and a UOP save from a gumpart UOP only applies it to the gumps it encodes; untouched ones
+        /// keep the client's own compression (see <see cref="GumpUopSaver"/>).
         /// </remarks>
         public static CompressionFlag DefaultCompression(FileType type)
         {

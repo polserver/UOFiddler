@@ -11,6 +11,7 @@
 
 using System;
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -21,6 +22,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Ultima.Caching;
 using Ultima.Helpers;
+using Ultima.Uop;
 
 namespace Ultima
 {
@@ -1204,6 +1206,234 @@ namespace Ultima
             }
 
             _modified.Clear();
+        }
+
+        /// <summary>
+        /// The gumps are read from a gumpartLegacyMUL.uop, so a UOP save can copy untouched entries as
+        /// that file stores them (see <see cref="GumpUopSaver"/>).
+        /// </summary>
+        internal bool IsUopBacked => _fileIndex?.FileAccessor is UopFileAccessor;
+
+        /// <summary>
+        /// The file the gumps are read from, or null.
+        /// </summary>
+        internal string SourcePath => _fileIndex?.MulPath;
+
+        /// <summary>
+        /// What a save writes for gump <paramref name="index"/>: nothing, the entry the client's UOP stores
+        /// (when <see cref="TryOpenStoredUopEntry"/> takes it) or an entry encoded from its bitmap. The
+        /// entries written are exactly those <see cref="Save"/> writes.
+        /// </summary>
+        internal GumpSaveSource ClassifyForSave(int index)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (index < 0 || index >= _indexLength || _removed[index])
+            {
+                return GumpSaveSource.Absent;
+            }
+
+            if (_replaced.TryGetValue(index, out Bitmap replaced))
+            {
+                return replaced == null ? GumpSaveSource.Absent : GumpSaveSource.Encoded;
+            }
+
+            if (TryOpenStoredUopEntry(index, out StoredUopEntry stored))
+            {
+                stored.Dispose();
+                return GumpSaveSource.Stored;
+            }
+
+            return GetGump(index) == null ? GumpSaveSource.Absent : GumpSaveSource.Encoded;
+        }
+
+        /// <summary>
+        /// The entry of gump <paramref name="index"/> as the client's UOP stores it, when copying it gives a
+        /// gump <see cref="GetGump(int)"/> decodes: not removed or replaced, not a verdata patch, a known
+        /// compression flag, sizes that agree, and a non-empty gump. Dispose the entry when done.
+        /// </summary>
+        /// <remarks>
+        /// A stored entry is checked in full (its width/height prefix and its RLE). A zlib entry is checked
+        /// by its inflated width/height, a Mythic one by the decompressed length its stream opens with, which
+        /// is 8 for the 0x0 placeholders; their pixels are not decoded, which is what makes the copy cheap.
+        /// </remarks>
+        internal bool TryOpenStoredUopEntry(int index, out StoredUopEntry stored)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            stored = default;
+
+            if (!IsUopBacked || index < 0 || index >= _indexLength || _removed[index] || _replaced.ContainsKey(index))
+            {
+                return false;
+            }
+
+            // A negative length is an unused id (-1) or a verdata patch (high bit): neither is a UOP entry.
+            if (!_fileIndex.TryGetEntry(index, out Entry6D entry) || entry.Lookup < 0 || entry.Length < 0)
+            {
+                return false;
+            }
+
+            long start;
+            int length;
+
+            switch (entry.Flag)
+            {
+                case CompressionFlag.None:
+                    // The accessor moved Lookup and Length past the width/height prefix; the entry includes it.
+                    if (entry.Lookup < 8 || entry.DecompressedLength != entry.Length + 8)
+                    {
+                        return false;
+                    }
+
+                    start = entry.Lookup - 8L;
+                    length = entry.Length + 8;
+                    break;
+                case CompressionFlag.Zlib:
+                case CompressionFlag.Mythic:
+                    if (entry.DecompressedLength <= 8)
+                    {
+                        return false;
+                    }
+
+                    start = entry.Lookup;
+                    length = entry.Length;
+                    break;
+                default:
+                    return false;
+            }
+
+            if (!_fileIndex.TryAcquireData(out MappedFile.Lease lease))
+            {
+                return false;
+            }
+
+            bool taken = false;
+            try
+            {
+                if (!lease.TryGetSpan(start, length, out ReadOnlySpan<byte> payload)
+                    || !IsCopyable(entry, payload))
+                {
+                    return false;
+                }
+
+                stored = new StoredUopEntry(lease, start, length, entry.Flag, entry.DecompressedLength);
+                taken = true;
+                return true;
+            }
+            finally
+            {
+                if (!taken)
+                {
+                    lease.Dispose();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Whether a UOP entry's stored bytes hold a gump that <see cref="GetGump(int)"/> would decode,
+        /// as far as that can be told without decompressing it. See <see cref="TryOpenStoredUopEntry"/>.
+        /// </summary>
+        private static bool IsCopyable(in Entry6D entry, ReadOnlySpan<byte> payload)
+        {
+            if (entry.Flag == CompressionFlag.None)
+            {
+                int width = BinaryPrimitives.ReadInt32LittleEndian(payload);
+                int height = BinaryPrimitives.ReadInt32LittleEndian(payload[4..]);
+
+                return width == entry.Extra1 && height == entry.Extra2
+                       && IsDrawableSize(width, height)
+                       && GumpCodec.IsDecodableRle(payload[8..], width, height);
+            }
+
+            Span<byte> head = stackalloc byte[8];
+
+            if (entry.Flag == CompressionFlag.Mythic)
+            {
+                if (!TryInflateHead(payload, head[..4]))
+                {
+                    return false;
+                }
+
+                uint mythicLength = MythicDecompress.PeekDecompressedLength(head[..4]);
+                return mythicLength > 8 && mythicLength <= int.MaxValue;
+            }
+
+            return TryInflateHead(payload, head)
+                   && IsDrawableSize(BinaryPrimitives.ReadInt32LittleEndian(head), BinaryPrimitives.ReadInt32LittleEndian(head[4..]));
+        }
+
+        private static bool IsDrawableSize(int width, int height)
+        {
+            return width > 0 && height > 0 && width <= 0xFFFF && height <= 0xFFFF;
+        }
+
+        /// <summary>
+        /// Inflates the first <paramref name="head"/>.Length bytes of the zlib stream in
+        /// <paramref name="compressed"/>. False when the stream is shorter or corrupt.
+        /// </summary>
+        private static unsafe bool TryInflateHead(ReadOnlySpan<byte> compressed, Span<byte> head)
+        {
+            try
+            {
+                fixed (byte* source = compressed)
+                {
+                    using UnmanagedMemoryStream stream = new UnmanagedMemoryStream(source, compressed.Length);
+                    using ZLibStream zlib = new ZLibStream(stream, CompressionMode.Decompress);
+                    zlib.ReadExactly(head);
+                    return true;
+                }
+            }
+            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Gump <paramref name="index"/> encoded as <see cref="Save"/> writes it to gumpart.mul, with its size;
+        /// null where Save writes nothing.
+        /// </summary>
+        internal unsafe byte[] EncodeForSave(int index, out int width, out int height)
+        {
+            width = 0;
+            height = 0;
+
+            if (index < 0 || index >= _indexLength || _removed[index])
+            {
+                return null;
+            }
+
+            Bitmap bmp = GetGump(index);
+            if (bmp == null)
+            {
+                return null;
+            }
+
+            width = bmp.Width;
+            height = bmp.Height;
+
+            uint[] buffer = ArrayPool<uint>.Shared.Rent(4096);
+            try
+            {
+                BitmapData bd = bmp.LockBits(
+                    new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
+                int words;
+                try
+                {
+                    words = EncodeGump(bd, width, height, ref buffer);
+                }
+                finally
+                {
+                    bmp.UnlockBits(bd);
+                }
+
+                return MemoryMarshal.AsBytes(buffer.AsSpan(0, words)).ToArray();
+            }
+            finally
+            {
+                ArrayPool<uint>.Shared.Return(buffer);
+            }
         }
 
         /// <summary>
