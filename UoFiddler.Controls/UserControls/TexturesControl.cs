@@ -651,16 +651,23 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private void OnClickSave(object sender, EventArgs e)
+        /// <summary>
+        /// Writes texmaps on a worker with the forms locked, as the other tabs save. Textures have no UOP
+        /// container, so the save does not go through <see cref="ClientFileSaveCommand"/>.
+        /// </summary>
+        private async void OnClickSave(object sender, EventArgs e)
         {
-            using (new WaitCursorScope(this))
+            TextureStore textures = Client.Textures;
+            string outputPath = _settings.OutputPath;
+
+            if (!await _exportRunner.RunAsync(this, "Save textures", 1, _ => textures.Save(outputPath)))
             {
-                Client.Textures.Save(_settings.OutputPath);
+                return;
             }
 
             _changes.SetChanged(FileChangeTracker.Texture, false);
 
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Files saved successfully.");
+            FileSavedDialog.Show(FindForm(), outputPath, "Files saved successfully.");
         }
 
         private void OnClickExportBmp(object sender, EventArgs e)
