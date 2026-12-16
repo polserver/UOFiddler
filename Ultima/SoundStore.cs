@@ -128,12 +128,32 @@ namespace Ultima
                 return _cache[soundId];
             }
 
+            UoSound sound = ReadSound(soundId, out translated);
+
+            if (sound == null || !_options.CacheData)
+            {
+                return sound;
+            }
+
+            if (!translated) // no .def definition
+            {
+                _cache[soundId] = sound;
+            }
+
+            return sound;
+        }
+
+        /// <summary>
+        /// Reads sound <paramref name="soundId"/> (or its Sound.def translation) from the file as a WAV,
+        /// without looking at or filling the cache.
+        /// </summary>
+        private UoSound ReadSound(int soundId, out bool translated)
+        {
             if (!TryReadSound(ref soundId, out translated, out FileIndex.EntryBytes entry))
             {
                 return null;
             }
 
-            UoSound sound;
             using (entry)
             {
                 if (entry.Length < _mulNameLength)
@@ -149,20 +169,8 @@ namespace Ultima
                 WriteWaveHeader(resultBuffer, samples.Length);
                 samples.CopyTo(resultBuffer.AsSpan(_waveHeaderLength));
 
-                sound = new UoSound(ReadName(data), soundId, resultBuffer);
+                return new UoSound(ReadName(data), soundId, resultBuffer);
             }
-
-            if (!_options.CacheData)
-            {
-                return sound;
-            }
-
-            if (!translated) // no .def definition
-            {
-                _cache[soundId] = sound;
-            }
-
-            return sound;
         }
 
         /// <summary>
@@ -377,52 +385,77 @@ namespace Ultima
                 {
                     UoSound sound = _cache[i];
 
-                    if (sound == null && !_removed[i])
+                    if (_removed[i])
                     {
-                        sound = GetSound(i, out bool trans);
-
-                        if (!trans)
-                        {
-                            _cache[i] = sound;
-                        }
-                        else
-                        {
-                            sound = null;
-                        }
+                        WriteEmptyEntry(binidx);
                     }
-
-                    if (sound == null || _removed[i])
+                    else if (sound != null)
                     {
-                        binidx.Write(-1); // lookup
-                        binidx.Write(-1); // length
-                        binidx.Write(-1); // extra
+                        WriteEntry(binidx, binmul, fsmul, i, sound.Name, sound.Buffer.AsSpan(headerLength));
                     }
                     else
                     {
-                        binidx.Write((int)fsmul.Position); // lookup
-                        var length = (int)fsmul.Position;
-
-                        var b = new byte[_mulNameLength];
-                        if (sound.Name != null)
+                        // An entry nobody has read or added is copied straight from the file: its samples
+                        // are stored as they are saved, so no WAV is built and nothing is cached.
+                        // A Sound.def translation has no data of its own and is saved as unused.
+                        int id = i;
+                        if (!TryReadSound(ref id, out bool translated, out FileIndex.EntryBytes entry))
                         {
-                            byte[] bb = Encoding.ASCII.GetBytes(sound.Name);
-                            if (bb.Length > _mulNameLength)
-                            {
-                                Array.Resize(ref bb, _mulNameLength);
-                            }
-
-                            bb.CopyTo(b, 0);
+                            WriteEmptyEntry(binidx);
+                            continue;
                         }
 
-                        binmul.Write(b);
-                        binmul.Write(sound.Buffer.AsSpan(headerLength));
+                        using (entry)
+                        {
+                            if (translated || entry.Length < _mulNameLength)
+                            {
+                                WriteEmptyEntry(binidx);
+                                continue;
+                            }
 
-                        length = (int)fsmul.Position - length;
-                        binidx.Write(length);
-                        binidx.Write(i + 1);
+                            // The whole entry at once: a short file throws EndOfStreamException, as reading it did.
+                            ReadOnlySpan<byte> data = entry.GetBytes();
+                            WriteEntry(binidx, binmul, fsmul, i, ReadName(data), data.Slice(_mulNameLength));
+                        }
                     }
                 }
             }
+        }
+
+        private static void WriteEmptyEntry(BinaryWriter binidx)
+        {
+            binidx.Write(-1); // lookup
+            binidx.Write(-1); // length
+            binidx.Write(-1); // extra
+        }
+
+        /// <summary>
+        /// Writes <paramref name="name"/> as the zero-padded ASCII name block, then <paramref name="samples"/>.
+        /// </summary>
+        private static void WriteEntry(BinaryWriter binidx, BinaryWriter binmul, FileStream fsmul, int id, string name,
+            ReadOnlySpan<byte> samples)
+        {
+            binidx.Write((int)fsmul.Position); // lookup
+            int length = (int)fsmul.Position;
+
+            byte[] b = new byte[_mulNameLength];
+            if (name != null)
+            {
+                byte[] bb = Encoding.ASCII.GetBytes(name);
+                if (bb.Length > _mulNameLength)
+                {
+                    Array.Resize(ref bb, _mulNameLength);
+                }
+
+                bb.CopyTo(b, 0);
+            }
+
+            binmul.Write(b);
+            binmul.Write(samples);
+
+            length = (int)fsmul.Position - length;
+            binidx.Write(length);
+            binidx.Write(id + 1);
         }
 
         public void SaveSoundListToCsv(string fileName, int soundIdOffset = 0)

@@ -79,6 +79,37 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task Save_does_not_cache_the_lights_it_reads()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteLights(dir, -5);
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+            client.Options.CacheData = false;
+
+            client.Light.Save(dir.Output);
+
+            await Assert.That(client.Light.GetLight(0)).IsNotSameReferenceAs(client.Light.GetLight(0));
+            await Assert.That(dir.ReadOutput("light.mul")).IsEquivalentTo(dir.Read("light.mul"));
+        }
+
+        [Test]
+        public async Task Save_keeps_cached_and_replaced_lights_usable()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteLights(dir, -5);
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+            Bitmap replacement = Pixels.Create(1, 1, new ushort[] { LightFixture.Pixel(-9) });
+            client.Light.Replace(3, replacement);
+            Bitmap read = client.Light.GetLight(0);
+
+            client.Light.Save(dir.Output);
+
+            await Assert.That(client.Light.GetLight(0)).IsSameReferenceAs(read);
+            await Assert.That(FirstPixel(read)).IsEqualTo(LightFixture.Pixel(-5));
+            await Assert.That(FirstPixel(replacement)).IsEqualTo(LightFixture.Pixel(-9));
+        }
+
+        [Test]
         public async Task Reload_rereads_the_clients_files()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();

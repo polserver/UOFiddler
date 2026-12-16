@@ -81,6 +81,80 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task Save_does_not_cache_the_sounds_it_reads()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteSounds(dir, "bark", 1);
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+            client.Options.CacheData = false;
+
+            client.Sounds.Save(dir.Output);
+
+            await Assert.That(client.Sounds.GetSound(1)).IsNotSameReferenceAs(client.Sounds.GetSound(1));
+
+            using UltimaClient saved = new UltimaClient(ClientFiles.FromDirectory(dir.Output));
+            await Assert.That(saved.Sounds.GetSound(1).Buffer).IsEquivalentTo(client.Sounds.GetSound(1).Buffer);
+            await Assert.That(saved.Sounds.GetSound(4).Buffer).IsEquivalentTo(client.Sounds.GetSound(4).Buffer);
+        }
+
+        [Test]
+        public async Task Save_writes_the_same_bytes_with_and_without_the_cache()
+        {
+            using SyntheticDirectory cachedDir = new SyntheticDirectory();
+            using SyntheticDirectory uncachedDir = new SyntheticDirectory();
+            WriteSounds(cachedDir, "bark", 1, "2 {4} 0\n");
+            WriteSounds(uncachedDir, "bark", 1, "2 {4} 0\n");
+            using UltimaClient cached = new UltimaClient(ClientFiles.FromDirectory(cachedDir.Path));
+            using UltimaClient uncached = new UltimaClient(ClientFiles.FromDirectory(uncachedDir.Path));
+            uncached.Options.CacheData = false;
+            UoSound read = cached.Sounds.GetSound(1);
+            cached.Sounds.GetSound(2);
+
+            cached.Sounds.Save(cachedDir.Output);
+            uncached.Sounds.Save(uncachedDir.Output);
+
+            await Assert.That(cached.Sounds.GetSound(1)).IsSameReferenceAs(read);
+            await Assert.That(cachedDir.ReadOutput("sound.mul")).IsEquivalentTo(uncachedDir.ReadOutput("sound.mul"));
+            await Assert.That(cachedDir.ReadOutput("soundidx.mul")).IsEquivalentTo(uncachedDir.ReadOutput("soundidx.mul"));
+        }
+
+        [Test]
+        public async Task Save_copies_unread_entries_as_the_wave_path_would_write_them()
+        {
+            // Junk after the null and a non-ASCII byte in one name; a name block starting with a null in the other.
+            byte[] junkName = SoundFixture.Payload("ab", SoundFixture.Pcm(12, 3));
+            junkName[3] = 0x41;
+            junkName[1] = 0xE9;
+            byte[] nullName = SoundFixture.Payload("", SoundFixture.Pcm(6, 7));
+            nullName[5] = 0x42;
+            nullName[6] = 0xF0;
+            MulEntry[] slots = new MulEntry[SoundFixture.SlotCount];
+            slots[1] = new MulEntry(junkName, 2);
+            slots[7] = new MulEntry(nullName, 8);
+            (byte[] index, byte[] data) = MulFixture.Build(slots, -1, -1, -1);
+
+            using SyntheticDirectory readDir = new SyntheticDirectory();
+            using SyntheticDirectory copyDir = new SyntheticDirectory();
+            readDir.Write("soundidx.mul", index);
+            readDir.Write("sound.mul", data);
+            copyDir.Write("soundidx.mul", index);
+            copyDir.Write("sound.mul", data);
+            using UltimaClient read = new UltimaClient(ClientFiles.FromDirectory(readDir.Path));
+            using UltimaClient copy = new UltimaClient(ClientFiles.FromDirectory(copyDir.Path));
+            read.Sounds.GetSound(1);
+            read.Sounds.GetSound(7);
+
+            read.Sounds.Save(readDir.Output);
+            copy.Sounds.Save(copyDir.Output);
+
+            byte[] saved = copyDir.ReadOutput("sound.mul");
+            await Assert.That(saved).IsEquivalentTo(readDir.ReadOutput("sound.mul"));
+            await Assert.That(copyDir.ReadOutput("soundidx.mul")).IsEquivalentTo(readDir.ReadOutput("soundidx.mul"));
+            await Assert.That(saved[1]).IsEqualTo((byte)'?');
+            await Assert.That(saved[3]).IsEqualTo((byte)0);
+        }
+
+        [Test]
         public async Task Initialize_forgets_the_removals_of_that_client_only()
         {
             using SyntheticDirectory firstDir = new SyntheticDirectory();
