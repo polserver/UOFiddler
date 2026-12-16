@@ -133,7 +133,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             // label2
             // 
             label2.AutoSize = true;
-            label2.Location = new System.Drawing.Point(47, 72);
+            label2.Location = new System.Drawing.Point(47, 71);
             label2.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label2.Name = "label2";
             label2.Size = new System.Drawing.Size(63, 15);
@@ -161,7 +161,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             // label3
             // 
             label3.AutoSize = true;
-            label3.Location = new System.Drawing.Point(54, 102);
+            label3.Location = new System.Drawing.Point(54, 101);
             label3.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label3.Name = "label3";
             label3.Size = new System.Drawing.Size(56, 15);
@@ -213,7 +213,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             // labelHousingBin
             // 
             labelHousingBin.AutoSize = true;
-            labelHousingBin.Location = new System.Drawing.Point(9, 132);
+            labelHousingBin.Location = new System.Drawing.Point(9, 131);
             labelHousingBin.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             labelHousingBin.Name = "labelHousingBin";
             labelHousingBin.Size = new System.Drawing.Size(101, 15);
@@ -258,7 +258,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             // label7
             // 
             label7.AutoSize = true;
-            label7.Location = new System.Drawing.Point(31, 222);
+            label7.Location = new System.Drawing.Point(31, 221);
             label7.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label7.Name = "label7";
             label7.Size = new System.Drawing.Size(79, 15);
@@ -319,7 +319,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             // 
             // inuopbtn
             // 
-            inuopbtn.Location = new System.Drawing.Point(367, 356);
+            inuopbtn.Location = new System.Drawing.Point(366, 356);
             inuopbtn.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             inuopbtn.Name = "inuopbtn";
             inuopbtn.Size = new System.Drawing.Size(31, 23);
@@ -342,7 +342,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             // label6
             // 
             label6.AutoSize = true;
-            label6.Location = new System.Drawing.Point(54, 329);
+            label6.Location = new System.Drawing.Point(54, 330);
             label6.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label6.Name = "label6";
             label6.Size = new System.Drawing.Size(56, 15);
@@ -391,7 +391,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             // 
             // uoptomul
             // 
-            uoptomul.Location = new System.Drawing.Point(406, 298);
+            uoptomul.Location = new System.Drawing.Point(405, 298);
             uoptomul.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             uoptomul.Name = "uoptomul";
             uoptomul.Size = new System.Drawing.Size(102, 110);
@@ -402,7 +402,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             // 
             // outfolderbtn
             // 
-            outfolderbtn.Location = new System.Drawing.Point(367, 385);
+            outfolderbtn.Location = new System.Drawing.Point(366, 385);
             outfolderbtn.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             outfolderbtn.Name = "outfolderbtn";
             outfolderbtn.Size = new System.Drawing.Size(31, 23);
@@ -415,7 +415,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             // 
             outputFilesLabel.AutoSize = true;
             outputFilesLabel.ForeColor = System.Drawing.SystemColors.GrayText;
-            outputFilesLabel.Location = new System.Drawing.Point(118, 387);
+            outputFilesLabel.Location = new System.Drawing.Point(118, 412);
             outputFilesLabel.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             outputFilesLabel.Name = "outputFilesLabel";
             outputFilesLabel.Size = new System.Drawing.Size(0, 15);
@@ -579,7 +579,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             // packAllHousingBinLabel
             // 
             packAllHousingBinLabel.AutoSize = true;
-            packAllHousingBinLabel.Location = new System.Drawing.Point(8, 158);
+            packAllHousingBinLabel.Location = new System.Drawing.Point(7, 158);
             packAllHousingBinLabel.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             packAllHousingBinLabel.Name = "packAllHousingBinLabel";
             packAllHousingBinLabel.Size = new System.Drawing.Size(70, 15);
@@ -719,7 +719,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             // 
             // singleFileProgressBar
             // 
-            singleFileProgressBar.Location = new System.Drawing.Point(118, 418);
+            singleFileProgressBar.Location = new System.Drawing.Point(118, 430);
             singleFileProgressBar.Name = "singleFileProgressBar";
             singleFileProgressBar.Size = new System.Drawing.Size(241, 23);
             singleFileProgressBar.TabIndex = 50;
@@ -819,7 +819,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
             // label10
             // 
             label10.AutoSize = true;
-            label10.Location = new System.Drawing.Point(58, 422);
+            label10.Location = new System.Drawing.Point(58, 433);
             label10.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             label10.Name = "label10";
             label10.Size = new System.Drawing.Size(52, 15);

@@ -90,6 +90,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             // BlueprintSaveDialog
             //
             AcceptButton = _okButton;
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             CancelButton = _cancelButton;
             ClientSize = new System.Drawing.Size(380, 177);

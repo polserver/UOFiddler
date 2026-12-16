@@ -230,7 +230,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // checkBoxShowDiff
             // 
             checkBoxShowDiff.AutoSize = true;
-            checkBoxShowDiff.Location = new System.Drawing.Point(507, 18);
+            checkBoxShowDiff.Location = new System.Drawing.Point(507, 15);
             checkBoxShowDiff.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             checkBoxShowDiff.Name = "checkBoxShowDiff";
             checkBoxShowDiff.Size = new System.Drawing.Size(143, 19);
@@ -242,7 +242,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // chkMultiSelect
             //
             chkMultiSelect.AutoSize = true;
-            chkMultiSelect.Location = new System.Drawing.Point(507, 41);
+            chkMultiSelect.Location = new System.Drawing.Point(507, 38);
             chkMultiSelect.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             chkMultiSelect.Name = "chkMultiSelect";
             chkMultiSelect.Size = new System.Drawing.Size(90, 19);
@@ -253,7 +253,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonCopySelected
             // 
-            buttonCopySelected.Location = new System.Drawing.Point(662, 13);
+            buttonCopySelected.Location = new System.Drawing.Point(662, 11);
             buttonCopySelected.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonCopySelected.Name = "buttonCopySelected";
             buttonCopySelected.Size = new System.Drawing.Size(100, 27);
@@ -264,7 +264,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonCopyAllDiff
             // 
-            buttonCopyAllDiff.Location = new System.Drawing.Point(768, 13);
+            buttonCopyAllDiff.Location = new System.Drawing.Point(768, 11);
             buttonCopyAllDiff.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonCopyAllDiff.Name = "buttonCopyAllDiff";
             buttonCopyAllDiff.Size = new System.Drawing.Size(100, 27);
@@ -275,7 +275,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonLoadSecond
             // 
-            buttonLoadSecond.Location = new System.Drawing.Point(399, 14);
+            buttonLoadSecond.Location = new System.Drawing.Point(399, 11);
             buttonLoadSecond.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonLoadSecond.Name = "buttonLoadSecond";
             buttonLoadSecond.Size = new System.Drawing.Size(100, 27);
@@ -286,12 +286,10 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonBrowse
             // 
-            buttonBrowse.AutoSize = true;
-            buttonBrowse.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-            buttonBrowse.Location = new System.Drawing.Point(362, 14);
+            buttonBrowse.Location = new System.Drawing.Point(362, 11);
             buttonBrowse.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonBrowse.Name = "buttonBrowse";
-            buttonBrowse.Size = new System.Drawing.Size(26, 25);
+            buttonBrowse.Size = new System.Drawing.Size(28, 27);
             buttonBrowse.TabIndex = 1;
             buttonBrowse.Text = "...";
             buttonBrowse.UseVisualStyleBackColor = true;
@@ -299,7 +297,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // textBoxSecondDir
             // 
-            textBoxSecondDir.Location = new System.Drawing.Point(175, 16);
+            textBoxSecondDir.Location = new System.Drawing.Point(175, 13);
             textBoxSecondDir.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             textBoxSecondDir.Name = "textBoxSecondDir";
             textBoxSecondDir.Size = new System.Drawing.Size(179, 23);
@@ -310,7 +308,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             comboBoxFileMode.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             comboBoxFileMode.FormattingEnabled = true;
             comboBoxFileMode.Items.AddRange(new object[] { "Auto", "MUL", "UOP" });
-            comboBoxFileMode.Location = new System.Drawing.Point(99, 16);
+            comboBoxFileMode.Location = new System.Drawing.Point(99, 13);
             comboBoxFileMode.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             comboBoxFileMode.Name = "comboBoxFileMode";
             comboBoxFileMode.Size = new System.Drawing.Size(70, 23);

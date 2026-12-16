@@ -131,7 +131,7 @@ namespace UoFiddler.Plugin.MassImport.Forms
             // 
             this.checkBoxDirectSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
             this.checkBoxDirectSave.AutoSize = true;
-            this.checkBoxDirectSave.Location = new System.Drawing.Point(119, 352);
+            this.checkBoxDirectSave.Location = new System.Drawing.Point(119, 349);
             this.checkBoxDirectSave.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.checkBoxDirectSave.Name = "checkBoxDirectSave";
             this.checkBoxDirectSave.Size = new System.Drawing.Size(81, 19);
@@ -150,6 +150,7 @@ namespace UoFiddler.Plugin.MassImport.Forms
             this.Controls.Add(this.groupBox1);
             this.DoubleBuffered = true;
             this.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            this.MinimumSize = new System.Drawing.Size(400, 300);
             this.Name = "MassImportForm";
             this.Text = "MassImport";
             this.groupBox1.ResumeLayout(false);

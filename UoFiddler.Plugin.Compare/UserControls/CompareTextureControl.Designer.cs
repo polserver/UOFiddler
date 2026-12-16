@@ -260,7 +260,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             //
             // buttonLoadSecond
             // 
-            buttonLoadSecond.Location = new System.Drawing.Point(238, 10);
+            buttonLoadSecond.Location = new System.Drawing.Point(238, 11);
             buttonLoadSecond.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonLoadSecond.Name = "buttonLoadSecond";
             buttonLoadSecond.Size = new System.Drawing.Size(100, 27);
@@ -301,10 +301,10 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonCopyAddedOnly
             // 
-            buttonCopyAddedOnly.Location = new System.Drawing.Point(706, 12);
+            buttonCopyAddedOnly.Location = new System.Drawing.Point(706, 11);
             buttonCopyAddedOnly.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonCopyAddedOnly.Name = "buttonCopyAddedOnly";
-            buttonCopyAddedOnly.Size = new System.Drawing.Size(100, 27);
+            buttonCopyAddedOnly.Size = new System.Drawing.Size(108, 27);
             buttonCopyAddedOnly.TabIndex = 9;
             buttonCopyAddedOnly.Text = "Copy Added Only";
             buttonCopyAddedOnly.UseVisualStyleBackColor = true;
@@ -312,7 +312,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonCopySelected
             // 
-            buttonCopySelected.Location = new System.Drawing.Point(494, 12);
+            buttonCopySelected.Location = new System.Drawing.Point(494, 11);
             buttonCopySelected.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonCopySelected.Name = "buttonCopySelected";
             buttonCopySelected.Size = new System.Drawing.Size(100, 27);
@@ -323,7 +323,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonCopyAllDiff
             // 
-            buttonCopyAllDiff.Location = new System.Drawing.Point(600, 12);
+            buttonCopyAllDiff.Location = new System.Drawing.Point(600, 11);
             buttonCopyAllDiff.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonCopyAllDiff.Name = "buttonCopyAllDiff";
             buttonCopyAllDiff.Size = new System.Drawing.Size(100, 27);
@@ -334,12 +334,10 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonBrowse
             // 
-            buttonBrowse.AutoSize = true;
-            buttonBrowse.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-            buttonBrowse.Location = new System.Drawing.Point(204, 12);
+            buttonBrowse.Location = new System.Drawing.Point(204, 11);
             buttonBrowse.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonBrowse.Name = "buttonBrowse";
-            buttonBrowse.Size = new System.Drawing.Size(26, 25);
+            buttonBrowse.Size = new System.Drawing.Size(28, 27);
             buttonBrowse.TabIndex = 7;
             buttonBrowse.Text = "...";
             buttonBrowse.UseVisualStyleBackColor = true;

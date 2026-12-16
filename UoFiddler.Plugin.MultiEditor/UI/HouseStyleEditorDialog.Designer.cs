@@ -349,6 +349,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             //
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            CancelButton = _close;
             ClientSize = new System.Drawing.Size(900, 551);
             Controls.Add(_kind);
             Controls.Add(_styleList);

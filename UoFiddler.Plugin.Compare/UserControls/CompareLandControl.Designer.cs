@@ -315,12 +315,10 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonBrowse
             // 
-            buttonBrowse.AutoSize = true;
-            buttonBrowse.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-            buttonBrowse.Location = new System.Drawing.Point(298, 13);
+            buttonBrowse.Location = new System.Drawing.Point(298, 11);
             buttonBrowse.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonBrowse.Name = "buttonBrowse";
-            buttonBrowse.Size = new System.Drawing.Size(26, 25);
+            buttonBrowse.Size = new System.Drawing.Size(28, 27);
             buttonBrowse.TabIndex = 7;
             buttonBrowse.Text = "...";
             buttonBrowse.UseVisualStyleBackColor = true;

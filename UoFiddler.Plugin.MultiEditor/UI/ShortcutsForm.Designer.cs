@@ -57,9 +57,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             //
             // ShortcutsForm
             //
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             ClientSize = new System.Drawing.Size(520, 620);
             Controls.Add(_list);
             MinimizeBox = false;
+            MinimumSize = new System.Drawing.Size(360, 300);
             Name = "ShortcutsForm";
             ShowInTaskbar = false;
             StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
