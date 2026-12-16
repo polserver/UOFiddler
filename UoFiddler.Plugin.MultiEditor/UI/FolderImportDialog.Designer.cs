@@ -254,6 +254,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             //
             // FolderImportDialog
             //
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             CancelButton = cancel;
             ClientSize = new System.Drawing.Size(900, 556);
             Controls.Add(folderLabel);

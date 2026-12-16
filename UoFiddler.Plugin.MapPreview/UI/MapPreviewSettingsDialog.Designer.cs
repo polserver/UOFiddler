@@ -163,6 +163,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
             // MapPreviewSettingsDialog
             //
             AcceptButton = _okButton;
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             CancelButton = _cancelButton;
             ClientSize = new System.Drawing.Size(324, 315);

@@ -179,7 +179,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             btnBrowse.Location = new System.Drawing.Point(333, 3);
             btnBrowse.Name = "btnBrowse";
-            btnBrowse.Size = new System.Drawing.Size(70, 23);
+            btnBrowse.Size = new System.Drawing.Size(70, 27);
             btnBrowse.TabIndex = 2;
             btnBrowse.Text = "Browse...";
             btnBrowse.Click += OnClickBrowse;
@@ -188,7 +188,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             btnLoad.Location = new System.Drawing.Point(408, 3);
             btnLoad.Name = "btnLoad";
-            btnLoad.Size = new System.Drawing.Size(100, 23);
+            btnLoad.Size = new System.Drawing.Size(100, 27);
             btnLoad.TabIndex = 3;
             btnLoad.Text = "Load Second";
             btnLoad.Click += OnClickLoad;
@@ -196,7 +196,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // chkShowDiff
             // 
             chkShowDiff.AutoSize = true;
-            chkShowDiff.Location = new System.Drawing.Point(516, 6);
+            chkShowDiff.Location = new System.Drawing.Point(516, 7);
             chkShowDiff.Name = "chkShowDiff";
             chkShowDiff.Size = new System.Drawing.Size(145, 19);
             chkShowDiff.TabIndex = 4;
@@ -206,7 +206,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // chkMultiSelect
             //
             chkMultiSelect.AutoSize = true;
-            chkMultiSelect.Location = new System.Drawing.Point(750, 6);
+            chkMultiSelect.Location = new System.Drawing.Point(750, 7);
             chkMultiSelect.Name = "chkMultiSelect";
             chkMultiSelect.Size = new System.Drawing.Size(90, 19);
             chkMultiSelect.TabIndex = 6;
@@ -219,7 +219,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             btnToggleRules.AutoSize = true;
             btnToggleRules.Location = new System.Drawing.Point(667, 3);
             btnToggleRules.Name = "btnToggleRules";
-            btnToggleRules.Size = new System.Drawing.Size(75, 25);
+            btnToggleRules.Size = new System.Drawing.Size(75, 27);
             btnToggleRules.TabIndex = 5;
             btnToggleRules.Text = "Rules ▲";
             btnToggleRules.Click += OnClickToggleRules;
@@ -797,35 +797,35 @@ namespace UoFiddler.Plugin.Compare.UserControls
             txtLandOrgName.Location = new System.Drawing.Point(0, 0);
             txtLandOrgName.Name = "txtLandOrgName";
             txtLandOrgName.Size = new System.Drawing.Size(100, 23);
-            txtLandOrgName.TabIndex = 0;
+            txtLandOrgName.TabIndex = 1;
             // 
             // txtLandSecName
             // 
             txtLandSecName.Location = new System.Drawing.Point(0, 0);
             txtLandSecName.Name = "txtLandSecName";
             txtLandSecName.Size = new System.Drawing.Size(100, 23);
-            txtLandSecName.TabIndex = 0;
+            txtLandSecName.TabIndex = 2;
             // 
             // lblLandTexId
             // 
             lblLandTexId.Location = new System.Drawing.Point(0, 0);
             lblLandTexId.Name = "lblLandTexId";
             lblLandTexId.Size = new System.Drawing.Size(100, 23);
-            lblLandTexId.TabIndex = 0;
+            lblLandTexId.TabIndex = 3;
             // 
             // txtLandOrgTexId
             // 
             txtLandOrgTexId.Location = new System.Drawing.Point(0, 0);
             txtLandOrgTexId.Name = "txtLandOrgTexId";
             txtLandOrgTexId.Size = new System.Drawing.Size(100, 23);
-            txtLandOrgTexId.TabIndex = 0;
+            txtLandOrgTexId.TabIndex = 4;
             // 
             // txtLandSecTexId
             // 
             txtLandSecTexId.Location = new System.Drawing.Point(0, 0);
             txtLandSecTexId.Name = "txtLandSecTexId";
             txtLandSecTexId.Size = new System.Drawing.Size(100, 23);
-            txtLandSecTexId.TabIndex = 0;
+            txtLandSecTexId.TabIndex = 5;
             // 
             // lblLandFlags
             // 
@@ -846,14 +846,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
             txtItemOrgName.Location = new System.Drawing.Point(0, 0);
             txtItemOrgName.Name = "txtItemOrgName";
             txtItemOrgName.Size = new System.Drawing.Size(100, 23);
-            txtItemOrgName.TabIndex = 0;
+            txtItemOrgName.TabIndex = 1;
             // 
             // txtItemSecName
             // 
             txtItemSecName.Location = new System.Drawing.Point(0, 0);
             txtItemSecName.Name = "txtItemSecName";
             txtItemSecName.Size = new System.Drawing.Size(100, 23);
-            txtItemSecName.TabIndex = 0;
+            txtItemSecName.TabIndex = 2;
             // 
             // lblItemFlags
             // 
@@ -867,234 +867,236 @@ namespace UoFiddler.Plugin.Compare.UserControls
             lblItemAnim.Location = new System.Drawing.Point(0, 0);
             lblItemAnim.Name = "lblItemAnim";
             lblItemAnim.Size = new System.Drawing.Size(100, 23);
-            lblItemAnim.TabIndex = 0;
+            lblItemAnim.TabIndex = 3;
             // 
             // txtItemOrgAnim
             // 
             txtItemOrgAnim.Location = new System.Drawing.Point(0, 0);
             txtItemOrgAnim.Name = "txtItemOrgAnim";
             txtItemOrgAnim.Size = new System.Drawing.Size(100, 23);
-            txtItemOrgAnim.TabIndex = 0;
+            txtItemOrgAnim.TabIndex = 4;
             // 
             // txtItemSecAnim
             // 
             txtItemSecAnim.Location = new System.Drawing.Point(0, 0);
             txtItemSecAnim.Name = "txtItemSecAnim";
             txtItemSecAnim.Size = new System.Drawing.Size(100, 23);
-            txtItemSecAnim.TabIndex = 0;
+            txtItemSecAnim.TabIndex = 5;
             // 
             // lblItemWeight
             // 
             lblItemWeight.Location = new System.Drawing.Point(0, 0);
             lblItemWeight.Name = "lblItemWeight";
             lblItemWeight.Size = new System.Drawing.Size(100, 23);
-            lblItemWeight.TabIndex = 0;
+            lblItemWeight.TabIndex = 6;
             // 
             // txtItemOrgWeight
             // 
             txtItemOrgWeight.Location = new System.Drawing.Point(0, 0);
             txtItemOrgWeight.Name = "txtItemOrgWeight";
             txtItemOrgWeight.Size = new System.Drawing.Size(100, 23);
-            txtItemOrgWeight.TabIndex = 0;
+            txtItemOrgWeight.TabIndex = 7;
             // 
             // txtItemSecWeight
             // 
             txtItemSecWeight.Location = new System.Drawing.Point(0, 0);
             txtItemSecWeight.Name = "txtItemSecWeight";
             txtItemSecWeight.Size = new System.Drawing.Size(100, 23);
-            txtItemSecWeight.TabIndex = 0;
+            txtItemSecWeight.TabIndex = 8;
             // 
             // lblItemQuality
             // 
             lblItemQuality.Location = new System.Drawing.Point(0, 0);
             lblItemQuality.Name = "lblItemQuality";
             lblItemQuality.Size = new System.Drawing.Size(100, 23);
-            lblItemQuality.TabIndex = 0;
+            lblItemQuality.TabIndex = 9;
             // 
             // txtItemOrgQuality
             // 
             txtItemOrgQuality.Location = new System.Drawing.Point(0, 0);
             txtItemOrgQuality.Name = "txtItemOrgQuality";
             txtItemOrgQuality.Size = new System.Drawing.Size(100, 23);
-            txtItemOrgQuality.TabIndex = 0;
+            txtItemOrgQuality.TabIndex = 10;
             // 
             // txtItemSecQuality
             // 
             txtItemSecQuality.Location = new System.Drawing.Point(0, 0);
             txtItemSecQuality.Name = "txtItemSecQuality";
             txtItemSecQuality.Size = new System.Drawing.Size(100, 23);
-            txtItemSecQuality.TabIndex = 0;
+            txtItemSecQuality.TabIndex = 11;
             // 
             // lblItemQty
             // 
             lblItemQty.Location = new System.Drawing.Point(0, 0);
             lblItemQty.Name = "lblItemQty";
             lblItemQty.Size = new System.Drawing.Size(100, 23);
-            lblItemQty.TabIndex = 0;
+            lblItemQty.TabIndex = 12;
             // 
             // txtItemOrgQty
             // 
             txtItemOrgQty.Location = new System.Drawing.Point(0, 0);
             txtItemOrgQty.Name = "txtItemOrgQty";
             txtItemOrgQty.Size = new System.Drawing.Size(100, 23);
-            txtItemOrgQty.TabIndex = 0;
+            txtItemOrgQty.TabIndex = 13;
             // 
             // txtItemSecQty
             // 
             txtItemSecQty.Location = new System.Drawing.Point(0, 0);
             txtItemSecQty.Name = "txtItemSecQty";
             txtItemSecQty.Size = new System.Drawing.Size(100, 23);
-            txtItemSecQty.TabIndex = 0;
+            txtItemSecQty.TabIndex = 14;
             // 
             // lblItemHue
             // 
             lblItemHue.Location = new System.Drawing.Point(0, 0);
             lblItemHue.Name = "lblItemHue";
             lblItemHue.Size = new System.Drawing.Size(100, 23);
-            lblItemHue.TabIndex = 0;
+            lblItemHue.TabIndex = 15;
             // 
             // txtItemOrgHue
             // 
             txtItemOrgHue.Location = new System.Drawing.Point(0, 0);
             txtItemOrgHue.Name = "txtItemOrgHue";
             txtItemOrgHue.Size = new System.Drawing.Size(100, 23);
-            txtItemOrgHue.TabIndex = 0;
+            txtItemOrgHue.TabIndex = 16;
             // 
             // txtItemSecHue
             // 
             txtItemSecHue.Location = new System.Drawing.Point(0, 0);
             txtItemSecHue.Name = "txtItemSecHue";
             txtItemSecHue.Size = new System.Drawing.Size(100, 23);
-            txtItemSecHue.TabIndex = 0;
+            txtItemSecHue.TabIndex = 17;
             // 
             // lblItemStack
             // 
             lblItemStack.Location = new System.Drawing.Point(0, 0);
             lblItemStack.Name = "lblItemStack";
             lblItemStack.Size = new System.Drawing.Size(100, 23);
-            lblItemStack.TabIndex = 0;
+            lblItemStack.TabIndex = 18;
             // 
             // txtItemOrgStack
             // 
             txtItemOrgStack.Location = new System.Drawing.Point(0, 0);
             txtItemOrgStack.Name = "txtItemOrgStack";
             txtItemOrgStack.Size = new System.Drawing.Size(100, 23);
-            txtItemOrgStack.TabIndex = 0;
+            txtItemOrgStack.TabIndex = 19;
             // 
             // txtItemSecStack
             // 
             txtItemSecStack.Location = new System.Drawing.Point(0, 0);
             txtItemSecStack.Name = "txtItemSecStack";
             txtItemSecStack.Size = new System.Drawing.Size(100, 23);
-            txtItemSecStack.TabIndex = 0;
+            txtItemSecStack.TabIndex = 20;
             // 
             // lblItemValue
             // 
             lblItemValue.Location = new System.Drawing.Point(0, 0);
             lblItemValue.Name = "lblItemValue";
             lblItemValue.Size = new System.Drawing.Size(100, 23);
-            lblItemValue.TabIndex = 0;
+            lblItemValue.TabIndex = 21;
             // 
             // txtItemOrgValue
             // 
             txtItemOrgValue.Location = new System.Drawing.Point(0, 0);
             txtItemOrgValue.Name = "txtItemOrgValue";
             txtItemOrgValue.Size = new System.Drawing.Size(100, 23);
-            txtItemOrgValue.TabIndex = 0;
+            txtItemOrgValue.TabIndex = 22;
             // 
             // txtItemSecValue
             // 
             txtItemSecValue.Location = new System.Drawing.Point(0, 0);
             txtItemSecValue.Name = "txtItemSecValue";
             txtItemSecValue.Size = new System.Drawing.Size(100, 23);
-            txtItemSecValue.TabIndex = 0;
+            txtItemSecValue.TabIndex = 23;
             // 
             // lblItemHeight
             // 
             lblItemHeight.Location = new System.Drawing.Point(0, 0);
             lblItemHeight.Name = "lblItemHeight";
             lblItemHeight.Size = new System.Drawing.Size(100, 23);
-            lblItemHeight.TabIndex = 0;
+            lblItemHeight.TabIndex = 24;
             // 
             // txtItemOrgHeight
             // 
             txtItemOrgHeight.Location = new System.Drawing.Point(0, 0);
             txtItemOrgHeight.Name = "txtItemOrgHeight";
             txtItemOrgHeight.Size = new System.Drawing.Size(100, 23);
-            txtItemOrgHeight.TabIndex = 0;
+            txtItemOrgHeight.TabIndex = 25;
             // 
             // txtItemSecHeight
             // 
             txtItemSecHeight.Location = new System.Drawing.Point(0, 0);
             txtItemSecHeight.Name = "txtItemSecHeight";
             txtItemSecHeight.Size = new System.Drawing.Size(100, 23);
-            txtItemSecHeight.TabIndex = 0;
+            txtItemSecHeight.TabIndex = 26;
             // 
             // lblItemMisc
             // 
             lblItemMisc.Location = new System.Drawing.Point(0, 0);
             lblItemMisc.Name = "lblItemMisc";
             lblItemMisc.Size = new System.Drawing.Size(100, 23);
-            lblItemMisc.TabIndex = 0;
+            lblItemMisc.TabIndex = 27;
             // 
             // txtItemOrgMisc
             // 
             txtItemOrgMisc.Location = new System.Drawing.Point(0, 0);
             txtItemOrgMisc.Name = "txtItemOrgMisc";
             txtItemOrgMisc.Size = new System.Drawing.Size(100, 23);
-            txtItemOrgMisc.TabIndex = 0;
+            txtItemOrgMisc.TabIndex = 28;
             // 
             // txtItemSecMisc
             // 
             txtItemSecMisc.Location = new System.Drawing.Point(0, 0);
             txtItemSecMisc.Name = "txtItemSecMisc";
             txtItemSecMisc.Size = new System.Drawing.Size(100, 23);
-            txtItemSecMisc.TabIndex = 0;
+            txtItemSecMisc.TabIndex = 29;
             // 
             // lblItemUnk2
             // 
             lblItemUnk2.Location = new System.Drawing.Point(0, 0);
             lblItemUnk2.Name = "lblItemUnk2";
             lblItemUnk2.Size = new System.Drawing.Size(100, 23);
-            lblItemUnk2.TabIndex = 0;
+            lblItemUnk2.TabIndex = 30;
             // 
             // txtItemOrgUnk2
             // 
             txtItemOrgUnk2.Location = new System.Drawing.Point(0, 0);
             txtItemOrgUnk2.Name = "txtItemOrgUnk2";
             txtItemOrgUnk2.Size = new System.Drawing.Size(100, 23);
-            txtItemOrgUnk2.TabIndex = 0;
+            txtItemOrgUnk2.TabIndex = 31;
             // 
             // txtItemSecUnk2
             // 
             txtItemSecUnk2.Location = new System.Drawing.Point(0, 0);
             txtItemSecUnk2.Name = "txtItemSecUnk2";
             txtItemSecUnk2.Size = new System.Drawing.Size(100, 23);
-            txtItemSecUnk2.TabIndex = 0;
+            txtItemSecUnk2.TabIndex = 32;
             // 
             // lblItemUnk3
             // 
             lblItemUnk3.Location = new System.Drawing.Point(0, 0);
             lblItemUnk3.Name = "lblItemUnk3";
             lblItemUnk3.Size = new System.Drawing.Size(100, 23);
-            lblItemUnk3.TabIndex = 0;
+            lblItemUnk3.TabIndex = 33;
             // 
             // txtItemOrgUnk3
             // 
             txtItemOrgUnk3.Location = new System.Drawing.Point(0, 0);
             txtItemOrgUnk3.Name = "txtItemOrgUnk3";
             txtItemOrgUnk3.Size = new System.Drawing.Size(100, 23);
-            txtItemOrgUnk3.TabIndex = 0;
+            txtItemOrgUnk3.TabIndex = 34;
             // 
             // txtItemSecUnk3
             // 
             txtItemSecUnk3.Location = new System.Drawing.Point(0, 0);
             txtItemSecUnk3.Name = "txtItemSecUnk3";
             txtItemSecUnk3.Size = new System.Drawing.Size(100, 23);
-            txtItemSecUnk3.TabIndex = 0;
+            txtItemSecUnk3.TabIndex = 35;
             // 
             // CompareTileDataControl
             // 
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             Controls.Add(tabControl);
             Controls.Add(panelRules);
             Controls.Add(panelTop);

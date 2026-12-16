@@ -200,6 +200,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             // MapExtractForm
             // 
             AcceptButton = buttonOk;
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             ClientSize = new System.Drawing.Size(300, 250);
             Controls.Add(labelFacet);
             Controls.Add(_facet);

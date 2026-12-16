@@ -422,11 +422,9 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonBrowse
             // 
-            buttonBrowse.AutoSize = true;
-            buttonBrowse.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-            buttonBrowse.Location = new System.Drawing.Point(272, 13);
+            buttonBrowse.Location = new System.Drawing.Point(272, 11);
             buttonBrowse.Name = "buttonBrowse";
-            buttonBrowse.Size = new System.Drawing.Size(26, 25);
+            buttonBrowse.Size = new System.Drawing.Size(28, 27);
             buttonBrowse.TabIndex = 1;
             buttonBrowse.Text = "...";
             buttonBrowse.UseVisualStyleBackColor = true;
@@ -434,7 +432,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // textBoxSecondFile
             // 
-            textBoxSecondFile.Location = new System.Drawing.Point(6, 15);
+            textBoxSecondFile.Location = new System.Drawing.Point(6, 13);
             textBoxSecondFile.Name = "textBoxSecondFile";
             textBoxSecondFile.Size = new System.Drawing.Size(260, 23);
             textBoxSecondFile.TabIndex = 0;

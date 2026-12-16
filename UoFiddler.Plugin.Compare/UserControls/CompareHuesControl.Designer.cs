@@ -157,12 +157,10 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonBrowse
             // 
-            buttonBrowse.AutoSize = true;
-            buttonBrowse.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-            buttonBrowse.Location = new System.Drawing.Point(283, 14);
+            buttonBrowse.Location = new System.Drawing.Point(283, 11);
             buttonBrowse.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonBrowse.Name = "buttonBrowse";
-            buttonBrowse.Size = new System.Drawing.Size(26, 25);
+            buttonBrowse.Size = new System.Drawing.Size(28, 27);
             buttonBrowse.TabIndex = 2;
             buttonBrowse.Text = "...";
             buttonBrowse.UseVisualStyleBackColor = true;
@@ -170,7 +168,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonLoadSecond
             // 
-            buttonLoadSecond.Location = new System.Drawing.Point(317, 13);
+            buttonLoadSecond.Location = new System.Drawing.Point(317, 11);
             buttonLoadSecond.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonLoadSecond.Name = "buttonLoadSecond";
             buttonLoadSecond.Size = new System.Drawing.Size(100, 27);
@@ -181,7 +179,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // buttonCopySelected
             // 
-            buttonCopySelected.Location = new System.Drawing.Point(549, 13);
+            buttonCopySelected.Location = new System.Drawing.Point(549, 11);
             buttonCopySelected.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonCopySelected.Name = "buttonCopySelected";
             buttonCopySelected.Size = new System.Drawing.Size(100, 27);
@@ -193,7 +191,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // chkMultiSelect
             // 
             chkMultiSelect.AutoSize = true;
-            chkMultiSelect.Location = new System.Drawing.Point(452, 17);
+            chkMultiSelect.Location = new System.Drawing.Point(452, 15);
             chkMultiSelect.Name = "chkMultiSelect";
             chkMultiSelect.Size = new System.Drawing.Size(90, 19);
             chkMultiSelect.TabIndex = 10;
@@ -203,7 +201,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             // textBox1
             // 
-            textBox1.Location = new System.Drawing.Point(4, 16);
+            textBox1.Location = new System.Drawing.Point(4, 14);
             textBox1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             textBox1.MaximumSize = new System.Drawing.Size(271, 20);
             textBox1.MinimumSize = new System.Drawing.Size(271, 20);

@@ -188,6 +188,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             //
             // DocumentIOPickDialog
             //
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             CancelButton = cancel;
             ClientSize = new System.Drawing.Size(760, 460);
             Controls.Add(filterLabel);
