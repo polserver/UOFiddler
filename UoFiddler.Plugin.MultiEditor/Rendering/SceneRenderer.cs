@@ -349,13 +349,13 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
                 }
 
                 // Frames stand on the same cell as the base art: centred on it, bottoms aligned.
-                if (!_atlas.TryGet(id, out AtlasSprite sprite) || !ArtMetrics.TryGetSize(_client.Art, tile.Id, out int width, out int height))
+                if (!_atlas.TryGet(id, out AtlasSprite sprite) || tile.ArtWidth == 0)
                 {
                     continue;
                 }
 
-                float x = tile.XMod + ((width - sprite.Width) / 2);
-                float y = tile.YMod + height - sprite.Height;
+                float x = tile.XMod + ((tile.ArtWidth - sprite.Width) / 2);
+                float y = tile.YMod + tile.ArtHeight - sprite.Height;
                 bool translucent = (data.Flags & TileFlag.Translucent) != 0;
                 _sprites.Add(sprite, x, y, translucent ? _translucent : SpriteTint.None);
             }

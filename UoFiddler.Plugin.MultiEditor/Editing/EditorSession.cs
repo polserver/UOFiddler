@@ -601,8 +601,8 @@ namespace UoFiddler.Plugin.MultiEditor.Editing
             var result = new List<MultiTile>();
             foreach (MultiTile tile in CompList.RealTiles)
             {
-                if (IsEditable(tile) && ArtMetrics.TryGetSize(Client.Art, tile.Id, out int width, out int height) &&
-                    worldRect.IntersectsWith(new Rectangle(tile.XMod, tile.YMod, width, height)))
+                if (IsEditable(tile) && tile.ArtWidth > 0 &&
+                    worldRect.IntersectsWith(new Rectangle(tile.XMod, tile.YMod, tile.ArtWidth, tile.ArtHeight)))
                 {
                     result.Add(tile);
                 }

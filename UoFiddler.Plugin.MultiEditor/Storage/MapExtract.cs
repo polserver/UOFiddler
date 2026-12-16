@@ -44,13 +44,27 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
         public static List<ClipboardTile> Extract(MapArea area)
         {
             var found = new List<(ushort Id, int X, int Y, int Z)>();
+            int x0 = Math.Max(0, area.X);
+            int y0 = Math.Max(0, area.Y);
             int x1 = Math.Min(area.Map.Width, area.X + area.Width);
             int y1 = Math.Min(area.Map.Height, area.Y + area.Height);
-            for (int x = Math.Max(0, area.X); x < x1; ++x)
+
+            // One column of blocks at a time, each block read once and not cached.
+            var column = new List<HuedTile[][][]>();
+            for (int x = x0; x < x1; ++x)
             {
-                for (int y = Math.Max(0, area.Y); y < y1; ++y)
+                if (x == x0 || (x & 0x7) == 0)
                 {
-                    foreach (HuedTile tile in area.Map.Tiles.GetStaticTiles(x, y))
+                    column.Clear();
+                    for (int blockY = y0 >> 3; blockY <= (y1 - 1) >> 3 && y0 < y1; ++blockY)
+                    {
+                        column.Add(area.Map.Tiles.ReadStaticBlock(x >> 3, blockY, true));
+                    }
+                }
+
+                for (int y = y0; y < y1; ++y)
+                {
+                    foreach (HuedTile tile in column[(y >> 3) - (y0 >> 3)][x & 0x7][y & 0x7])
                     {
                         if (tile.Z >= area.MinZ && tile.Z <= area.MaxZ)
                         {

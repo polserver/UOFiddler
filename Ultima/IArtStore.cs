@@ -57,6 +57,18 @@ namespace Ultima
 
         bool IsLandModified(int index);
 
+        /// <summary>
+        /// True when the Static is replaced or removed in memory, saved since or not: the pixel reads
+        /// (<see cref="TryGetStaticPixels"/>) decode the file and do not see it.
+        /// </summary>
+        bool IsStaticEditedInMemory(int index, bool checkMaxId = true);
+
+        /// <summary>
+        /// True when the Land tile is replaced or removed in memory, saved since or not: the pixel reads
+        /// (<see cref="TryGetLandPixels"/>) decode the file and do not see it.
+        /// </summary>
+        bool IsLandEditedInMemory(int index);
+
         void ClearModified();
 
         bool IsValidStatic(int index);
