@@ -47,10 +47,17 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _session = sessions.Create("compare:radarcol");
             InitializeComponent();
 
-            Disposed += (s, e) => _session.Dispose();
+            Disposed += (s, e) =>
+            {
+                _session.Dispose();
+                _rowBrush.Dispose();
+            };
         }
 
         private readonly CompareSession _session;
+
+        // Fills the list rows; its color is set per row.
+        private readonly SolidBrush _rowBrush = new SolidBrush(Color.Black);
 
         private bool SecLoaded => _session.Client != null;
 
@@ -308,16 +315,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void DrawListItem(TileViewControl.DrawTileListItemEventArgs e, int idx, bool isSec)
         {
             bool focused = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-            if (focused)
-            {
-                using var highlightBrush = new SolidBrush(_settings.TileSelectionColor);
-                e.Graphics.FillRectangle(highlightBrush, e.Bounds);
-            }
-            else
-            {
-                using var backBrush = new SolidBrush(e.BackColor);
-                e.Graphics.FillRectangle(backBrush, e.Bounds);
-            }
+            _rowBrush.Color = focused ? _settings.TileSelectionColor : e.BackColor;
+            e.Graphics.FillRectangle(_rowBrush, e.Bounds);
 
             bool exists = isSec ? InSec(idx) : InOrg(idx);
 
@@ -327,13 +326,10 @@ namespace UoFiddler.Plugin.Compare.UserControls
             var swatchRect = new Rectangle(swatchX, swatchY, SwatchSize, SwatchSize);
             if (exists)
             {
-                using var swatchBrush = new SolidBrush(HueHelpers.HueToColor(GetRadarColor(idx, isSec)));
-                e.Graphics.FillRectangle(swatchBrush, swatchRect);
+                _rowBrush.Color = HueHelpers.HueToColor(GetRadarColor(idx, isSec));
+                e.Graphics.FillRectangle(_rowBrush, swatchRect);
             }
-            using (var border = new Pen(SystemColors.ControlDark))
-            {
-                e.Graphics.DrawRectangle(border, swatchRect);
-            }
+            e.Graphics.DrawRectangle(SystemPens.ControlDark, swatchRect);
 
             // Text — display id is *within* the section (0x0000-based for both
             // items and land), matching RadarColorControl's labelling.

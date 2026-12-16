@@ -62,10 +62,17 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             // The second client's stores own the bitmaps shown in pictureBox2: let go before they close.
             _session.Closing += () => pictureBox2.BackgroundImage = null;
-            Disposed += (s, e) => _session.Dispose();
+            Disposed += (s, e) =>
+            {
+                _session.Dispose();
+                _rowBrush.Dispose();
+            };
         }
 
         private readonly CompareSession _session;
+
+        // Fills the list rows; its color is set per row.
+        private readonly SolidBrush _rowBrush = new SolidBrush(Color.Black);
 
         private bool SecValid(int i) => _session.Client?.Gumps.IsValidIndex(i) ?? false;
 
@@ -258,16 +265,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void DrawGumpItem(TileViewControl.DrawTileListItemEventArgs e, int i, bool isSecondary)
         {
             bool focused = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-            if (focused)
-            {
-                using var highlightBrush = new SolidBrush(_settings.TileSelectionColor);
-                e.Graphics.FillRectangle(highlightBrush, e.Bounds);
-            }
-            else
-            {
-                using var backBrush = new SolidBrush(e.BackColor);
-                e.Graphics.FillRectangle(backBrush, e.Bounds);
-            }
+            _rowBrush.Color = focused ? _settings.TileSelectionColor : e.BackColor;
+            e.Graphics.FillRectangle(_rowBrush, e.Bounds);
 
             bool valid = isSecondary ? SecValid(i) : Primary.Gumps.IsValidIndex(i);
             Brush fontBrush = Brushes.Gray;

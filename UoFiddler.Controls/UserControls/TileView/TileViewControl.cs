@@ -298,6 +298,7 @@ namespace UoFiddler.Controls.UserControls.TileView
             set
             {
                 _tileHighlightOpacity = value;
+                UpdateHighlightBrush();
 
                 if (SelectedIndices.Count > 0)
                 {
@@ -319,6 +320,8 @@ namespace UoFiddler.Controls.UserControls.TileView
             set
             {
                 _tileFocusColor = value;
+                _tileFocusFillBrush.Color = Color.FromArgb(32, value);
+                _tileFocusPen.Color = value;
                 Invalidate();
             }
         }
@@ -336,6 +339,7 @@ namespace UoFiddler.Controls.UserControls.TileView
             set
             {
                 _tileHighlightColor = value;
+                UpdateHighlightBrush();
 
                 if (SelectedIndices.Count > 0)
                 {
@@ -356,8 +360,21 @@ namespace UoFiddler.Controls.UserControls.TileView
             set
             {
                 _tileBackgroundColor = value;
+                _tileBackgroundBrush.Color = value;
                 Invalidate();
             }
+        }
+
+        // Tile painting objects, made once and given the colour properties' values when those change.
+        private readonly SolidBrush _tileBackgroundBrush = new SolidBrush(SystemColors.Window);
+        private readonly SolidBrush _tileHighlightBrush =
+            new SolidBrush(Color.FromArgb((int)(_defaultOpacityValue * 255), SystemColors.Highlight));
+        private readonly SolidBrush _tileFocusFillBrush = new SolidBrush(Color.FromArgb(32, Color.DarkRed));
+        private readonly Pen _tileFocusPen = new Pen(Color.DarkRed, 1f);
+
+        private void UpdateHighlightBrush()
+        {
+            _tileHighlightBrush.Color = Color.FromArgb((int)(_tileHighlightOpacity * 255), _tileHighlightColor);
         }
 
         public TileViewControl()
@@ -733,46 +750,44 @@ namespace UoFiddler.Controls.UserControls.TileView
         }
 
         /// <summary>
+        /// Gets the lines and columns of tiles a rectangle touches, columns limited to the ones that exist, so
+        /// every (line, column) pair is a distinct index and indices grow in line, then column order.
+        /// </summary>
+        private void GetVisibleRange(RectangleF rect, out int firstLine, out int lineCount, out int firstColumn,
+            out int columnEnd)
+        {
+            Size total = TotalTileSize;
+
+            firstLine = Math.Max(0, (int)rect.Y / total.Height);
+            lineCount = ((int)(rect.Y + rect.Height - 1) / total.Height) - firstLine + 1;
+            if (lineCount < 1)
+            {
+                lineCount = 1; // Draw at last one item in visible area.
+            }
+
+            firstColumn = Math.Max(0, (int)rect.X / total.Width);
+            int lastColumn = Math.Max(firstColumn, (int)(rect.X + rect.Width - 1) / total.Width);
+            columnEnd = Math.Min(lastColumn + 1, _itemsPerRow);
+        }
+
+        /// <summary>
         /// Get list of indices of Tiles for given rectangle.
         /// </summary>
         /// <param name="rect"></param>
         /// <returns>List of indices. Indices may have discontinuities.</returns>
         private List<int> GetVisibleIndices(RectangleF rect)
         {
-            int line = (int)rect.Y / TotalTileSize.Height;
-            int row = (int)rect.X / TotalTileSize.Width;
-
-            //int rem;
-            //Math.DivRem(-this.AutoScrollPosition.Y, m_TotalTileSize.Height, out rem);
-            //rem = (-this.AutoScrollPosition.Y + m_TotalTileSize.Height) - m_TotalTileSize.Height * line;
-
-            int lines = ((int)(rect.Y + rect.Height - 1) / TotalTileSize.Height) - ((int)rect.Y / TotalTileSize.Height) + 1;
-            int rows = (int)rect.Width / TotalTileSize.Width;
-
-            if (lines == 0)
-            {
-                lines = 1; // Draw at last one item in visible area.
-            }
-
-            if (rows == 0)
-            {
-                rows = 1;
-            }
+            GetVisibleRange(rect, out int firstLine, out int lineCount, out int firstColumn, out int columnEnd);
 
             List<int> indices = new List<int>();
-            for (int l = line; l < line + lines; l++)
+            for (int l = firstLine; l < firstLine + lineCount; l++)
             {
-                for (int r = row; r < row + rows; r++)
+                for (int c = firstColumn; c < columnEnd; c++)
                 {
-                    var i = l * _itemsPerRow + r;
+                    int i = (l * _itemsPerRow) + c;
                     if (i >= VirtualListSize)
                     {
-                        break;
-                    }
-
-                    if (indices.Contains(i))
-                    {
-                        continue;
+                        return indices;
                     }
 
                     indices.Add(i);
@@ -793,9 +808,12 @@ namespace UoFiddler.Controls.UserControls.TileView
         {
             base.OnPaint(e);
 
-            e.Graphics.TranslateTransform(AutoScrollPosition.X, AutoScrollPosition.Y);
+            if (_itemsPerRow < 1 || VirtualListSize <= 0)
+            {
+                return;
+            }
 
-            List<int> visibleIndices = GetVisibleIndices(e.Graphics.VisibleClipBounds);
+            e.Graphics.TranslateTransform(AutoScrollPosition.X, AutoScrollPosition.Y);
 
             if (CacheItems != null)
             {
@@ -816,81 +834,80 @@ namespace UoFiddler.Controls.UserControls.TileView
                 }
             }
 
-            foreach (int i in visibleIndices)
+            GetVisibleRange(e.Graphics.VisibleClipBounds, out int firstLine, out int lineCount, out int firstColumn,
+                out int columnEnd);
+
+            Size single = new Size(1, 1);
+            Size borderSize = new Size((int)_tileBorder.Width * 2, (int)_tileBorder.Width * 2); // border size
+
+            for (int line = firstLine; line < firstLine + lineCount; line++)
             {
-                if (i >= VirtualListSize)
+                for (int column = firstColumn; column < columnEnd; column++)
                 {
-                    throw new ArgumentException("Index out of range", nameof(i));
-                }
-
-                Size single = new Size(1, 1);
-                Size borderSize = new Size((int)_tileBorder.Width * 2, (int)_tileBorder.Width * 2); // border size
-
-                Point itemLocation = GetItemLocation(i);
-
-                Point marginPoint = new Point(itemLocation.X + _tileMargin.Left, itemLocation.Y + _tileMargin.Top); // margin point
-                Point borderPoint = new Point(marginPoint.X + (int)_tileBorder.Width, marginPoint.Y + (int)_tileBorder.Width); // bordered point
-                Point paddedPoint = new Point(borderPoint.X + _tilePadding.Left, borderPoint.Y + _tilePadding.Top); // padded point
-
-                Rectangle marginRec = new Rectangle(marginPoint, _tileSize + _tilePadding.Size + borderSize);
-                Rectangle borderRec = new Rectangle(borderPoint, _tileSize + _tilePadding.Size);
-                Rectangle paddedRec = new Rectangle(paddedPoint, _tileSize);
-
-                if (DrawItem != null)
-                {
-                    int contentLeft = _showCheckBoxes ? CheckBoxColumnWidth : 0;
-                    DrawItem(this, new DrawTileListItemEventArgs(e.Graphics, Font, borderRec, i, _focusIndex == i ? DrawItemState.Selected : DrawItemState.None, contentLeft));
-                }
-                else
-                {
-                    using (var brush = new SolidBrush(_tileBackgroundColor))
+                    int i = (line * _itemsPerRow) + column;
+                    if (i >= VirtualListSize)
                     {
-                        e.Graphics.FillRectangle(brush, paddedRec); // tile itself
+                        return;
                     }
 
-                    // TODO: Add text drawing?
+                    DrawTile(e.Graphics, i, single, borderSize);
                 }
+            }
+        }
 
-                bool selected = SelectedIndices.Contains(i);
-                if (selected)
+        private void DrawTile(Graphics graphics, int i, Size single, Size borderSize)
+        {
+            Point itemLocation = GetItemLocation(i);
+
+            Point marginPoint = new Point(itemLocation.X + _tileMargin.Left, itemLocation.Y + _tileMargin.Top); // margin point
+            Point borderPoint = new Point(marginPoint.X + (int)_tileBorder.Width, marginPoint.Y + (int)_tileBorder.Width); // bordered point
+            Point paddedPoint = new Point(borderPoint.X + _tilePadding.Left, borderPoint.Y + _tilePadding.Top); // padded point
+
+            Rectangle marginRec = new Rectangle(marginPoint, _tileSize + _tilePadding.Size + borderSize);
+            Rectangle borderRec = new Rectangle(borderPoint, _tileSize + _tilePadding.Size);
+            Rectangle paddedRec = new Rectangle(paddedPoint, _tileSize);
+
+            if (DrawItem != null)
+            {
+                int contentLeft = _showCheckBoxes ? CheckBoxColumnWidth : 0;
+                DrawItem(this, new DrawTileListItemEventArgs(graphics, Font, borderRec, i, _focusIndex == i ? DrawItemState.Selected : DrawItemState.None, contentLeft));
+            }
+            else
+            {
+                graphics.FillRectangle(_tileBackgroundBrush, paddedRec); // tile itself
+
+                // TODO: Add text drawing?
+            }
+
+            bool selected = SelectedIndices.Contains(i);
+            if (selected)
+            {
+                graphics.FillRectangle(_tileHighlightBrush, marginRec);
+            }
+
+            if (_tileBorder.Width > 0)
+            {
+                graphics.DrawRectangle(_tileBorder, new Rectangle(marginRec.Location, marginRec.Size - single));
+            }
+
+            // not sure yet on should it be in DrawItem or here...
+            if (_focusIndex == i)
+            {
+                Rectangle focusRec = new Rectangle(marginPoint + single, _tileSize + _tilePadding.Size - single);
+
+                if (!selected)
                 {
-                    using (var brush = new SolidBrush(Color.FromArgb((int)(TileHighLightOpacity * 255), _tileHighlightColor)))
-                    {
-                        e.Graphics.FillRectangle(brush, marginRec);
-                    }
+                    graphics.FillRectangle(_tileFocusFillBrush, marginRec);
                 }
 
-                if (_tileBorder.Width > 0)
-                {
-                    e.Graphics.DrawRectangle(_tileBorder, new Rectangle(marginRec.Location, marginRec.Size - single));
-                }
+                graphics.DrawRectangle(_tileFocusPen, focusRec);
+            }
 
-                // not sure yet on should it be in DrawItem or here...
-                if (_focusIndex == i)
-                {
-                    Rectangle focusRec = new Rectangle(marginPoint + single, _tileSize + _tilePadding.Size - single);
-
-                    if (!selected)
-                    {
-                        using (var brush = new SolidBrush(Color.FromArgb(32, TileFocusColor)))
-                        {
-                            e.Graphics.FillRectangle(brush, marginRec);
-                        }
-                    }
-
-                    using (var brush = new SolidBrush(TileFocusColor))
-                    using (var pen = new Pen(brush, 1f))
-                    {
-                        e.Graphics.DrawRectangle(pen, focusRec);
-                    }
-                }
-
-                if (_showCheckBoxes)
-                {
-                    Rectangle cb = GetCheckBoxRect(i);
-                    ButtonState state = selected ? ButtonState.Checked : ButtonState.Normal;
-                    ControlPaint.DrawCheckBox(e.Graphics, cb, state);
-                }
+            if (_showCheckBoxes)
+            {
+                Rectangle cb = GetCheckBoxRect(i);
+                ButtonState state = selected ? ButtonState.Checked : ButtonState.Normal;
+                ControlPaint.DrawCheckBox(graphics, cb, state);
             }
         }
 
@@ -899,6 +916,10 @@ namespace UoFiddler.Controls.UserControls.TileView
             if (disposing)
             {
                 _tileBorder?.Dispose();
+                _tileBackgroundBrush.Dispose();
+                _tileHighlightBrush.Dispose();
+                _tileFocusFillBrush.Dispose();
+                _tileFocusPen.Dispose();
             }
             base.Dispose(disposing);
         }

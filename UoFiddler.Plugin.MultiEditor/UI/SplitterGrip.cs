@@ -28,10 +28,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             int length = (dots - 1) * spacing;
             int x = bar.X + (wide ? (bar.Width - length) / 2 : (bar.Width - size) / 2);
             int y = bar.Y + (wide ? (bar.Height - size) / 2 : (bar.Height - length) / 2);
-            using var brush = new SolidBrush(SystemColors.GrayText);
             for (int i = 0; i < dots; i++)
             {
-                g.FillRectangle(brush, x + (wide ? i * spacing : 0), y + (wide ? 0 : i * spacing), size, size);
+                g.FillRectangle(SystemBrushes.GrayText, x +(wide ? i * spacing : 0), y + (wide ? 0 : i * spacing), size, size);
             }
         }
 
@@ -40,8 +39,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         {
             container.SplitterWidth = Thickness;
             container.Paint += (_, e) => Draw(e.Graphics, container.SplitterRectangle);
-            container.SplitterMoved += (_, _) => container.Invalidate();
-            container.Resize += (_, _) => container.Invalidate();
+            // Only the bar shows the container's own surface; the panels paint themselves.
+            container.SplitterMoved += (_, _) => container.Invalidate(container.SplitterRectangle);
+            container.Resize += (_, _) => container.Invalidate(container.SplitterRectangle);
         }
     }
 }

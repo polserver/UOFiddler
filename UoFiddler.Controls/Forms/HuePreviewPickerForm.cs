@@ -54,6 +54,16 @@ namespace UoFiddler.Controls.Forms
         private readonly Dictionary<int, Bitmap> _thumbnails = [];
         private List<int> _shownIds = [];
 
+        // Tile painting objects, made once: the background brush takes the preview colour per paint.
+        private readonly SolidBrush _tileBackgroundBrush = new SolidBrush(Color.Black);
+        private readonly StringFormat _captionFormat = new StringFormat
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center,
+            Trimming = StringTrimming.EllipsisCharacter,
+            FormatFlags = StringFormatFlags.NoWrap,
+        };
+
         public HuePreviewPickerForm(UltimaClient client, HuePreviewPickKind kind, int currentId, int facing,
             AppPaths paths, ProfileSettings settings)
         {
@@ -65,6 +75,11 @@ namespace UoFiddler.Controls.Forms
 
             InitializeComponent();
             Icon = AppIcon.Get();
+            Disposed += (_, _) =>
+            {
+                _tileBackgroundBrush.Dispose();
+                _captionFormat.Dispose();
+            };
 
             _client = client;
             _kind = kind;
@@ -407,8 +422,8 @@ namespace UoFiddler.Controls.Forms
 
             if (!selected)
             {
-                using var background = new SolidBrush(_settings.PreviewBackgroundColor);
-                e.Graphics.FillRectangle(background, tile);
+                _tileBackgroundBrush.Color = _settings.PreviewBackgroundColor;
+                e.Graphics.FillRectangle(_tileBackgroundBrush, tile);
             }
 
             var imageArea = new Rectangle(tile.X + 2, tile.Y + 2, tile.Width - 4, tile.Height - _captionHeight - 4);
@@ -428,19 +443,11 @@ namespace UoFiddler.Controls.Forms
                 e.Graphics.DrawImage(bitmap, target);
             }
 
-            Color textColor = selected
-                ? SystemColors.HighlightText
-                : _settings.PreviewBackgroundColor.GetBrightness() < 0.5f ? Color.White : Color.Black;
+            Brush textBrush = selected
+                ? SystemBrushes.HighlightText
+                : _settings.PreviewBackgroundColor.GetBrightness() < 0.5f ? Brushes.White : Brushes.Black;
             var captionArea = new RectangleF(tile.X, tile.Bottom - _captionHeight, tile.Width, _captionHeight);
-            using var textBrush = new SolidBrush(textColor);
-            using var format = new StringFormat
-            {
-                Alignment = StringAlignment.Center,
-                LineAlignment = StringAlignment.Center,
-                Trimming = StringTrimming.EllipsisCharacter,
-                FormatFlags = StringFormatFlags.NoWrap,
-            };
-            e.Graphics.DrawString(FormatId(id), Font, textBrush, captionArea, format);
+            e.Graphics.DrawString(FormatId(id), Font, textBrush, captionArea, _captionFormat);
 
             e.Graphics.Clip = previousClip;
         }

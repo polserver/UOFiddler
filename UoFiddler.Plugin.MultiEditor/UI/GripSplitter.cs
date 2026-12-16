@@ -7,7 +7,6 @@
  *
  ***************************************************************************/
 
-using System;
 using System.Windows.Forms;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
@@ -15,16 +14,16 @@ namespace UoFiddler.Plugin.MultiEditor.UI
     /// <summary>A docked splitter that shows the dots.</summary>
     internal sealed class GripSplitter : Splitter
     {
+        public GripSplitter()
+        {
+            DoubleBuffered = true;
+            ResizeRedraw = true;
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
             SplitterGrip.Draw(e.Graphics, ClientRectangle);
-        }
-
-        protected override void OnResize(EventArgs e)
-        {
-            base.OnResize(e);
-            Invalidate();
         }
     }
 }

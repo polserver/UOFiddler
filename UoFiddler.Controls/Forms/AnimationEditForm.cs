@@ -77,6 +77,20 @@ namespace UoFiddler.Controls.Forms
         private static readonly SolidBrush _whiteUnDrawOpaque = new SolidBrush(Color.FromArgb(255, 255, 255, 255));
         private SolidBrush _whiteUnDraw = _whiteUnDrawOpaque;
 
+        // Decoded frames of the edited animation and of the overlay, kept between paints instead of decoded per
+        // drawn item. Dropped on every edit (InvalidateFrames) and selection change.
+        private readonly FrameBitmapCache _editFrames = new FrameBitmapCache();
+        private readonly FrameBitmapCache _overlayFrames = new FrameBitmapCache();
+
+        // Painting objects made once instead of per paint.
+        private readonly SolidBrush _galleryBackgroundBrush = new SolidBrush(Color.Black);
+        private readonly StringFormat _galleryLabelFormat = new StringFormat
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Far,
+        };
+        private readonly SolidBrush _fullFrameBrush = new SolidBrush(Color.FromArgb(160, 255, 255, 255));
+
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
@@ -114,6 +128,14 @@ namespace UoFiddler.Controls.Forms
             _events = events;
             InitializeComponent();
             Icon = AppIcon.Get();
+            Disposed += (_, _) =>
+            {
+                _editFrames.Dispose();
+                _overlayFrames.Dispose();
+                _galleryBackgroundBrush.Dispose();
+                _galleryLabelFormat.Dispose();
+                _fullFrameBrush.Dispose();
+            };
 
             SelectFileToolStripComboBox.SelectedIndex = 0;
 
@@ -614,8 +636,8 @@ namespace UoFiddler.Controls.Forms
 
             if (!GalleryTileView.SelectedIndices.Contains(e.Index))
             {
-                using var bgBrush = new SolidBrush(GalleryTileView.BackColor);
-                e.Graphics.FillRectangle(bgBrush, tileRect);
+                _galleryBackgroundBrush.Color = GalleryTileView.BackColor;
+                e.Graphics.FillRectangle(_galleryBackgroundBrush, tileRect);
             }
 
             Bitmap bmp = TryGetFirstFrame(body);
@@ -638,11 +660,8 @@ namespace UoFiddler.Controls.Forms
 
             int serverBody = _fileType == 1 ? body : _client.BodyConverter.GetTrueBody(_fileType, body);
             string label = serverBody >= 0 && serverBody != body ? $"{body} ({serverBody})" : body.ToString();
-            using var stringFormat = new StringFormat();
-            stringFormat.Alignment = StringAlignment.Center;
-            stringFormat.LineAlignment = StringAlignment.Far;
             e.Graphics.DrawString(label, GalleryTileView.Font, SystemBrushes.ControlText,
-                new RectangleF(tileRect.X, tileRect.Y, tileRect.Width, tileRect.Height), stringFormat);
+                new RectangleF(tileRect.X, tileRect.Y, tileRect.Width, tileRect.Height), _galleryLabelFormat);
 
             e.Graphics.Clip = previousClip;
         }
@@ -720,6 +739,10 @@ namespace UoFiddler.Controls.Forms
                 _currentAction = (int)AnimationListTreeView.SelectedNode.Tag;
             }
 
+            // A new selection decodes its frames afresh.
+            _editFrames.Invalidate();
+            _overlayFrames.Invalidate();
+
             FramesListView.BeginUpdate();
             try
             {
@@ -729,7 +752,7 @@ namespace UoFiddler.Controls.Forms
                 {
                     int width = 80;
                     int height = 110;
-                    Bitmap[] currentBits = edit.GetFrames();
+                    Bitmap[] currentBits = _editFrames.Get(edit);
                     if (currentBits != null)
                     {
                         for (int i = 0; i < currentBits.Length; ++i)
@@ -783,16 +806,24 @@ namespace UoFiddler.Controls.Forms
             SetPaletteBox();
         }
 
+        /// <summary>
+        /// Drops the decoded frames after the frames or palette of an animation changed, and repaints the frame
+        /// list. Every edit of frames or palette goes through here.
+        /// </summary>
+        private void InvalidateFrames()
+        {
+            _editFrames.Invalidate();
+            _overlayFrames.Invalidate();
+            FramesListView.Invalidate();
+        }
+
         private void DrawFrameItem(object sender, DrawListViewItemEventArgs e)
         {
             AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
-            Bitmap[] currentBits = edit.GetFrames();
+            Bitmap[] currentBits = _editFrames.Get(edit);
             Bitmap bmp = currentBits[(int)e.Item.Tag];
-            var penColor = FramesListView.SelectedItems.Contains(e.Item) ? Color.Red : Color.Gray;
-            using (var borderPen = new Pen(penColor))
-            {
-                e.Graphics.DrawRectangle(borderPen, e.Bounds.X, e.Bounds.Y, e.Bounds.Width, e.Bounds.Height);
-            }
+            Pen borderPen = FramesListView.SelectedItems.Contains(e.Item) ? Pens.Red : Pens.Gray;
+            e.Graphics.DrawRectangle(borderPen, e.Bounds.X, e.Bounds.Y, e.Bounds.Width, e.Bounds.Height);
             e.Graphics.DrawImage(bmp, e.Bounds.X, e.Bounds.Y, bmp.Width,  bmp.Height);
             e.DrawText(TextFormatFlags.Bottom | TextFormatFlags.HorizontalCenter);
         }
@@ -853,7 +884,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
-            Bitmap[] currentBits = edit?.GetFrames();
+            Bitmap[] currentBits = _editFrames.Get(edit);
 
             bool hasFrame = edit != null && currentBits?.Length > 0 && FramesTrackBar.Value < currentBits.Length && currentBits[FramesTrackBar.Value] != null;
             string frameSize = hasFrame && (_drawEmpty || _drawFull)
@@ -902,10 +933,7 @@ namespace UoFiddler.Controls.Forms
                 int scaledEw = (int)(varW * _zoomFactor);
                 int scaledEh = (int)(varH * _zoomFactor);
 
-                using (var whiteTransparent = new SolidBrush(Color.FromArgb(160, 255, 255, 255)))
-                {
-                    e.Graphics.FillRectangle(whiteTransparent, new Rectangle(x, y, scaledFw, scaledFh));
-                }
+                e.Graphics.FillRectangle(_fullFrameBrush, new Rectangle(x, y, scaledFw, scaledFh));
 
                 e.Graphics.DrawRectangle(Pens.Red, new Rectangle(x, y, scaledEw, scaledEh));
                 e.Graphics.DrawImage(currentBits[FramesTrackBar.Value], new Rectangle(x, y, scaledW, scaledH));
@@ -990,7 +1018,7 @@ namespace UoFiddler.Controls.Forms
             }
 
             AnimIdx edit = _client.AnimationEdit.GetAnimation(_secondAnimFileIndex, _secondAnimId, action, _currentDir);
-            Bitmap[] frames = edit?.GetFrames();
+            Bitmap[] frames = _overlayFrames.Get(edit);
             if (frames == null || frames.Length == 0)
             {
                 return;
@@ -1060,10 +1088,7 @@ namespace UoFiddler.Controls.Forms
 
             if (_drawSecondAnimBox)
             {
-                using (var cyanPen = new Pen(Color.Cyan, 1))
-                {
-                    graphics.DrawRectangle(cyanPen, x, y, w, h);
-                }
+                graphics.DrawRectangle(Pens.Cyan, x, y, w, h);
             }
         }
 
@@ -1080,7 +1105,7 @@ namespace UoFiddler.Controls.Forms
             int overlayCount = 0;
             int action = GetSecondAnimAction();
             AnimIdx overlay = action < 0 ? null : _client.AnimationEdit.GetAnimation(_secondAnimFileIndex, _secondAnimId, action, _currentDir);
-            Bitmap[] frames = overlay?.GetFrames();
+            Bitmap[] frames = _overlayFrames.Get(overlay);
             if (frames != null)
             {
                 overlayCount = frames.Length;
@@ -1639,7 +1664,7 @@ namespace UoFiddler.Controls.Forms
                 edit.RemoveFrame(index);
                 FramesListView.Items.RemoveAt(FramesListView.Items.Count - 1);
                 FramesTrackBar.Maximum = edit.Frames.Count != 0 ? edit.Frames.Count - 1 : 0;
-                FramesListView.Invalidate();
+                InvalidateFrames();
                 _changes.SetChanged(FileChangeTracker.Animations, true);
             }
         }
@@ -1680,7 +1705,7 @@ namespace UoFiddler.Controls.Forms
 
                     edit.ReplaceFrame(bitmap, frameIndex);
 
-                    FramesListView.Invalidate();
+                    InvalidateFrames();
 
                     _changes.SetChanged(FileChangeTracker.Animations, true);
                 }
@@ -1798,7 +1823,7 @@ namespace UoFiddler.Controls.Forms
                             FramesListView.EndUpdate();
                         }
 
-                        FramesListView.Invalidate();
+                        InvalidateFrames();
                     }
                 }
             }
@@ -1978,7 +2003,7 @@ namespace UoFiddler.Controls.Forms
 
                 SetPaletteBox();
 
-                FramesListView.Invalidate();
+                InvalidateFrames();
 
                 _changes.SetChanged(FileChangeTracker.Animations, true);
             }
@@ -2453,7 +2478,7 @@ namespace UoFiddler.Controls.Forms
                 bit.SelectActiveFrame(dimension, 0);
                 UpdateGifPalette(bit, edit);
                 SetPaletteBox();
-                FramesListView.Invalidate();
+                InvalidateFrames();
                 _changes.SetChanged(FileChangeTracker.Animations, true);
             }
         }
@@ -2753,7 +2778,7 @@ namespace UoFiddler.Controls.Forms
 
                             SetPaletteBox();
 
-                            FramesListView.Invalidate();
+                            InvalidateFrames();
 
                             ShowFrameCenter(edit.Frames[FramesTrackBar.Value]);
 
@@ -3056,7 +3081,7 @@ namespace UoFiddler.Controls.Forms
             ProgressBar.Value = 0;
             ProgressBar.Invalidate();
             SetPaletteBox();
-            FramesListView.Invalidate();
+            InvalidateFrames();
             ShowFrameCenter(edit.Frames[FramesTrackBar.Value]);
             _changes.SetChanged(FileChangeTracker.Animations, true);
         }
@@ -3150,7 +3175,7 @@ namespace UoFiddler.Controls.Forms
                 }
 
                 SetPaletteBox();
-                FramesListView.Invalidate();
+                InvalidateFrames();
                 _changes.SetChanged(FileChangeTracker.Animations, true);
             }
         }
@@ -3453,7 +3478,7 @@ namespace UoFiddler.Controls.Forms
                                         ProgressBar.Invalidate();
 
                                         SetPaletteBox();
-                                        FramesListView.Invalidate();
+                                        InvalidateFrames();
 
                                         ShowFrameCenter(edit.Frames[FramesTrackBar.Value]);
 
@@ -3847,7 +3872,7 @@ namespace UoFiddler.Controls.Forms
                                         ProgressBar.Invalidate();
 
                                         SetPaletteBox();
-                                        FramesListView.Invalidate();
+                                        InvalidateFrames();
 
                                         ShowFrameCenter(edit.Frames[FramesTrackBar.Value]);
 
@@ -4186,7 +4211,7 @@ namespace UoFiddler.Controls.Forms
                 }
 
                 SetPaletteBox();
-                FramesListView.Invalidate();
+                InvalidateFrames();
                 _changes.SetChanged(FileChangeTracker.Animations, true);
                 SetPaletteBox();
                 if (DirectionTrackBar.Value != DirectionTrackBar.Maximum)
@@ -4240,7 +4265,7 @@ namespace UoFiddler.Controls.Forms
                 AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                 PaletteReducer((int) numericUpDown6.Value, (int) numericUpDown7.Value, (int) numericUpDown8.Value, edit);
                 SetPaletteBox();
-                FramesListView.Invalidate();
+                InvalidateFrames();
                 _changes.SetChanged(FileChangeTracker.Animations, true);
                 SetPaletteBox();
                 if (DirectionTrackBar.Value != DirectionTrackBar.Maximum)
@@ -4261,7 +4286,7 @@ namespace UoFiddler.Controls.Forms
                 AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                 PaletteConverter(selector, edit);
                 SetPaletteBox();
-                FramesListView.Invalidate();
+                InvalidateFrames();
                 _changes.SetChanged(FileChangeTracker.Animations, true);
                 SetPaletteBox();
                 if (DirectionTrackBar.Value != DirectionTrackBar.Maximum)
@@ -4449,6 +4474,101 @@ namespace UoFiddler.Controls.Forms
                 {
                     animIdx.Palette[i] = 0x8000;
                 }
+            }
+        }
+
+        /// <summary>
+        /// The decoded frame bitmaps of one animation, decoded on first use. They are decoded again when the
+        /// animation, its frame list, any of its frames or its palette is replaced; edits that change frames or
+        /// palette in place must call <see cref="Invalidate"/>. Replaced bitmaps are disposed, so callers must
+        /// not keep or dispose them.
+        /// </summary>
+        private sealed class FrameBitmapCache : IDisposable
+        {
+            private AnimIdx _owner;
+            private List<FrameEdit> _frameList;
+            private FrameEdit[] _frames = [];
+            private ushort[] _palette;
+            private Bitmap[] _bitmaps;
+            private bool _filled;
+
+            /// <summary>
+            /// The frame bitmaps of <paramref name="animation"/>, as <see cref="AnimIdx.GetFrames"/> returns them.
+            /// </summary>
+            public Bitmap[] Get(AnimIdx animation)
+            {
+                if (animation == null)
+                {
+                    return null;
+                }
+
+                if (!_filled || !Matches(animation))
+                {
+                    Release();
+                    _bitmaps = animation.GetFrames();
+                    _owner = animation;
+                    _frameList = animation.Frames;
+                    _frames = animation.Frames?.ToArray() ?? [];
+                    _palette = animation.Palette;
+                    _filled = true;
+                }
+
+                return _bitmaps;
+            }
+
+            public void Invalidate()
+            {
+                Release();
+            }
+
+            public void Dispose()
+            {
+                Release();
+            }
+
+            private bool Matches(AnimIdx animation)
+            {
+                if (!ReferenceEquals(animation, _owner)
+                    || !ReferenceEquals(animation.Frames, _frameList)
+                    || !ReferenceEquals(animation.Palette, _palette))
+                {
+                    return false;
+                }
+
+                List<FrameEdit> frames = animation.Frames;
+                int count = frames?.Count ?? 0;
+                if (count != _frames.Length)
+                {
+                    return false;
+                }
+
+                for (int i = 0; i < count; i++)
+                {
+                    if (!ReferenceEquals(frames[i], _frames[i]))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            private void Release()
+            {
+                if (_bitmaps != null)
+                {
+                    foreach (Bitmap bitmap in _bitmaps)
+                    {
+                        bitmap?.Dispose();
+                    }
+                }
+
+                _bitmaps = null;
+                _owner = null;
+                _frameList = null;
+                _frames = [];
+                _palette = null;
+                _filled = false;
             }
         }
     }

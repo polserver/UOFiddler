@@ -46,10 +46,17 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _session = sessions.Create("compare:animdata");
             InitializeComponent();
 
-            Disposed += (s, e) => _session.Dispose();
+            Disposed += (s, e) =>
+            {
+                _session.Dispose();
+                _rowBrush.Dispose();
+            };
         }
 
         private readonly CompareSession _session;
+
+        // Fills the list rows; its color is set per row.
+        private readonly SolidBrush _rowBrush = new SolidBrush(Color.Black);
 
         private bool SecLoaded => _session.Client != null;
 
@@ -187,16 +194,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void DrawListItem(TileViewControl.DrawTileListItemEventArgs e, int id)
         {
             bool focused = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-            if (focused)
-            {
-                using var highlightBrush = new SolidBrush(_settings.TileSelectionColor);
-                e.Graphics.FillRectangle(highlightBrush, e.Bounds);
-            }
-            else
-            {
-                using var backBrush = new SolidBrush(e.BackColor);
-                e.Graphics.FillRectangle(backBrush, e.Bounds);
-            }
+            _rowBrush.Color = focused ? _settings.TileSelectionColor : e.BackColor;
+            e.Graphics.FillRectangle(_rowBrush, e.Bounds);
 
             Brush fontBrush = focused
                 ? CompareColors.ContrastBrush(_settings.TileSelectionColor)

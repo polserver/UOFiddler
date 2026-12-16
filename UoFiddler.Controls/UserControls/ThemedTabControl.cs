@@ -32,6 +32,10 @@ namespace UoFiddler.Controls.UserControls
         /// <summary>The font handle given to the native control while it is user painted; ours to delete.</summary>
         private IntPtr _fontHandle;
 
+        /// <summary>One brush reused for the strip and each tab; its colour is set before every fill.</summary>
+        private SolidBrush _brush;
+        private Pen _borderPen;
+
         private bool _darkMode;
 
         /// <summary>
@@ -72,6 +76,12 @@ namespace UoFiddler.Controls.UserControls
 
         protected override void Dispose(bool disposing)
         {
+            if (disposing)
+            {
+                _brush?.Dispose();
+                _borderPen?.Dispose();
+            }
+
             base.Dispose(disposing);
 
             // After the window is gone, so the font is no longer selected into it.
@@ -152,12 +162,12 @@ namespace UoFiddler.Controls.UserControls
         protected override void OnPaint(PaintEventArgs e)
         {
             // Only reached in dark mode, where UserPaint is set.
-            using (var strip = new SolidBrush(_darkStrip))
-            {
-                e.Graphics.FillRectangle(strip, ClientRectangle);
-            }
+            _brush ??= new SolidBrush(_darkStrip);
+            _brush.Color = _darkStrip;
+            e.Graphics.FillRectangle(_brush, ClientRectangle);
 
-            using var border = new Pen(_darkBorder);
+            _borderPen ??= new Pen(_darkBorder);
+            Pen border = _borderPen;
             int tabsBottom = 0;
             for (int i = 0; i < TabCount; i++)
             {
@@ -198,10 +208,9 @@ namespace UoFiddler.Controls.UserControls
 
         private void DrawTab(Graphics graphics, Rectangle bounds, int index, bool selected)
         {
-            using (var back = new SolidBrush(TabBackColor(selected)))
-            {
-                graphics.FillRectangle(back, bounds);
-            }
+            _brush ??= new SolidBrush(TabBackColor(selected));
+            _brush.Color = TabBackColor(selected);
+            graphics.FillRectangle(_brush, bounds);
 
             TextRenderer.DrawText(graphics, TabPages[index].Text, Font, bounds, TabTextColor(selected),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |

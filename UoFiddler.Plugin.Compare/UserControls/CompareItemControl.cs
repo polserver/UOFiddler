@@ -64,11 +64,15 @@ namespace UoFiddler.Plugin.Compare.UserControls
             Disposed += (s, e) =>
             {
                 _session.Dispose();
+                _rowBrush.Dispose();
                 _comparer.Dispose();
             };
         }
 
         private readonly CompareSession _session;
+
+        // Fills the list rows; its color is set per row.
+        private readonly SolidBrush _rowBrush = new SolidBrush(Color.Black);
         private readonly Dictionary<int, bool> _compare = new Dictionary<int, bool>();
         private readonly ImageComparer _comparer = new ImageComparer();
         private readonly List<int> _displayIndices = new List<int>();
@@ -224,16 +228,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void DrawListItem(TileViewControl.DrawTileListItemEventArgs e, int i, bool isSecondary)
         {
             bool focused = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-            if (focused)
-            {
-                using var highlightBrush = new SolidBrush(_settings.TileSelectionColor);
-                e.Graphics.FillRectangle(highlightBrush, e.Bounds);
-            }
-            else
-            {
-                using var backBrush = new SolidBrush(e.BackColor);
-                e.Graphics.FillRectangle(backBrush, e.Bounds);
-            }
+            _rowBrush.Color = focused ? _settings.TileSelectionColor : e.BackColor;
+            e.Graphics.FillRectangle(_rowBrush, e.Bounds);
 
             Brush fontBrush = Brushes.Gray;
             bool valid = isSecondary ? SecValid(i) : OrgValid(i);

@@ -160,6 +160,9 @@ namespace UoFiddler.Controls.UserControls
 
         public CollapsibleSplitter()
         {
+            DoubleBuffered = true;
+            ResizeRedraw = true;
+
             // Register mouse events
             Click += OnClick;
             Resize += OnResize;

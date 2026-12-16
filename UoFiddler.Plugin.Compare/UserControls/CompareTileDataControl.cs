@@ -46,12 +46,19 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _session = sessions.Create("compare:tiledata");
             InitializeComponent();
 
-            Disposed += (s, e) => _session.Dispose();
+            Disposed += (s, e) =>
+            {
+                _session.Dispose();
+                _rowBrush.Dispose();
+            };
         }
 
         // ── State ────────────────────────────────────────────────────────────────
 
         private readonly CompareSession _session;
+
+        // Fills the list rows; its color is set per row.
+        private readonly SolidBrush _rowBrush = new SolidBrush(Color.Black);
         private TileDataStore _secondTileData;
         private readonly Dictionary<int, bool> _compareLand = new Dictionary<int, bool>();
         private readonly Dictionary<int, bool> _compareItem = new Dictionary<int, bool>();
@@ -786,16 +793,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void DrawLandItem(TileViewControl.DrawTileListItemEventArgs e, int i, bool isSecondary)
         {
             bool focused = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-            if (focused)
-            {
-                using var highlightBrush = new SolidBrush(_settings.TileSelectionColor);
-                e.Graphics.FillRectangle(highlightBrush, e.Bounds);
-            }
-            else
-            {
-                using var backBrush = new SolidBrush(e.BackColor);
-                e.Graphics.FillRectangle(backBrush, e.Bounds);
-            }
+            _rowBrush.Color = focused ? _settings.TileSelectionColor : e.BackColor;
+            e.Graphics.FillRectangle(_rowBrush, e.Bounds);
 
             Brush brush = focused ? CompareColors.ContrastBrush(_settings.TileSelectionColor) : GetLandBrush(i);
             string label = GetLandLabel(i, isSecondary);
@@ -870,16 +869,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private void DrawItemEntry(TileViewControl.DrawTileListItemEventArgs e, int i, bool isSecondary)
         {
             bool focused = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-            if (focused)
-            {
-                using var highlightBrush = new SolidBrush(_settings.TileSelectionColor);
-                e.Graphics.FillRectangle(highlightBrush, e.Bounds);
-            }
-            else
-            {
-                using var backBrush = new SolidBrush(e.BackColor);
-                e.Graphics.FillRectangle(backBrush, e.Bounds);
-            }
+            _rowBrush.Color = focused ? _settings.TileSelectionColor : e.BackColor;
+            e.Graphics.FillRectangle(_rowBrush, e.Bounds);
 
             Brush brush = focused ? CompareColors.ContrastBrush(_settings.TileSelectionColor) : GetItemBrush(i);
             string label = GetItemLabel(i, isSecondary);

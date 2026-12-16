@@ -12,6 +12,7 @@ namespace UoFiddler.Controls.UserControls
         public ListViewWithScrollbar()
         {
             InitializeComponent();
+            DoubleBuffered = true;
         }
 
         protected override CreateParams CreateParams

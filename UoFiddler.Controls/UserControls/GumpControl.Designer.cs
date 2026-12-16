@@ -42,7 +42,7 @@ namespace UoFiddler.Controls.UserControls
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(GumpControl));
             splitContainer1 = new System.Windows.Forms.SplitContainer();
-            listView = new System.Windows.Forms.ListView();
+            listView = new BufferedListView();
             contextMenuStrip = new System.Windows.Forms.ContextMenuStrip(components);
             showFreeSlotsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             findNextFreeSlotToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -559,7 +559,7 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ToolStripTextBox InsertText;
         private System.Windows.Forms.ToolStripMenuItem insertToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem jumpToMaleFemale;
-        private System.Windows.Forms.ListView listView;
+        private BufferedListView listView;
         private System.Windows.Forms.PictureBox pictureBox;
         private System.Windows.Forms.ToolStripButton Preload;
         private System.ComponentModel.BackgroundWorker PreLoader;

@@ -53,8 +53,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
-            pictureBox1.Image = _bmp1;
-            pictureBox2.Image = _bmp2;
+            pictureBox1.Paint += OnPaintBox1;
+            pictureBox2.Paint += OnPaintBox2;
 
             pictureBox1.MouseWheel += OnMouseWheel;
             pictureBox2.MouseWheel += OnMouseWheel;
@@ -64,8 +64,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             Disposed += (s, e) =>
             {
                 _session.Dispose();
-                _bmp1?.Dispose();
-                _bmp2?.Dispose();
+                _colorBrush.Dispose();
             };
         }
 
@@ -75,8 +74,9 @@ namespace UoFiddler.Plugin.Compare.UserControls
         private Hue[] SecList => _session.Client.Hues.List;
 
         private const int _itemHeight = 20;
-        private Bitmap _bmp1;
-        private Bitmap _bmp2;
+
+        // Paints every color cell of the rows; its color is set per cell.
+        private readonly SolidBrush _colorBrush = new SolidBrush(Color.Black);
         private int _selected;
         private int _row;
         private bool _hue2Loaded;
@@ -97,7 +97,6 @@ namespace UoFiddler.Plugin.Compare.UserControls
             vScrollBar.SmallChange = 1;
             vScrollBar.LargeChange = 10;
             _selected = 0;
-            RecreateBitmaps();
             if (!_loaded)
             {
                 _events.HueChanged += OnHueChangeEvent;
@@ -113,42 +112,26 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     ? $"Apply {count} Hues to left"
                     : "Apply Hue to left";
             };
-            PaintBox1();
+            pictureBox1.Invalidate();
         }
 
         /// <summary>
-        /// New list bitmaps at the boxes' size; the old ones, shown until now, are disposed.
+        /// Repaints the left list, and the right one once the second file is loaded.
         /// </summary>
-        private void RecreateBitmaps()
+        private void InvalidateBoxes()
         {
-            Bitmap old1 = _bmp1;
-            Bitmap old2 = _bmp2;
-            _bmp1 = new Bitmap(pictureBox1.Width, pictureBox1.Height);
-            _bmp2 = new Bitmap(pictureBox2.Width, pictureBox2.Height);
-
-            if (old1 != null && pictureBox1.Image == old1)
+            pictureBox1.Invalidate();
+            if (_hue2Loaded)
             {
-                pictureBox1.Image = _bmp1;
+                pictureBox2.Invalidate();
             }
-
-            if (old2 != null && pictureBox2.Image == old2)
-            {
-                pictureBox2.Image = _bmp2;
-            }
-
-            old1?.Dispose();
-            old2?.Dispose();
         }
 
         // The event carries no id, so drop every cached result.
         private void OnHueChangeEvent()
         {
             _compare.Clear();
-            PaintBox1();
-            if (_hue2Loaded)
-            {
-                PaintBox2();
-            }
+            InvalidateBoxes();
         }
 
         private void OnFilePathChangeEvent()
@@ -158,11 +141,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _selected = 0;
             vScrollBar.Maximum = Primary.Hues.List.Length;
             vScrollBar.Value = 0;
-            PaintBox1();
-            if (_hue2Loaded)
-            {
-                PaintBox2();
-            }
+            InvalidateBoxes();
         }
 
         private int GetIndex(int y)
@@ -171,114 +150,112 @@ namespace UoFiddler.Plugin.Compare.UserControls
             return Primary.Hues.List.Length > value ? value : -1;
         }
 
-        private void PaintBox1()
+        private void OnPaintBox1(object sender, PaintEventArgs e)
         {
-            using (Graphics g = Graphics.FromImage(_bmp1))
+            if (!_loaded)
             {
-                g.Clear(Color.White);
+                return;
+            }
 
-                for (int y = 0; y <= _row; y++)
+            Graphics g = e.Graphics;
+            g.Clear(Color.White);
+
+            for (int y = 0; y <= _row; y++)
+            {
+                int index = GetIndex(y);
+                if (index < 0)
                 {
-                    int index = GetIndex(y);
-                    if (index < 0)
-                    {
-                        continue;
-                    }
+                    continue;
+                }
 
-                    Rectangle rect = new Rectangle(0, y * _itemHeight, 200, _itemHeight);
-                    if (index == _selected || _multiSelected.Contains(index))
-                    {
-                        g.FillRectangle(SystemBrushes.Highlight, rect);
-                    }
-                    else if (!Compare(index))
-                    {
-                        g.FillRectangle(_appSettings.DarkMode ? Brushes.OrangeRed : Brushes.Red, rect);
-                    }
-                    else
-                    {
-                        g.FillRectangle(SystemBrushes.Window, rect);
-                    }
+                Rectangle rect = new Rectangle(0, y * _itemHeight, 200, _itemHeight);
+                if (index == _selected || _multiSelected.Contains(index))
+                {
+                    g.FillRectangle(SystemBrushes.Highlight, rect);
+                }
+                else if (!Compare(index))
+                {
+                    g.FillRectangle(_appSettings.DarkMode ? Brushes.OrangeRed : Brushes.Red, rect);
+                }
+                else
+                {
+                    g.FillRectangle(SystemBrushes.Window, rect);
+                }
 
-                    float size = (float)(pictureBox1.Width - 200) / 32;
-                    Hue hue = Primary.Hues.List[index];
-                    Rectangle stringRect = new Rectangle(3, y * _itemHeight, pictureBox1.Width, _itemHeight);
-                    g.DrawString($"{hue.Index + 1,-5} {$"(0x{hue.Index + 1:X})",-7} {hue.Name}", Font, SystemBrushes.ControlText, stringRect);
+                float size = (float)(pictureBox1.Width - 200) / 32;
+                Hue hue = Primary.Hues.List[index];
+                Rectangle stringRect = new Rectangle(3, y * _itemHeight, pictureBox1.Width, _itemHeight);
+                g.DrawString($"{hue.Index + 1,-5} {$"(0x{hue.Index + 1:X})",-7} {hue.Name}", Font, SystemBrushes.ControlText, stringRect);
 
-                    for (int i = 0; i < hue.Colors.Length; i++)
-                    {
-                        Rectangle rectangle = new Rectangle(200 + (int)Math.Round(i * size), y * _itemHeight, (int)Math.Round(size + 1f), _itemHeight);
-                        using (var solidBrush = new SolidBrush(hue.GetColor(i)))
-                        {
-                            g.FillRectangle(solidBrush, rectangle);
-                        }
-                    }
+                for (int i = 0; i < hue.Colors.Length; i++)
+                {
+                    Rectangle rectangle = new Rectangle(200 + (int)Math.Round(i * size), y * _itemHeight, (int)Math.Round(size + 1f), _itemHeight);
+                    _colorBrush.Color = hue.GetColor(i);
+                    g.FillRectangle(_colorBrush, rectangle);
                 }
             }
-            pictureBox1.Image = _bmp1;
-            pictureBox1.Update();
         }
 
         private const int CheckBoxColumnWidth = 22;
         private const int CheckBoxGlyphSize = 14;
 
-        private void PaintBox2()
+        private void OnPaintBox2(object sender, PaintEventArgs e)
         {
-            using (Graphics g = Graphics.FromImage(_bmp2))
+            if (!_loaded || !_hue2Loaded)
             {
-                g.Clear(Color.White);
+                return;
+            }
 
-                for (int y = 0; y <= _row; y++)
+            Graphics g = e.Graphics;
+            g.Clear(Color.White);
+
+            for (int y = 0; y <= _row; y++)
+            {
+                int index = GetIndex(y);
+                if (index < 0)
                 {
-                    int index = GetIndex(y);
-                    if (index < 0)
-                    {
-                        continue;
-                    }
+                    continue;
+                }
 
-                    Rectangle rect = new Rectangle(0, y * _itemHeight, 200, _itemHeight);
-                    if (index == _selected || _multiSelected.Contains(index))
-                    {
-                        g.FillRectangle(SystemBrushes.Highlight, rect);
-                    }
-                    else if (!Compare(index))
-                    {
-                        g.FillRectangle(_appSettings.DarkMode ? Brushes.OrangeRed : Brushes.Red, rect);
-                    }
-                    else
-                    {
-                        g.FillRectangle(SystemBrushes.Window, rect);
-                    }
+                Rectangle rect = new Rectangle(0, y * _itemHeight, 200, _itemHeight);
+                if (index == _selected || _multiSelected.Contains(index))
+                {
+                    g.FillRectangle(SystemBrushes.Highlight, rect);
+                }
+                else if (!Compare(index))
+                {
+                    g.FillRectangle(_appSettings.DarkMode ? Brushes.OrangeRed : Brushes.Red, rect);
+                }
+                else
+                {
+                    g.FillRectangle(SystemBrushes.Window, rect);
+                }
 
-                    int textStart = 3;
-                    if (_multiSelectEnabled)
-                    {
-                        Rectangle cb = new Rectangle(
-                            4,
-                            y * _itemHeight + (_itemHeight - CheckBoxGlyphSize) / 2,
-                            CheckBoxGlyphSize,
-                            CheckBoxGlyphSize);
-                        ButtonState state = _multiSelected.Contains(index) ? ButtonState.Checked : ButtonState.Normal;
-                        ControlPaint.DrawCheckBox(g, cb, state);
-                        textStart = CheckBoxColumnWidth;
-                    }
+                int textStart = 3;
+                if (_multiSelectEnabled)
+                {
+                    Rectangle cb = new Rectangle(
+                        4,
+                        y * _itemHeight + (_itemHeight - CheckBoxGlyphSize) / 2,
+                        CheckBoxGlyphSize,
+                        CheckBoxGlyphSize);
+                    ButtonState state = _multiSelected.Contains(index) ? ButtonState.Checked : ButtonState.Normal;
+                    ControlPaint.DrawCheckBox(g, cb, state);
+                    textStart = CheckBoxColumnWidth;
+                }
 
-                    float size = (float)(pictureBox2.Width - 200) / 32;
-                    Hue hue = SecList[index];
-                    Rectangle stringRect = new Rectangle(textStart, y * _itemHeight, pictureBox2.Width, _itemHeight);
-                    g.DrawString($"{hue.Index + 1,-5} {$"(0x{hue.Index + 1:X})",-7} {hue.Name}", Font, SystemBrushes.ControlText, stringRect);
+                float size = (float)(pictureBox2.Width - 200) / 32;
+                Hue hue = SecList[index];
+                Rectangle stringRect = new Rectangle(textStart, y * _itemHeight, pictureBox2.Width, _itemHeight);
+                g.DrawString($"{hue.Index + 1,-5} {$"(0x{hue.Index + 1:X})",-7} {hue.Name}", Font, SystemBrushes.ControlText, stringRect);
 
-                    for (int i = 0; i < hue.Colors.Length; i++)
-                    {
-                        Rectangle rectangle = new Rectangle(200 + (int)Math.Round(i * size), y * _itemHeight, (int)Math.Round(size + 1f), _itemHeight);
-                        using (var solidBrush = new SolidBrush(hue.GetColor(i)))
-                        {
-                            g.FillRectangle(solidBrush, rectangle);
-                        }
-                    }
+                for (int i = 0; i < hue.Colors.Length; i++)
+                {
+                    Rectangle rectangle = new Rectangle(200 + (int)Math.Round(i * size), y * _itemHeight, (int)Math.Round(size + 1f), _itemHeight);
+                    _colorBrush.Color = hue.GetColor(i);
+                    g.FillRectangle(_colorBrush, rectangle);
                 }
             }
-            pictureBox2.Image = _bmp2;
-            pictureBox2.Update();
         }
 
         private void OnResizeHue(object sender, EventArgs e)
@@ -289,23 +266,12 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             _row = pictureBox1.Height / _itemHeight;
-            RecreateBitmaps();
-
-            PaintBox1();
-
-            if (_hue2Loaded)
-            {
-                PaintBox2();
-            }
+            InvalidateBoxes();
         }
 
         private void OnScroll(object sender, ScrollEventArgs e)
         {
-            PaintBox1();
-            if (_hue2Loaded)
-            {
-                PaintBox2();
-            }
+            InvalidateBoxes();
         }
 
         private void OnMouseWheel(object sender, MouseEventArgs e)
@@ -318,11 +284,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 }
 
                 vScrollBar.Value++;
-                PaintBox1();
-                if (_hue2Loaded)
-                {
-                    PaintBox2();
-                }
+                InvalidateBoxes();
             }
             else
             {
@@ -332,11 +294,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 }
 
                 vScrollBar.Value--;
-                PaintBox1();
-                if (_hue2Loaded)
-                {
-                    PaintBox2();
-                }
+                InvalidateBoxes();
             }
         }
 
@@ -373,8 +331,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _compare.Clear();
             vScrollBar.Value = 0;
             _selected = 0;
-            PaintBox1();
-            PaintBox2();
+            pictureBox1.Invalidate();
+            pictureBox2.Invalidate();
         }
 
         private void OnChangeMultiSelect(object sender, EventArgs e)
@@ -385,11 +343,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 _multiSelected.Clear();
                 _multiSelectAnchor = -1;
             }
-            PaintBox1();
-            if (_hue2Loaded)
-            {
-                PaintBox2();
-            }
+            InvalidateBoxes();
         }
 
         private void OnMouseClick1(object sender, MouseEventArgs e)
@@ -405,11 +359,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _multiSelected.Clear();
             _selected = index;
             _multiSelectAnchor = index;
-            PaintBox1();
-            if (_hue2Loaded)
-            {
-                PaintBox2();
-            }
+            InvalidateBoxes();
         }
 
         private void OnMouseClick2(object sender, MouseEventArgs e)
@@ -455,11 +405,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 _selected = index;
             }
 
-            PaintBox1();
-            if (_hue2Loaded)
-            {
-                PaintBox2();
-            }
+            InvalidateBoxes();
         }
 
         private void SetRangeSelection(int fromIndex, int toIndex, bool select)
@@ -566,8 +512,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
             if (changed)
             {
                 _multiSelected.Clear();
-                PaintBox1();
-                PaintBox2();
+                pictureBox1.Invalidate();
+                pictureBox2.Invalidate();
                 _changes.SetChanged(FileChangeTracker.Hues, true);
                 _events.RaiseHueChanged();
             }
