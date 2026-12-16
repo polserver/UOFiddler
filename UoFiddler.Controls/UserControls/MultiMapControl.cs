@@ -329,20 +329,24 @@ namespace UoFiddler.Controls.UserControls
                 {
                     using (new WaitCursorScope(this))
                     {
-                        Bitmap image = new Bitmap(dialog.FileName);
-
-                        if (image.Height != 2048 || image.Width != 2560)
-                        {
-                            MessageBox.Show("Invalid image height or width", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error, MessageBoxDefaultButton.Button1);
-                            return;
-                        }
-
                         string path = _settings.OutputPath;
                         string fileName = Path.Combine(path, "MultiMap.rle");
-                        using (FileStream fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.Write))
+
+                        // Disposed before the dialogs, which also releases the lock on the image file.
+                        using (Bitmap image = new Bitmap(dialog.FileName))
                         {
-                            BinaryWriter bin = new BinaryWriter(fs, Encoding.Unicode);
-                            MultiMapCodec.SaveMultiMap(image, bin);
+                            if (image.Height != 2048 || image.Width != 2560)
+                            {
+                                image.Dispose();
+                                MessageBox.Show("Invalid image height or width", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error, MessageBoxDefaultButton.Button1);
+                                return;
+                            }
+
+                            using (FileStream fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.Write))
+                            {
+                                BinaryWriter bin = new BinaryWriter(fs, Encoding.Unicode);
+                                MultiMapCodec.SaveMultiMap(image, bin);
+                            }
                         }
 
                         FileSavedDialog.Show(FindForm(), fileName, "MultiMap saved successfully.");
@@ -370,10 +374,12 @@ namespace UoFiddler.Controls.UserControls
                 {
                     using (new WaitCursorScope(this))
                     {
-                        Bitmap image = new Bitmap(dialog.FileName);
                         string path = _settings.OutputPath;
                         string fileName = Path.Combine(path, "facet.mul");
-                        MultiMapCodec.SaveFacetImage(fileName, image);
+                        using (Bitmap image = new Bitmap(dialog.FileName))
+                        {
+                            MultiMapCodec.SaveFacetImage(fileName, image);
+                        }
 
                         FileSavedDialog.Show(FindForm(), fileName, "Facet saved successfully.");
                     }

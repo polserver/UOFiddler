@@ -46,6 +46,7 @@ namespace UoFiddler.Controls.Forms
             _client = client;
             _index = i;
             Data.AddBasicContextMenu();
+            Disposed += (_, _) => _ownedBitmap?.Dispose();
         }
 
         private readonly UltimaClient _client;
@@ -60,6 +61,9 @@ namespace UoFiddler.Controls.Forms
         private Timer _animationTimer;
         private int _frame;
         private AnimdataEntry _info;
+
+        // The shown bitmap when this form made it (a hued or animation frame copy), else null.
+        private Bitmap _ownedBitmap;
 
         private int _hue = -1;
 
@@ -86,9 +90,21 @@ namespace UoFiddler.Controls.Forms
                     hue.ApplyTo(hueBit, _partialHue);
                 }
 
-                Graphic.Tag = hueBit;
-                Graphic.Invalidate();
+                ShowBitmap(hueBit, true);
             }
+        }
+
+        /// <summary>
+        /// Shows <paramref name="bitmap"/> and disposes the shown bitmap it replaces when this form
+        /// made it; <paramref name="owned"/> is false for the client's cached art.
+        /// </summary>
+        private void ShowBitmap(Bitmap bitmap, bool owned)
+        {
+            Bitmap previous = _ownedBitmap;
+            Graphic.Tag = bitmap;
+            _ownedBitmap = owned ? bitmap : null;
+            previous?.Dispose();
+            Graphic.Invalidate();
         }
 
         private void OnPaint(object sender, PaintEventArgs e)
@@ -120,8 +136,7 @@ namespace UoFiddler.Controls.Forms
                 Size = new Size(300, bit.Size.Height + Data.Size.Height + 10);
                 splitContainer1.SplitterDistance = bit.Size.Height + 10;
                 Graphic.Size = new Size(300, bit.Size.Height + 10);
-                Graphic.Tag = bit;
-                Graphic.Invalidate();
+                ShowBitmap(bit, false);
             }
 
             Data.AppendText($"Name: {item.Name}\n");
@@ -175,8 +190,7 @@ namespace UoFiddler.Controls.Forms
                 Hue hue = _client.Hues.List[_hue];
                 hue.ApplyTo(animBit, _partialHue);
             }
-            Graphic.Tag = animBit;
-            Graphic.Invalidate();
+            ShowBitmap(animBit, true);
         }
 
         private HuePopUpItemForm _showForm;
@@ -221,8 +235,7 @@ namespace UoFiddler.Controls.Forms
 
                 _animationTimer.Dispose();
                 _animationTimer = null;
-                Graphic.Tag = _client.Art.GetStatic(_index);
-                Graphic.Invalidate();
+                ShowBitmap(_client.Art.GetStatic(_index), false);
             }
         }
 

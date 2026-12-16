@@ -2416,7 +2416,7 @@ namespace UoFiddler.Controls.Forms
                     return;
                 }
 
-                Bitmap bit = new Bitmap(dialog.FileName);
+                using Bitmap bit = new Bitmap(dialog.FileName);
                 AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                 if (edit == null)
                 {
@@ -2935,7 +2935,7 @@ namespace UoFiddler.Controls.Forms
                 }
 
                 // dialog.Filename replaced by dialog.FileNames[w]
-                Bitmap bmp = new Bitmap(dialog.FileNames[w]);
+                using Bitmap bmp = new Bitmap(dialog.FileNames[w]);
 
                 // TODO: fix checking file extension
                 // Gif Especial Properties
@@ -2972,7 +2972,6 @@ namespace UoFiddler.Controls.Forms
             Bitmap[] bitBmp = new Bitmap[frameCount];
             for (int index = 0; index < frameCount; index++)
             {
-                bitBmp[index] = new Bitmap(bmp.Width, bmp.Height, PixelFormat.Format16bppArgb1555);
                 bmp.SelectActiveFrame(dimension, index);
                 bitBmp[index] = bmp;
             }
@@ -3345,7 +3344,7 @@ namespace UoFiddler.Controls.Forms
                             for (int w = 0; w < dialog.FileNames.Length; w++)
                             {
                                 // dialog.Filename replaced by dialog.FileNames[w]
-                                Bitmap bmp = new Bitmap(dialog.FileNames[w]);
+                                using Bitmap bmp = new Bitmap(dialog.FileNames[w]);
 
                                 // TODO: fix checking file extension
                                 // Gif Especial Properties
@@ -3680,7 +3679,7 @@ namespace UoFiddler.Controls.Forms
                                     using (MemoryStream ms = new MemoryStream())
                                     {
                                         bmpTemp.Save(ms, ImageFormat.Gif);
-                                        Bitmap bitmap = new Bitmap(ms);
+                                        using Bitmap bitmap = new Bitmap(ms);
 
                                         FrameDimension dimension = new FrameDimension(bitmap.FrameDimensionsList[0]);
 
@@ -3696,7 +3695,6 @@ namespace UoFiddler.Controls.Forms
                                         // Return an Image at a certain index
                                         for (int index = 0; index < frameCount; index++)
                                         {
-                                            bitBmp[index] = new Bitmap(bitmap.Width, bitmap.Height, PixelFormat.Format16bppArgb1555);
                                             bitmap.SelectActiveFrame(dimension, index);
                                             bitBmp[index] = bitmap;
                                         }
@@ -4365,7 +4363,7 @@ namespace UoFiddler.Controls.Forms
                                     using (MemoryStream ms = new MemoryStream())
                                     {
                                         bmpTemp.Save(ms, ImageFormat.Gif);
-                                        Bitmap bitmap = new Bitmap(ms);
+                                        using Bitmap bitmap = new Bitmap(ms);
 
                                         FrameDimension dimension = new FrameDimension(bitmap.FrameDimensionsList[0]);
 
@@ -4381,7 +4379,6 @@ namespace UoFiddler.Controls.Forms
                                         // Return an Image at a certain index
                                         for (int index = 0; index < frameCount; index++)
                                         {
-                                            bitBmp[index] = new Bitmap(bitmap.Width, bitmap.Height, PixelFormat.Format16bppArgb1555);
                                             bitmap.SelectActiveFrame(dimension, index);
                                             bitBmp[index] = bitmap;
                                         }

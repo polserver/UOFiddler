@@ -101,6 +101,40 @@ namespace UoFiddler.Controls.Classes
             return Dispatch(radarColors, pixels, strategy);
         }
 
+        /// <summary>
+        /// <see cref="Compute"/> for each of <paramref name="strategies"/>, in order, reading the image's pixels
+        /// once (once more for a strategy that counts transparent pixels) instead of once per strategy.
+        /// </summary>
+        public ushort[] ComputeAll(IRadarColorStore radarColors, Bitmap image, IReadOnlyList<RadarAveragingStrategy> strategies)
+        {
+            ArgumentNullException.ThrowIfNull(strategies);
+
+            ushort[] results = new ushort[strategies.Count];
+            if (image == null)
+            {
+                return results;
+            }
+
+            ushort[] opaque = null;
+            ushort[] all = null;
+            for (int s = 0; s < strategies.Count; ++s)
+            {
+                ushort[] pixels;
+                if (IncludesTransparent(strategies[s]))
+                {
+                    pixels = all ??= CollectAllPixels(image);
+                }
+                else
+                {
+                    pixels = opaque ??= CollectOpaquePixels(image, out int _, out int _);
+                }
+
+                results[s] = pixels.Length == 0 ? (ushort)0 : Dispatch(radarColors, pixels, strategies[s]);
+            }
+
+            return results;
+        }
+
         private static bool IncludesTransparent(RadarAveragingStrategy strategy) =>
             strategy == RadarAveragingStrategy.Mean5RoundedIncludeAlpha;
 

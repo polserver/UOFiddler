@@ -43,6 +43,36 @@ namespace UoFiddler.Tests
             await Assert.That(other.Compute(redClient, grey, RadarAveragingStrategy.SnapToLandPalette)).IsEqualTo(Red);
         }
 
+        [Test]
+        public async Task ComputeAll_gives_what_Compute_gives_for_each_strategy()
+        {
+            FakeRadarColors radarColors = new FakeRadarColors(Red);
+            using Bitmap image = new Bitmap(6, 5, PixelFormat.Format32bppArgb);
+            for (int y = 0; y < image.Height; ++y)
+            {
+                for (int x = 0; x < image.Width; ++x)
+                {
+                    // A transparent corner, a dark outline row and a few colours.
+                    Color color = x + y < 2
+                        ? Color.Transparent
+                        : y == 4 ? Color.FromArgb(255, 8, 8, 8) : Color.FromArgb(255, 40 * x, 200 - (30 * y), 90 + (20 * x));
+                    image.SetPixel(x, y, color);
+                }
+            }
+
+            RadarColorAveraging averaging = new RadarColorAveraging();
+            ushort[] all = averaging.ComputeAll(radarColors, image, RadarColorAveraging.All);
+
+            ushort[] each = new ushort[RadarColorAveraging.All.Count];
+            for (int s = 0; s < each.Length; ++s)
+            {
+                each[s] = new RadarColorAveraging().Compute(radarColors, image, RadarColorAveraging.All[s]);
+            }
+
+            await Assert.That(string.Join(",", all)).IsEqualTo(string.Join(",", each));
+            await Assert.That(averaging.ComputeAll(radarColors, null, RadarColorAveraging.All)).IsEquivalentTo(new ushort[each.Length]);
+        }
+
         private static Bitmap CreateBitmap(Color color)
         {
             Bitmap bitmap = new Bitmap(4, 4, PixelFormat.Format32bppArgb);

@@ -40,6 +40,12 @@ namespace UoFiddler.Controls.UserControls
         // declare and define some base properties
         private bool _hot;
         private readonly Color _hotColor = CalculateColor(SystemColors.Highlight, SystemColors.Window, 70);
+
+        // Painting objects in non-system colours, made once: the back colour ones get BackColor per paint.
+        private readonly Pen _hotPen;
+        private readonly SolidBrush _hotBrush;
+        private readonly Pen _backPen = new Pen(Color.Black);
+        private readonly SolidBrush _backBrush = new SolidBrush(Color.Black);
         private Rectangle _rr;
         private Form _parentForm;
         private VisualStyles _visualStyle;
@@ -166,6 +172,16 @@ namespace UoFiddler.Controls.UserControls
                 Interval = 20
             };
             _animationTimer.Tick += AnimationTimerTick;
+
+            _hotPen = new Pen(_hotColor);
+            _hotBrush = new SolidBrush(_hotColor);
+            Disposed += (_, _) =>
+            {
+                _hotPen.Dispose();
+                _hotBrush.Dispose();
+                _backPen.Dispose();
+                _backBrush.Dispose();
+            };
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -488,278 +504,260 @@ namespace UoFiddler.Controls.UserControls
         // OnPaint is now an override rather than an event in version 1.1
         protected override void OnPaint(PaintEventArgs e)
         {
-            // create a Graphics object
-            using (Graphics g = e.Graphics)
+            // The event's Graphics belongs to the caller: draw on it, never dispose it.
+            Graphics g = e.Graphics;
+
+            // System colours come from the shared system pens and brushes; the others are kept in fields.
+            Pen penControlLightLight = SystemPens.ControlLightLight;
+            Pen penControlLight = SystemPens.ControlLight;
+            Pen penControlDark = SystemPens.ControlDark;
+            Pen penHotColor = _hotPen;
+            Pen penControlDarkDark = SystemPens.ControlDarkDark;
+            Pen penBackColor = _backPen;
+            penBackColor.Color = BackColor;
+
+            Brush brushControlDarkDark = SystemBrushes.ControlDarkDark;
+            Brush brushHotColor = _hotBrush;
+            SolidBrush brushBackColor = _backBrush;
+            brushBackColor.Color = BackColor;
+
+            // find the rectangle for the splitter and paint it
+            Rectangle r = ClientRectangle; // fixed in version 1.1
+            g.FillRectangle(brushBackColor, r);
+
+            // Check the docking style and create the control rectangle accordingly
+            if (Dock == DockStyle.Left || Dock == DockStyle.Right)
             {
-                Pen penControlLightLight = new Pen(SystemColors.ControlLightLight);
-                Pen penControlLight = new Pen(SystemColors.ControlLight);
-                Pen penControlDark = new Pen(SystemColors.ControlDark);
-                Pen penBackColor = new Pen(BackColor);
-                Pen penHotColor = new Pen(_hotColor);
-                Pen penControlDarkDark = new Pen(SystemColors.ControlDarkDark);
+                // create a new rectangle in the vertical center of the splitter for our collapse control button
+                _rr = new Rectangle(r.X, r.Y + ((r.Height - 115) / 2), 8, 115);
+                // force the width to 8px so that everything always draws correctly
+                Width = 8;
 
-                Brush brushControlDark = new SolidBrush(SystemColors.ControlDark);
-                Brush brushControlDarkDark = new SolidBrush(SystemColors.ControlDarkDark);
-                Brush brushBackColor = new SolidBrush(BackColor);
-                Brush brushHotColor = new SolidBrush(_hotColor);
-
-                // find the rectangle for the splitter and paint it
-                Rectangle r = ClientRectangle; // fixed in version 1.1
-                g.FillRectangle(brushBackColor, r);
-
-                // Check the docking style and create the control rectangle accordingly
-                if (Dock == DockStyle.Left || Dock == DockStyle.Right)
+                // draw the background color for our control image
+                if (_hot)
                 {
-                    // create a new rectangle in the vertical center of the splitter for our collapse control button
-                    _rr = new Rectangle(r.X, r.Y + ((r.Height - 115) / 2), 8, 115);
-                    // force the width to 8px so that everything always draws correctly
-                    Width = 8;
-
-                    // draw the background color for our control image
-                    if (_hot)
-                    {
-                        g.FillRectangle(brushHotColor, new Rectangle(_rr.X + 1, _rr.Y, 6, 115));
-                    }
-                    else
-                    {
-                        g.FillRectangle(brushBackColor, new Rectangle(_rr.X + 1, _rr.Y, 6, 115));
-                    }
-
-                    // draw the top & bottom lines for our control image
-                    using (Pen pn = new Pen(SystemColors.ControlDark, 1))
-                    {
-                        g.DrawLine(pn, _rr.X + 1, _rr.Y, _rr.X + _rr.Width - 2, _rr.Y);
-                        g.DrawLine(pn, _rr.X + 1, _rr.Y + _rr.Height, _rr.X + _rr.Width - 2, _rr.Y + _rr.Height);
-                    }
-
-                    if (Enabled)
-                    {
-                        // draw the arrows for our control image
-                        // the ArrowPointArray is a point array that defines an arrow shaped polygon
-                        g.FillPolygon(brushControlDarkDark, ArrowPointArray(_rr.X + 2, _rr.Y + 3));
-                        g.FillPolygon(brushControlDarkDark, ArrowPointArray(_rr.X + 2, _rr.Y + _rr.Height - 9));
-                    }
-
-                    // draw the dots for our control image using a loop
-                    int x = _rr.X + 3;
-                    int y = _rr.Y + 14;
-
-                    // Visual Styles added in version 1.1
-                    switch (_visualStyle)
-                    {
-                        case VisualStyles.Mozilla:
-
-                            for (int i = 0; i < 30; ++i)
-                            {
-                                // light dot
-                                g.DrawLine(penControlLightLight, x, y + (i * 3), x + 1, y + 1 + (i * 3));
-                                // dark dot
-                                g.DrawLine(penControlDarkDark, x + 1, y + 1 + (i * 3), x + 2, y + 2 + (i * 3));
-                                // overdraw the background color as we actually drew 2px diagonal lines, not just dots
-                                if (_hot)
-                                {
-                                    g.DrawLine(penHotColor, x + 2, y + 1 + (i * 3), x + 2, y + 2 + (i * 3));
-                                }
-                                else
-                                {
-                                    g.DrawLine(penBackColor, x + 2, y + 1 + (i * 3), x + 2, y + 2 + (i * 3));
-                                }
-                            }
-                            break;
-
-                        case VisualStyles.DoubleDots:
-                            for (int i = 0; i < 30; ++i)
-                            {
-                                // light dot
-                                g.DrawRectangle(penControlLightLight, x, y + 1 + (i * 3), 1, 1);
-                                // dark dot
-                                g.DrawRectangle(penControlDark, x - 1, y + (i * 3), 1, 1);
-                                ++i;
-                                // light dot
-                                g.DrawRectangle(penControlLightLight, x + 2, y + 1 + (i * 3), 1, 1);
-                                // dark dot
-                                g.DrawRectangle(penControlDark, x + 1, y + (i * 3), 1, 1);
-                            }
-                            break;
-
-                        case VisualStyles.Win9X:
-
-                            g.DrawLine(penControlLightLight, x, y, x + 2, y);
-                            g.DrawLine(penControlLightLight, x, y, x, y + 90);
-                            g.DrawLine(penControlDark, x + 2, y, x + 2, y + 90);
-                            g.DrawLine(penControlDark, x, y + 90, x + 2, y + 90);
-                            break;
-
-                        case VisualStyles.XP:
-
-                            for (int i = 0; i < 18; ++i)
-                            {
-                                // light dot
-                                g.DrawRectangle(penControlLight, x, y + (i * 5), 2, 2);
-                                // light light dot
-                                g.DrawRectangle(penControlLightLight, x + 1, y + 1 + (i * 5), 1, 1);
-                                // dark dark dot
-                                g.DrawRectangle(penControlDarkDark, x, y + (i * 5), 1, 1);
-                                // dark fill
-                                g.DrawLine(penControlDark, x, y + (i * 5), x, y + (i * 5) + 1);
-                                g.DrawLine(penControlDark, x, y + (i * 5), x + 1, y + (i * 5));
-                            }
-                            break;
-
-                        case VisualStyles.Lines:
-
-                            for (int i = 0; i < 44; ++i)
-                            {
-                                g.DrawLine(penControlDark, x, y + (i * 2), x + 2, y + (i * 2));
-                            }
-
-                            break;
-                    }
-
-                    // Added in version 1.3
-                    if (_borderStyle != Border3DStyle.Flat)
-                    {
-                        // Paint the control border
-                        ControlPaint.DrawBorder3D(e.Graphics, ClientRectangle, _borderStyle, Border3DSide.Left);
-                        ControlPaint.DrawBorder3D(e.Graphics, ClientRectangle, _borderStyle, Border3DSide.Right);
-                    }
-                }
-
-                // Horizontal Splitter support added in v1.2
-
-                else if (Dock == DockStyle.Top || Dock == DockStyle.Bottom)
-                {
-                    // create a new rectangle in the horizontal center of the splitter for our collapse control button
-                    _rr = new Rectangle(r.X + ((r.Width - 115) / 2), r.Y, 115, 8);
-                    // force the height to 8px
-                    Height = 8;
-
-                    // draw the background color for our control image
-                    if (_hot)
-                    {
-                        g.FillRectangle(brushHotColor, new Rectangle(_rr.X, _rr.Y + 1, 115, 6));
-                    }
-                    else
-                    {
-                        g.FillRectangle(brushBackColor, new Rectangle(_rr.X, _rr.Y + 1, 115, 6));
-                    }
-
-                    // draw the left & right lines for our control image
-                    using (Pen pn = new Pen(SystemColors.ControlDark, 1))
-                    {
-                        g.DrawLine(pn, _rr.X, _rr.Y + 1, _rr.X, _rr.Y + _rr.Height - 2);
-                        g.DrawLine(pn, _rr.X + _rr.Width, _rr.Y + 1, _rr.X + _rr.Width, _rr.Y + _rr.Height - 2);
-                    }
-                    if (Enabled)
-                    {
-                        // draw the arrows for our control image
-                        // the ArrowPointArray is a point array that defines an arrow shaped polygon
-                        g.FillPolygon(brushControlDarkDark, ArrowPointArray(_rr.X + 3, _rr.Y + 2));
-                        g.FillPolygon(brushControlDarkDark, ArrowPointArray(_rr.X + _rr.Width - 9, _rr.Y + 2));
-                    }
-
-                    // draw the dots for our control image using a loop
-                    int x = _rr.X + 14;
-                    int y = _rr.Y + 3;
-
-                    // Visual Styles added in version 1.1
-                    switch (_visualStyle)
-                    {
-                        case VisualStyles.Mozilla:
-
-                            for (int i = 0; i < 30; ++i)
-                            {
-                                // light dot
-                                g.DrawLine(penControlLightLight, x + (i * 3), y, x + 1 + (i * 3), y + 1);
-                                // dark dot
-                                g.DrawLine(penControlDarkDark, x + 1 + (i * 3), y + 1, x + 2 + (i * 3), y + 2);
-                                // overdraw the background color as we actually drew 2px diagonal lines, not just dots
-                                if (_hot)
-                                {
-                                    g.DrawLine(penHotColor, x + 1 + (i * 3), y + 2, x + 2 + (i * 3), y + 2);
-                                }
-                                else
-                                {
-                                    g.DrawLine(penBackColor, x + 1 + (i * 3), y + 2, x + 2 + (i * 3), y + 2);
-                                }
-                            }
-                            break;
-
-                        case VisualStyles.DoubleDots:
-
-                            for (int i = 0; i < 30; ++i)
-                            {
-                                // light dot
-                                g.DrawRectangle(penControlLightLight, x + 1 + (i * 3), y, 1, 1);
-                                // dark dot
-                                g.DrawRectangle(penControlDark, x + (i * 3), y - 1, 1, 1);
-                                ++i;
-                                // light dot
-                                g.DrawRectangle(penControlLightLight, x + 1 + (i * 3), y + 2, 1, 1);
-                                // dark dot
-                                g.DrawRectangle(penControlDark, x + (i * 3), y + 1, 1, 1);
-                            }
-                            break;
-
-                        case VisualStyles.Win9X:
-
-                            g.DrawLine(penControlLightLight, x, y, x, y + 2);
-                            g.DrawLine(penControlLightLight, x, y, x + 88, y);
-                            g.DrawLine(penControlDark, x, y + 2, x + 88, y + 2);
-                            g.DrawLine(penControlDark, x + 88, y, x + 88, y + 2);
-                            break;
-
-                        case VisualStyles.XP:
-
-                            for (int i = 0; i < 18; ++i)
-                            {
-                                // light dot
-                                g.DrawRectangle(penControlLight, x + (i * 5), y, 2, 2);
-                                // light light dot
-                                g.DrawRectangle(penControlLightLight, x + 1 + (i * 5), y + 1, 1, 1);
-                                // dark dark dot
-                                g.DrawRectangle(penControlDarkDark, x + (i * 5), y, 1, 1);
-                                // dark fill
-                                g.DrawLine(penControlDark, x + (i * 5), y, x + (i * 5) + 1, y);
-                                g.DrawLine(penControlDark, x + (i * 5), y, x + (i * 5), y + 1);
-                            }
-                            break;
-
-                        case VisualStyles.Lines:
-
-                            for (int i = 0; i < 44; ++i)
-                            {
-                                g.DrawLine(penControlDark, x + (i * 2), y, x + (i * 2), y + 2);
-                            }
-
-                            break;
-                    }
-
-                    // Added in version 1.3
-                    if (_borderStyle != Border3DStyle.Flat)
-                    {
-                        // Paint the control border
-                        ControlPaint.DrawBorder3D(e.Graphics, ClientRectangle, _borderStyle, Border3DSide.Top);
-                        ControlPaint.DrawBorder3D(e.Graphics, ClientRectangle, _borderStyle, Border3DSide.Bottom);
-                    }
+                    g.FillRectangle(brushHotColor, new Rectangle(_rr.X + 1, _rr.Y, 6, 115));
                 }
                 else
                 {
-                    throw new Exception("The Collapsible Splitter control cannot have the Filled or None Dockstyle property");
+                    g.FillRectangle(brushBackColor, new Rectangle(_rr.X + 1, _rr.Y, 6, 115));
                 }
 
-                // dispose the Graphics objects
-                penControlLightLight.Dispose();
-                penControlLight.Dispose();
-                penControlDark.Dispose();
-                penBackColor.Dispose();
-                penHotColor.Dispose();
-                penControlDarkDark.Dispose();
+                // draw the top & bottom lines for our control image
+                g.DrawLine(penControlDark, _rr.X + 1, _rr.Y, _rr.X + _rr.Width - 2, _rr.Y);
+                g.DrawLine(penControlDark, _rr.X + 1, _rr.Y + _rr.Height, _rr.X + _rr.Width - 2, _rr.Y + _rr.Height);
 
-                brushControlDark.Dispose();
-                brushControlDarkDark.Dispose();
-                brushBackColor.Dispose();
-                brushHotColor.Dispose();
+                if (Enabled)
+                {
+                    // draw the arrows for our control image
+                    // the ArrowPointArray is a point array that defines an arrow shaped polygon
+                    g.FillPolygon(brushControlDarkDark, ArrowPointArray(_rr.X + 2, _rr.Y + 3));
+                    g.FillPolygon(brushControlDarkDark, ArrowPointArray(_rr.X + 2, _rr.Y + _rr.Height - 9));
+                }
+
+                // draw the dots for our control image using a loop
+                int x = _rr.X + 3;
+                int y = _rr.Y + 14;
+
+                // Visual Styles added in version 1.1
+                switch (_visualStyle)
+                {
+                    case VisualStyles.Mozilla:
+
+                        for (int i = 0; i < 30; ++i)
+                        {
+                            // light dot
+                            g.DrawLine(penControlLightLight, x, y + (i * 3), x + 1, y + 1 + (i * 3));
+                            // dark dot
+                            g.DrawLine(penControlDarkDark, x + 1, y + 1 + (i * 3), x + 2, y + 2 + (i * 3));
+                            // overdraw the background color as we actually drew 2px diagonal lines, not just dots
+                            if (_hot)
+                            {
+                                g.DrawLine(penHotColor, x + 2, y + 1 + (i * 3), x + 2, y + 2 + (i * 3));
+                            }
+                            else
+                            {
+                                g.DrawLine(penBackColor, x + 2, y + 1 + (i * 3), x + 2, y + 2 + (i * 3));
+                            }
+                        }
+                        break;
+
+                    case VisualStyles.DoubleDots:
+                        for (int i = 0; i < 30; ++i)
+                        {
+                            // light dot
+                            g.DrawRectangle(penControlLightLight, x, y + 1 + (i * 3), 1, 1);
+                            // dark dot
+                            g.DrawRectangle(penControlDark, x - 1, y + (i * 3), 1, 1);
+                            ++i;
+                            // light dot
+                            g.DrawRectangle(penControlLightLight, x + 2, y + 1 + (i * 3), 1, 1);
+                            // dark dot
+                            g.DrawRectangle(penControlDark, x + 1, y + (i * 3), 1, 1);
+                        }
+                        break;
+
+                    case VisualStyles.Win9X:
+
+                        g.DrawLine(penControlLightLight, x, y, x + 2, y);
+                        g.DrawLine(penControlLightLight, x, y, x, y + 90);
+                        g.DrawLine(penControlDark, x + 2, y, x + 2, y + 90);
+                        g.DrawLine(penControlDark, x, y + 90, x + 2, y + 90);
+                        break;
+
+                    case VisualStyles.XP:
+
+                        for (int i = 0; i < 18; ++i)
+                        {
+                            // light dot
+                            g.DrawRectangle(penControlLight, x, y + (i * 5), 2, 2);
+                            // light light dot
+                            g.DrawRectangle(penControlLightLight, x + 1, y + 1 + (i * 5), 1, 1);
+                            // dark dark dot
+                            g.DrawRectangle(penControlDarkDark, x, y + (i * 5), 1, 1);
+                            // dark fill
+                            g.DrawLine(penControlDark, x, y + (i * 5), x, y + (i * 5) + 1);
+                            g.DrawLine(penControlDark, x, y + (i * 5), x + 1, y + (i * 5));
+                        }
+                        break;
+
+                    case VisualStyles.Lines:
+
+                        for (int i = 0; i < 44; ++i)
+                        {
+                            g.DrawLine(penControlDark, x, y + (i * 2), x + 2, y + (i * 2));
+                        }
+
+                        break;
+                }
+
+                // Added in version 1.3
+                if (_borderStyle != Border3DStyle.Flat)
+                {
+                    // Paint the control border
+                    ControlPaint.DrawBorder3D(e.Graphics, ClientRectangle, _borderStyle, Border3DSide.Left);
+                    ControlPaint.DrawBorder3D(e.Graphics, ClientRectangle, _borderStyle, Border3DSide.Right);
+                }
+            }
+
+            // Horizontal Splitter support added in v1.2
+
+            else if (Dock == DockStyle.Top || Dock == DockStyle.Bottom)
+            {
+                // create a new rectangle in the horizontal center of the splitter for our collapse control button
+                _rr = new Rectangle(r.X + ((r.Width - 115) / 2), r.Y, 115, 8);
+                // force the height to 8px
+                Height = 8;
+
+                // draw the background color for our control image
+                if (_hot)
+                {
+                    g.FillRectangle(brushHotColor, new Rectangle(_rr.X, _rr.Y + 1, 115, 6));
+                }
+                else
+                {
+                    g.FillRectangle(brushBackColor, new Rectangle(_rr.X, _rr.Y + 1, 115, 6));
+                }
+
+                // draw the left & right lines for our control image
+                g.DrawLine(penControlDark, _rr.X, _rr.Y + 1, _rr.X, _rr.Y + _rr.Height - 2);
+                g.DrawLine(penControlDark, _rr.X + _rr.Width, _rr.Y + 1, _rr.X + _rr.Width, _rr.Y + _rr.Height - 2);
+                if (Enabled)
+                {
+                    // draw the arrows for our control image
+                    // the ArrowPointArray is a point array that defines an arrow shaped polygon
+                    g.FillPolygon(brushControlDarkDark, ArrowPointArray(_rr.X + 3, _rr.Y + 2));
+                    g.FillPolygon(brushControlDarkDark, ArrowPointArray(_rr.X + _rr.Width - 9, _rr.Y + 2));
+                }
+
+                // draw the dots for our control image using a loop
+                int x = _rr.X + 14;
+                int y = _rr.Y + 3;
+
+                // Visual Styles added in version 1.1
+                switch (_visualStyle)
+                {
+                    case VisualStyles.Mozilla:
+
+                        for (int i = 0; i < 30; ++i)
+                        {
+                            // light dot
+                            g.DrawLine(penControlLightLight, x + (i * 3), y, x + 1 + (i * 3), y + 1);
+                            // dark dot
+                            g.DrawLine(penControlDarkDark, x + 1 + (i * 3), y + 1, x + 2 + (i * 3), y + 2);
+                            // overdraw the background color as we actually drew 2px diagonal lines, not just dots
+                            if (_hot)
+                            {
+                                g.DrawLine(penHotColor, x + 1 + (i * 3), y + 2, x + 2 + (i * 3), y + 2);
+                            }
+                            else
+                            {
+                                g.DrawLine(penBackColor, x + 1 + (i * 3), y + 2, x + 2 + (i * 3), y + 2);
+                            }
+                        }
+                        break;
+
+                    case VisualStyles.DoubleDots:
+
+                        for (int i = 0; i < 30; ++i)
+                        {
+                            // light dot
+                            g.DrawRectangle(penControlLightLight, x + 1 + (i * 3), y, 1, 1);
+                            // dark dot
+                            g.DrawRectangle(penControlDark, x + (i * 3), y - 1, 1, 1);
+                            ++i;
+                            // light dot
+                            g.DrawRectangle(penControlLightLight, x + 1 + (i * 3), y + 2, 1, 1);
+                            // dark dot
+                            g.DrawRectangle(penControlDark, x + (i * 3), y + 1, 1, 1);
+                        }
+                        break;
+
+                    case VisualStyles.Win9X:
+
+                        g.DrawLine(penControlLightLight, x, y, x, y + 2);
+                        g.DrawLine(penControlLightLight, x, y, x + 88, y);
+                        g.DrawLine(penControlDark, x, y + 2, x + 88, y + 2);
+                        g.DrawLine(penControlDark, x + 88, y, x + 88, y + 2);
+                        break;
+
+                    case VisualStyles.XP:
+
+                        for (int i = 0; i < 18; ++i)
+                        {
+                            // light dot
+                            g.DrawRectangle(penControlLight, x + (i * 5), y, 2, 2);
+                            // light light dot
+                            g.DrawRectangle(penControlLightLight, x + 1 + (i * 5), y + 1, 1, 1);
+                            // dark dark dot
+                            g.DrawRectangle(penControlDarkDark, x + (i * 5), y, 1, 1);
+                            // dark fill
+                            g.DrawLine(penControlDark, x + (i * 5), y, x + (i * 5) + 1, y);
+                            g.DrawLine(penControlDark, x + (i * 5), y, x + (i * 5), y + 1);
+                        }
+                        break;
+
+                    case VisualStyles.Lines:
+
+                        for (int i = 0; i < 44; ++i)
+                        {
+                            g.DrawLine(penControlDark, x + (i * 2), y, x + (i * 2), y + 2);
+                        }
+
+                        break;
+                }
+
+                // Added in version 1.3
+                if (_borderStyle != Border3DStyle.Flat)
+                {
+                    // Paint the control border
+                    ControlPaint.DrawBorder3D(e.Graphics, ClientRectangle, _borderStyle, Border3DSide.Top);
+                    ControlPaint.DrawBorder3D(e.Graphics, ClientRectangle, _borderStyle, Border3DSide.Bottom);
+                }
+            }
+            else
+            {
+                throw new Exception("The Collapsible Splitter control cannot have the Filled or None Dockstyle property");
             }
         }
 
