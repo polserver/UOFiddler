@@ -262,6 +262,8 @@ namespace Ultima
                 string columnNames = GetTileFlagColumnNames();
                 tex.Write($"{columnNames};{ItemValueColumnName}\r\n");
 
+                ReadOnlySpan<TileFlag> flags = GetTileFlagColumns();
+
                 for (int i = 0; i < ItemTable.Length; ++i)
                 {
                     ItemData tile = ItemTable[i];
@@ -277,13 +279,7 @@ namespace Ultima
                     tex.Write($";{tile.MiscData}");
                     tex.Write($";{tile.Unk2}");
                     tex.Write($";{tile.Unk3}");
-
-                    Array enumValues = Enum.GetValues(typeof(TileFlag));
-                    int maxLength = _art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
-                    for (int t = 1; t < maxLength; ++t)
-                    {
-                        tex.Write($";{((tile.Flags & (TileFlag)enumValues.GetValue(t)) != 0 ? "1" : "0")}");
-                    }
+                    WriteFlagColumns(tex, tile.Flags, flags);
                     tex.Write($";{tile.Value}");
                     tex.Write("\r\n");
                 }
@@ -309,6 +305,25 @@ namespace Ultima
         }
 
         /// <summary>
+        /// The flags behind the columns <see cref="GetTileFlagColumnNames"/> names, in the same order.
+        /// </summary>
+        private ReadOnlySpan<TileFlag> GetTileFlagColumns()
+        {
+            TileFlag[] enumValues = Enum.GetValues<TileFlag>();
+            int maxLength = _art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
+            return enumValues.AsSpan(1, maxLength - 1);
+        }
+
+        private static void WriteFlagColumns(StreamWriter tex, TileFlag tileFlags, ReadOnlySpan<TileFlag> flags)
+        {
+            foreach (TileFlag flag in flags)
+            {
+                tex.Write(';');
+                tex.Write((tileFlags & flag) != 0 ? '1' : '0');
+            }
+        }
+
+        /// <summary>
         /// Exports <see cref="LandData"/> to csv file
         /// </summary>
         /// <param name="fileName"></param>
@@ -321,19 +336,15 @@ namespace Ultima
                 string columnNames = GetTileFlagColumnNames();
                 tex.Write($"{columnNames}\r\n");
 
+                ReadOnlySpan<TileFlag> flags = GetTileFlagColumns();
+
                 for (int i = 0; i < LandTable.Length; ++i)
                 {
                     LandData tile = LandTable[i];
                     tex.Write("0x{0:X4}", i);
                     tex.Write($";{tile.Name}");
                     tex.Write($";0x{tile.TextureId:X4}");
-
-                    Array enumValues = Enum.GetValues(typeof(TileFlag));
-                    int maxLength = _art.IsUOAHS() ? enumValues.Length : (enumValues.Length / 2) + 1;
-                    for (int t = 1; t < maxLength; ++t)
-                    {
-                        tex.Write($";{((tile.Flags & (TileFlag)enumValues.GetValue(t)) != 0 ? "1" : "0")}");
-                    }
+                    WriteFlagColumns(tex, tile.Flags, flags);
                     tex.Write("\r\n");
                 }
             }
