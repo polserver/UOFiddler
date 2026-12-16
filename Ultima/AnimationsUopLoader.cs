@@ -53,6 +53,13 @@ namespace Ultima
         private bool _isLoaded;
 
         /// <summary>
+        /// Which actions 0..79 of a body have frames, and its frame file name, worked out from the tables on
+        /// first use. Guarded by <see cref="_actionsLock"/>; cleared whenever the tables are.
+        /// </summary>
+        private readonly Dictionary<int, BodyActions> _bodyActions = new();
+        private readonly Lock _actionsLock = new();
+
+        /// <summary>
         /// Guards the decoded entry below. A body action is one entry holding all five directions, and
         /// callers ask for its directions one after another, so the last decoded entry is kept instead of
         /// inflating the same bytes again for every direction.
@@ -75,6 +82,29 @@ namespace Ultima
             public short CompressionFlag;
         }
 
+        private readonly struct BodyActions
+        {
+            public BodyActions(ulong low, ulong high, string fileName)
+            {
+                Low = low;
+                High = high;
+                FileName = fileName;
+            }
+
+            /// <summary>Actions 0..63, one bit each.</summary>
+            public ulong Low { get; }
+
+            /// <summary>Actions 64..79 in the low bits.</summary>
+            public ulong High { get; }
+
+            public string FileName { get; }
+
+            public bool IsDefined(int action)
+            {
+                return action < 64 ? (Low & (1UL << action)) != 0 : (High & (1UL << (action - 64))) != 0;
+            }
+        }
+
         public AnimationsUopLoader(ClientFiles files, IMobTypeStore mobTypes, Func<IHueStore> hues, LruAnimationCache cache)
         {
             _files = files;
@@ -93,6 +123,7 @@ namespace Ultima
             _uopFiles = new FileStream[6];
             _hashTable.Clear();
             _sequenceReplacements.Clear();
+            ClearBodyActions();
             _isLoaded = false;
             ReleaseEntry();
 
@@ -419,9 +450,18 @@ namespace Ultima
                 return false;
             }
 
+            if (action >= 0 && action < _maxAnimActions)
+            {
+                return GetBodyActions(body).IsDefined(action);
+            }
+
+            return IsResolvedActionDefined(body, action);
+        }
+
+        private bool IsResolvedActionDefined(int body, int action)
+        {
             int resolved = GetResolvedAction(body, action);
-            ulong hash = UopUtils.HashFileName($"build/animationlegacyframe/{body:D6}/{resolved:D2}.bin");
-            return _hashTable.ContainsKey(hash);
+            return _hashTable.ContainsKey(UopNameHasher.HashAnimationFrame(body, resolved));
         }
 
         public List<int> GetDefinedActions(int body)
@@ -432,15 +472,71 @@ namespace Ultima
                 return result;
             }
 
+            BodyActions actions = GetBodyActions(body);
             for (int i = 0; i < _maxAnimActions; i++)
             {
-                if (IsActionDefined(body, i))
+                if (actions.IsDefined(i))
                 {
                     result.Add(i);
                 }
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// The defined actions and frame file name of <paramref name="body"/>, from the cache or worked out
+        /// from the tables and cached.
+        /// </summary>
+        private BodyActions GetBodyActions(int body)
+        {
+            lock (_actionsLock)
+            {
+                if (_bodyActions.TryGetValue(body, out BodyActions cached))
+                {
+                    return cached;
+                }
+            }
+
+            ulong low = 0;
+            ulong high = 0;
+            string fileName = null;
+            for (int action = 0; action < _maxAnimActions; action++)
+            {
+                if (IsResolvedActionDefined(body, action))
+                {
+                    if (action < 64)
+                    {
+                        low |= 1UL << action;
+                    }
+                    else
+                    {
+                        high |= 1UL << (action - 64);
+                    }
+                }
+
+                // The file name goes by the action's own entry, not the one it resolves to.
+                if (fileName == null && _hashTable.TryGetValue(UopNameHasher.HashAnimationFrame(body, action), out UopEntry entry))
+                {
+                    fileName = $"AnimationFrame{entry.FileIndex + 1}.uop";
+                }
+            }
+
+            BodyActions result = new BodyActions(low, high, fileName ?? "AnimationFrame*.uop");
+            lock (_actionsLock)
+            {
+                _bodyActions[body] = result;
+            }
+
+            return result;
+        }
+
+        private void ClearBodyActions()
+        {
+            lock (_actionsLock)
+            {
+                _bodyActions.Clear();
+            }
         }
 
         public IEnumerable<int> GetAllUopBodyIds()
@@ -457,16 +553,7 @@ namespace Ultima
 
         public string GetUopFileName(int body)
         {
-            for (int action = 0; action < _maxAnimActions; action++)
-            {
-                ulong hash = UopUtils.HashFileName($"build/animationlegacyframe/{body:D6}/{action:D2}.bin");
-                if (_hashTable.TryGetValue(hash, out var entry))
-                {
-                    return $"AnimationFrame{entry.FileIndex + 1}.uop";
-                }
-            }
-
-            return "AnimationFrame*.uop";
+            return GetBodyActions(body).FileName;
         }
 
         private int GetResolvedAction(int body, int action)
@@ -496,7 +583,7 @@ namespace Ultima
             }
 
             int resolved = GetResolvedAction(body, action);
-            ulong hash = UopUtils.HashFileName($"build/animationlegacyframe/{body:D6}/{resolved:D2}.bin");
+            ulong hash = UopNameHasher.HashAnimationFrame(body, resolved);
 
             if (!_hashTable.TryGetValue(hash, out var entry))
             {

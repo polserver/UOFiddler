@@ -586,5 +586,30 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(hashes.Count).IsEqualTo(300);
             await Assert.That(hashes[UopUtils.HashFileName(prefix + 299.ToString(format) + suffix)]).IsEqualTo(299);
         }
+
+        [Test]
+        public async Task Animation_frame_hash_equals_formatted_names()
+        {
+            int[] bodies = { 0, 1, 9, 400, 1253, 99_999, 999_999, 1_000_000, 0xFFFF, int.MaxValue, -1, int.MinValue };
+            List<int> actions = new List<int> { -1, -80, 1000, 99_999, int.MaxValue, int.MinValue };
+            for (int i = 0; i < 300; i++)
+            {
+                actions.Add(i);
+            }
+
+            int mismatches = 0;
+            foreach (int body in bodies)
+            {
+                foreach (int action in actions)
+                {
+                    if (UopNameHasher.HashAnimationFrame(body, action) != UopUtils.HashFileName($"build/animationlegacyframe/{body:D6}/{action:D2}.bin"))
+                    {
+                        mismatches++;
+                    }
+                }
+            }
+
+            await Assert.That(mismatches).IsEqualTo(0);
+        }
     }
 }
