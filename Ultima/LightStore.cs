@@ -168,12 +168,26 @@ namespace Ultima
                 return _cache[index];
             }
 
+            Bitmap bmp = ReadLight(index);
+
+            if (bmp != null && _options.CacheData)
+            {
+                _cache[index] = bmp;
+            }
+
+            return bmp;
+        }
+
+        /// <summary>
+        /// Decodes light <paramref name="index"/> from the file, without looking at or filling the cache.
+        /// </summary>
+        private Bitmap ReadLight(int index)
+        {
             if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
             {
                 return null;
             }
 
-            Bitmap bmp;
             using (entry)
             {
                 int extra = entry.Entry.Extra;
@@ -182,15 +196,8 @@ namespace Ultima
 
                 // Read before the bitmap is made, so a short file throws EndOfStreamException first, as it did.
                 ReadOnlySpan<byte> data = entry.GetBytes();
-                bmp = DecodeLight(data, width, height);
+                return DecodeLight(data, width, height);
             }
-
-            if (_options.CacheData)
-            {
-                _cache[index] = bmp;
-            }
-
-            return bmp;
         }
 
         /// <summary>
@@ -269,15 +276,19 @@ namespace Ultima
 
                     for (int index = 0; index < _cache.Length; index++)
                     {
-                        if (_cache[index] == null)
+                        // An entry nobody has read or replaced is decoded for the save only: caching it would
+                        // leave the whole file decoded in memory after the save.
+                        Bitmap bmp = _removed[index] ? null : _cache[index];
+                        Bitmap decoded = null;
+                        if (bmp == null && !_removed[index])
                         {
-                            _cache[index] = GetLight(index);
+                            decoded = ReadLight(index);
+                            bmp = decoded;
                         }
 
-                        Bitmap bmp = _cache[index];
                         int record = index * 3;
 
-                        if ((bmp == null) || (_removed[index]))
+                        if (bmp == null)
                         {
                             // TODO: check what should be here because ServUO version has the version below
                             /*
@@ -311,6 +322,7 @@ namespace Ultima
                         finally
                         {
                             bmp.UnlockBits(bd);
+                            decoded?.Dispose();
                         }
 
                         fsmul.Write(entry, 0, length);

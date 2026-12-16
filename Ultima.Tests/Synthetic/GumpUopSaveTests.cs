@@ -274,6 +274,29 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task Encoding_an_unread_gump_does_not_cache_it()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            dir.Write(_uopName, UopFixture.Build(MixedEntries()));
+            ushort[] patch = GumpFixture.Pixels6x3(21);
+            dir.Write("verdata.mul", VerdataFixture.Build((VerdataFixture.GumpFile, _zlibId,
+                (GumpFixture.Width << 16) | GumpFixture.Height, GumpFixture.Encode(GumpFixture.Width, GumpFixture.Height, patch))));
+
+            // A cache of one: had the save cached the patched gump it encodes, the gump read before it would be evicted.
+            using UltimaClient client = new UltimaClient(
+                ClientFiles.FromDirectory(dir.Path), new ClientOptions { CacheCapacityGumps = 1 });
+            System.Drawing.Bitmap read = client.Gumps.GetGump(_storedId);
+
+            string saved = SaveThroughSaver(client, Path.Combine(dir.Output, "new"), out _);
+
+            await Assert.That(client.Gumps.GetGump(_storedId)).IsSameReferenceAs(read);
+            await Assert.That(Pixels.Format(Pixels.Read(read))).IsEqualTo(Pixels.Format(GumpFixture.Pixels6x3(1)));
+
+            using UltimaClient reloaded = OpenUop(saved);
+            await Assert.That(Pixels.Format(Pixels.Read(reloaded.Gumps.GetGump(_zlibId)))).IsEqualTo(Pixels.Format(patch));
+        }
+
+        [Test]
         public async Task Gumps_from_a_mul_save_as_before()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();

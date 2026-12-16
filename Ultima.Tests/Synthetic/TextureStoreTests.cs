@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.Drawing;
 using System.Threading.Tasks;
 using Ultima.Tests.Fixtures;
 
@@ -79,6 +80,46 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(first.Textures.ModifiedCount).IsEqualTo(0);
             await Assert.That(secondDir.Read("texmaps.mul")).IsEquivalentTo(secondBefore);
             await Assert.That(Pixels.Format(Pixels.Read(second.Textures.GetTexture(2)))).IsEqualTo(Decoded(128, 11));
+        }
+
+        [Test]
+        public async Task Save_does_not_cache_the_entries_it_reads()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteTextures(dir, 1);
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+            client.Options.CacheData = false;
+
+            client.Textures.Save(dir.Output);
+
+            await Assert.That(client.Textures.GetTexture(0)).IsNotSameReferenceAs(client.Textures.GetTexture(0));
+            await Assert.That(dir.ReadOutput("texmaps.mul")).IsEquivalentTo(dir.Read("texmaps.mul"));
+        }
+
+        [Test]
+        public async Task Save_keeps_cached_and_replaced_textures_usable()
+        {
+            using SyntheticDirectory cachedDir = new SyntheticDirectory();
+            using SyntheticDirectory uncachedDir = new SyntheticDirectory();
+            WriteTextures(cachedDir, 1);
+            WriteTextures(uncachedDir, 1);
+            using UltimaClient cached = new UltimaClient(ClientFiles.FromDirectory(cachedDir.Path));
+            using UltimaClient uncached = new UltimaClient(ClientFiles.FromDirectory(uncachedDir.Path));
+
+            Bitmap replacement = Pixels.Create(64, 64, TextureFixture.Decoded(TextureFixture.Raw(64, 99)));
+            cached.Textures.Replace(2, replacement);
+            uncached.Textures.Replace(2, Pixels.Create(64, 64, TextureFixture.Decoded(TextureFixture.Raw(64, 99))));
+            Bitmap read = cached.Textures.GetTexture(0);
+
+            cached.Textures.Save(cachedDir.Output);
+            uncached.Textures.Save(uncachedDir.Output);
+
+            await Assert.That(cached.Textures.GetTexture(0)).IsSameReferenceAs(read);
+            await Assert.That(cached.Textures.GetTexture(2)).IsSameReferenceAs(replacement);
+            await Assert.That(Pixels.Format(Pixels.Read(read))).IsEqualTo(Decoded(64, 1));
+            await Assert.That(Pixels.Format(Pixels.Read(replacement))).IsEqualTo(Pixels.Format(TextureFixture.Decoded(TextureFixture.Raw(64, 99))));
+            await Assert.That(cachedDir.ReadOutput("texmaps.mul")).IsEquivalentTo(uncachedDir.ReadOutput("texmaps.mul"));
+            await Assert.That(cachedDir.ReadOutput("texidx.mul")).IsEquivalentTo(uncachedDir.ReadOutput("texidx.mul"));
         }
 
         [Test]

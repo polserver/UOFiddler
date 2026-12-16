@@ -101,6 +101,53 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task Save_does_not_cache_the_gumps_it_reads()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteGumps(dir, 0);
+
+            // A cache of one: had the save cached gump 1, the gump read before it would be evicted.
+            using UltimaClient client = new UltimaClient(
+                ClientFiles.FromDirectory(dir.Path), new ClientOptions { CacheCapacityGumps = 1 });
+            Bitmap read = client.Gumps.GetGump(5);
+
+            client.Gumps.Save(dir.Output);
+
+            await Assert.That(client.Gumps.GetGump(5)).IsSameReferenceAs(read);
+            await Assert.That(Format(read)).IsEqualTo(Expected(1));
+
+            (byte[] index, byte[] data) = GumpFixture.Build(
+                0x10000, (1, GumpFixture.Pixels6x3(0)), (5, GumpFixture.Pixels6x3(1)));
+            await Assert.That(Pixels.Diff(dir.ReadOutput("gumpidx.mul"), index)).IsEqualTo("identical");
+            await Assert.That(Pixels.Diff(dir.ReadOutput("gumpart.mul"), data)).IsEqualTo("identical");
+        }
+
+        [Test]
+        public async Task Save_keeps_cached_and_replaced_gumps_usable()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteGumps(dir, 0);
+
+            using UltimaClient client = new UltimaClient(
+                ClientFiles.FromDirectory(dir.Path), new ClientOptions { CacheCapacityGumps = 1 });
+            ushort[] pixels = GumpFixture.Pixels6x3(7);
+            using Bitmap replacement = Pixels.Create(GumpFixture.Width, GumpFixture.Height, pixels);
+            client.Gumps.ReplaceGump(1, replacement);
+            Bitmap read = client.Gumps.GetGump(5);
+
+            client.Gumps.Save(dir.Output);
+
+            await Assert.That(client.Gumps.GetGump(1)).IsSameReferenceAs(replacement);
+            await Assert.That(client.Gumps.GetGump(5)).IsSameReferenceAs(read);
+            await Assert.That(Format(replacement)).IsEqualTo(Pixels.Format(pixels));
+            await Assert.That(Format(read)).IsEqualTo(Expected(1));
+
+            (byte[] index, byte[] data) = GumpFixture.Build(0x10000, (1, pixels), (5, GumpFixture.Pixels6x3(1)));
+            await Assert.That(Pixels.Diff(dir.ReadOutput("gumpidx.mul"), index)).IsEqualTo("identical");
+            await Assert.That(Pixels.Diff(dir.ReadOutput("gumpart.mul"), data)).IsEqualTo("identical");
+        }
+
+        [Test]
         public async Task Reload_drops_the_edits_of_that_client_only()
         {
             using SyntheticDirectory firstDir = new SyntheticDirectory();

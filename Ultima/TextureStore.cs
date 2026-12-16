@@ -185,13 +185,29 @@ namespace Ultima
                 return _cache[index];
             }
 
+            Bitmap bmp = ReadTexture(index, out patched);
+
+            if (bmp != null && _options.CacheData)
+            {
+                _cache[index] = bmp;
+            }
+
+            return bmp;
+        }
+
+        /// <summary>
+        /// Decodes texture <paramref name="index"/> from the file, without looking at or filling the cache.
+        /// </summary>
+        private Bitmap ReadTexture(int index, out bool patched)
+        {
+            patched = _patched.ContainsKey(index) && _patched[index];
+
             if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
             {
                 patched = false;
                 return null;
             }
 
-            Bitmap bmp;
             using (entry)
             {
                 int length = entry.Length;
@@ -220,15 +236,8 @@ namespace Ultima
                     return null;
                 }
 
-                bmp = DecodeTexture(entry.GetBytes(0, max), size);
+                return DecodeTexture(entry.GetBytes(0, max), size);
             }
-
-            if (_options.CacheData)
-            {
-                _cache[index] = bmp;
-            }
-
-            return bmp;
         }
 
         /// <summary>
@@ -292,19 +301,28 @@ namespace Ultima
 
                 for (int index = 0; index < idxLength; ++index)
                 {
-                    if (_cache[index] == null)
-                    {
-                        _cache[index] = GetTexture(index);
-                    }
-
-                    Bitmap bmp = _cache[index];
-                    int record = index * 3;
-                    if ((bmp == null) || (_removed[index]))
+                    if (_removed[index])
                     {
                         // lookup, length and extra stay 0
                         continue;
                     }
 
+                    // An entry nobody has read or replaced is decoded for the save only: caching it would
+                    // leave the whole file decoded in memory after the save.
+                    Bitmap bmp = _cache[index];
+                    Bitmap decoded = null;
+                    if (bmp == null)
+                    {
+                        decoded = ReadTexture(index, out bool _);
+                        bmp = decoded;
+                    }
+
+                    if (bmp == null)
+                    {
+                        continue;
+                    }
+
+                    int record = index * 3;
                     int width = bmp.Width;
                     int height = bmp.Height;
                     BitmapData bd = bmp.LockBits(
@@ -360,6 +378,7 @@ namespace Ultima
                     finally
                     {
                         bmp.UnlockBits(bd);
+                        decoded?.Dispose();
                     }
                 }
 

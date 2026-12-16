@@ -770,6 +770,15 @@ namespace Ultima
                 return cached;
             }
 
+            return ReadGump(index, _options.CacheData, ref patched);
+        }
+
+        /// <summary>
+        /// Decodes gump <paramref name="index"/> from the file, caching it only when <paramref name="cache"/>
+        /// is true. <paramref name="patched"/> is set as <see cref="GetGump(int, out bool)"/> sets it.
+        /// </summary>
+        private Bitmap ReadGump(int index, bool cache, ref bool patched)
+        {
             if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes bytes))
             {
                 patched = false;
@@ -779,11 +788,36 @@ namespace Ultima
             using (bytes)
             {
                 patched = bytes.Patched;
-                return DecodeGump(bytes, index);
+                return DecodeGump(bytes, index, cache);
             }
         }
 
-        private unsafe Bitmap DecodeGump(in FileIndex.EntryBytes bytes, int index)
+        /// <summary>
+        /// The bitmap a save writes for gump <paramref name="index"/> (in range), as <see cref="GetGump(int)"/>
+        /// returns it: null when removed, else the replaced or cached instance. Any other gump is decoded
+        /// without caching it and also returned in <paramref name="decoded"/>, which the caller disposes;
+        /// caching every gump a save reads would flush the read cache and leave each evicted bitmap undisposed.
+        /// </summary>
+        private Bitmap GetForSave(int index, out Bitmap decoded)
+        {
+            decoded = null;
+
+            if (_removed[index])
+            {
+                return null;
+            }
+
+            if (_replaced.TryGetValue(index, out Bitmap bmp) || _cache.TryGet(index, out bmp))
+            {
+                return bmp;
+            }
+
+            bool patched = false;
+            decoded = ReadGump(index, false, ref patched);
+            return decoded;
+        }
+
+        private unsafe Bitmap DecodeGump(in FileIndex.EntryBytes bytes, int index, bool cache)
         {
             Entry6D entry = bytes.Entry;
             if (entry.Extra1 == -1)
@@ -895,7 +929,7 @@ namespace Ultima
                         return null;
                     }
 
-                    if (_options.CacheData)
+                    if (cache)
                     {
                         _cache.Set(index, bmp);
                     }
@@ -1153,11 +1187,9 @@ namespace Ultima
                     for (int index = 0; index < _indexLength; index++)
                     {
                         progress?.Report(index + 1);
-                        // GetGump transparently checks _replaced first, then the
-                        // LRU cache, then decodes from disk.
-                        Bitmap bmp = GetGump(index);
+                        Bitmap bmp = GetForSave(index, out Bitmap decoded);
                         int record = index * 3;
-                        if ((bmp == null) || (_removed[index]))
+                        if (bmp == null)
                         {
                             idxRecords[record] = -1; // lookup
                             idxRecords[record + 1] = 0; // length
@@ -1167,17 +1199,24 @@ namespace Ultima
 
                         int width = bmp.Width;
                         int height = bmp.Height;
-                        BitmapData bd = bmp.LockBits(
-                            new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
-                            PixelFormat.Format16bppArgb1555);
                         int words;
                         try
                         {
-                            words = EncodeGump(bd, width, height, ref entry);
+                            BitmapData bd = bmp.LockBits(
+                                new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
+                                PixelFormat.Format16bppArgb1555);
+                            try
+                            {
+                                words = EncodeGump(bd, width, height, ref entry);
+                            }
+                            finally
+                            {
+                                bmp.UnlockBits(bd);
+                            }
                         }
                         finally
                         {
-                            bmp.UnlockBits(bd);
+                            decoded?.Dispose();
                         }
 
                         lastRealIndex = index;
@@ -1244,7 +1283,9 @@ namespace Ultima
                 return GumpSaveSource.Stored;
             }
 
-            return GetGump(index) == null ? GumpSaveSource.Absent : GumpSaveSource.Encoded;
+            Bitmap bmp = GetForSave(index, out Bitmap decoded);
+            decoded?.Dispose();
+            return bmp == null ? GumpSaveSource.Absent : GumpSaveSource.Encoded;
         }
 
         /// <summary>
@@ -1404,7 +1445,7 @@ namespace Ultima
                 return null;
             }
 
-            Bitmap bmp = GetGump(index);
+            Bitmap bmp = GetForSave(index, out Bitmap decoded);
             if (bmp == null)
             {
                 return null;
@@ -1433,6 +1474,7 @@ namespace Ultima
             finally
             {
                 ArrayPool<uint>.Shared.Return(buffer);
+                decoded?.Dispose();
             }
         }
 

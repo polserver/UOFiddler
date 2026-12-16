@@ -461,6 +461,21 @@ namespace Ultima
                 return cached;
             }
 
+            Bitmap bmp = ReadLand(index, ref patched);
+            if (_options.CacheData && bmp != null)
+            {
+                _cache.Set(index, bmp);
+            }
+
+            return bmp;
+        }
+
+        /// <summary>
+        /// Decodes land tile <paramref name="index"/> (already masked) from the file, without looking at or
+        /// filling the cache. <paramref name="patched"/> is set as <see cref="GetLand(int, out bool)"/> sets it.
+        /// </summary>
+        private Bitmap ReadLand(int index, ref bool patched)
+        {
             // The file stream is shared; seek and read must not interleave with another thread.
             lock (_readLock)
             {
@@ -472,7 +487,6 @@ namespace Ultima
                     return null;
                 }
 
-                Bitmap bmp;
                 using (entry)
                 {
                     patched = entry.Patched;
@@ -481,14 +495,8 @@ namespace Ultima
                         _patched[index] = true;
                     }
 
-                    bmp = LoadLand(entry);
+                    return LoadLand(entry);
                 }
-
-                if (_options.CacheData && bmp != null)
-                {
-                    _cache.Set(index, bmp);
-                }
-                return bmp;
             }
         }
 
@@ -554,6 +562,22 @@ namespace Ultima
                 return cached;
             }
 
+            Bitmap bmp = ReadStatic(index, ref patched);
+            if (_options.CacheData && bmp != null)
+            {
+                _cache.Set(index, bmp);
+            }
+
+            return bmp;
+        }
+
+        /// <summary>
+        /// Decodes the static at combined index <paramref name="index"/> (legal item id + 0x4000) from the
+        /// file, without looking at or filling the cache. <paramref name="patched"/> is set as
+        /// <see cref="GetStatic(int, out bool, bool)"/> sets it.
+        /// </summary>
+        private Bitmap ReadStatic(int index, ref bool patched)
+        {
             // The file stream is shared; seek and read must not interleave with another thread.
             lock (_readLock)
             {
@@ -565,7 +589,6 @@ namespace Ultima
                     return null;
                 }
 
-                Bitmap bmp;
                 using (entry)
                 {
                     patched = entry.Patched;
@@ -574,14 +597,8 @@ namespace Ultima
                         _patched[index] = true;
                     }
 
-                    bmp = ArtCodec.DecodeStaticBitmap(entry.GetBytes());
+                    return ArtCodec.DecodeStaticBitmap(entry.GetBytes());
                 }
-
-                if (_options.CacheData && bmp != null)
-                {
-                    _cache.Set(index, bmp);
-                }
-                return bmp;
             }
         }
 
@@ -887,89 +904,104 @@ namespace Ultima
                     for (int index = 0; index < idxLength; index++)
                     {
                         progress?.Report(index + 1);
-                        // GetLand / GetStatic transparently check _replaced
-                        // first, then the LRU cache, then decode from disk.
-                        Bitmap bmp = index < 0x4000
-                            ? GetLand(index)
-                            : GetStatic(index - 0x4000, false);
                         int record = index * 3;
-                        if (bmp == null || _removed[index])
+
+                        // As GetLand / GetStatic (checkMaxId: false): removed, then replaced, then cached. An
+                        // entry in neither is decoded for the save only and disposed once written; caching it
+                        // would flush the read cache and leave every evicted bitmap undisposed.
+                        Bitmap bmp = null;
+                        Bitmap decoded = null;
+                        if (!_removed[index] && !_replaced.TryGetValue(index, out bmp) && !_cache.TryGet(index, out bmp))
                         {
-                            idxRecords[record] = -1;    // lookup
-                            idxRecords[record + 1] = 0;  // Length
-                            idxRecords[record + 2] = -1; // extra
-                            continue;
+                            bool patched = false;
+                            decoded = index < 0x4000 ? ReadLand(index, ref patched) : ReadStatic(index, ref patched);
+                            bmp = decoded;
                         }
 
-                        int width = bmp.Width;
-                        int height = bmp.Height;
-                        bool tooLarge = false;
-
-                        // Lock once: used for both hashing (dedup) and encoding.
-                        BitmapData bd = bmp.LockBits(
-                            new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
-                            PixelFormat.Format16bppArgb1555);
                         try
                         {
-                            UInt128 hash = bd.Hash128();
-                            ImageData existing;
-                            bool duplicate = index < 0x4000
-                                ? landImageData.TryGetValue(hash, out existing)
-                                : staticImageData.TryGetValue((hash, width, height), out existing);
-                            if (duplicate)
+                            if (bmp == null)
                             {
-                                idxRecords[record] = existing.Position; // lookup
-                                idxRecords[record + 1] = existing.Length;
-                                idxRecords[record + 2] = 0;
+                                idxRecords[record] = -1;    // lookup
+                                idxRecords[record + 1] = 0;  // Length
+                                idxRecords[record + 2] = -1; // extra
                                 continue;
                             }
 
-                            int words = index < 0x4000
-                                ? EncodeLand(bd, entry)
-                                : EncodeStatic(bd, width, height, ref entry);
-                            if (words < 0)
-                            {
-                                // More than the 16-bit row offsets can address: written as empty below.
-                                tooLarge = true;
-                            }
-                            else
-                            {
-                                int length = words * 2;
-                                fsmul.Write(MemoryMarshal.AsBytes(entry.AsSpan(0, words)));
+                            int width = bmp.Width;
+                            int height = bmp.Height;
+                            bool tooLarge = false;
 
-                                idxRecords[record] = position; // lookup
-                                idxRecords[record + 1] = length;
-                                idxRecords[record + 2] = 0;
+                            // Lock once: used for both hashing (dedup) and encoding.
+                            BitmapData bd = bmp.LockBits(
+                                new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
+                                PixelFormat.Format16bppArgb1555);
+                            try
+                            {
+                                UInt128 hash = bd.Hash128();
+                                ImageData existing;
+                                bool duplicate = index < 0x4000
+                                    ? landImageData.TryGetValue(hash, out existing)
+                                    : staticImageData.TryGetValue((hash, width, height), out existing);
+                                if (duplicate)
+                                {
+                                    idxRecords[record] = existing.Position; // lookup
+                                    idxRecords[record + 1] = existing.Length;
+                                    idxRecords[record + 2] = 0;
+                                    continue;
+                                }
 
-                                ImageData data = new ImageData
+                                int words = index < 0x4000
+                                    ? EncodeLand(bd, entry)
+                                    : EncodeStatic(bd, width, height, ref entry);
+                                if (words < 0)
                                 {
-                                    Position = position,
-                                    Length = length,
-                                };
-                                if (index < 0x4000)
-                                {
-                                    landImageData[hash] = data;
+                                    // More than the 16-bit row offsets can address: written as empty below.
+                                    tooLarge = true;
                                 }
                                 else
                                 {
-                                    staticImageData[(hash, width, height)] = data;
-                                }
+                                    int length = words * 2;
+                                    fsmul.Write(MemoryMarshal.AsBytes(entry.AsSpan(0, words)));
 
-                                position += length;
+                                    idxRecords[record] = position; // lookup
+                                    idxRecords[record + 1] = length;
+                                    idxRecords[record + 2] = 0;
+
+                                    ImageData data = new ImageData
+                                    {
+                                        Position = position,
+                                        Length = length,
+                                    };
+                                    if (index < 0x4000)
+                                    {
+                                        landImageData[hash] = data;
+                                    }
+                                    else
+                                    {
+                                        staticImageData[(hash, width, height)] = data;
+                                    }
+
+                                    position += length;
+                                }
+                            }
+                            finally
+                            {
+                                bmp.UnlockBits(bd);
+                            }
+
+                            if (tooLarge)
+                            {
+                                // Skip this image and write empty entry
+                                idxRecords[record] = -1;    // lookup
+                                idxRecords[record + 1] = 0;  // Length
+                                idxRecords[record + 2] = -1; // extra
+                                ReportOversizedStatic(bmp, index - 0x4000);
                             }
                         }
                         finally
                         {
-                            bmp.UnlockBits(bd);
-                        }
-
-                        if (tooLarge)
-                        {
-                            // Skip this image and write empty entry
-                            idxRecords[record] = -1;    // lookup
-                            idxRecords[record + 1] = 0;  // Length
-                            idxRecords[record + 2] = -1; // extra
-                            ReportOversizedStatic(bmp, index - 0x4000);
+                            decoded?.Dispose();
                         }
                     }
 

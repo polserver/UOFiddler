@@ -156,6 +156,55 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task Save_does_not_cache_the_entries_it_reads()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            (byte[] index, byte[] data) = Write(dir, ArtFixture.ClassicSlots, 1);
+
+            // A cache of one: had the save cached land 3, the static read before it would be evicted.
+            using UltimaClient client = new UltimaClient(
+                ClientFiles.FromDirectory(dir.Path), new ClientOptions { CacheCapacityArt = 1 });
+            Bitmap read = client.Art.GetStatic(7);
+
+            client.Art.Save(dir.Output);
+
+            await Assert.That(client.Art.GetStatic(7)).IsSameReferenceAs(read);
+            await Assert.That(Pixels.Format(Pixels.Read(read))).IsEqualTo(StaticPixels(1));
+            await Assert.That(Convert.ToHexString(dir.ReadOutput("artidx.mul"))).IsEqualTo(Convert.ToHexString(index));
+            await Assert.That(Convert.ToHexString(dir.ReadOutput("art.mul"))).IsEqualTo(Convert.ToHexString(data));
+        }
+
+        [Test]
+        public async Task Save_keeps_cached_and_replaced_art_usable()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, ArtFixture.ClassicSlots, 1);
+
+            using UltimaClient client = new UltimaClient(
+                ClientFiles.FromDirectory(dir.Path), new ClientOptions { CacheCapacityArt = 1 });
+            using Bitmap replacement = Pixels.Create(
+                ArtFixture.StaticWidth, ArtFixture.StaticHeight, ArtFixture.StaticPixels(5));
+            client.Art.ReplaceStatic(7, replacement);
+            Bitmap land = client.Art.GetLand(3);
+
+            client.Art.Save(dir.Output);
+
+            await Assert.That(client.Art.GetLand(3)).IsSameReferenceAs(land);
+            await Assert.That(client.Art.GetStatic(7)).IsSameReferenceAs(replacement);
+            await Assert.That(Pixels.Format(Pixels.Read(land))).IsEqualTo(LandPixels(1));
+            await Assert.That(Pixels.Format(Pixels.Read(replacement))).IsEqualTo(StaticPixels(5));
+
+            (byte[] expectedIndex, byte[] expectedData) = ArtFixture.Build(ArtFixture.ClassicSlots, new Dictionary<int, byte[]>
+            {
+                [3] = ArtFixture.EncodeLand(ArtFixture.LandRaw(1)),
+                [ArtFixture.StaticBase + 7] = ArtFixture.EncodeStatic(
+                    ArtFixture.StaticWidth, ArtFixture.StaticHeight, ArtFixture.StaticPixels(5))
+            });
+            await Assert.That(Convert.ToHexString(dir.ReadOutput("artidx.mul"))).IsEqualTo(Convert.ToHexString(expectedIndex));
+            await Assert.That(Convert.ToHexString(dir.ReadOutput("art.mul"))).IsEqualTo(Convert.ToHexString(expectedData));
+        }
+
+        [Test]
         public async Task Disposing_a_client_releases_its_art_file()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
