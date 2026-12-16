@@ -36,7 +36,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private readonly List<UoaDesign> _all = new List<UoaDesign>();
         private readonly List<UoaDesign> _shown = new List<UoaDesign>();
+
+        // The titles of _shown, index for index: worked out once per rebuild.
+        private readonly List<string> _shownTitles = new List<string>();
         private bool _loaded;
+
+        // The list is rebuilt once typing in the filter pauses, not on every keystroke.
+        private readonly InputDebouncer _filterDebouncer;
 
         /// <summary>The category and subsection chosen in the tree; null means any.</summary>
         private string _category;
@@ -59,6 +65,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _editorSettings = editorSettings;
             _paths = paths;
             InitializeComponent();
+            _filterDebouncer = new InputDebouncer(this, RebuildList);
 
             Disposed += DesignLibraryPanel_Disposed;
         }
@@ -81,7 +88,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void Filter_TextChanged(object sender, EventArgs e)
         {
-            RebuildList();
+            _filterDebouncer.Restart();
         }
 
         private void Tree_AfterSelect(object sender, TreeViewEventArgs e)
@@ -93,7 +100,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private void List_RetrieveVirtualItem(object sender, RetrieveVirtualItemEventArgs e)
         {
             UoaDesign design = _shown[e.ItemIndex];
-            e.Item = new ListViewItem(DocumentIO.DesignTitle(design));
+            e.Item = new ListViewItem(_shownTitles[e.ItemIndex]);
             e.Item.SubItems.Add($"{design.Width}x{design.Height}");
             e.Item.SubItems.Add(design.ItemCount.ToString("N0"));
         }
@@ -346,19 +353,31 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void RebuildList()
         {
+            _filterDebouncer.Cancel();
             string filter = _filter.Text.Trim();
-            _shown.Clear();
+            List<(string Title, UoaDesign Design)> matches = new List<(string Title, UoaDesign Design)>();
             foreach (UoaDesign design in _all)
             {
                 if ((_category == null || CategoryOf(design) == _category) &&
-                    (_subsection == null || SubsectionOf(design) == _subsection) &&
-                    (filter.Length == 0 || DocumentIO.DesignTitle(design).Contains(filter, StringComparison.OrdinalIgnoreCase)))
+                    (_subsection == null || SubsectionOf(design) == _subsection))
                 {
-                    _shown.Add(design);
+                    string title = DocumentIO.DesignTitle(design);
+                    if (filter.Length == 0 || title.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                    {
+                        matches.Add((title, design));
+                    }
                 }
             }
 
-            _shown.Sort((a, b) => string.Compare(DocumentIO.DesignTitle(a), DocumentIO.DesignTitle(b), StringComparison.OrdinalIgnoreCase));
+            matches.Sort((a, b) => string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase));
+            _shown.Clear();
+            _shownTitles.Clear();
+            foreach ((string title, UoaDesign design) in matches)
+            {
+                _shown.Add(design);
+                _shownTitles.Add(title);
+            }
+
             _list.SelectedIndices.Clear();
             _list.VirtualListSize = _shown.Count;
             _list.Invalidate();

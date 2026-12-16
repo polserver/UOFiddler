@@ -81,6 +81,7 @@ namespace UoFiddler.Controls.UserControls
             };
 
             _reload = new DeferredReload(this, Reload);
+            _nameFilterDebouncer = new InputDebouncer(this, ApplyNameFilter);
         }
 
         private sealed record GumpEntry(string Name, string[] Tags)
@@ -108,6 +109,12 @@ namespace UoFiddler.Controls.UserControls
 
         // A reload after the client files changed, held while the tab is hidden.
         private readonly DeferredReload _reload;
+
+        // Filters the list once typing in the name box pauses.
+        private readonly InputDebouncer _nameFilterDebouncer;
+
+        // Set while Clear All unchecks the tag items, so their CheckedChanged does not repopulate per item.
+        private bool _clearingTagFilters;
         private bool _showFreeSlots;
         private Dictionary<int, GumpEntry> _gumpEntries = new();
         private string _activeNameFilter = string.Empty;
@@ -460,12 +467,20 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClearTagFilters(object sender, EventArgs e)
         {
-            foreach (ToolStripItem item in tagFilterDropDownButton.DropDownItems)
+            _clearingTagFilters = true;
+            try
             {
-                if (item is ToolStripMenuItem mi)
+                foreach (ToolStripItem item in tagFilterDropDownButton.DropDownItems)
                 {
-                    mi.Checked = false;
+                    if (item is ToolStripMenuItem mi)
+                    {
+                        mi.Checked = false;
+                    }
                 }
+            }
+            finally
+            {
+                _clearingTagFilters = false;
             }
 
             _activeTagFilters.Clear();
@@ -474,6 +489,11 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnTagFilterChanged(object sender, EventArgs e)
         {
+            if (_clearingTagFilters)
+            {
+                return;
+            }
+
             _activeTagFilters.Clear();
             foreach (ToolStripItem item in tagFilterDropDownButton.DropDownItems)
             {
@@ -1233,6 +1253,19 @@ namespace UoFiddler.Controls.UserControls
         }
 
         private void SearchByNameToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
+        {
+            _nameFilterDebouncer.Restart();
+
+            if (e.KeyCode == Keys.Enter)
+            {
+                _nameFilterDebouncer.Flush();
+            }
+        }
+
+        /// <summary>
+        /// Runs once typing in the name box pauses (or on Enter): filters the list by the typed name.
+        /// </summary>
+        private void ApplyNameFilter()
         {
             _activeNameFilter = searchByNameToolStripTextBox.Text.Trim();
             PopulateListBox(!_showFreeSlots);

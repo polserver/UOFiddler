@@ -16,8 +16,63 @@ using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
 {
-    /// <summary>One row of the pick list: a client multi (with id) or one multi inside a container file.</summary>
-    internal sealed record MultiPickEntry(int? Id, string Name, string Source, MultiComponentList Components);
+    /// <summary>
+    /// One row of the pick list: a client multi (with id) or one multi inside a container file. The components
+    /// can be read on first use, so that listing a client's multis does not parse every one of them.
+    /// </summary>
+    internal sealed class MultiPickEntry
+    {
+        private Func<MultiComponentList> _load;
+        private MultiComponentList _components;
+        private readonly bool _readOnDemand;
+
+        public MultiPickEntry(int? id, string name, string source, MultiComponentList components)
+        {
+            Id = id;
+            Name = name;
+            Source = source;
+            _components = components ?? MultiComponentList.Empty;
+        }
+
+        /// <param name="load">Reads the components when they are first asked for; on the UI thread.</param>
+        public MultiPickEntry(int? id, string name, string source, Func<MultiComponentList> load)
+        {
+            ArgumentNullException.ThrowIfNull(load);
+
+            Id = id;
+            Name = name;
+            Source = source;
+            _load = load;
+            _readOnDemand = true;
+        }
+
+        public int? Id { get; }
+
+        public string Name { get; }
+
+        public string Source { get; }
+
+        /// <summary>The multi's components; <see cref="MultiComponentList.Empty"/> when it could not be read.</summary>
+        public MultiComponentList Components
+        {
+            get
+            {
+                if (_components == null)
+                {
+                    _components = _load() ?? MultiComponentList.Empty;
+                    _load = null;
+                }
+
+                return _components;
+            }
+        }
+
+        /// <summary>
+        /// False for a multi read on demand whose components could not be read; reads them when not read yet.
+        /// Rows given their components up front are always readable.
+        /// </summary>
+        public bool IsReadable => !_readOnDemand || Components != MultiComponentList.Empty;
+    }
 
     /// <summary>
     /// Lists multis with a filter box and a preview of the highlighted one.
@@ -29,6 +84,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private readonly List<RadioButton> _sourceButtons = new List<RadioButton>();
         private readonly Func<IWin32Window, List<MultiPickEntry>, string> _saveBlueprintsAction;
         private string _sourceFilter;
+
+        // The list is rebuilt once typing pauses, not on every keystroke.
+        private readonly InputDebouncer _filterDebouncer;
 
         /// <param name="showSource">Shows the File column: which file each multi comes from.</param>
         /// <param name="clientSources">Adds the All / multi.mul / UOP buttons, for the client's multis.</param>
@@ -43,6 +101,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _saveBlueprintsAction = saveBlueprints;
 
             InitializeComponent();
+            _filterDebouncer = new InputDebouncer(this, Populate);
             Text = title;
             _saveBlueprints.Visible = saveBlueprints != null;
 
@@ -100,6 +159,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            // The keys below act on the list: bring it up to the filter first.
+            if (_filter.Focused && (keyData == Keys.Down || keyData == Keys.Up || keyData == Keys.Enter))
+            {
+                _filterDebouncer.Flush();
+            }
+
             // Arrow keys in the filter box move the list selection, so the list needs no focus.
             if (_filter.Focused && (keyData == Keys.Down || keyData == Keys.Up) && _list.Items.Count > 0)
             {
@@ -121,7 +186,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void Filter_TextChanged(object sender, EventArgs e)
         {
-            Populate();
+            _filterDebouncer.Restart();
         }
 
         private void SourceButton_CheckedChanged(object sender, EventArgs e)
@@ -170,6 +235,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void Populate()
         {
+            _filterDebouncer.Cancel();
             string text = _filter.Text.Trim();
             int number = 0;
             bool numeric = text.Length > 0 && Utils.ConvertStringToInt(text, out number);
@@ -230,6 +296,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             MultiComponentList comp = entry.Components;
+            if (!entry.IsReadable && _list.SelectedItems.Count == 1)
+            {
+                // Listed from the client's index, but its items could not be read.
+                _ok.Enabled = _saveBlueprints.Enabled = false;
+                _info.Text = "This multi could not be read.";
+                return;
+            }
+
             _info.Text = _list.SelectedItems.Count > 1
                 ? $"{_list.SelectedItems.Count} selected: each opens in its own tab"
                 : $"{comp.Width}x{comp.Height}, {comp.SortedTiles.Length} tiles";
@@ -254,7 +328,8 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             var picked = new List<MultiPickEntry>();
             foreach (ListViewItem item in _list.SelectedItems)
             {
-                if (item.Tag is MultiPickEntry entry)
+                // A client multi listed from the index may turn out unreadable: it is left out.
+                if (item.Tag is MultiPickEntry entry && entry.IsReadable)
                 {
                     picked.Add(entry);
                 }
@@ -265,13 +340,14 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void Accept()
         {
-            if (_list.SelectedItems.Count == 0)
+            List<MultiPickEntry> picked = Picked();
+            if (picked.Count == 0)
             {
                 return;
             }
 
             SelectedEntries.Clear();
-            SelectedEntries.AddRange(Picked());
+            SelectedEntries.AddRange(picked);
             DialogResult = DialogResult.OK;
             Close();
         }

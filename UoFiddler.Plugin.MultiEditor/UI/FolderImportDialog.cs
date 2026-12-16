@@ -67,6 +67,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private int _multiCount;
         private int _failedCount;
         private bool _bulkSelecting;
+
+        // The list is rebuilt once typing in the filter pauses, not on every keystroke.
+        private readonly InputDebouncer _filterDebouncer;
         private readonly UltimaClient _client;
         private readonly EditorSettingsStore _editorSettings;
         private readonly AppPaths _paths;
@@ -81,6 +84,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             ArgumentNullException.ThrowIfNull(paths);
 
             InitializeComponent();
+            _filterDebouncer = new InputDebouncer(this, RebuildList);
             _client = client;
             _editorSettings = editorSettings;
             _paths = paths;
@@ -140,6 +144,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return true;
             }
 
+            // The keys below act on the list: bring it up to the filter first.
+            if (_filter.Focused && (keyData == Keys.Down || keyData == Keys.Up || keyData == Keys.Enter))
+            {
+                _filterDebouncer.Flush();
+            }
+
             // Arrow keys in the filter box move the list selection, so the list needs no focus.
             if (_filter.Focused && (keyData == Keys.Down || keyData == Keys.Up) && _shown.Count > 0)
             {
@@ -189,7 +199,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void Filter_TextChanged(object sender, EventArgs e)
         {
-            RebuildList();
+            _filterDebouncer.Restart();
         }
 
         private void Format_SelectedIndexChanged(object sender, EventArgs e)
@@ -430,12 +440,17 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             RebuildFormatChoices();
 
-            // New rows go on the end, so the selection and scroll position stay put.
-            int before = _shown.Count;
-            _shown.AddRange(batch.Rows.Where(Matches));
-            if (_shown.Count != before)
+            // New rows go on the end, so the selection and scroll position stay put. While a filter change
+            // waits, the rebuild it runs lists them.
+            if (!_filterDebouncer.IsPending)
             {
-                _list.VirtualListSize = _shown.Count;
+                string text = FilterText();
+                int before = _shown.Count;
+                _shown.AddRange(batch.Rows.Where(row => Matches(row, text)));
+                if (_shown.Count != before)
+                {
+                    _list.VirtualListSize = _shown.Count;
+                }
             }
 
             UpdateStatus(scanning: _scan != null, stopped: false);
@@ -472,14 +487,16 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         // ---------------------------------------------------------------- list
 
-        private bool Matches(Row row)
+        private string FilterText() => _filter.Text.Trim();
+
+        /// <param name="text">The filter text, from <see cref="FilterText"/>.</param>
+        private bool Matches(Row row, string text)
         {
             if (_formatFilter != null && row.FilterKey != _formatFilter)
             {
                 return false;
             }
 
-            string text = _filter.Text.Trim();
             return text.Length == 0
                    || row.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
                    || row.RelativePath.Contains(text, StringComparison.OrdinalIgnoreCase);
@@ -487,12 +504,15 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void RebuildList()
         {
+            _filterDebouncer.Cancel();
+            string text = FilterText();
+
             // Empty the list before its rows change: clearing the selection repaints and asks for
             // items, which must still be there.
             _list.SelectedIndices.Clear();
             _list.VirtualListSize = 0;
             _shown.Clear();
-            _shown.AddRange(_all.Where(Matches));
+            _shown.AddRange(_all.Where(row => Matches(row, text)));
             _list.VirtualListSize = _shown.Count;
             _list.Invalidate();
             UpdateSelection();

@@ -35,6 +35,9 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private readonly HashSet<BlueprintEntry> _thumbsPending = new HashSet<BlueprintEntry>();
         private Timer _thumbTimer;
 
+        /// <summary>The list item of each blueprint listed now, so a tick looks only at those still pending.</summary>
+        private readonly Dictionary<BlueprintEntry, ListViewItem> _blueprintItems = new Dictionary<BlueprintEntry, ListViewItem>();
+
         /// <summary>
         /// A blueprint file. Group is the subfolder it is in, empty for the blueprint folder itself;
         /// ImageIndex is 0 (blank) until its thumbnail is drawn.
@@ -188,6 +191,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _thumbsPending.Clear();
             _blueprintGroups.Clear();
             _blueprintList.Items.Clear();
+            _blueprintItems.Clear();
             _blueprintIcons.Images.Clear();
             using (var blank = new Bitmap(_blueprintIconSize, _blueprintIconSize))
             {
@@ -287,13 +291,17 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             Rectangle view = _blueprintList.ClientRectangle;
             var inView = new List<ListViewItem>();
             var later = new List<ListViewItem>();
-            foreach (ListViewItem item in _blueprintList.Items)
+            foreach (BlueprintEntry entry in _thumbsPending)
             {
-                if (item.Tag is BlueprintEntry entry && _thumbsPending.Contains(entry))
+                if (_blueprintItems.TryGetValue(entry, out ListViewItem item))
                 {
                     (item.Bounds.IntersectsWith(view) ? inView : later).Add(item);
                 }
             }
+
+            // In list order, as the list shows them.
+            inView.Sort((a, b) => a.Index.CompareTo(b.Index));
+            later.Sort((a, b) => a.Index.CompareTo(b.Index));
 
             if (inView.Count == 0 && later.Count == 0)
             {
@@ -432,6 +440,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             try
             {
                 _blueprintList.Items.Clear();
+                _blueprintItems.Clear();
                 foreach (BlueprintEntry blueprint in _blueprints)
                 {
                     if (_blueprintGroup != null && blueprint.Group != _blueprintGroup)
@@ -452,6 +461,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                         ToolTipText = $"{blueprint.Name}\n{Blueprints.FootprintText(blueprint.Footprint, true)}, {blueprint.TileCount:N0} tiles{where}"
                     };
                     _blueprintList.Items.Add(item);
+                    _blueprintItems[blueprint] = item;
                     item.Selected = blueprint.Path == selected;
                 }
             }
