@@ -78,6 +78,7 @@ namespace UoFiddler.Controls.UserControls
             _nameSearchDebouncer = new InputDebouncer(this, OnNameSearchDebounced);
             searchByNameToolStripTextBox.TextChanged += SearchByNameToolStripTextBox_TextChanged;
             layerFilterToolStripDropDownButton.DropDown.Closing += LayerFilterDropDown_Closing;
+            Disposed += OnDisposed;
         }
 
         // Every wearable with an animation, in objType order, and its row colour (Color.Empty =
@@ -290,27 +291,7 @@ namespace UoFiddler.Controls.UserControls
             _facing = 1;
             _action = 1;
 
-            if (_animationTimer != null)
-            {
-                if (_animationTimer.Enabled)
-                {
-                    _animationTimer.Stop();
-                }
-
-                _animationTimer.Dispose();
-                _animationTimer = null;
-            }
-
-            if (_animation != null)
-            {
-                foreach (var frame in _animation)
-                {
-                    frame?.Dispose();
-                }
-            }
-
-            _animation = null;
-            _frameIndex = 0;
+            StopAnimation();
 
             // Read again from scratch on the next use, so entries of the old files do not linger.
             _equipTable = null;
@@ -341,8 +322,8 @@ namespace UoFiddler.Controls.UserControls
                 checkBoxGargoyle.Visible = Client.Art.IsUOAHS();
 
                 extractAnimationToolStripMenuItem.Visible = false;
-                DressPic.Image = new Bitmap(DressPic.Width, DressPic.Height);
-                pictureBoxDress.Image = new Bitmap(pictureBoxDress.Width, pictureBoxDress.Height);
+                ReplaceImage(DressPic, new Bitmap(DressPic.Width, DressPic.Height));
+                ReplaceImage(pictureBoxDress, new Bitmap(pictureBoxDress.Width, pictureBoxDress.Height));
 
                 checkedListBoxWear.BeginUpdate();
                 checkedListBoxWear.Items.Clear();
@@ -389,54 +370,56 @@ namespace UoFiddler.Controls.UserControls
                 graphPic.Clear(Color.Black);
                 if (_layerVisible[0])
                 {
-                    Bitmap background = null;
+                    int backgroundGump = -1;
                     if (!_female)
                     {
                         if (_human)
                         {
-                            background = new Bitmap(Client.Gumps.GetGump(0xC));
+                            backgroundGump = 0xC;
                         }
                         if (_elve)
                         {
-                            background = new Bitmap(Client.Gumps.GetGump(0xE));
+                            backgroundGump = 0xE;
                         }
                         if (_gargoyle)
                         {
-                            background = new Bitmap(Client.Gumps.GetGump(0x29A));
+                            backgroundGump = 0x29A;
                         }
                     }
                     else
                     {
                         if (_human)
                         {
-                            background = new Bitmap(Client.Gumps.GetGump(0xD));
+                            backgroundGump = 0xD;
                         }
                         if (_elve)
                         {
-                            background = new Bitmap(Client.Gumps.GetGump(0xF));
+                            backgroundGump = 0xF;
                         }
                         if (_gargoyle)
                         {
-                            background = new Bitmap(Client.Gumps.GetGump(0x299));
+                            backgroundGump = 0x299;
                         }
                     }
 
-                    if (background != null)
+                    if (backgroundGump >= 0)
                     {
-                        if (_hues[0] > 0)
+                        // A copy, so the hue never touches the client's cached gump.
+                        using (Bitmap background = new Bitmap(Client.Gumps.GetGump(backgroundGump)))
                         {
-                            Bitmap b = new Bitmap(background);
-                            int hue = _hues[0];
-                            bool gray = false;
-                            if ((hue & 0x8000) != 0)
+                            if (_hues[0] > 0)
                             {
-                                hue ^= 0x8000;
-                                gray = true;
+                                int hue = _hues[0];
+                                bool gray = false;
+                                if ((hue & 0x8000) != 0)
+                                {
+                                    hue ^= 0x8000;
+                                    gray = true;
+                                }
+                                Client.Hues.List[hue].ApplyTo(background, gray);
                             }
-                            Client.Hues.List[hue].ApplyTo(b, gray);
-                            background = b;
+                            graphPic.DrawImage(background, _drawPoint);
                         }
-                        graphPic.DrawImage(background, _drawPoint);
                     }
                 }
                 for (int i = 1; i < _drawOrder.Length; ++i)
@@ -481,7 +464,7 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    Bitmap bmp = new Bitmap(Client.Gumps.GetGump(gump));
+                    using Bitmap bmp = new Bitmap(Client.Gumps.GetGump(gump));
                     if (_hues[_drawOrder[i]] > 0)
                     {
                         hue = _hues[_drawOrder[i]];
@@ -881,11 +864,16 @@ namespace UoFiddler.Controls.UserControls
 
                     if (hue >= 0 && hue < Client.Hues.List.Length)
                     {
+                        // Hue a copy: the gump is the client's cached bitmap.
+                        using Bitmap hued = new Bitmap(bmp);
                         Hue hueObject = Client.Hues.List[hue];
-                        hueObject.ApplyTo(bmp, onlyHueGrayPixels);
+                        hueObject.ApplyTo(hued, onlyHueGrayPixels);
+                        graph.DrawImage(hued, new Rectangle(0, 0, hued.Width, hued.Height));
                     }
-
-                    graph.DrawImage(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
+                    else
+                    {
+                        graph.DrawImage(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
+                    }
                 }
             }
 
@@ -1497,6 +1485,16 @@ namespace UoFiddler.Controls.UserControls
 
         public void RefreshDrawing()
         {
+            StopAnimation();
+
+            DrawPaperdoll();
+        }
+
+        /// <summary>
+        /// Stops the in-game animation and disposes its frames.
+        /// </summary>
+        private void StopAnimation()
+        {
             if (_animationTimer != null)
             {
                 if (_animationTimer.Enabled)
@@ -1510,7 +1508,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (_animation != null)
             {
-                foreach (var frame in _animation)
+                foreach (Bitmap frame in _animation)
                 {
                     frame?.Dispose();
                 }
@@ -1518,8 +1516,26 @@ namespace UoFiddler.Controls.UserControls
 
             _animation = null;
             _frameIndex = 0;
+        }
 
-            DrawPaperdoll();
+        /// <summary>
+        /// Shows <paramref name="image"/> in <paramref name="box"/> and disposes the image it replaces:
+        /// both picture boxes only ever hold bitmaps this control created.
+        /// </summary>
+        private static void ReplaceImage(PictureBox box, Image image)
+        {
+            Image old = box.Image;
+            box.Image = image;
+            old?.Dispose();
+        }
+
+        private void OnDisposed(object sender, EventArgs e)
+        {
+            StopAnimation();
+
+            // The picture boxes are disposed by now and leave their images alone.
+            DressPic.Image?.Dispose();
+            pictureBoxDress.Image?.Dispose();
         }
 
         private void OnScroll_Facing(object sender, EventArgs e)
@@ -1586,13 +1602,13 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            pictureBoxDress.Image = new Bitmap(pictureBoxDress.Width, pictureBoxDress.Height);
+            ReplaceImage(pictureBoxDress, new Bitmap(pictureBoxDress.Width, pictureBoxDress.Height));
             UpdateSelection(objType);
         }
 
         private void OnResizeDressPic(object sender, EventArgs e)
         {
-            DressPic.Image = new Bitmap(DressPic.Width, DressPic.Height);
+            ReplaceImage(DressPic, new Bitmap(DressPic.Width, DressPic.Height));
             if (_loaded) // initial event
             {
                 RefreshDrawing();

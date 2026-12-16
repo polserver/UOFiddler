@@ -55,9 +55,14 @@ namespace UoFiddler.Controls.UserControls
 
             LandTileText.Text = _landTile.ToString();
             LightTileText.Text = _lightTile.ToString();
+
+            Disposed += (_, _) => _ownedPreview?.Dispose();
         }
 
         private bool _loaded;
+
+        // The in-game preview bitmap shown in pictureBoxPreview, or null when it shows the store's light.
+        private Bitmap _ownedPreview;
         private int _landTile = 0x3;
         private int _lightTile = 0x0B20;
 
@@ -129,8 +134,23 @@ namespace UoFiddler.Controls.UserControls
             return listViewLights.SelectedItems.Count > 0 ? (int)listViewLights.SelectedItems[0].Tag : -1;
         }
 
-        private unsafe Bitmap GetImage()
+        /// <summary>
+        /// Shows the selected light in the preview. The in-game preview is a bitmap this control draws, so it
+        /// is disposed when replaced; the plain light is the light store's and is left alone.
+        /// </summary>
+        private void ShowPreview()
         {
+            Bitmap previous = _ownedPreview;
+            Bitmap image = GetImage(out bool owned);
+            pictureBoxPreview.Image = image;
+            _ownedPreview = owned ? image : null;
+            previous?.Dispose();
+        }
+
+        private unsafe Bitmap GetImage(out bool owned)
+        {
+            owned = false;
+
             int selectedId = GetSelectedLightId();
             if (selectedId < 0)
             {
@@ -141,6 +161,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 return Client.Light.GetLight(selectedId);
             }
+
+            owned = true;
 
             var bit = new Bitmap(pictureBoxPreview.Width, pictureBoxPreview.Height);
             using (Graphics g = Graphics.FromImage(bit))
@@ -230,7 +252,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void AfterSelect(object sender, EventArgs e)
         {
-            pictureBoxPreview.Image = GetImage();
+            ShowPreview();
         }
 
         private void OnClickRemove(object sender, EventArgs e)
@@ -416,12 +438,12 @@ namespace UoFiddler.Controls.UserControls
         private void IgPreviewClicked(object sender, EventArgs e)
         {
             iGPreviewToolStripMenuItem.Checked = !iGPreviewToolStripMenuItem.Checked;
-            pictureBoxPreview.Image = GetImage();
+            ShowPreview();
         }
 
         private void OnPictureSizeChanged(object sender, EventArgs e)
         {
-            pictureBoxPreview.Image = GetImage();
+            ShowPreview();
         }
 
         private void LandTileTextChanged(object sender, EventArgs e)
@@ -461,7 +483,7 @@ namespace UoFiddler.Controls.UserControls
 
             previewContextMenuStrip.Close();
             _landTile = index;
-            pictureBoxPreview.Image = GetImage();
+            ShowPreview();
         }
 
         private void LightTileTextChanged(object sender, EventArgs e)
@@ -496,7 +518,7 @@ namespace UoFiddler.Controls.UserControls
 
             _lightTile = index;
 
-            pictureBoxPreview.Image = GetImage();
+            ShowPreview();
         }
     }
 }

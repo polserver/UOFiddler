@@ -41,13 +41,17 @@ namespace UoFiddler.Controls.Forms
             Text = _type == 1
                 ? $"Unicode Font: {font}"
                 : $"ASCII Font: {font}";
+            Disposed += (_, _) => pictureBox1.Image?.Dispose();
         }
 
         private void OnTextChange(object sender, EventArgs e)
         {
+            // Both return a new bitmap per call: dispose the one it replaces.
+            Image old = pictureBox1.Image;
             pictureBox1.Image = _type == 1
                 ? _client.UnicodeFonts.WriteText(_font, textBox1.Text)
                 : _client.AsciiFonts.DrawText(_font, textBox1.Text);
+            old?.Dispose();
         }
     }
 }

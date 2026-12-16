@@ -73,6 +73,14 @@ namespace UoFiddler.Controls.UserControls
             tileViewItem.SelectedIndices.CollectionChanged += OnItemSelectedIndicesChanged;
             tileViewLand.SelectedIndices.CollectionChanged += OnLandSelectedIndicesChanged;
 
+            _filterDebouncer = new InputDebouncer(this, RunPendingFilter, _debounceTimeout);
+            Disposed += (_, _) =>
+            {
+                _rowBrush.Dispose();
+                _rowPen.Dispose();
+                _previewImage?.Dispose();
+            };
+
 #if DEBUG
             // Dev-only research harness. Created programmatically (rather than via the
             // designer) so the WinForms designer can't re-serialize it without the #if
@@ -102,8 +110,21 @@ namespace UoFiddler.Controls.UserControls
         private bool _updating;
         private readonly Dictionary<int, ushort> _originalItemColors = [];
         private readonly Dictionary<int, ushort> _originalLandColors = [];
-        private Timer _debounceTimer;
+        // One debouncer for both filter boxes: typing in one drops a filter still pending for the other.
+        private readonly InputDebouncer _filterDebouncer;
+        private TextBox _pendingFilterBox;
+        private Action<string> _pendingFilter;
         private const int _debounceTimeout = 500;
+
+        // Drawing objects of the rows: one brush whose color is set per fill, one pen, and the height
+        // of a one-line row text in the font it was measured with.
+        private readonly SolidBrush _rowBrush = new SolidBrush(Color.Black);
+        private readonly Pen _rowPen = new Pen(Color.Black);
+        private Font _rowTextFont;
+        private float _rowTextHeight;
+
+        // The bitmap shown in pictureBoxArt; made by this control, so disposed when replaced.
+        private Bitmap _previewImage;
         // Canonical "checked" backing store, keyed by graphic id so the
         // selection survives filter changes. Sync'd both ways with the
         // TileViewControl.SelectedIndices collection (which uses *row positions*).
@@ -208,30 +229,18 @@ namespace UoFiddler.Controls.UserControls
             Color highlightTextColor = IsDarkColor(highlightColor) ? Color.White : Color.Black;
 
             // Row background.
-            if (focused)
-            {
-                using var highlightBrush = new SolidBrush(highlightColor);
-                e.Graphics.FillRectangle(highlightBrush, e.Bounds);
-            }
-            else
-            {
-                using var backBrush = new SolidBrush(e.BackColor);
-                e.Graphics.FillRectangle(backBrush, e.Bounds);
-            }
+            _rowBrush.Color = focused ? highlightColor : e.BackColor;
+            e.Graphics.FillRectangle(_rowBrush, e.Bounds);
 
             // Color swatch — a small filled rectangle showing this row's radar color.
             int swatchX = e.ContentLeft + 2;
             int swatchY = e.Bounds.Y + (e.Bounds.Height - SwatchSize) / 2;
             var swatchRect = new Rectangle(swatchX, swatchY, SwatchSize, SwatchSize);
             Color swatchColor = HueHelpers.HueToColor(radarHue);
-            using (var swatchBrush = new SolidBrush(swatchColor))
-            {
-                e.Graphics.FillRectangle(swatchBrush, swatchRect);
-            }
-            using (var swatchBorder = new Pen(focused ? highlightTextColor : SystemColors.ControlDark))
-            {
-                e.Graphics.DrawRectangle(swatchBorder, swatchRect);
-            }
+            _rowBrush.Color = swatchColor;
+            e.Graphics.FillRectangle(_rowBrush, swatchRect);
+            _rowPen.Color = focused ? highlightTextColor : SystemColors.ControlDark;
+            e.Graphics.DrawRectangle(_rowPen, swatchRect);
 
             // Text starts after the swatch.
             Color textColor;
@@ -250,9 +259,16 @@ namespace UoFiddler.Controls.UserControls
 
             string text = $"0x{graphic:X4} ({graphic}) {name}";
             int textX = swatchX + SwatchSize + SwatchGap;
-            float textY = e.Bounds.Y + (e.Bounds.Height - e.Graphics.MeasureString(text, e.Font).Height) / 2f;
-            using var brush = new SolidBrush(textColor);
-            e.Graphics.DrawString(text, e.Font, brush, new PointF(textX, textY));
+            if (!ReferenceEquals(_rowTextFont, e.Font))
+            {
+                // Every row text is one line of the same font, so it has the same height.
+                _rowTextHeight = e.Graphics.MeasureString(text, e.Font).Height;
+                _rowTextFont = e.Font;
+            }
+
+            float textY = e.Bounds.Y + (e.Bounds.Height - _rowTextHeight) / 2f;
+            _rowBrush.Color = textColor;
+            e.Graphics.DrawString(text, e.Font, _rowBrush, new PointF(textX, textY));
         }
 
         private void OnItemFocusChanged(object sender, TileView.TileViewControl.ListViewFocusedItemSelectionChangedEventArgs e)
@@ -800,6 +816,18 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
+        /// <summary>
+        /// Shows <paramref name="image"/> in the preview and disposes the one it replaces. Only bitmaps this
+        /// control made go through here (a copy with the art drawn on it), never the art store's own.
+        /// </summary>
+        private void SetPreviewImage(Bitmap image)
+        {
+            Bitmap previous = _previewImage;
+            pictureBoxArt.Image = image;
+            _previewImage = image;
+            previous?.Dispose();
+        }
+
         private void UpdateSelectedItemPreview(int graphic)
         {
             SaveColor();
@@ -817,11 +845,11 @@ namespace UoFiddler.Controls.UserControls
                     newGraphic.DrawImage(bitmap, (pictureBoxArt.Size.Width - bitmap.Width) / 2, 1);
                 }
 
-                pictureBoxArt.Image = newBitmap;
+                SetPreviewImage(newBitmap);
             }
             else
             {
-                pictureBoxArt.Image = new Bitmap(pictureBoxArt.Width, pictureBoxArt.Height);
+                SetPreviewImage(new Bitmap(pictureBoxArt.Width, pictureBoxArt.Height));
             }
 
             CurrentColor = Client.RadarColors.GetItemColor(_selectedIndex);
@@ -847,11 +875,11 @@ namespace UoFiddler.Controls.UserControls
                     newGraphic.DrawImage(bitmap, (pictureBoxArt.Size.Width - bitmap.Width) / 2, 1);
                 }
 
-                pictureBoxArt.Image = newBitmap;
+                SetPreviewImage(newBitmap);
             }
             else
             {
-                pictureBoxArt.Image = new Bitmap(pictureBoxArt.Width, pictureBoxArt.Height);
+                SetPreviewImage(new Bitmap(pictureBoxArt.Width, pictureBoxArt.Height));
             }
 
             CurrentColor = Client.RadarColors.GetLandColor(_selectedIndex);
@@ -1421,26 +1449,14 @@ namespace UoFiddler.Controls.UserControls
 
         private void FilterChange(TextBox control, Action<string> filterCallback)
         {
-            if (_debounceTimer != null)
-            {
-                _debounceTimer.Stop();
-            }
+            _pendingFilterBox = control;
+            _pendingFilter = filterCallback;
+            _filterDebouncer.Restart();
+        }
 
-            _debounceTimer = new Timer
-            {
-                Interval = _debounceTimeout
-            };
-
-            _debounceTimer.Tick += delegate (object sender, EventArgs args)
-            {
-                Invoke(() =>
-                {
-                    filterCallback(control.Text);
-                });
-                _debounceTimer.Stop();
-            };
-
-            _debounceTimer.Start();
+        private void RunPendingFilter()
+        {
+            _pendingFilter?.Invoke(_pendingFilterBox.Text);
         }
 
         private void OnTextChangedFilterLand(object sender, EventArgs e)
@@ -1611,10 +1627,10 @@ namespace UoFiddler.Controls.UserControls
                 {
                     continue;
                 }
+                ushort[] results = _averaging.ComputeAll(Client.RadarColors, image, strategies);
                 for (int s = 0; s < n; ++s)
                 {
-                    ushort got = _averaging.Compute(Client.RadarColors, image, strategies[s]);
-                    land.Tally(target, got, s);
+                    land.Tally(target, results[s], s);
                 }
             }
 
@@ -1637,10 +1653,10 @@ namespace UoFiddler.Controls.UserControls
                 {
                     continue;
                 }
+                ushort[] results = _averaging.ComputeAll(Client.RadarColors, image, strategies);
                 for (int s = 0; s < n; ++s)
                 {
-                    ushort got = _averaging.Compute(Client.RadarColors, image, strategies[s]);
-                    item.Tally(target, got, s);
+                    item.Tally(target, results[s], s);
                 }
             }
 
