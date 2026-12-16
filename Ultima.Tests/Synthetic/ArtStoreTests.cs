@@ -360,6 +360,42 @@ namespace Ultima.Tests.Synthetic
             await AssertBatchMatchesPerId(client.Art, 1, 2, 4, 6, 8, 9, 0xFFDC);
         }
 
+        [Test]
+        public async Task In_memory_edits_are_reported_until_reload_even_after_a_save()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, ArtFixture.ClassicSlots, 1);
+
+            using UltimaClient client = dir.OpenClient();
+            _ = client.Art.GetStatic(7);
+            _ = client.Art.GetLand(3);
+            await Assert.That(client.Art.IsStaticEditedInMemory(7)).IsFalse();
+            await Assert.That(client.Art.IsLandEditedInMemory(3)).IsFalse();
+
+            using Bitmap replacement = Pixels.Create(
+                ArtFixture.StaticWidth, ArtFixture.StaticHeight, ArtFixture.StaticPixels(5));
+            client.Art.ReplaceStatic(7, replacement);
+            client.Art.RemoveStatic(8);
+            client.Art.RemoveLand(3);
+
+            await Assert.That(client.Art.IsStaticEditedInMemory(7)).IsTrue();
+            await Assert.That(client.Art.IsStaticEditedInMemory(8)).IsTrue();
+            await Assert.That(client.Art.IsStaticEditedInMemory(9)).IsFalse();
+            await Assert.That(client.Art.IsLandEditedInMemory(3)).IsTrue();
+            await Assert.That(client.Art.IsLandEditedInMemory(4)).IsFalse();
+
+            // The modified marks go with the save; the edits stay in memory.
+            client.Art.Save(dir.Output);
+            await Assert.That(client.Art.IsStaticModified(7)).IsFalse();
+            await Assert.That(client.Art.IsStaticEditedInMemory(7)).IsTrue();
+            await Assert.That(client.Art.IsLandEditedInMemory(3)).IsTrue();
+
+            client.Art.Reload();
+            await Assert.That(client.Art.IsStaticEditedInMemory(7)).IsFalse();
+            await Assert.That(client.Art.IsStaticEditedInMemory(8)).IsFalse();
+            await Assert.That(client.Art.IsLandEditedInMemory(3)).IsFalse();
+        }
+
         private sealed class ListProgress : IProgress<int>
         {
             private readonly List<int> _reports;

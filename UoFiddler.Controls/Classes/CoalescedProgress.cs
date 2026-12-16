@@ -20,7 +20,7 @@ namespace UoFiddler.Controls.Classes
     /// value, and a UI timer applies it when it has changed. A save reporting once per entry (65 000 times
     /// for art) therefore costs the UI thread one update per tick instead of one per entry.
     /// </summary>
-    internal sealed class CoalescedProgress : IProgress<int>, IDisposable
+    public sealed class CoalescedProgress : IProgress<int>, IDisposable
     {
         private readonly Action<int> _apply;
         private readonly bool _countReports;

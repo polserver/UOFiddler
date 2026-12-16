@@ -253,6 +253,28 @@ namespace Ultima
         }
 
         /// <summary>
+        /// Tests if the Static at <paramref name="index"/> is replaced or removed in memory, whether saved
+        /// since or not. <see cref="GetStatic(int, bool)"/> returns that edit, while
+        /// <see cref="TryGetStaticPixels"/> always decodes the file.
+        /// </summary>
+        public bool IsStaticEditedInMemory(int index, bool checkMaxId = true)
+        {
+            index = GetLegalItemId(index, checkMaxId) + 0x4000;
+            return _removed[index] || _replaced.ContainsKey(index);
+        }
+
+        /// <summary>
+        /// Tests if the Land tile at <paramref name="index"/> is replaced or removed in memory, whether saved
+        /// since or not. <see cref="GetLand(int)"/> returns that edit, while <see cref="TryGetLandPixels"/>
+        /// always decodes the file.
+        /// </summary>
+        public bool IsLandEditedInMemory(int index)
+        {
+            index &= 0x3FFF;
+            return _removed[index] || _replaced.ContainsKey(index);
+        }
+
+        /// <summary>
         /// Number of Land tiles and Statics edited since the art was loaded or last saved.
         /// </summary>
         public int ModifiedCount => _modified.Count;

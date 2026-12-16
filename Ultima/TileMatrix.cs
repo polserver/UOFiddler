@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -448,6 +449,138 @@ namespace Ultima
                     folder.Add(cur.X & 0x7, cur.Y & 0x7, art.GetLegalItemId(cur.Id), cur.Hue, cur.Z);
                 }
             }
+        }
+
+        /// <summary>
+        /// The cells of static block (<paramref name="x"/>, <paramref name="y"/>) whose statics differ from
+        /// those of the same block of <paramref name="other"/>: bit (cellX &lt;&lt; 3 | cellY) is set where
+        /// the two cells' arrays in <see cref="GetStaticBlock(int, int, bool)"/> differ in length or, at
+        /// some position, in id, z or hue. Neither block is cached. Two blocks read straight from their
+        /// files with the same records, and ids made legal by the same art, compare without building the
+        /// arrays.
+        /// </summary>
+        /// <param name="x">Block x</param>
+        /// <param name="y">Block y</param>
+        /// <param name="patch">Apply this matrix's diff files</param>
+        /// <param name="other">The matrix to compare with.</param>
+        /// <param name="otherPatch">Apply <paramref name="other"/>'s diff files</param>
+        /// <exception cref="EndOfStreamException">Either block runs past the end of its statics file.</exception>
+        public ulong CompareStaticBlock(int x, int y, bool patch, TileMatrix other, bool otherPatch)
+        {
+            ArgumentNullException.ThrowIfNull(other);
+
+            StaticTile[] raw = null;
+            StaticTile[] otherRaw = null;
+            try
+            {
+                HuedTile[][][] block = HeldStaticBlockOrRaw(x, y, patch, ref raw, out int count);
+                HuedTile[][][] otherBlock = other.HeldStaticBlockOrRaw(x, y, otherPatch, ref otherRaw, out int otherCount);
+
+                ReadOnlySpan<StaticTile> records = raw.AsSpan(0, count);
+                ReadOnlySpan<StaticTile> otherRecords = otherRaw.AsSpan(0, otherCount);
+
+                if (block == null && otherBlock == null && ReferenceEquals(Owner.Art, other.Owner.Art)
+                    && MemoryMarshal.AsBytes(records).SequenceEqual(MemoryMarshal.AsBytes(otherRecords)))
+                {
+                    return 0;
+                }
+
+                block ??= BuildStaticBlock(records, Owner.Art);
+                otherBlock ??= BuildStaticBlock(otherRecords, other.Owner.Art);
+
+                return DiffStaticCells(block, otherBlock);
+            }
+            finally
+            {
+                if (raw != null)
+                {
+                    ArrayPool<StaticTile>.Shared.Return(raw);
+                }
+
+                if (otherRaw != null)
+                {
+                    ArrayPool<StaticTile>.Shared.Return(otherRaw);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The static block (x, y) as <see cref="ReadStaticBlock"/> would return it when it is held (cached,
+        /// removed or diff-patched) or outside the grid; otherwise null, with the block's raw file records
+        /// copied into the first <paramref name="count"/> slots of <paramref name="raw"/>, a pooled array
+        /// the caller returns.
+        /// </summary>
+        private HuedTile[][][] HeldStaticBlockOrRaw(int x, int y, bool patch, ref StaticTile[] raw, out int count)
+        {
+            count = 0;
+
+            if (x < 0 || y < 0 || x >= BlockWidth || y >= BlockHeight)
+            {
+                return _emptyStaticBlock;
+            }
+
+            lock (_sync)
+            {
+                HuedTile[][][] tiles = _staticTiles[x]?[y];
+                ReadOnlySpan<StaticTile> records = default;
+
+                // Read even for a patched block, as GetStaticBlock does: a block running past the end
+                // throws either way.
+                if (tiles == null)
+                {
+                    TryGetStaticSpan(x, y, out records);
+                }
+
+                HuedTile[][][] held = PatchedStaticBlock(x, y, patch) ?? tiles;
+                if (held != null)
+                {
+                    return held;
+                }
+
+                if (records.Length > 0)
+                {
+                    raw = ArrayPool<StaticTile>.Shared.Rent(records.Length);
+                    records.CopyTo(raw);
+                    count = records.Length;
+                }
+
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Bit (cellX &lt;&lt; 3 | cellY) set for each cell whose arrays differ in length or, at some
+        /// position, in id, z or hue.
+        /// </summary>
+        private static ulong DiffStaticCells(HuedTile[][][] block, HuedTile[][][] other)
+        {
+            ulong mask = 0;
+            for (int cellX = 0; cellX < 8; ++cellX)
+            {
+                HuedTile[][] column = block[cellX];
+                HuedTile[][] otherColumn = other[cellX];
+
+                for (int cellY = 0; cellY < 8; ++cellY)
+                {
+                    HuedTile[] cell = column[cellY];
+                    HuedTile[] otherCell = otherColumn[cellY];
+                    bool differs = cell.Length != otherCell.Length;
+
+                    for (int i = 0; !differs && i < cell.Length; ++i)
+                    {
+                        differs = cell[i].Id != otherCell[i].Id
+                            || cell[i].Z != otherCell[i].Z
+                            || cell[i].Hue != otherCell[i].Hue;
+                    }
+
+                    if (differs)
+                    {
+                        mask |= 1UL << ((cellX << 3) | cellY);
+                    }
+                }
+            }
+
+            return mask;
         }
 
         private static void Fold<TFolder>(HuedTile[][][] block, ref TFolder folder)

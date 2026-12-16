@@ -16,6 +16,9 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Numerics;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
@@ -52,7 +55,18 @@ namespace UoFiddler.Plugin.Compare.UserControls
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             pictureBox.MouseWheel += OnMouseWheel;
+
+            _diffStatusLabel = new ToolStripLabel { Visible = false };
+            toolStrip1.Items.Add(_diffStatusLabel);
+            Disposed += OnDisposed;
         }
+
+        // The difference masks are calculated on a worker; the newest request alone may publish its masks.
+        private readonly ToolStripLabel _diffStatusLabel;
+        private CancellationTokenSource _diffCancel;
+        private Task _diffTask;
+        private CoalescedProgress _diffProgress;
+        private int _diffVersion;
 
         private bool _loaded;
         private bool _moving;
@@ -113,8 +127,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 _events.MapNameChanged += OnMapNameChangeEvent;
                 _events.MapSizeChanged += OnMapSizeChangeEvent;
                 _events.FilePathChanged += OnFilePathChangeEvent;
+                _events.MapsReloading += OnMapsReloadingEvent;
             }
             _loaded = true;
+        }
+
+        private void OnMapsReloadingEvent()
+        {
+            // The facets' files are about to close: stop reading them. The reload's own event recalculates.
+            CancelDiffs();
+        }
+
+        private void OnDisposed(object sender, EventArgs e)
+        {
+            CancelDiffs();
         }
 
         private void OnMapDiffChangeEvent()
@@ -193,12 +219,17 @@ namespace UoFiddler.Plugin.Compare.UserControls
             int xDelta = Math.Min(OriginalMap.Width, (int)(e.X / _zoom) + hScrollBar.Value);
             int yDelta = Math.Min(OriginalMap.Height, (int)(e.Y / _zoom) + vScrollBar.Value);
 
-            CoordsLabel.Text = $"Coords: {xDelta},{yDelta}";
+            if (!_moving && _zoom >= 2 && xDelta == _tipX && yDelta == _tipY)
+            {
+                // Same tile as the last move: the coordinates and the tooltip already show it.
+                return;
+            }
 
-            string diff = string.Empty;
+            CoordsLabel.Text = $"Coords: {xDelta},{yDelta}";
 
             if (_moving)
             {
+                ForgetTipTile();
                 toolTip1.RemoveAll();
 
                 // Accumulate the fractional part of the drag so high-zoom drags (where 1 mouse pixel
@@ -220,101 +251,139 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     vScrollBar.Value = Math.Max(0, Math.Min(vScrollBar.Maximum, vScrollBar.Value + deltaY));
                     RequestDragRepaint();
                 }
-            }
-            else if (_zoom >= 2 && _currentMap != null)
-            {
-                if (BlockDiff(xDelta >> 3, yDelta >> 3))
+
+                if (_zoom >= 2 && markDiffToolStripMenuItem.Checked)
                 {
-                    Tile customTile = _currentMap.Tiles.GetLandTile(xDelta, yDelta);
-                    Tile origTile = OriginalMap.Tiles.GetLandTile(xDelta, yDelta);
-
-                    if (customTile.Id != origTile.Id || customTile.Z != origTile.Z)
-                    {
-                        diff = $"Tile:\n\r0x{origTile.Id:X} {origTile.Z} -> 0x{customTile.Id:X} {customTile.Z}\n\r";
-                    }
-
-                    HuedTile[] customStatics = _currentMap.Tiles.GetStaticTiles(xDelta, yDelta);
-                    HuedTile[] origStatics = OriginalMap.Tiles.GetStaticTiles(xDelta, yDelta);
-
-                    if (customStatics.Length != origStatics.Length)
-                    {
-                        diff += "Statics:\n\rorig:\n\r";
-
-                        foreach (HuedTile tile in origStatics)
-                        {
-                            diff += $"0x{tile.Id:X} {tile.Z} {tile.Hue}\n\r";
-                        }
-
-                        diff += "new:\n\r";
-
-                        foreach (HuedTile tile in customStatics)
-                        {
-                            diff += $"0x{tile.Id:X} {tile.Z} {tile.Hue}\n\r";
-                        }
-                    }
-                    else
-                    {
-                        bool changed = false;
-                        for (int i = 0; i < customStatics.Length; i++)
-                        {
-                            if (customStatics[i].Id != origStatics[i].Id
-                                || customStatics[i].Z != origStatics[i].Z
-                                || customStatics[i].Hue != origStatics[i].Hue)
-                            {
-                                if (!changed)
-                                {
-                                    diff += "Statics diff:\n\r";
-
-                                    changed = true;
-                                }
-                                diff += $"0x{origStatics[i].Id:X} {origStatics[i].Z} {origStatics[i].Hue} -> 0x{customStatics[i].Id:X} {customStatics[i].Z} {customStatics[i].Hue}\n\r";
-                            }
-                        }
-                    }
+                    toolTip1.SetToolTip(pictureBox, PatchTip(xDelta, yDelta));
                 }
-                toolTip1.SetToolTip(pictureBox, diff);
-                pictureBox.Invalidate();
+
+                return;
             }
 
-            if ((_zoom < 2) || !markDiffToolStripMenuItem.Checked || !string.IsNullOrEmpty(diff))
+            if (_zoom < 2)
             {
                 return;
             }
 
+            _tipX = xDelta;
+            _tipY = yDelta;
+
+            // The differences between the two maps first; without any, what the diff files patch.
+            string tip = _currentMap != null ? DiffTip(xDelta, yDelta) : string.Empty;
+            if (tip.Length == 0 && markDiffToolStripMenuItem.Checked)
+            {
+                tip = PatchTip(xDelta, yDelta);
+            }
+            else if (_currentMap == null)
+            {
+                return;
+            }
+
+            toolTip1.SetToolTip(pictureBox, tip);
+        }
+
+        /// <summary>
+        /// Map coordinates of the tile the tooltip was last built for; -1 when it must be built again.
+        /// </summary>
+        private int _tipX = -1;
+        private int _tipY = -1;
+
+        private void ForgetTipTile()
+        {
+            _tipX = -1;
+            _tipY = -1;
+        }
+
+        private static void AppendStatics(StringBuilder sb, HuedTile[] statics)
+        {
+            foreach (HuedTile tile in statics)
+            {
+                sb.Append($"0x{tile.Id:X} {tile.Z} {tile.Hue}\n\r");
+            }
+        }
+
+        /// <summary>
+        /// How tile (x, y) differs between the two maps, or empty when its block does not.
+        /// </summary>
+        private string DiffTip(int x, int y)
+        {
+            if (!BlockDiff(x >> 3, y >> 3))
+            {
+                return string.Empty;
+            }
+
+            StringBuilder sb = new StringBuilder();
+            Tile customTile = _currentMap.Tiles.GetLandTile(x, y);
+            Tile origTile = OriginalMap.Tiles.GetLandTile(x, y);
+
+            if (customTile.Id != origTile.Id || customTile.Z != origTile.Z)
+            {
+                sb.Append($"Tile:\n\r0x{origTile.Id:X} {origTile.Z} -> 0x{customTile.Id:X} {customTile.Z}\n\r");
+            }
+
+            HuedTile[] customStatics = _currentMap.Tiles.GetStaticTiles(x, y);
+            HuedTile[] origStatics = OriginalMap.Tiles.GetStaticTiles(x, y);
+
+            if (customStatics.Length != origStatics.Length)
+            {
+                sb.Append("Statics:\n\rorig:\n\r");
+                AppendStatics(sb, origStatics);
+                sb.Append("new:\n\r");
+                AppendStatics(sb, customStatics);
+            }
+            else
+            {
+                bool changed = false;
+                for (int i = 0; i < customStatics.Length; i++)
+                {
+                    if (customStatics[i].Id != origStatics[i].Id
+                        || customStatics[i].Z != origStatics[i].Z
+                        || customStatics[i].Hue != origStatics[i].Hue)
+                    {
+                        if (!changed)
+                        {
+                            sb.Append("Statics diff:\n\r");
+                            changed = true;
+                        }
+
+                        sb.Append($"0x{origStatics[i].Id:X} {origStatics[i].Z} {origStatics[i].Hue} -> 0x{customStatics[i].Id:X} {customStatics[i].Z} {customStatics[i].Hue}\n\r");
+                    }
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// What the diff files of the shown map change at tile (x, y), or empty.
+        /// </summary>
+        private string PatchTip(int x, int y)
+        {
             Map drawMap = showMap1ToolStripMenuItem.Checked
                 ? OriginalMap
                 : _currentMap;
 
-            if (drawMap?.Tiles.Patch.LandBlocksCount > 0 && drawMap.Tiles.Patch.IsLandBlockPatched(xDelta >> 3, yDelta >> 3))
+            StringBuilder sb = new StringBuilder();
+
+            if (drawMap?.Tiles.Patch.LandBlocksCount > 0 && drawMap.Tiles.Patch.IsLandBlockPatched(x >> 3, y >> 3))
             {
-                Tile patchTile = drawMap.Tiles.Patch.GetLandTile(xDelta, yDelta);
-                Tile origTile = drawMap.Tiles.GetLandTile(xDelta, yDelta, false);
-                diff = $"Tile:\n\r0x{origTile.Id:X} {origTile.Z} -> 0x{patchTile.Id:X} {patchTile.Z}\n\r";
+                Tile patchTile = drawMap.Tiles.Patch.GetLandTile(x, y);
+                Tile origTile = drawMap.Tiles.GetLandTile(x, y, false);
+                sb.Append($"Tile:\n\r0x{origTile.Id:X} {origTile.Z} -> 0x{patchTile.Id:X} {patchTile.Z}\n\r");
             }
 
-            if (drawMap?.Tiles.Patch.StaticBlocksCount > 0 && drawMap.Tiles.Patch.IsStaticBlockPatched(xDelta >> 3, yDelta >> 3))
+            if (drawMap?.Tiles.Patch.StaticBlocksCount > 0 && drawMap.Tiles.Patch.IsStaticBlockPatched(x >> 3, y >> 3))
             {
-                HuedTile[] patchStatics = drawMap.Tiles.Patch.GetStaticTiles(xDelta, yDelta);
-                HuedTile[] origStatics = drawMap.Tiles.GetStaticTiles(xDelta, yDelta, false);
+                HuedTile[] patchStatics = drawMap.Tiles.Patch.GetStaticTiles(x, y);
+                HuedTile[] origStatics = drawMap.Tiles.GetStaticTiles(x, y, false);
 
-                diff += "Statics:\n\rorig:\n\r";
-
-                foreach (HuedTile tile in origStatics)
-                {
-                    diff += $"0x{tile.Id:X} {tile.Z} {tile.Hue}\n\r";
-                }
-
-                diff += "patch:\n\r";
-
-                foreach (HuedTile tile in patchStatics)
-                {
-                    diff += $"0x{tile.Id:X} {tile.Z} {tile.Hue}\n\r";
-                }
+                sb.Append("Statics:\n\rorig:\n\r");
+                AppendStatics(sb, origStatics);
+                sb.Append("patch:\n\r");
+                AppendStatics(sb, patchStatics);
             }
 
-            toolTip1.SetToolTip(pictureBox, diff);
-
-            pictureBox.Invalidate();
+            return sb.ToString();
         }
 
         private void OnMouseUp(object sender, MouseEventArgs e)
@@ -619,6 +688,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private void DoZoom()
         {
+            ForgetTipTile();
             ChangeScrollBar();
 
             ZoomLabel.Text = $"Zoom: {_zoom}";
@@ -691,9 +761,13 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private void ChangeMap()
         {
+            ForgetTipTile();
             SetScrollBarValues();
 
             string path = toolStripTextBox1.Text;
+
+            // A running calculation would reopen the files closed below.
+            CancelDiffs();
 
             try
             {
@@ -708,26 +782,45 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 // The map files are not touched by the Map ctor - TileMatrix is built lazily and only
                 // parses the .uop on the first block read, which happens here. A compressed map UOP
                 // throws NotSupportedException from that parse, and every later access rethrows.
+                if (_currentMap != null)
+                {
+                    Span<Tile> probe = stackalloc Tile[64];
+                    _currentMap.Tiles.ReadLandBlock(0, 0, true, probe);
+                }
+
                 CalculateDiffs();
             }
-            catch (Exception ex) when (ex is NotSupportedException or IOException or ArgumentException
-                                          or IndexOutOfRangeException)
+            catch (Exception ex) when (IsMapLoadError(ex))
             {
-                // Leave nothing half-loaded behind: OnPaint and OnMouseMove would re-enter TileMatrix
-                // and throw again on the UI thread.
-                _currentMap?.CloseStreams();
-                _currentMap = Primary.Maps.Custom = null;
-                _diffMasks = null;
-                _diffWidthBlocks = 0;
-                _diffHeightBlocks = 0;
-
-                showMap1ToolStripMenuItem.Checked = true;
-                showMap2ToolStripMenuItem.Checked = false;
-
-                MessageBox.Show(ex.Message, "Map could not be loaded", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                DropSecondMap(ex.Message);
             }
 
             pictureBox.Invalidate();
+        }
+
+        private static bool IsMapLoadError(Exception ex)
+        {
+            return ex is NotSupportedException or IOException or ArgumentException or IndexOutOfRangeException;
+        }
+
+        /// <summary>
+        /// Closes the second map after it failed to load, so that OnPaint and OnMouseMove do not re-enter its
+        /// TileMatrix and throw again on the UI thread.
+        /// </summary>
+        private void DropSecondMap(string message)
+        {
+            CancelDiffs();
+
+            _currentMap?.CloseStreams();
+            _currentMap = Primary.Maps.Custom = null;
+            _diffMasks = null;
+            _diffWidthBlocks = 0;
+            _diffHeightBlocks = 0;
+
+            showMap1ToolStripMenuItem.Checked = true;
+            showMap2ToolStripMenuItem.Checked = false;
+
+            MessageBox.Show(message, "Map could not be loaded", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private void ResetCheckedMap()
@@ -850,6 +943,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             showMap1ToolStripMenuItem.Checked = false;
             showMap2ToolStripMenuItem.Checked = true;
+            ForgetTipTile();
 
             pictureBox.Invalidate();
         }
@@ -863,12 +957,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             showMap2ToolStripMenuItem.Checked = false;
             showMap1ToolStripMenuItem.Checked = true;
+            ForgetTipTile();
 
             pictureBox.Invalidate();
         }
 
         private void OnClickMarkDiff(object sender, EventArgs e)
         {
+            ForgetTipTile();
             pictureBox.Invalidate();
         }
 
@@ -887,35 +983,155 @@ namespace UoFiddler.Plugin.Compare.UserControls
             return _diffMasks[x * _diffHeightBlocks + y] != 0;
         }
 
+        /// <summary>
+        /// Starts calculating the difference masks of the shown maps on a worker. Until they arrive nothing
+        /// is marked as different; a newer request, a reload or disposal drops them.
+        /// </summary>
         private void CalculateDiffs()
         {
+            ForgetTipTile();
+            CancelDiffs();
+
+            _diffMasks = null;
+            _diffWidthBlocks = 0;
+            _diffHeightBlocks = 0;
+
             if (_currentMap == null || OriginalMap == null)
             {
-                _diffMasks = null;
-                _diffWidthBlocks = 0;
-                _diffHeightBlocks = 0;
                 return;
             }
 
-            int width = _currentMap.Width >> 3;
-            int height = _currentMap.Height >> 3;
+            Map custom = _currentMap;
+            TileMatrix customTiles = custom.Tiles;
+            TileMatrix originalTiles = OriginalMap.Tiles;
+            int width = custom.Width >> 3;
+            int height = custom.Height >> 3;
 
-            using (new WaitCursorScope(this))
+            int version = ++_diffVersion;
+            CancellationTokenSource cancel = new CancellationTokenSource();
+            CancellationToken token = cancel.Token;
+            CoalescedProgress progress = new CoalescedProgress(done => ShowDiffProgress(done, width), false, 100);
+
+            _diffCancel = cancel;
+            _diffProgress = progress;
+            ShowDiffProgress(0, width);
+
+            Task<ulong[]> task = Task.Run(() => CalculateDiffMasks(customTiles, originalTiles, width, height, progress, token), token);
+            _diffTask = task;
+
+            _ = PublishDiffsAsync(task, version, custom, width, height);
+        }
+
+        /// <summary>
+        /// Waits for <paramref name="task"/> and, on the UI thread, publishes its masks unless a newer request
+        /// or a cancellation superseded it. Observes every exception of the worker.
+        /// </summary>
+        private async Task PublishDiffsAsync(Task<ulong[]> task, int version, Map custom, int width, int height)
+        {
+            ulong[] masks = null;
+            Exception error = null;
+
+            try
             {
-                _diffMasks = CalculateDiffMasks(_currentMap.Tiles, OriginalMap.Tiles, width, height);
-                _diffWidthBlocks = width;
-                _diffHeightBlocks = height;
+                masks = await task;
             }
+            catch (OperationCanceledException)
+            {
+                // Superseded.
+            }
+            catch (ObjectDisposedException)
+            {
+                // The map or the client was closed under the worker.
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
+
+            if (version != _diffVersion || IsDisposed || !ReferenceEquals(custom, _currentMap))
+            {
+                return;
+            }
+
+            EndDiffRun();
+
+            if (error != null)
+            {
+                DropSecondMap(error.Message);
+                pictureBox.Invalidate();
+                return;
+            }
+
+            if (masks == null)
+            {
+                return;
+            }
+
+            _diffMasks = masks;
+            _diffWidthBlocks = width;
+            _diffHeightBlocks = height;
+            ForgetTipTile();
+            pictureBox.Invalidate();
+        }
+
+        /// <summary>
+        /// Drops the result of a running calculation and waits for its worker to stop, so that it no longer
+        /// reads the maps' files. The worker stops at the next block.
+        /// </summary>
+        private void CancelDiffs()
+        {
+            ++_diffVersion;
+
+            Task task = _diffTask;
+            if (task != null)
+            {
+                _diffCancel.Cancel();
+                try
+                {
+                    task.Wait();
+                }
+                catch (AggregateException)
+                {
+                    // Cancelled or failed: the result is dropped either way.
+                }
+            }
+
+            EndDiffRun();
+        }
+
+        private void EndDiffRun()
+        {
+            _diffTask = null;
+            _diffCancel?.Dispose();
+            _diffCancel = null;
+            _diffProgress?.Dispose();
+            _diffProgress = null;
+
+            if (!_diffStatusLabel.IsDisposed)
+            {
+                _diffStatusLabel.Visible = false;
+            }
+        }
+
+        private void ShowDiffProgress(int columnsDone, int columns)
+        {
+            int percent = columns > 0 ? (int)(Math.Max(0, columnsDone) * 100L / columns) : 0;
+            _diffStatusLabel.Text = $"Comparing maps: {percent}%";
+            _diffStatusLabel.Visible = true;
         }
 
         /// <summary>
         /// One mask per block of <paramref name="custom"/> (index x * height + y), bit (x &lt;&lt; 3 | y)
         /// set for each cell whose land tile or statics differ from <paramref name="original"/>'s.
-        /// Reads the blocks without caching them, so the two facets are not left in memory.
+        /// Reads the blocks without caching them, so the two facets are not left in memory. Safe on a worker:
+        /// the matrices lock their own reads.
         /// </summary>
-        internal static ulong[] CalculateDiffMasks(TileMatrix custom, TileMatrix original, int width, int height)
+        /// <param name="progress">Receives the number of block columns done; may be null.</param>
+        /// <param name="cancellationToken">Checked before each block.</param>
+        internal static ulong[] CalculateDiffMasks(TileMatrix custom, TileMatrix original, int width, int height,
+            IProgress<int> progress, CancellationToken cancellationToken)
         {
-            var masks = new ulong[width * height];
+            ulong[] masks = new ulong[width * height];
             Span<Tile> customTiles = stackalloc Tile[64];
             Span<Tile> origTiles = stackalloc Tile[64];
 
@@ -923,49 +1139,20 @@ namespace UoFiddler.Plugin.Compare.UserControls
             {
                 for (int y = 0; y < height; ++y)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+
                     custom.ReadLandBlock(x, y, true, customTiles);
                     original.ReadLandBlock(x, y, true, origTiles);
 
-                    HuedTile[][][] customStatics = custom.ReadStaticBlock(x, y, true);
-                    HuedTile[][][] origStatics = original.ReadStaticBlock(x, y, true);
-
-                    ulong mask = 0;
+                    // Same bit layout as the land mask below: (cell x << 3) | cell y.
+                    ulong mask = custom.CompareStaticBlock(x, y, true, original, true);
                     for (int xb = 0; xb < 8; xb++)
                     {
-                        HuedTile[][] customCol = customStatics[xb];
-                        HuedTile[][] origCol = origStatics[xb];
                         for (int yb = 0; yb < 8; yb++)
                         {
                             int tileIdx = (yb << 3) + xb;
-                            bool isDiff;
-
                             if (customTiles[tileIdx].Id != origTiles[tileIdx].Id
                              || customTiles[tileIdx].Z != origTiles[tileIdx].Z)
-                            {
-                                isDiff = true;
-                            }
-                            else if (customCol[yb].Length != origCol[yb].Length)
-                            {
-                                isDiff = true;
-                            }
-                            else
-                            {
-                                isDiff = false;
-                                HuedTile[] cs = customCol[yb];
-                                HuedTile[] os = origCol[yb];
-                                for (int i = 0; i < cs.Length; i++)
-                                {
-                                    if (cs[i].Id != os[i].Id
-                                        || cs[i].Z != os[i].Z
-                                        || cs[i].Hue != os[i].Hue)
-                                    {
-                                        isDiff = true;
-                                        break;
-                                    }
-                                }
-                            }
-
-                            if (isDiff)
                             {
                                 mask |= 1UL << ((xb << 3) | yb);
                             }
@@ -974,6 +1161,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
                     masks[x * height + y] = mask;
                 }
+
+                progress?.Report(x + 1);
             }
 
             return masks;
