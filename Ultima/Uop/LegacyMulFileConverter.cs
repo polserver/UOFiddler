@@ -253,9 +253,7 @@ namespace Ultima.Uop
              * We target the newest client's shape. The declared block capacity has to agree with the blocks
              * actually written.
              */
-            bool version4Layout = type == FileType.GumpartLegacyMul
-                                  || type == FileType.SoundLegacyMul
-                                  || type == FileType.MultiCollection;
+            bool version4Layout = LayoutFor(type) == UopLayout.Version4;
 
             // Stamped once per file, not per entry, so a repack of the same input is byte identical. The
             // shipped files vary it per entry (a build machine timestamp), but nothing reads it back.
@@ -454,6 +452,45 @@ namespace Ultima.Uop
             }
         }
 
+        /// <summary>
+        /// The container shape <see cref="ToUop"/> writes for <paramref name="type"/>: version 4 for gumpart,
+        /// sound and MultiCollection, version 5 for art and maps (see <see cref="WriteUop"/>).
+        /// </summary>
+        internal static UopLayout LayoutFor(FileType type)
+        {
+            return type == FileType.GumpartLegacyMul
+                   || type == FileType.SoundLegacyMul
+                   || type == FileType.MultiCollection
+                ? UopLayout.Version4
+                : UopLayout.Version5;
+        }
+
+        /// <summary>
+        /// The entry names <see cref="ToUop"/> writes for <paramref name="type"/>.
+        /// </summary>
+        internal static UopNameHasher EntryNames(FileType type, int typeIndex)
+        {
+            return GetNameHashers(type, typeIndex, out _, out _);
+        }
+
+        /// <summary>
+        /// The payload <see cref="ToUop"/> packs for one gumpart.mul entry of <paramref name="width"/> by
+        /// <paramref name="height"/> with these RLE bytes, and its decompressed size.
+        /// </summary>
+        internal static byte[] BuildGumpPayload(int id, byte[] data, int width, int height, CompressionFlag compressionFlag,
+            out int decompressedSize)
+        {
+            IdxEntry entry = new IdxEntry
+            {
+                Id = id,
+                Offset = 0,
+                Size = data.Length,
+                Extra = (width << 16) + height
+            };
+
+            return BuildPackPayload(entry, FileType.GumpartLegacyMul, data, compressionFlag, out decompressedSize);
+        }
+
         /// <summary>Most entries <see cref="WriteUop"/> transforms and compresses in parallel at a time.</summary>
         private const int _packBatchEntries = 512;
 
@@ -613,7 +650,7 @@ namespace Ultima.Uop
         /// two constant shorts (3, 8) followed by a FILETIME. The (3, 8) pair holds across every
         /// version 4 entry of every install checked, from 7.0.50.0 to the current client.
         /// </summary>
-        private static byte[] BuildEntryHeader(long fileTimeUtc)
+        internal static byte[] BuildEntryHeader(long fileTimeUtc)
         {
             byte[] header = new byte[12];
 

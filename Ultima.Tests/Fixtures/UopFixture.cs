@@ -62,6 +62,14 @@ namespace Ultima.Tests.Fixtures
         }
 
         /// <summary>
+        /// An entry for <paramref name="index"/> stored exactly as given, under any flag.
+        /// </summary>
+        public static UopEntry Raw(string pattern, string extension, int index, byte[] stored, int decompressedSize, short flag)
+        {
+            return new UopEntry(NameHash(pattern, extension, index), stored, decompressedSize, flag);
+        }
+
+        /// <summary>
         /// An entry whose name the SDK never asks for.
         /// </summary>
         public static UopEntry Unknown(string name, byte[] payload)

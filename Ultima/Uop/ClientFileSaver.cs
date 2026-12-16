@@ -23,7 +23,8 @@ namespace Ultima.Uop
     /// <remarks>
     /// <see cref="LegacyMulFileConverter"/> packs file to file, so a uop save writes the mul into a
     /// temporary folder with the domain's own save method, packs that, and throws the temporary copy
-    /// away. Nothing in the domain classes has to learn about uop.
+    /// away. The exception is gumps read from a gumpartLegacyMUL.uop: those are written straight from the
+    /// store by <see cref="GumpUopSaver"/>, which copies untouched entries as the client stores them.
     /// </remarks>
     public static class ClientFileSaver
     {
@@ -104,7 +105,9 @@ namespace Ultima.Uop
         /// Writes <paramref name="type"/> into <paramref name="outputDirectory"/> in the requested
         /// container. <paramref name="writeMul"/> is the domain's existing save method, which is handed
         /// the directory to write its mul and idx into. A multi UOP save takes housing.bin and the
-        /// component ids from <paramref name="client"/>'s MultiCollection.uop.
+        /// component ids from <paramref name="client"/>'s MultiCollection.uop. A gump UOP save from a client
+        /// that reads its gumps from a UOP does not call <paramref name="writeMul"/>, which must be the
+        /// gump store's own save: the uop is written from <paramref name="client"/>'s gump store directly.
         /// </summary>
         public static ClientFileSaveResult Save(UltimaClient client, FileType type, string outputDirectory,
             ContainerFormat format, Action<string> writeMul, int mapIndex = 0, IProgress<int> progress = null)
@@ -134,6 +137,14 @@ namespace Ultima.Uop
                     : new[] { mulName, idxName };
 
                 return new ClientFileSaveResult(outputDirectory, written, Array.Empty<string>());
+            }
+
+            // Gumps read from a UOP keep the entries nobody edited as the client's file stores them, so
+            // writeMul is not called: GumpUopSaver writes the uop straight from the store.
+            if (type == FileType.GumpartLegacyMul
+                && GumpUopSaver.TrySave(client.Gumps, Path.Combine(outputDirectory, uopName), progress))
+            {
+                return new ClientFileSaveResult(outputDirectory, new[] { uopName }, Array.Empty<string>());
             }
 
             string temporaryDirectory = Path.Combine(Path.GetTempPath(),

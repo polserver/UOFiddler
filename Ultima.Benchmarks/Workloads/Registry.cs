@@ -29,6 +29,7 @@ namespace Ultima.Benchmarks.Workloads
             .Concat(UopWorkloads.All())
             .Concat(SaveWorkloads.All())
             .Concat(RawCopyWorkloads.All())
+            .Concat(GumpUopRoundTripWorkloads.All())
             .ToList();
     }
 }
