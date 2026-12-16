@@ -1669,7 +1669,8 @@ namespace UoFiddler.Controls.Forms
                 using (var bmpTemp = new Bitmap(dialog.FileName))
                 {
                     // Same background removal as Add, for every format
-                    Bitmap bitmap = ConvertBmpAnim(bmpTemp, (int)numericUpDownRed.Value, (int)numericUpDownGreen.Value, (int)numericUpDownBlue.Value);
+                    // ReplaceFrame copies the pixels
+                    using Bitmap bitmap = ConvertBmpAnim(bmpTemp, (int)numericUpDownRed.Value, (int)numericUpDownGreen.Value, (int)numericUpDownBlue.Value);
 
                     AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                     if (edit == null)
@@ -1710,16 +1711,14 @@ namespace UoFiddler.Controls.Forms
                                 using (var bmpTemp = new Bitmap(fileName))
                                 {
                                     // Copying a GIF keeps only its first frame
-                                    Bitmap bitmap = fileName.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? bmpTemp : new Bitmap(bmpTemp);
-
-                                    if (fileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase) || fileName.EndsWith(".tiff", StringComparison.OrdinalIgnoreCase) ||
+                                    using Bitmap copy = fileName.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? null : new Bitmap(bmpTemp);
+                                    bool convert = fileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase) || fileName.EndsWith(".tiff", StringComparison.OrdinalIgnoreCase) ||
                                         fileName.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || fileName.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ||
-                                        fileName.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        bitmap = ConvertBmpAnim(bitmap, (int)numericUpDownRed.Value, (int)numericUpDownGreen.Value, (int)numericUpDownBlue.Value);
+                                        fileName.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase);
 
-                                        //edit.GetImagePalette(bitmap);
-                                    }
+                                    // AddFrame and FitPalette copy the pixels
+                                    using Bitmap converted = convert ? ConvertBmpAnim(copy, (int)numericUpDownRed.Value, (int)numericUpDownGreen.Value, (int)numericUpDownBlue.Value) : null;
+                                    Bitmap bitmap = converted ?? copy ?? bmpTemp;
 
                                     AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
                                     if (edit == null)
@@ -1811,52 +1810,77 @@ namespace UoFiddler.Controls.Forms
 
         private void AddImageAtCertainIndex(int frameCount, Bitmap[] bitBmp, Bitmap bmp, FrameDimension dimension, AnimIdx edit)
         {
-            for (int index = 0; index < frameCount; index++)
+            try
             {
-                bmp.SelectActiveFrame(dimension, index);
-                bitBmp[index] = ConvertBmpAnim(bmp, (int) numericUpDownRed.Value,
-                    (int) numericUpDownGreen.Value, (int) numericUpDownBlue.Value);
+                for (int index = 0; index < frameCount; index++)
+                {
+                    bmp.SelectActiveFrame(dimension, index);
+                    bitBmp[index] = ConvertBmpAnim(bmp, (int) numericUpDownRed.Value,
+                        (int) numericUpDownGreen.Value, (int) numericUpDownBlue.Value);
+                }
+
+                // One palette for all frames, not just the first
+                edit.FitPalette(bitBmp);
+
+                for (int index = 0; index < frameCount; index++)
+                {
+                    edit.AddFrame(bitBmp[index], bitBmp[index].Width / 2);
+                    VirtualTreeNode node = GetNode(_currentBody);
+                    if (node != null)
+                    {
+                        node.ForeColor = Color.Empty;
+                        RefreshActionNode(node, _currentAction);
+                    }
+
+                    int i = edit.Frames.Count - 1;
+                    var item = new ListViewItem(i.ToString(), 0)
+                    {
+                        Tag = i
+                    };
+                    FramesListView.Items.Add(item);
+                    int width = FramesListView.TileSize.Width - 5;
+                    if (bmp.Width > FramesListView.TileSize.Width)
+                    {
+                        width = bmp.Width;
+                    }
+
+                    int height = FramesListView.TileSize.Height - 5;
+                    if (bmp.Height > FramesListView.TileSize.Height)
+                    {
+                        height = bmp.Height;
+                    }
+
+                    FramesListView.TileSize = new Size(width + 5, height + 5);
+                    FramesTrackBar.Maximum = i;
+                    _changes.SetChanged(FileChangeTracker.Animations, true);
+                    if (ProgressBar.Value < ProgressBar.Maximum)
+                    {
+                        ProgressBar.Value++;
+                        ProgressBar.Invalidate();
+                    }
+                }
             }
-
-            // One palette for all frames, not just the first
-            edit.FitPalette(bitBmp);
-
-            for (int index = 0; index < frameCount; index++)
+            finally
             {
-                edit.AddFrame(bitBmp[index], bitBmp[index].Width / 2);
-                VirtualTreeNode node = GetNode(_currentBody);
-                if (node != null)
+                // AddFrame copied the pixels
+                DisposeImportedFrames(bitBmp, bmp);
+            }
+        }
+
+        /// <summary>
+        /// Disposes the frames an import made from <paramref name="source"/>; slots still holding the source
+        /// itself are left to its owner.
+        /// </summary>
+        private static void DisposeImportedFrames(Bitmap[] frames, Bitmap source)
+        {
+            for (int index = 0; index < frames.Length; index++)
+            {
+                if (frames[index] != null && !ReferenceEquals(frames[index], source))
                 {
-                    node.ForeColor = Color.Empty;
-                    RefreshActionNode(node, _currentAction);
+                    frames[index].Dispose();
                 }
 
-                int i = edit.Frames.Count - 1;
-                var item = new ListViewItem(i.ToString(), 0)
-                {
-                    Tag = i
-                };
-                FramesListView.Items.Add(item);
-                int width = FramesListView.TileSize.Width - 5;
-                if (bmp.Width > FramesListView.TileSize.Width)
-                {
-                    width = bmp.Width;
-                }
-
-                int height = FramesListView.TileSize.Height - 5;
-                if (bmp.Height > FramesListView.TileSize.Height)
-                {
-                    height = bmp.Height;
-                }
-
-                FramesListView.TileSize = new Size(width + 5, height + 5);
-                FramesTrackBar.Maximum = i;
-                _changes.SetChanged(FileChangeTracker.Animations, true);
-                if (ProgressBar.Value < ProgressBar.Maximum)
-                {
-                    ProgressBar.Value++;
-                    ProgressBar.Invalidate();
-                }
+                frames[index] = null;
             }
         }
 
@@ -2976,343 +3000,57 @@ namespace UoFiddler.Controls.Forms
                 bitBmp[index] = bmp;
             }
 
-            // Canvas algorithm
-            int top = 0;
-            int bottom = 0;
-            int left = 0;
-            int right = 0;
-
-            int regressT = -1;
-            int regressB = -1;
-            int regressL = -1;
-            int regressR = -1;
-
-            bool var = true;
-            bool breakOk = false;
-
-            // Top
-            for (int yf = 0; yf < bitBmp[0].Height; yf++)
+            try
             {
-                for (int frameIdx = 0; frameIdx < frameCount; frameIdx++)
+                // Canvas algorithm
+                AnimationCanvasTrim.CropFrames(bitBmp, dimension, 0, frameCount, new[] { _whiteConvert.ToArgb(), customConvert.ToArgb() });
+
+                // End of Canvas algorithm
+
+                ConvertAndFitFrames(edit, bitBmp, 0, frameCount, dimension, ConvertBmpAnim, bmp);
+
+                for (int index = 0; index < frameCount; index++)
                 {
-                    bitBmp[frameIdx].SelectActiveFrame(dimension, frameIdx);
-                    for (int xf = 0; xf < bitBmp[0].Width; xf++)
+                    edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
+                    VirtualTreeNode node = GetNode(_currentBody);
+                    if (node != null)
                     {
-                        Color pixel = bitBmp[frameIdx].GetPixel(xf, yf);
-                        if (pixel == _whiteConvert || pixel == customConvert || pixel.A == 0)
-                        {
-                            var = true;
-                        }
-
-                        if (pixel != _whiteConvert && pixel != customConvert && pixel.A != 0)
-                        {
-                            var = false;
-                            if (yf != 0)
-                            {
-                                regressT++;
-                                yf--;
-                                xf = -1;
-                                frameIdx = 0;
-                            }
-                            else
-                            {
-                                breakOk = true;
-                                break;
-                            }
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == frameCount - 1 && regressT == -1 &&
-                            yf < bitBmp[0].Height - 9)
-                        {
-                            top += 10;
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == frameCount - 1 && regressT == -1 &&
-                            yf >= bitBmp[0].Height - 9)
-                        {
-                            top++;
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == frameCount - 1 && regressT != -1)
-                        {
-                            top -= regressT;
-                            breakOk = true;
-                            break;
-                        }
+                        node.ForeColor = Color.Empty;
+                        RefreshActionNode(node, _currentAction);
                     }
 
-                    if (breakOk)
+                    int i = edit.Frames.Count - 1;
+                    var item = new ListViewItem(i.ToString(), 0)
                     {
-                        break;
+                        Tag = i
+                    };
+                    FramesListView.Items.Add(item);
+                    int width = FramesListView.TileSize.Width - 5;
+                    if (bmp.Width > FramesListView.TileSize.Width)
+                    {
+                        width = bmp.Width;
                     }
-                }
 
-                if (yf < bitBmp[0].Height - 9)
-                {
-                    yf += 9; // 1 of for + 9
-                }
+                    int height = FramesListView.TileSize.Height - 5;
+                    if (bmp.Height > FramesListView.TileSize.Height)
+                    {
+                        height = bmp.Height;
+                    }
 
-                if (breakOk)
-                {
-                    breakOk = false;
-                    break;
+                    FramesListView.TileSize = new Size(width + 5, height + 5);
+                    FramesTrackBar.Maximum = i;
+                    _changes.SetChanged(FileChangeTracker.Animations, true);
+                    if (ProgressBar.Value < ProgressBar.Maximum)
+                    {
+                        ProgressBar.Value++;
+                        ProgressBar.Invalidate();
+                    }
                 }
             }
-
-            // Bottom
-            for (int yf = bitBmp[0].Height - 1; yf > 0; yf--)
+            finally
             {
-                for (int frameIdx = 0; frameIdx < frameCount; frameIdx++)
-                {
-                    bitBmp[frameIdx].SelectActiveFrame(dimension, frameIdx);
-                    for (int xf = 0; xf < bitBmp[0].Width; xf++)
-                    {
-                        Color pixel = bitBmp[frameIdx].GetPixel(xf, yf);
-                        if (pixel == _whiteConvert || pixel == customConvert || pixel.A == 0)
-                        {
-                            var = true;
-                        }
-
-                        if (pixel != _whiteConvert && pixel != customConvert && pixel.A != 0)
-                        {
-                            var = false;
-                            if (yf != bitBmp[0].Height - 1)
-                            {
-                                regressB++;
-                                yf++;
-                                xf = -1;
-                                frameIdx = 0;
-                            }
-                            else
-                            {
-                                breakOk = true;
-                                break;
-                            }
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == frameCount - 1 && regressB == -1 &&
-                            yf > 9)
-                        {
-                            bottom += 10;
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == frameCount - 1 && regressB == -1 &&
-                            yf <= 9)
-                        {
-                            bottom++;
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == frameCount - 1 && regressB != -1)
-                        {
-                            bottom -= regressB;
-                            breakOk = true;
-                            break;
-                        }
-                    }
-
-                    if (breakOk)
-                    {
-                        break;
-                    }
-                }
-
-                if (yf > 9)
-                {
-                    yf -= 9; // 1 of for + 9
-                }
-
-                if (breakOk)
-                {
-                    breakOk = false;
-                    break;
-                }
-            }
-
-            // Left
-            for (int xf = 0; xf < bitBmp[0].Width; xf++)
-            {
-                for (int frameIdx = 0; frameIdx < frameCount; frameIdx++)
-                {
-                    bitBmp[frameIdx].SelectActiveFrame(dimension, frameIdx);
-                    for (int yf = 0; yf < bitBmp[0].Height; yf++)
-                    {
-                        Color pixel = bitBmp[frameIdx].GetPixel(xf, yf);
-                        if (pixel == _whiteConvert || pixel == customConvert || pixel.A == 0)
-                        {
-                            var = true;
-                        }
-
-                        if (pixel != _whiteConvert && pixel != customConvert && pixel.A != 0)
-                        {
-                            var = false;
-                            if (xf != 0)
-                            {
-                                regressL++;
-                                xf--;
-                                yf = -1;
-                                frameIdx = 0;
-                            }
-                            else
-                            {
-                                breakOk = true;
-                                break;
-                            }
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == frameCount - 1 && regressL == -1 &&
-                            xf < bitBmp[0].Width - 9)
-                        {
-                            left += 10;
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == frameCount - 1 && regressL == -1 &&
-                            xf >= bitBmp[0].Width - 9)
-                        {
-                            left++;
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == frameCount - 1 && regressL != -1)
-                        {
-                            left -= regressL;
-                            breakOk = true;
-                            break;
-                        }
-                    }
-
-                    if (breakOk)
-                    {
-                        break;
-                    }
-                }
-
-                if (xf < bitBmp[0].Width - 9)
-                {
-                    xf += 9; // 1 of for + 9
-                }
-
-                if (breakOk)
-                {
-                    breakOk = false;
-                    break;
-                }
-            }
-
-            // Right
-            for (int xf = bitBmp[0].Width - 1; xf > 0; xf--)
-            {
-                for (int frameIdx = 0; frameIdx < frameCount; frameIdx++)
-                {
-                    bitBmp[frameIdx].SelectActiveFrame(dimension, frameIdx);
-                    for (int yf = 0; yf < bitBmp[0].Height; yf++)
-                    {
-                        Color pixel = bitBmp[frameIdx].GetPixel(xf, yf);
-                        if (pixel == _whiteConvert || pixel == customConvert || pixel.A == 0)
-                        {
-                            var = true;
-                        }
-
-                        if (pixel != _whiteConvert && pixel != customConvert && pixel.A != 0)
-                        {
-                            var = false;
-                            if (xf != bitBmp[0].Width - 1)
-                            {
-                                regressR++;
-                                xf++;
-                                yf = -1;
-                                frameIdx = 0;
-                            }
-                            else
-                            {
-                                breakOk = true;
-                                break;
-                            }
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == frameCount - 1 && regressR == -1 &&
-                            xf > 9)
-                        {
-                            right += 10;
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == frameCount - 1 && regressR == -1 &&
-                            xf <= 9)
-                        {
-                            right++;
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == frameCount - 1 && regressR != -1)
-                        {
-                            right -= regressR;
-                            breakOk = true;
-                            break;
-                        }
-                    }
-
-                    if (breakOk)
-                    {
-                        break;
-                    }
-                }
-
-                if (xf > 9)
-                {
-                    xf -= 9; // 1 of for + 9
-                }
-
-                if (breakOk)
-                {
-                    //breakOk = false;
-                    break;
-                }
-            }
-
-            for (int index = 0; index < frameCount; index++)
-            {
-                Rectangle rect = new Rectangle(left, top, bitBmp[index].Width - left - right, bitBmp[index].Height - top - bottom);
-                bitBmp[index].SelectActiveFrame(dimension, index);
-                bitBmp[index] = bitBmp[index].Clone(rect, PixelFormat.Format32bppArgb);
-            }
-
-            // End of Canvas algorithm
-
-            ConvertAndFitFrames(edit, bitBmp, 0, frameCount, dimension, ConvertBmpAnim);
-
-            for (int index = 0; index < frameCount; index++)
-            {
-                edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
-                VirtualTreeNode node = GetNode(_currentBody);
-                if (node != null)
-                {
-                    node.ForeColor = Color.Empty;
-                    RefreshActionNode(node, _currentAction);
-                }
-
-                int i = edit.Frames.Count - 1;
-                var item = new ListViewItem(i.ToString(), 0)
-                {
-                    Tag = i
-                };
-                FramesListView.Items.Add(item);
-                int width = FramesListView.TileSize.Width - 5;
-                if (bmp.Width > FramesListView.TileSize.Width)
-                {
-                    width = bmp.Width;
-                }
-
-                int height = FramesListView.TileSize.Height - 5;
-                if (bmp.Height > FramesListView.TileSize.Height)
-                {
-                    height = bmp.Height;
-                }
-
-                FramesListView.TileSize = new Size(width + 5, height + 5);
-                FramesTrackBar.Maximum = i;
-                _changes.SetChanged(FileChangeTracker.Animations, true);
-                if (ProgressBar.Value < ProgressBar.Maximum)
-                {
-                    ProgressBar.Value++;
-                    ProgressBar.Invalidate();
-                }
+                // AddFrame copied the pixels
+                DisposeImportedFrames(bitBmp, bmp);
             }
 
             ProgressBar.Value = 0;
@@ -3699,9 +3437,17 @@ namespace UoFiddler.Controls.Forms
                                             bitBmp[index] = bitmap;
                                         }
 
-                                        Cv5CanvasAlgorithm(bitBmp, frameCount, dimension, customConvert);
+                                        try
+                                        {
+                                            Cv5CanvasAlgorithm(bitBmp, frameCount, dimension, customConvert);
 
-                                        edit = Cv5AnimIdxPositions(frameCount, bitBmp, dimension, edit, bitmap);
+                                            edit = Cv5AnimIdxPositions(frameCount, bitBmp, dimension, edit, bitmap);
+                                        }
+                                        finally
+                                        {
+                                            // AddFrame copied the pixels
+                                            DisposeImportedFrames(bitBmp, bitmap);
+                                        }
 
                                         ProgressBar.Value = 0;
                                         ProgressBar.Invalidate();
@@ -3735,7 +3481,7 @@ namespace UoFiddler.Controls.Forms
         private AnimIdx Cv5AnimIdxPositions(int frameCount, Bitmap[] bitBmp, FrameDimension dimension, AnimIdx edit, Bitmap bmp)
         {
             // position 0
-            ConvertAndFitFrames(edit, bitBmp, frameCount / 8 * 4, frameCount / 8 * 5, dimension, ConvertBmpAnimCv5);
+            ConvertAndFitFrames(edit, bitBmp, frameCount / 8 * 4, frameCount / 8 * 5, dimension, ConvertBmpAnimCv5, bmp);
 
             for (int index = frameCount / 8 * 4; index < frameCount / 8 * 5; index++)
             {
@@ -3782,7 +3528,7 @@ namespace UoFiddler.Controls.Forms
 
             // position 1
             edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
-            ConvertAndFitFrames(edit, bitBmp, 0, frameCount / 8, dimension, ConvertBmpAnimCv5);
+            ConvertAndFitFrames(edit, bitBmp, 0, frameCount / 8, dimension, ConvertBmpAnimCv5, bmp);
 
             for (int index = 0; index < frameCount / 8; index++)
             {
@@ -3829,7 +3575,7 @@ namespace UoFiddler.Controls.Forms
 
             // position 2
             edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
-            ConvertAndFitFrames(edit, bitBmp, frameCount / 8 * 5, frameCount / 8 * 6, dimension, ConvertBmpAnimCv5);
+            ConvertAndFitFrames(edit, bitBmp, frameCount / 8 * 5, frameCount / 8 * 6, dimension, ConvertBmpAnimCv5, bmp);
 
             for (int index = frameCount / 8 * 5; index < frameCount / 8 * 6; index++)
             {
@@ -3876,7 +3622,7 @@ namespace UoFiddler.Controls.Forms
 
             // position 3
             edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
-            ConvertAndFitFrames(edit, bitBmp, frameCount / 8 * 1, frameCount / 8 * 2, dimension, ConvertBmpAnimCv5);
+            ConvertAndFitFrames(edit, bitBmp, frameCount / 8 * 1, frameCount / 8 * 2, dimension, ConvertBmpAnimCv5, bmp);
 
             for (int index = frameCount / 8 * 1; index < frameCount / 8 * 2; index++)
             {
@@ -3923,7 +3669,7 @@ namespace UoFiddler.Controls.Forms
 
             // position 4
             edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
-            ConvertAndFitFrames(edit, bitBmp, frameCount / 8 * 6, frameCount / 8 * 7, dimension, ConvertBmpAnimCv5);
+            ConvertAndFitFrames(edit, bitBmp, frameCount / 8 * 6, frameCount / 8 * 7, dimension, ConvertBmpAnimCv5, bmp);
 
             for (int index = frameCount / 8 * 6; index < frameCount / 8 * 7; index++)
             {
@@ -4010,305 +3756,7 @@ namespace UoFiddler.Controls.Forms
 
         private static void Cv5ProcessFrames(Bitmap[] bitBmp, FrameDimension dimension, Color customConvert, int initialFrameIndex, int maximumFrameIndex)
         {
-            int top = 0;
-            int bottom = 0;
-            int left = 0;
-            int right = 0;
-
-            int regressT = -1;
-            int regressB = -1;
-            int regressL = -1;
-            int regressR = -1;
-
-            bool var = true;
-            bool breakOk = false;
-
-            // Top
-            for (int yf = 0; yf < bitBmp[initialFrameIndex].Height; yf++)
-            {
-                for (int frameIdx = initialFrameIndex; frameIdx < maximumFrameIndex; frameIdx++)
-                {
-                    bitBmp[frameIdx].SelectActiveFrame(dimension, frameIdx);
-                    for (int xf = 0; xf < bitBmp[initialFrameIndex].Width; xf++)
-                    {
-                        Color pixel = bitBmp[frameIdx].GetPixel(xf, yf);
-                        if (pixel == _whiteConvert || pixel == _greyConvert || pixel == customConvert || pixel.A == 0)
-                        {
-                            var = true;
-                        }
-
-                        if (pixel != _whiteConvert && pixel != _greyConvert && pixel != customConvert && pixel.A != 0)
-                        {
-                            var = false;
-                            if (yf != 0)
-                            {
-                                regressT++;
-                                yf--;
-                                xf = -1;
-                                frameIdx = initialFrameIndex;
-                            }
-                            else
-                            {
-                                breakOk = true;
-                                break;
-                            }
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == maximumFrameIndex - 1 && regressT == -1 &&
-                            yf < bitBmp[0].Height - 9)
-                        {
-                            top += 10;
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == maximumFrameIndex - 1 && regressT == -1 &&
-                            yf >= bitBmp[0].Height - 9)
-                        {
-                            top++;
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == maximumFrameIndex - 1 && regressT != -1)
-                        {
-                            top -= regressT;
-                            breakOk = true;
-                            break;
-                        }
-                    }
-
-                    if (breakOk)
-                    {
-                        break;
-                    }
-                }
-
-                if (yf < bitBmp[initialFrameIndex].Height - 9)
-                {
-                    yf += 9; // 1 of for + 9
-                }
-
-                if (breakOk)
-                {
-                    breakOk = false;
-                    break;
-                }
-            }
-
-            // Bottom
-            for (int yf = bitBmp[initialFrameIndex].Height - 1; yf > 0; yf--)
-            {
-                for (int frameIdx = initialFrameIndex; frameIdx < maximumFrameIndex; frameIdx++)
-                {
-                    bitBmp[frameIdx].SelectActiveFrame(dimension, frameIdx);
-                    for (int xf = 0; xf < bitBmp[initialFrameIndex].Width; xf++)
-                    {
-                        Color pixel = bitBmp[frameIdx].GetPixel(xf, yf);
-                        if (pixel == _whiteConvert || pixel == _greyConvert || pixel == customConvert || pixel.A == 0)
-                        {
-                            var = true;
-                        }
-
-                        if (pixel != _whiteConvert && pixel != _greyConvert && pixel != customConvert && pixel.A != 0)
-                        {
-                            var = false;
-                            if (yf != bitBmp[initialFrameIndex].Height - 1)
-                            {
-                                regressB++;
-                                yf++;
-                                xf = -1;
-                                frameIdx = initialFrameIndex;
-                            }
-                            else
-                            {
-                                breakOk = true;
-                                break;
-                            }
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == maximumFrameIndex - 1 && regressB == -1 &&
-                            yf > 9)
-                        {
-                            bottom += 10;
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == maximumFrameIndex - 1 && regressB == -1 &&
-                            yf <= 9)
-                        {
-                            bottom++;
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == maximumFrameIndex - 1 && regressB != -1)
-                        {
-                            bottom -= regressB;
-                            breakOk = true;
-                            break;
-                        }
-                    }
-
-                    if (breakOk)
-                    {
-                        break;
-                    }
-                }
-
-                if (yf > 9)
-                {
-                    yf -= 9; // 1 of for + 9
-                }
-
-                if (breakOk)
-                {
-                    breakOk = false;
-                    break;
-                }
-            }
-
-            // Left
-            for (int xf = 0; xf < bitBmp[initialFrameIndex].Width; xf++)
-            {
-                for (int frameIdx = initialFrameIndex; frameIdx < maximumFrameIndex; frameIdx++)
-                {
-                    bitBmp[frameIdx].SelectActiveFrame(dimension, frameIdx);
-                    for (int yf = 0; yf < bitBmp[initialFrameIndex].Height; yf++)
-                    {
-                        Color pixel = bitBmp[frameIdx].GetPixel(xf, yf);
-                        if (pixel == _whiteConvert || pixel == _greyConvert || pixel == customConvert || pixel.A == 0)
-                        {
-                            var = true;
-                        }
-
-                        if (pixel != _whiteConvert && pixel != _greyConvert && pixel != customConvert && pixel.A != 0)
-                        {
-                            var = false;
-                            if (xf != 0)
-                            {
-                                regressL++;
-                                xf--;
-                                yf = -1;
-                                frameIdx = initialFrameIndex;
-                            }
-                            else
-                            {
-                                breakOk = true;
-                                break;
-                            }
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == maximumFrameIndex - 1 &&
-                            regressL == -1 &&
-                            xf < bitBmp[0].Width - 9)
-                        {
-                            left += 10;
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == maximumFrameIndex - 1 &&
-                            regressL == -1 &&
-                            xf >= bitBmp[0].Width - 9)
-                        {
-                            left++;
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == maximumFrameIndex - 1 && regressL != -1)
-                        {
-                            left -= regressL;
-                            breakOk = true;
-                            break;
-                        }
-                    }
-
-                    if (breakOk)
-                    {
-                        break;
-                    }
-                }
-
-                if (xf < bitBmp[initialFrameIndex].Width - 9)
-                {
-                    xf += 9; // 1 of for + 9
-                }
-
-                if (breakOk)
-                {
-                    breakOk = false;
-                    break;
-                }
-            }
-
-            // Right
-            for (int xf = bitBmp[initialFrameIndex].Width - 1; xf > 0; xf--)
-            {
-                for (int frameIdx = initialFrameIndex; frameIdx < maximumFrameIndex; frameIdx++)
-                {
-                    bitBmp[frameIdx].SelectActiveFrame(dimension, frameIdx);
-                    for (int yf = 0; yf < bitBmp[initialFrameIndex].Height; yf++)
-                    {
-                        Color pixel = bitBmp[frameIdx].GetPixel(xf, yf);
-                        if (pixel == _whiteConvert || pixel == _greyConvert || pixel == customConvert || pixel.A == 0)
-                        {
-                            var = true;
-                        }
-
-                        if (pixel != _whiteConvert && pixel != _greyConvert && pixel != customConvert && pixel.A != 0)
-                        {
-                            var = false;
-                            if (xf != bitBmp[initialFrameIndex].Width - 1)
-                            {
-                                regressR++;
-                                xf++;
-                                yf = -1;
-                                frameIdx = initialFrameIndex;
-                            }
-                            else
-                            {
-                                breakOk = true;
-                                break;
-                            }
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == maximumFrameIndex - 1 &&
-                            regressR == -1 &&
-                            xf > 9)
-                        {
-                            right += 10;
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == maximumFrameIndex - 1 &&
-                            regressR == -1 &&
-                            xf <= 9)
-                        {
-                            right++;
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == maximumFrameIndex - 1 && regressR != -1)
-                        {
-                            right -= regressR;
-                            breakOk = true;
-                            break;
-                        }
-                    }
-
-                    if (breakOk)
-                    {
-                        break;
-                    }
-                }
-
-                if (xf > 9)
-                {
-                    xf -= 9; // 1 of for + 9
-                }
-
-                if (breakOk)
-                {
-                    //breakOk = false;
-                    break;
-                }
-            }
-
-            for (int index = initialFrameIndex; index < maximumFrameIndex; index++)
-            {
-                Rectangle rect = new Rectangle(left, top, bitBmp[index].Width - left - right, bitBmp[index].Height - top - bottom);
-                bitBmp[index].SelectActiveFrame(dimension, index);
-                bitBmp[index] = bitBmp[index].Clone(rect, PixelFormat.Format32bppArgb);
-            }
+            AnimationCanvasTrim.CropFrames(bitBmp, dimension, initialFrameIndex, maximumFrameIndex, new[] { _whiteConvert.ToArgb(), _greyConvert.ToArgb(), customConvert.ToArgb() });
         }
 
         private void CbLockColorControls_CheckedChanged(object sender, EventArgs e)
@@ -4383,9 +3831,17 @@ namespace UoFiddler.Controls.Forms
                                             bitBmp[index] = bitmap;
                                         }
 
-                                        KrCanvasAlgorithm(bitBmp, frameCount, dimension, customConvert);
+                                        try
+                                        {
+                                            KrCanvasAlgorithm(bitBmp, frameCount, dimension, customConvert);
 
-                                        edit = KrAnimIdxPositions(frameCount, bitBmp, dimension, edit, bitmap);
+                                            edit = KrAnimIdxPositions(frameCount, bitBmp, dimension, edit, bitmap);
+                                        }
+                                        finally
+                                        {
+                                            // AddFrame copied the pixels
+                                            DisposeImportedFrames(bitBmp, bitmap);
+                                        }
 
                                         ProgressBar.Value = 0;
                                         ProgressBar.Invalidate();
@@ -4419,7 +3875,7 @@ namespace UoFiddler.Controls.Forms
         private AnimIdx KrAnimIdxPositions(int frameCount, Bitmap[] bitBmp, FrameDimension dimension, AnimIdx edit, Bitmap bmp)
         {
             // position 0
-            ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 0, frameCount / 5 * 1, dimension, ConvertBmpAnimKr);
+            ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 0, frameCount / 5 * 1, dimension, ConvertBmpAnimKr, bmp);
 
             for (int index = frameCount / 5 * 0; index < frameCount / 5 * 1; index++)
             {
@@ -4466,7 +3922,7 @@ namespace UoFiddler.Controls.Forms
 
             // position 1
             edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
-            ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 1, frameCount / 5 * 2, dimension, ConvertBmpAnimKr);
+            ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 1, frameCount / 5 * 2, dimension, ConvertBmpAnimKr, bmp);
 
             for (int index = frameCount / 5 * 1; index < frameCount / 5 * 2; index++)
             {
@@ -4513,7 +3969,7 @@ namespace UoFiddler.Controls.Forms
 
             // position 2
             edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
-            ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 2, frameCount / 5 * 3, dimension, ConvertBmpAnimKr);
+            ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 2, frameCount / 5 * 3, dimension, ConvertBmpAnimKr, bmp);
 
             for (int index = frameCount / 5 * 2; index < frameCount / 5 * 3; index++)
             {
@@ -4560,7 +4016,7 @@ namespace UoFiddler.Controls.Forms
 
             // position 3
             edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
-            ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 3, frameCount / 5 * 4, dimension, ConvertBmpAnimKr);
+            ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 3, frameCount / 5 * 4, dimension, ConvertBmpAnimKr, bmp);
 
             for (int index = frameCount / 5 * 3; index < frameCount / 5 * 4; index++)
             {
@@ -4607,7 +4063,7 @@ namespace UoFiddler.Controls.Forms
 
             // position 4
             edit = _client.AnimationEdit.GetAnimation(_fileType, _currentBody, _currentAction, _currentDir);
-            ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 4, frameCount / 5 * 5, dimension, ConvertBmpAnimKr);
+            ConvertAndFitFrames(edit, bitBmp, frameCount / 5 * 4, frameCount / 5 * 5, dimension, ConvertBmpAnimKr, bmp);
 
             for (int index = frameCount / 5 * 4; index < frameCount / 5 * 5; index++)
             {
@@ -4680,305 +4136,7 @@ namespace UoFiddler.Controls.Forms
 
         private static void KrProcessFrames(Bitmap[] bitBmp, FrameDimension dimension, Color customConvert, int initialFrameIndex, int maximumFrameIndex)
         {
-            int top = 0;
-            int bottom = 0;
-            int left = 0;
-            int right = 0;
-
-            int regressT = -1;
-            int regressB = -1;
-            int regressL = -1;
-            int regressR = -1;
-
-            bool var = true;
-            bool breakOk = false;
-
-            // Top
-            for (int yf = 0; yf < bitBmp[initialFrameIndex].Height; yf++)
-            {
-                for (int frameIdx = initialFrameIndex; frameIdx < maximumFrameIndex; frameIdx++)
-                {
-                    bitBmp[frameIdx].SelectActiveFrame(dimension, frameIdx);
-                    for (int xf = 0; xf < bitBmp[initialFrameIndex].Width; xf++)
-                    {
-                        Color pixel = bitBmp[frameIdx].GetPixel(xf, yf);
-                        if (pixel == _whiteConvert || pixel == customConvert || pixel.A == 0)
-                        {
-                            var = true;
-                        }
-
-                        if (pixel != _whiteConvert && pixel != customConvert && pixel.A != 0)
-                        {
-                            var = false;
-                            if (yf != 0)
-                            {
-                                regressT++;
-                                yf--;
-                                xf = -1;
-                                frameIdx = initialFrameIndex;
-                            }
-                            else
-                            {
-                                breakOk = true;
-                                break;
-                            }
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == maximumFrameIndex - 1 && regressT == -1 &&
-                            yf < bitBmp[0].Height - 9)
-                        {
-                            top += 10;
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == maximumFrameIndex - 1 && regressT == -1 &&
-                            yf >= bitBmp[0].Height - 9)
-                        {
-                            top++;
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == maximumFrameIndex - 1 && regressT != -1)
-                        {
-                            top -= regressT;
-                            breakOk = true;
-                            break;
-                        }
-                    }
-
-                    if (breakOk)
-                    {
-                        break;
-                    }
-                }
-
-                if (yf < bitBmp[initialFrameIndex].Height - 9)
-                {
-                    yf += 9; // 1 of for + 9
-                }
-
-                if (breakOk)
-                {
-                    breakOk = false;
-                    break;
-                }
-            }
-
-            // Bottom
-            for (int yf = bitBmp[initialFrameIndex].Height - 1; yf > 0; yf--)
-            {
-                for (int frameIdx = initialFrameIndex; frameIdx < maximumFrameIndex; frameIdx++)
-                {
-                    bitBmp[frameIdx].SelectActiveFrame(dimension, frameIdx);
-                    for (int xf = 0; xf < bitBmp[initialFrameIndex].Width; xf++)
-                    {
-                        Color pixel = bitBmp[frameIdx].GetPixel(xf, yf);
-                        if (pixel == _whiteConvert || pixel == customConvert || pixel.A == 0)
-                        {
-                            var = true;
-                        }
-
-                        if (pixel != _whiteConvert && pixel != customConvert && pixel.A != 0)
-                        {
-                            var = false;
-                            if (yf != bitBmp[initialFrameIndex].Height - 1)
-                            {
-                                regressB++;
-                                yf++;
-                                xf = -1;
-                                frameIdx = initialFrameIndex;
-                            }
-                            else
-                            {
-                                breakOk = true;
-                                break;
-                            }
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == maximumFrameIndex - 1 && regressB == -1 &&
-                            yf > 9)
-                        {
-                            bottom += 10;
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == maximumFrameIndex - 1 && regressB == -1 &&
-                            yf <= 9)
-                        {
-                            bottom++;
-                        }
-
-                        if (var && xf == bitBmp[frameIdx].Width - 1 && frameIdx == maximumFrameIndex - 1 && regressB != -1)
-                        {
-                            bottom -= regressB;
-                            breakOk = true;
-                            break;
-                        }
-                    }
-
-                    if (breakOk)
-                    {
-                        break;
-                    }
-                }
-
-                if (yf > 9)
-                {
-                    yf -= 9; // 1 of for + 9
-                }
-
-                if (breakOk)
-                {
-                    breakOk = false;
-                    break;
-                }
-            }
-
-            // Left
-            for (int xf = 0; xf < bitBmp[initialFrameIndex].Width; xf++)
-            {
-                for (int frameIdx = initialFrameIndex; frameIdx < maximumFrameIndex; frameIdx++)
-                {
-                    bitBmp[frameIdx].SelectActiveFrame(dimension, frameIdx);
-                    for (int yf = 0; yf < bitBmp[initialFrameIndex].Height; yf++)
-                    {
-                        Color pixel = bitBmp[frameIdx].GetPixel(xf, yf);
-                        if (pixel == _whiteConvert || pixel == customConvert || pixel.A == 0)
-                        {
-                            var = true;
-                        }
-
-                        if (pixel != _whiteConvert && pixel != customConvert && pixel.A != 0)
-                        {
-                            var = false;
-                            if (xf != 0)
-                            {
-                                regressL++;
-                                xf--;
-                                yf = -1;
-                                frameIdx = initialFrameIndex;
-                            }
-                            else
-                            {
-                                breakOk = true;
-                                break;
-                            }
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == maximumFrameIndex - 1 &&
-                            regressL == -1 &&
-                            xf < bitBmp[0].Width - 9)
-                        {
-                            left += 10;
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == maximumFrameIndex - 1 &&
-                            regressL == -1 &&
-                            xf >= bitBmp[0].Width - 9)
-                        {
-                            left++;
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == maximumFrameIndex - 1 && regressL != -1)
-                        {
-                            left -= regressL;
-                            breakOk = true;
-                            break;
-                        }
-                    }
-
-                    if (breakOk)
-                    {
-                        break;
-                    }
-                }
-
-                if (xf < bitBmp[initialFrameIndex].Width - 9)
-                {
-                    xf += 9; // 1 of for + 9
-                }
-
-                if (breakOk)
-                {
-                    breakOk = false;
-                    break;
-                }
-            }
-
-            // Right
-            for (int xf = bitBmp[initialFrameIndex].Width - 1; xf > 0; xf--)
-            {
-                for (int frameIdx = initialFrameIndex; frameIdx < maximumFrameIndex; frameIdx++)
-                {
-                    bitBmp[frameIdx].SelectActiveFrame(dimension, frameIdx);
-                    for (int yf = 0; yf < bitBmp[initialFrameIndex].Height; yf++)
-                    {
-                        Color pixel = bitBmp[frameIdx].GetPixel(xf, yf);
-                        if (pixel == _whiteConvert || pixel == customConvert || pixel.A == 0)
-                        {
-                            var = true;
-                        }
-
-                        if (pixel != _whiteConvert && pixel != customConvert && pixel.A != 0)
-                        {
-                            var = false;
-                            if (xf != bitBmp[initialFrameIndex].Width - 1)
-                            {
-                                regressR++;
-                                xf++;
-                                yf = -1;
-                                frameIdx = initialFrameIndex;
-                            }
-                            else
-                            {
-                                breakOk = true;
-                                break;
-                            }
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == maximumFrameIndex - 1 &&
-                            regressR == -1 &&
-                            xf > 9)
-                        {
-                            right += 10;
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == maximumFrameIndex - 1 &&
-                            regressR == -1 &&
-                            xf <= 9)
-                        {
-                            right++;
-                        }
-
-                        if (var && yf == bitBmp[frameIdx].Height - 1 && frameIdx == maximumFrameIndex - 1 && regressR != -1)
-                        {
-                            right -= regressR;
-                            breakOk = true;
-                            break;
-                        }
-                    }
-
-                    if (breakOk)
-                    {
-                        break;
-                    }
-                }
-
-                if (xf > 9)
-                {
-                    xf -= 9; // 1 of for + 9
-                }
-
-                if (breakOk)
-                {
-                    //breakOk = false;
-                    break;
-                }
-            }
-
-            for (int index = initialFrameIndex; index < maximumFrameIndex; index++)
-            {
-                Rectangle rect = new Rectangle(left, top, bitBmp[index].Width - left - right, bitBmp[index].Height - top - bottom);
-                bitBmp[index].SelectActiveFrame(dimension, index);
-                bitBmp[index] = bitBmp[index].Clone(rect, PixelFormat.Format32bppArgb);
-            }
+            AnimationCanvasTrim.CropFrames(bitBmp, dimension, initialFrameIndex, maximumFrameIndex, new[] { _whiteConvert.ToArgb(), customConvert.ToArgb() });
         }
 
         private void SetPaletteButton_Click(object sender, EventArgs e)
@@ -5148,16 +4306,21 @@ namespace UoFiddler.Controls.Forms
 
         /// <summary>
         /// Converts frames [start, end) in place, then fits the palette of <paramref name="edit"/> to all of them
-        /// before they are added.
+        /// before they are added. A replaced frame is disposed unless it is <paramref name="source"/>.
         /// </summary>
         private void ConvertAndFitFrames(AnimIdx edit, Bitmap[] bitBmp, int start, int end, FrameDimension dimension,
-            Func<Bitmap, int, int, int, Bitmap> convert)
+            Func<Bitmap, int, int, int, Bitmap> convert, Bitmap source)
         {
             for (int index = start; index < end; index++)
             {
-                bitBmp[index].SelectActiveFrame(dimension, index);
-                bitBmp[index] = convert(bitBmp[index], (int)numericUpDownRed.Value, (int)numericUpDownGreen.Value,
+                Bitmap frame = bitBmp[index];
+                frame.SelectActiveFrame(dimension, index);
+                bitBmp[index] = convert(frame, (int)numericUpDownRed.Value, (int)numericUpDownGreen.Value,
                     (int)numericUpDownBlue.Value);
+                if (!ReferenceEquals(frame, source))
+                {
+                    frame.Dispose();
+                }
             }
 
             edit.FitPalette(bitBmp[start..end]);
