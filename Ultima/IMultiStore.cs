@@ -29,6 +29,12 @@ namespace Ultima
         /// </summary>
         MultiComponentList GetComponents(int index);
 
+        /// <summary>
+        /// True where <see cref="GetComponents"/> returns a list other than <see cref="MultiComponentList.Empty"/>,
+        /// judged from the index for a multi not read yet, so nothing is parsed or cached.
+        /// </summary>
+        bool HasComponents(int index);
+
         MultiComponentList Load(int index);
 
         void Remove(int index);

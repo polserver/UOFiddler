@@ -341,6 +341,44 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(Flags(second.Multis.LoadFromFile(wsc, MultiImportType.WSC))).IsEquivalentTo(new[] { 1, 1, 1 });
         }
 
+        [Test]
+        [Arguments(false)]
+        [Arguments(true)]
+        public async Task HasComponents_agrees_with_GetComponents_without_reading_the_multis(bool newFormat)
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, newFormat, 1, House);
+
+            // Slot 0 the house, 1 invalid, 2 empty, 3 a lone tile, 4 cut short by the end of the file.
+            MulEntry house = MultiFixture.Multi(newFormat, House);
+            (byte[] index, byte[] data) = MultiFixture.Build(new[]
+            {
+                house, null, new MulEntry(Array.Empty<byte>()), MultiFixture.Multi(newFormat, (DrawnItem, 0, 0, 0, 1, 0)), house
+            });
+            dir.Write("multi.idx", index);
+            dir.Write("multi.mul", data.AsSpan(0, data.Length - 4).ToArray());
+
+            using UltimaClient probed = Open(dir);
+            using UltimaClient parsed = Open(dir);
+
+            bool[] expected = new bool[MultiStore.MaximumMultiIndex + 2];
+            bool[] actual = new bool[expected.Length];
+            for (int i = -1; i <= MultiStore.MaximumMultiIndex; ++i)
+            {
+                actual[i + 1] = probed.Multis.HasComponents(i);
+                expected[i + 1] = parsed.Multis.GetComponents(i) != MultiComponentList.Empty;
+            }
+
+            await Assert.That(actual).IsEquivalentTo(expected);
+            await Assert.That(expected[1]).IsTrue();
+            await Assert.That(expected[5]).IsFalse();
+
+            probed.Multis.Remove(0);
+            probed.Multis.Add(7, parsed.Multis.GetComponents(0));
+            await Assert.That(probed.Multis.HasComponents(0)).IsFalse();
+            await Assert.That(probed.Multis.HasComponents(7)).IsTrue();
+        }
+
         internal static int[] Flags(MultiComponentList list)
         {
             int[] flags = new int[list.SortedTiles.Length];
