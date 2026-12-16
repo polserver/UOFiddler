@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Ultima.Benchmarks.Harness;
@@ -35,6 +36,7 @@ namespace Ultima.Benchmarks.Workloads
             yield return new Workload("textures", "GetTexture of ids 0-0x3FFF, uncached.", Textures);
             yield return new Workload("sounds", "GetSound of ids 0-0xFFE.", Sounds);
             yield return new Workload("sound-names", "IsValidSound + GetSoundLength of ids 0-0xFFE.", SoundNames);
+            yield return new Workload("tiledata-csv", "ExportItemDataToCsv + ExportLandDataToCsv into a temp folder.", TileDataCsv);
             yield return new Workload("animdata", "new AnimdataStore (animdata.mul).", Animdata);
             yield return new Workload("speech", "new SpeechStore (speech.mul).", Speech);
             yield return new Workload("unifont", "new UnicodeFontStore (unifont*.mul).", UnicodeFonts);
@@ -243,6 +245,38 @@ namespace Ultima.Benchmarks.Workloads
                     context.Add((valid ? 1 : 0) + (translated ? 2 : 0));
                     context.Add(name);
                     context.Add(BitConverter.DoubleToInt64Bits(sounds.GetSoundLength(i)));
+                }
+            }, client.Dispose);
+        }
+
+        private static Prepared TileDataCsv(BenchSession session)
+        {
+            Helpers.RequireAny(session, "tiledata.mul");
+            UltimaClient client = session.OpenClient(false);
+            _ = client.Art.GetIdxLength();
+            _ = client.TileData.ItemTable;
+            return new Prepared(context =>
+            {
+                string directory;
+                using (context.Untimed())
+                {
+                    directory = session.NewTempDirectory("tiledata-csv");
+                }
+
+                using (context.Stage("items"))
+                {
+                    client.TileData.ExportItemDataToCsv(Path.Combine(directory, "items.csv"));
+                }
+
+                using (context.Stage("land"))
+                {
+                    client.TileData.ExportLandDataToCsv(Path.Combine(directory, "land.csv"));
+                }
+
+                context.AddDirectory(directory);
+                using (context.Untimed())
+                {
+                    BenchSession.DeleteDirectory(directory);
                 }
             }, client.Dispose);
         }
