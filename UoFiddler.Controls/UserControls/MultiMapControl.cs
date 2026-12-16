@@ -124,7 +124,7 @@ namespace UoFiddler.Controls.UserControls
 
             DisplayScrollBars();
             SetScrollBarValues();
-            Refresh();
+            pictureBox.Invalidate();
         }
 
         private void HandleScroll(object sender, ScrollEventArgs e)
@@ -422,7 +422,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 e.Graphics.DrawImage(pictureBox.Image,
                     e.ClipRectangle,
-                    hScrollBar.Value, vScrollBar.Value, e.ClipRectangle.Width, e.ClipRectangle.Height,
+                    hScrollBar.Value + e.ClipRectangle.X, vScrollBar.Value + e.ClipRectangle.Y, e.ClipRectangle.Width, e.ClipRectangle.Height,
                     GraphicsUnit.Pixel);
             }
         }

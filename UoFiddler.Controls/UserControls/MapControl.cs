@@ -70,6 +70,7 @@ namespace UoFiddler.Controls.UserControls
             AddAltitudeIntensityMenuItems();
 
             _reload = new DeferredReload(this, Reload);
+            _resizeSettle = new InputDebouncer(this, OnResizeSettled, _resizeSettleDelay);
         }
 
         private void AddAltitudeIntensityMenuItems()
@@ -138,6 +139,20 @@ namespace UoFiddler.Controls.UserControls
         private double _dragAccumX;
         private double _dragAccumY;
 
+        // Crosshair pens, made once instead of per paint.
+        private readonly Pen _centerCrossPen = new Pen(Color.FromArgb(180, Color.White));
+        private readonly Pen _clientCrossPen = new Pen(Color.FromArgb(180, Color.Yellow));
+
+        // While the view is being resized the last frame is drawn as it is; the map is rendered again once the
+        // size has settled for this long.
+        private const int _resizeSettleDelay = 120;
+        private readonly InputDebouncer _resizeSettle;
+        private Bitmap _lastFrame;
+        private Point _lastFrameOrigin;
+        private Point _lastFrameScroll;
+        private double _lastFrameZoom;
+        private Map _lastFrameMap;
+
         private int HScrollBar => hScrollBar.Value;
         private int VScrollBar => vScrollBar.Value;
         public Map CurrentMap { get; private set; }
@@ -183,6 +198,11 @@ namespace UoFiddler.Controls.UserControls
             _renderBuffer?.Dispose();
             _renderBuffer = null;
             _map = null;
+            _lastFrame = null;
+            _lastFrameMap = null;
+
+            _centerCrossPen.Dispose();
+            _clientCrossPen.Dispose();
         }
 
         /// <summary>
@@ -247,7 +267,6 @@ namespace UoFiddler.Controls.UserControls
                 ChangeMapNames();
                 ZoomLabel.Text = $"Zoom: {_zoom}";
                 SetScrollBarValues();
-                Refresh();
                 pictureBox.Invalidate();
             }
 
@@ -887,13 +906,97 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
+            // The buffer is drawn at the view's origin, so it covers the whole view whatever part is repainted.
+            Rectangle view = pictureBox.ClientRectangle;
+
+            if (CanShowLastFrame())
+            {
+                // Mid-resize: show the last frame as it is; the map is rendered again once the size settles.
+                e.Graphics.DrawImageUnscaled(_lastFrame, _lastFrameOrigin);
+            }
+            else
+            {
+                DrawMap(e.Graphics, view);
+            }
+
+            if (showCenterCrossToolStripMenuItem1.Checked)
+            {
+                int x = Round(pictureBox.Width / 2);
+                int y = Round(pictureBox.Height / 2);
+
+                e.Graphics.DrawLine(_centerCrossPen, x - 4, y, x + 4, y);
+                e.Graphics.DrawLine(_centerCrossPen, x, y - 4, x, y + 4);
+            }
+
+            if (showClientCrossToolStripMenuItem.Checked && GameClient.Running)
+            {
+                if (_clientX > hScrollBar.Value &&
+                    _clientX < hScrollBar.Value + (view.Width / _zoom) &&
+                    _clientY > vScrollBar.Value &&
+                    _clientY < vScrollBar.Value + (view.Height / _zoom) &&
+                    _clientMap == _currentMapId)
+                {
+                    int x = (int)((_clientX - hScrollBar.Value) * _zoom);
+                    int y = (int)((_clientY - vScrollBar.Value) * _zoom);
+
+                    e.Graphics.DrawLine(_clientCrossPen, x - 4, y, x + 4, y);
+                    e.Graphics.DrawLine(_clientCrossPen, x, y - 4, x, y + 4);
+
+                    e.Graphics.DrawEllipse(_clientCrossPen, x - 2, y - 2, 2 * 2, 2 * 2);
+                }
+            }
+
+            if (OverlayObjectTree.Nodes.Count <= 0 || !showMarkersToolStripMenuItem.Checked)
+            {
+                return;
+            }
+
+            foreach (TreeNode obj in OverlayObjectTree.Nodes[_currentMapId].Nodes)
+            {
+                OverlayObject o = (OverlayObject)obj.Tag;
+                if (o.IsVisible(view, _currentMapId, HScrollBar, VScrollBar, _zoom))
+                {
+                    o.Draw(e.Graphics, HScrollBar, VScrollBar, _zoom, CurrentMap.Width);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Whether a resize is settling and the last frame still shows the same place, so it can stand in for a
+        /// render.
+        /// </summary>
+        private bool CanShowLastFrame()
+        {
+            return _resizeSettle.IsPending
+                && _lastFrame != null
+                && _lastFrameMap == CurrentMap
+                && _lastFrameZoom == _zoom
+                && _lastFrameScroll.X == hScrollBar.Value
+                && _lastFrameScroll.Y == vScrollBar.Value;
+        }
+
+        private void SetMessage(string text, Color color)
+        {
+            if (MessageLabel.Text != text)
+            {
+                MessageLabel.Text = text;
+            }
+
+            if (MessageLabel.ForeColor != color)
+            {
+                MessageLabel.ForeColor = color;
+            }
+        }
+
+        private void DrawMap(Graphics g, Rectangle view)
+        {
             bool statics = showStaticsToolStripMenuItem1.Checked;
             int blockX = hScrollBar.Value >> 3;
             int blockY = vScrollBar.Value >> 3;
             // +16 (2 blocks of padding) so the sub-block scroll offset never reveals empty space
             // along the right/bottom edge of the viewport.
-            int widthBlocks = ((int)Math.Ceiling(e.ClipRectangle.Width / _zoom) + 16) >> 3;
-            int heightBlocks = ((int)Math.Ceiling(e.ClipRectangle.Height / _zoom) + 16) >> 3;
+            int widthBlocks = ((int)Math.Ceiling(view.Width / _zoom) + 16) >> 3;
+            int heightBlocks = ((int)Math.Ceiling(view.Height / _zoom) + 16) >> 3;
 
             // Mipmap selection: only kicks in for color modes (Normal / NormalWithAltitude),
             // not for pure 8bpp Altitude grayscale.
@@ -935,14 +1038,12 @@ namespace UoFiddler.Controls.UserControls
 
             if (!CurrentMap.Tiles.AllFilesExist())
             {
-                MessageLabel.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
-                MessageLabel.Text = "One of map files is missing!";
+                SetMessage("One of map files is missing!", _appSettings.DarkMode ? Color.OrangeRed : Color.Red);
             }
             else
             {
                 // Loading is not an error: plain text colour, not the warning red.
-                MessageLabel.ForeColor = SystemColors.ControlText;
-                MessageLabel.Text = Loader.HasPendingVisible ? "Loading map..." : "";
+                SetMessage(Loader.HasPendingVisible ? "Loading map..." : "", SystemColors.ControlText);
             }
 
             Bitmap toDraw;
@@ -964,56 +1065,13 @@ namespace UoFiddler.Controls.UserControls
             int drawOffsetX = (int)Math.Round(subTileX * _zoom);
             int drawOffsetY = (int)Math.Round(subTileY * _zoom);
 
-            e.Graphics.DrawImageUnscaled(toDraw, -drawOffsetX, -drawOffsetY);
+            g.DrawImageUnscaled(toDraw, -drawOffsetX, -drawOffsetY);
 
-            if (showCenterCrossToolStripMenuItem1.Checked)
-            {
-                using (Brush brush = new SolidBrush(Color.FromArgb(180, Color.White)))
-                using (Pen pen = new Pen(brush))
-                {
-                    int x = Round(pictureBox.Width / 2);
-                    int y = Round(pictureBox.Height / 2);
-
-                    e.Graphics.DrawLine(pen, x - 4, y, x + 4, y);
-                    e.Graphics.DrawLine(pen, x, y - 4, x, y + 4);
-                }
-            }
-
-            if (showClientCrossToolStripMenuItem.Checked && GameClient.Running)
-            {
-                if (_clientX > hScrollBar.Value &&
-                    _clientX < hScrollBar.Value + (e.ClipRectangle.Width / _zoom) &&
-                    _clientY > vScrollBar.Value &&
-                    _clientY < vScrollBar.Value + (e.ClipRectangle.Height / _zoom) &&
-                    _clientMap == _currentMapId)
-                {
-                    using (Brush brush = new SolidBrush(Color.FromArgb(180, Color.Yellow)))
-                    using (Pen pen = new Pen(brush))
-                    {
-                        int x = (int)((_clientX - hScrollBar.Value) * _zoom);
-                        int y = (int)((_clientY - vScrollBar.Value) * _zoom);
-
-                        e.Graphics.DrawLine(pen, x - 4, y, x + 4, y);
-                        e.Graphics.DrawLine(pen, x, y - 4, x, y + 4);
-
-                        e.Graphics.DrawEllipse(pen, x - 2, y - 2, 2 * 2, 2 * 2);
-                    }
-                }
-            }
-
-            if (OverlayObjectTree.Nodes.Count <= 0 || !showMarkersToolStripMenuItem.Checked)
-            {
-                return;
-            }
-
-            foreach (TreeNode obj in OverlayObjectTree.Nodes[_currentMapId].Nodes)
-            {
-                OverlayObject o = (OverlayObject)obj.Tag;
-                if (o.IsVisible(e.ClipRectangle, _currentMapId, HScrollBar, VScrollBar, _zoom))
-                {
-                    o.Draw(e.Graphics, HScrollBar, VScrollBar, _zoom, CurrentMap.Width);
-                }
-            }
+            _lastFrame = toDraw;
+            _lastFrameOrigin = new Point(-drawOffsetX, -drawOffsetY);
+            _lastFrameScroll = new Point(hScrollBar.Value, vScrollBar.Value);
+            _lastFrameZoom = _zoom;
+            _lastFrameMap = CurrentMap;
         }
 
         private void OnKeyDownGoto(object sender, KeyEventArgs e)
@@ -1478,6 +1536,12 @@ namespace UoFiddler.Controls.UserControls
             }
 
             ChangeScrollBar();
+            _resizeSettle.Restart();
+            pictureBox.Invalidate();
+        }
+
+        private void OnResizeSettled()
+        {
             pictureBox.Invalidate();
         }
 

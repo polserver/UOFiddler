@@ -488,7 +488,7 @@ namespace UoFiddler.Controls.UserControls
 
             Color borderColor = VisualStyleInformation.TextControlBorder;
 
-            ControlPaint.DrawBorder(e.Graphics, e.ClipRectangle, borderColor,
+            ControlPaint.DrawBorder(e.Graphics, ClientRectangle, borderColor,
                 borderWidth, ButtonBorderStyle.Solid, borderColor, borderWidth,
                 ButtonBorderStyle.Solid, borderColor, borderWidth, ButtonBorderStyle.Solid,
                 borderColor, borderWidth, ButtonBorderStyle.Solid);
