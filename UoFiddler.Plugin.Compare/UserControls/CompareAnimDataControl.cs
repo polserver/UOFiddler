@@ -46,6 +46,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
             _session = sessions.Create("compare:animdata");
             InitializeComponent();
 
+            _reload = new DeferredReload(this, ReloadOrgList);
+
             Disposed += (s, e) =>
             {
                 _session.Dispose();
@@ -54,6 +56,9 @@ namespace UoFiddler.Plugin.Compare.UserControls
         }
 
         private readonly CompareSession _session;
+
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
 
         // Fills the list rows; its color is set per row.
         private readonly SolidBrush _rowBrush = new SolidBrush(Color.Black);
@@ -154,6 +159,11 @@ namespace UoFiddler.Plugin.Compare.UserControls
         }
 
         private void OnFilePathChangeEvent()
+        {
+            _reload.Request();
+        }
+
+        private void ReloadOrgList()
         {
             _compare.Clear();
             PopulateOrgList();

@@ -67,6 +67,9 @@ namespace UoFiddler.Plugin.MapPreview.UI
         /// <summary>True while controls are set from the settings, so they do not write them back.</summary>
         private bool _syncing;
 
+        /// <summary>The client files were reloaded while the window was minimized; the preview is rebuilt when it shows again.</summary>
+        private bool _reloadPending;
+
         /// <summary>
         /// Statics at or above this are hidden; null shows all. Auto sets it exactly, between the
         /// slider's notches.
@@ -226,6 +229,14 @@ namespace UoFiddler.Plugin.MapPreview.UI
                 return;
             }
 
+            // Minimized, the preview is rebuilt when it is restored or pointed at a new spot.
+            if (WindowState == FormWindowState.Minimized)
+            {
+                _reloadPending = true;
+                return;
+            }
+
+            _reloadPending = false;
             if (_facet >= 0)
             {
                 _map = Facets.Get(Client.Maps, _facet);
@@ -236,6 +247,17 @@ namespace UoFiddler.Plugin.MapPreview.UI
 
         private void ShowCurrentArea(bool reloadArt, bool recut)
         {
+            // A client reload held while minimized: the facet may be a new instance and the art is stale.
+            if (_reloadPending)
+            {
+                _reloadPending = false;
+                reloadArt = true;
+                if (_facet >= 0)
+                {
+                    _map = Facets.Get(Client.Maps, _facet);
+                }
+            }
+
             _mapName = Facets.Name(_facet, _map, _settings.MapNames);
             _area = AreaAround(_map, _center, _previewSettings.Current);
 
@@ -586,6 +608,25 @@ namespace UoFiddler.Plugin.MapPreview.UI
                 _gotoBox.Focus();
                 _gotoBox.SelectAll();
                 e.Handled = e.SuppressKeyPress = true;
+            }
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+
+            // Posted, so that a restore followed at once by a new spot (Map tab) rebuilds only once.
+            if (_reloadPending && WindowState != FormWindowState.Minimized && IsHandleCreated)
+            {
+                BeginInvoke(new Action(ApplyPendingReload));
+            }
+        }
+
+        private void ApplyPendingReload()
+        {
+            if (_reloadPending && !IsDisposed && WindowState != FormWindowState.Minimized)
+            {
+                OnClientReloaded();
             }
         }
 

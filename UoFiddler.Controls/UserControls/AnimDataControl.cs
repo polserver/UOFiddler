@@ -54,6 +54,7 @@ namespace UoFiddler.Controls.UserControls
             _changes = changes;
             _events = events;
             InitializeComponent();
+            _reload = new DeferredReload(this, Reload);
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             MainPictureBox.FrameChanged += MainPictureBox_FrameChanged;
@@ -357,9 +358,12 @@ namespace UoFiddler.Controls.UserControls
             return low;
         }
 
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
+
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         private void AfterNodeSelect(object sender, TreeViewEventArgs e)
@@ -849,6 +853,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 OnLoad(this, EventArgs.Empty);
             }
+
+            _reload.Flush();
 
             TabPageNavigator.ActivateOwningTabPage(this);
 
