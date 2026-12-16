@@ -9,8 +9,11 @@
  *
  ***************************************************************************/
 
+using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Ultima.Tests.Fixtures;
 
@@ -106,7 +109,7 @@ namespace Ultima.Tests.Synthetic
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
             ushort[] white = new ushort[2560 * 2048];
-            System.Array.Fill(white, (ushort)0xFFFF);
+            Array.Fill(white, (ushort)0xFFFF);
             using (Bitmap source = Pixels.Create(2560, 2048, white))
             {
                 using (FileStream fs = new FileStream(dir.FilePath("multimap.rle"), FileMode.Create))
@@ -135,6 +138,123 @@ namespace Ultima.Tests.Synthetic
 
             await Assert.That(bmp).IsNotNull();
             await Assert.That(FileHandles.CanDelete(dir.FilePath("multimap.rle"))).IsTrue();
+        }
+
+        /// <summary>
+        /// A facet file of <paramref name="width"/> x rows, each row the given (count, stored colour) runs.
+        /// </summary>
+        private static byte[] FacetFile(int width, params (byte Count, ushort Color)[][] rows)
+        {
+            MemoryStream ms = new MemoryStream();
+            using (BinaryWriter w = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
+            {
+                w.Write((short)width);
+                w.Write((short)rows.Length);
+                foreach ((byte Count, ushort Color)[] row in rows)
+                {
+                    w.Write(row.Length * 3);
+                    foreach ((byte count, ushort color) in row)
+                    {
+                        w.Write(count);
+                        w.Write(color);
+                    }
+                }
+            }
+
+            return ms.ToArray();
+        }
+
+        /// <summary>
+        /// The facet decoder as it was: runs written into an ARGB1555 lock of a 32bpp bitmap, which GDI+
+        /// widens on unlock. Reads <paramref name="file"/> as the store does.
+        /// </summary>
+        private static unsafe Bitmap PreviousFacetImage(byte[] file)
+        {
+            BinaryReader reader = new BinaryReader(new MemoryStream(file));
+            int width = reader.ReadInt16();
+            int height = reader.ReadInt16();
+
+            Bitmap bmp = new Bitmap(width, height);
+            // The store locked WriteOnly, which leaves pixels no run reaches as whatever the lock buffer held;
+            // ReadWrite starts them from the new bitmap's zeroes, which is what the store now gives them.
+            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadWrite, PixelFormat.Format16bppArgb1555);
+            ushort* line = (ushort*)bd.Scan0;
+            int delta = bd.Stride >> 1;
+
+            for (int y = 0; y < height; y++, line += delta)
+            {
+                int colorsCount = reader.ReadInt32() / 3;
+                ushort* endline = line + delta;
+                ushort* cur = line;
+                for (int c = 0; c < colorsCount; c++)
+                {
+                    byte count = reader.ReadByte();
+                    short color = reader.ReadInt16();
+                    ushort* end = cur + count;
+                    while (cur < end)
+                    {
+                        if (cur > endline)
+                        {
+                            break;
+                        }
+
+                        *cur++ = (ushort)(color ^ 0x8000);
+                    }
+                }
+            }
+
+            bmp.UnlockBits(bd);
+            return bmp;
+        }
+
+        private static unsafe uint[] Argb(Bitmap bmp)
+        {
+            uint[] pixels = new uint[bmp.Width * bmp.Height];
+            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            for (int y = 0; y < bmp.Height; ++y)
+            {
+                new ReadOnlySpan<uint>((byte*)bd.Scan0 + (y * bd.Stride), bmp.Width).CopyTo(pixels.AsSpan(y * bmp.Width));
+            }
+
+            bmp.UnlockBits(bd);
+            return pixels;
+        }
+
+        [Test]
+        public async Task Facet_images_match_the_previous_decoder_pixel_for_pixel()
+        {
+            // Odd width: rows are 34 pixels wide in the ARGB1555 layout, the 34th is padding.
+            const int width = 33;
+            (byte, ushort)[] gradient = new (byte, ushort)[33];
+            for (int i = 0; i < 32; ++i)
+            {
+                // Every channel value, opaque (the stored alpha bit is inverted).
+                gradient[i] = (1, (ushort)(i * 0x421));
+            }
+
+            // Runs past the row: one pixel, one padding pixel, then the first pixel of the next row.
+            gradient[32] = (5, 0x7C00);
+
+            (byte, ushort)[][] rows =
+            {
+                gradient,
+                new (byte, ushort)[] { (0, 0x1111), (2, 0x801F), (3, 0x83E0) },
+                new (byte, ushort)[] { (33, 0x1234) },
+                new (byte, ushort)[] { (10, 0x0001), (40, 0x0002), (3, 0x0003) },
+                new (byte, ushort)[0],
+                new (byte, ushort)[] { (7, 0x2345) }
+            };
+            byte[] file = FacetFile(width, rows);
+
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            dir.Write("facet00.mul", file);
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+
+            using Bitmap actual = client.MultiMaps.GetFacetImage(0);
+            using Bitmap expected = PreviousFacetImage(file);
+
+            await Assert.That(actual.PixelFormat).IsEqualTo(expected.PixelFormat);
+            await Assert.That(Argb(actual).SequenceEqual(Argb(expected))).IsTrue();
         }
     }
 }
