@@ -64,13 +64,26 @@ namespace UoFiddler
 
             ProfileSettings settings = _sessions.Open(choice);
 
+            MainForm form = ShowMainForm();
+
             if (settings.UpdateCheckOnStart)
             {
-                _logger.LogInformation("Update check. Current version is {Version}", AppInfo.Version);
-                services.GetRequiredService<UpdateRunner>().RunAsync(AppInfo.RepositoryOwner, AppInfo.RepositoryName, AppInfo.Version, false).GetAwaiter().GetResult();
+                // Asked once the main form is on screen, without holding it up; the answer is shown over that form,
+                // and dropped when the form was closed (a profile switch) before it came.
+                form.Shown += OnMainFormShownCheckForUpdate;
             }
+        }
 
-            ShowMainForm();
+        private async void OnMainFormShownCheckForUpdate(object sender, EventArgs e)
+        {
+            MainForm form = (MainForm)sender;
+            form.Shown -= OnMainFormShownCheckForUpdate;
+
+            _logger.LogInformation("Update check. Current version is {Version}", AppInfo.Version);
+
+            // The runner handles and logs its own failures.
+            await _services.GetRequiredService<UpdateRunner>().RunAsync(AppInfo.RepositoryOwner, AppInfo.RepositoryName,
+                AppInfo.Version, false, form);
         }
 
         /// <summary>
@@ -91,7 +104,7 @@ namespace UoFiddler
             return new ProfileChoice(profile.ProfileName, profile.SourceProfileName);
         }
 
-        private void ShowMainForm()
+        private MainForm ShowMainForm()
         {
             _logger.LogInformation("Starting main form...");
             MainForm form = _sessions.Services.GetRequiredService<MainForm>();
@@ -99,6 +112,7 @@ namespace UoFiddler
             form.SwitchProfileRequested += OnSwitchProfileRequested;
             MainForm = form;
             form.Show();
+            return form;
         }
 
         private void OnSwitchProfileRequested(object sender, EventArgs e)
