@@ -146,6 +146,47 @@ namespace Ultima
             return mcl;
         }
 
+        /// <summary>
+        /// True where <see cref="GetComponents"/> returns a list other than <see cref="MultiComponentList.Empty"/>.
+        /// A multi not read yet is judged from its index entry and the bytes behind it, without parsing it or
+        /// caching anything; edits (<see cref="Add"/>, <see cref="Remove"/>, imports) count as they are.
+        /// </summary>
+        public bool HasComponents(int index)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (index < 0 || index >= _components.Length)
+            {
+                return false;
+            }
+
+            MultiComponentList cached = _components[index];
+            if (cached != null)
+            {
+                return cached != MultiComponentList.Empty;
+            }
+
+            try
+            {
+                if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
+                {
+                    return false;
+                }
+
+                using (entry)
+                {
+                    // Load reads Length / rowSize whole rows and comes back empty when the file or patch
+                    // ends before the last of them.
+                    int rowSize = _art().IsUOAHS() ? 16 : 12;
+                    return entry.GetAvailableBytes().Length >= entry.Length / rowSize * rowSize;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public MultiComponentList Load(int index)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);

@@ -14,8 +14,11 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
 using Ultima;
@@ -34,6 +37,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly ClientFileSaveCommand _saveCommand;
+        private readonly BulkExportRunner _exportRunner = new BulkExportRunner();
 
         /// <summary>
         /// The client this control reads from.
@@ -76,6 +80,33 @@ namespace UoFiddler.Controls.UserControls
             _xmlDocument = new XmlDocument();
             _xmlDocument.Load(_multiXmlFileName);
             _xmlElementMultis = _xmlDocument["Multis"];
+
+            if (_xmlElementMultis != null)
+            {
+                ReadMultiListTexts("/Multis/Multi", "name", _multiNames);
+                ReadMultiListTexts("/Multis/ToolTip", "text", _multiToolTips);
+            }
+        }
+
+        // Multilist.xml by id, read once: the last element with an id wins, as the per-row lookups did.
+        private readonly Dictionary<int, string> _multiNames = new Dictionary<int, string>();
+        private readonly Dictionary<int, string> _multiToolTips = new Dictionary<int, string>();
+
+        private void ReadMultiListTexts(string xpath, string attribute, Dictionary<int, string> texts)
+        {
+            foreach (XmlNode node in _xmlDocument.SelectNodes(xpath))
+            {
+                // The lookups matched the attribute text exactly against the id written in decimal.
+                string idText = node.Attributes?["id"]?.Value;
+                if (idText == null
+                    || !int.TryParse(idText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int id)
+                    || id.ToString(CultureInfo.InvariantCulture) != idText)
+                {
+                    continue;
+                }
+
+                texts[id] = node.Attributes[attribute]?.Value;
+            }
         }
 
         private bool _loaded;
@@ -122,7 +153,7 @@ namespace UoFiddler.Controls.UserControls
                 Tag = id,
                 ToolTipText = BuildToolTip(id)
             };
-            if (_showFreeSlots && Client.Multis.GetComponents(id) == MultiComponentList.Empty)
+            if (_showFreeSlots && !Client.Multis.HasComponents(id))
             {
                 lvi.ForeColor = Color.Red;
             }
@@ -157,16 +188,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 return null;
             }
-            string name = "";
-            foreach (XmlNode xMultiNode in _xmlElementMultis.SelectNodes("/Multis/Multi[@id='" + id + "']"))
-            {
-                name = xMultiNode.Attributes["name"].Value;
-            }
-            string tooltipText = null;
-            foreach (XmlNode xMultiNode in _xmlElementMultis.SelectNodes("/Multis/ToolTip[@id='" + id + "']"))
-            {
-                tooltipText = xMultiNode.Attributes["text"].Value;
-            }
+            string name = _multiNames.GetValueOrDefault(id, "");
+            string tooltipText = _multiToolTips.GetValueOrDefault(id);
             if (tooltipText != null)
             {
                 return name + "\r\n" + tooltipText;
@@ -230,12 +253,7 @@ namespace UoFiddler.Controls.UserControls
                 return string.Format("{0,5} (0x{0:X})", i);
             }
 
-            XmlNodeList xMultiNodeList = _xmlElementMultis.SelectNodes("/Multis/Multi[@id='" + i + "']");
-            string name = "";
-            foreach (XmlNode xMultiNode in xMultiNodeList)
-            {
-                name = xMultiNode.Attributes["name"].Value;
-            }
+            string name = _multiNames.GetValueOrDefault(i, "");
 
             return $"{i,5} (0x{i:X}) {name}";
         }
@@ -457,7 +475,7 @@ namespace UoFiddler.Controls.UserControls
             var ids = new List<int>(MultiStore.MaximumMultiIndex);
             for (int i = 0; i < MultiStore.MaximumMultiIndex; ++i)
             {
-                if (includeEmpty || Client.Multis.GetComponents(i) != MultiComponentList.Empty)
+                if (includeEmpty || Client.Multis.HasComponents(i))
                 {
                     ids.Add(i);
                 }
@@ -583,26 +601,39 @@ namespace UoFiddler.Controls.UserControls
 
         private void ChangeComponentList(MultiComponentList multi)
         {
-            MultiComponentBox.Clear();
+            ShowComponentList(MultiComponentBox, multi);
+        }
+
+        // One append of the whole text leaves the box (text, caret, scroll) as one append per tile did.
+        private void ShowComponentList(RichTextBox box, MultiComponentList multi)
+        {
+            box.Clear();
             if (multi == MultiComponentList.Empty)
             {
                 return;
             }
 
             bool isUohsa = Client.Art.IsUOAHS();
+            StringBuilder text = new StringBuilder();
             for (int x = 0; x < multi.Width; ++x)
             {
                 for (int y = 0; y < multi.Height; ++y)
                 {
-                    foreach (var mTile in multi.Tiles[x][y])
+                    foreach (MTile mTile in multi.Tiles[x][y])
                     {
-                        MultiComponentBox.AppendText(
-                            isUohsa
-                                ? $"0x{mTile.Id:X4} {x,3} {y,3} {mTile.Z,2} {mTile.Flag,2} {mTile.Unk1,2}\n"
-                                : $"0x{mTile.Id:X4} {x,3} {y,3} {mTile.Z,2} {mTile.Flag,2}\n");
+                        if (isUohsa)
+                        {
+                            text.Append(CultureInfo.CurrentCulture, $"0x{mTile.Id:X4} {x,3} {y,3} {mTile.Z,2} {mTile.Flag,2} {mTile.Unk1,2}\n");
+                        }
+                        else
+                        {
+                            text.Append(CultureInfo.CurrentCulture, $"0x{mTile.Id:X4} {x,3} {y,3} {mTile.Z,2} {mTile.Flag,2}\n");
+                        }
                     }
                 }
             }
+
+            box.AppendText(text.ToString());
         }
 
         private void Extract_Image_ClickBmp(object sender, EventArgs e)
@@ -786,226 +817,124 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private void OnClick_SaveAllBmp(object sender, EventArgs e)
+        private async void OnClick_SaveAllBmp(object sender, EventArgs e)
         {
-            ExportAllMultis(ImageFormat.Bmp, _settings.PreviewBackgroundColor);
+            await ExportAllMultis(ImageFormat.Bmp, _settings.PreviewBackgroundColor);
         }
 
-        private void OnClick_SaveAllTiff(object sender, EventArgs e)
+        private async void OnClick_SaveAllTiff(object sender, EventArgs e)
         {
-            ExportAllMultis(ImageFormat.Tiff, _settings.PreviewBackgroundColor);
+            await ExportAllMultis(ImageFormat.Tiff, _settings.PreviewBackgroundColor);
         }
 
-        private void OnClick_SaveAllJpg(object sender, EventArgs e)
+        private async void OnClick_SaveAllJpg(object sender, EventArgs e)
         {
-            ExportAllMultis(ImageFormat.Jpeg, _settings.PreviewBackgroundColor);
+            await ExportAllMultis(ImageFormat.Jpeg, _settings.PreviewBackgroundColor);
         }
 
-        private void OnClick_SaveAllPng(object sender, EventArgs e)
+        private async void OnClick_SaveAllPng(object sender, EventArgs e)
         {
-            ExportAllMultis(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : _settings.PreviewBackgroundColor);
+            await ExportAllMultis(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : _settings.PreviewBackgroundColor);
         }
 
-        private void ExportAllMultis(ImageFormat imageFormat, Color backgroundColor)
+        /// <summary>
+        /// Asks for a folder, then exports every id of <paramref name="ids"/> (skipping the placeholder -1)
+        /// there on a worker thread through <see cref="_exportRunner"/>.
+        /// </summary>
+        private async Task ExportAllAsync(int[] ids, string caption, string doneMessage, Action<int, string> exportOne)
+        {
+            string folder;
+            using (FolderBrowserDialog dialog = new FolderBrowserDialog())
+            {
+                dialog.Description = "Select directory";
+                dialog.ShowNewFolderButton = true;
+                if (dialog.ShowDialog() != DialogResult.OK)
+                {
+                    return;
+                }
+
+                folder = dialog.SelectedPath;
+            }
+
+            bool done = await _exportRunner.RunAsync(this, caption, ids.Length, i =>
+            {
+                int index = ids[i];
+                if (index >= 0)
+                {
+                    exportOne(index, folder);
+                }
+            });
+
+            if (done)
+            {
+                FileSavedDialog.Show(FindForm(), folder, doneMessage);
+            }
+        }
+
+        private Task ExportAllMultis(ImageFormat imageFormat, Color backgroundColor)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
-            using (FolderBrowserDialog dialog = new FolderBrowserDialog())
+            return ExportAllAsync(_mulIds, $"Export to {fileExtension}", "All Multis saved successfully.", (index, folder) =>
             {
-                dialog.Description = "Select directory";
-                dialog.ShowNewFolderButton = true;
-                if (dialog.ShowDialog() != DialogResult.OK)
+                const int maximumMultiHeight = 127;
+                string fileName = Path.Combine(folder, $"Multi {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
+
+                using (Bitmap multiBitmap = Client.Multis.GetComponents(index)?.GetImage(maximumMultiHeight))
                 {
-                    return;
-                }
-
-                for (int i = 0; i < _mulIds.Length; i++)
-                {
-                    int index = _mulIds[i];
-                    if (index < 0)
+                    if (multiBitmap != null)
                     {
-                        continue;
-                    }
-
-                    const int maximumMultiHeight = 127;
-                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
-
-                    using (Bitmap multiBitmap = Client.Multis.GetComponents(index)?.GetImage(maximumMultiHeight))
-                    {
-                        if (multiBitmap != null)
-                        {
-                            SaveImage(multiBitmap, fileName, imageFormat, backgroundColor);
-                        }
+                        SaveImage(multiBitmap, fileName, imageFormat, backgroundColor);
                     }
                 }
-
-                FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All Multis saved successfully.");
-            }
+            });
         }
 
-        private void OnClick_SaveAllText(object sender, EventArgs e)
+        /// <summary>
+        /// Exports every multi of the multi.mul list that is not empty, one file each.
+        /// </summary>
+        private Task ExportAllMulMultis(string extension, Func<int, string> fileName, Action<MultiComponentList, string> export)
         {
-            using (FolderBrowserDialog dialog = new FolderBrowserDialog())
+            return ExportAllAsync(_mulIds, $"Export to {extension}", "All Multis saved successfully.", (index, folder) =>
             {
-                dialog.Description = "Select directory";
-                dialog.ShowNewFolderButton = true;
-                if (dialog.ShowDialog() != DialogResult.OK)
+                MultiComponentList multi = Client.Multis.GetComponents(index);
+                if (multi == MultiComponentList.Empty)
                 {
                     return;
                 }
 
-                for (int i = 0; i < _mulIds.Length; ++i)
-                {
-                    int index = _mulIds[i];
-                    if (index < 0)
-                    {
-                        continue;
-                    }
-
-                    MultiComponentList multi = Client.Multis.GetComponents(index);
-                    if (multi == MultiComponentList.Empty)
-                    {
-                        continue;
-                    }
-
-                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index, _appSettings)}.txt");
-                    multi.ExportToTextFile(fileName);
-                }
-
-                FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All Multis saved successfully.");
-            }
+                export(multi, Path.Combine(folder, fileName(index)));
+            });
         }
 
-        private void OnClick_SaveAllUOA(object sender, EventArgs e)
+        private async void OnClick_SaveAllText(object sender, EventArgs e)
         {
-            using (FolderBrowserDialog dialog = new FolderBrowserDialog())
-            {
-                dialog.Description = "Select directory";
-                dialog.ShowNewFolderButton = true;
-                if (dialog.ShowDialog() != DialogResult.OK)
-                {
-                    return;
-                }
-
-                for (int i = 0; i < _mulIds.Length; ++i)
-                {
-                    int index = _mulIds[i];
-                    if (index < 0)
-                    {
-                        continue;
-                    }
-
-                    MultiComponentList multi = Client.Multis.GetComponents(index);
-                    if (multi == MultiComponentList.Empty)
-                    {
-                        continue;
-                    }
-
-                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index, _appSettings)}.uoa");
-                    multi.ExportToUOAFile(fileName);
-                }
-
-                FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All Multis saved successfully.");
-            }
+            await ExportAllMulMultis("txt", index => $"Multi {Utils.FormatExportId(index, _appSettings)}.txt",
+                (multi, fileName) => multi.ExportToTextFile(fileName));
         }
 
-        private void OnClick_SaveAllWSC(object sender, EventArgs e)
+        private async void OnClick_SaveAllUOA(object sender, EventArgs e)
         {
-            using (FolderBrowserDialog dialog = new FolderBrowserDialog())
-            {
-                dialog.Description = "Select directory";
-                dialog.ShowNewFolderButton = true;
-                if (dialog.ShowDialog() != DialogResult.OK)
-                {
-                    return;
-                }
-
-                for (int i = 0; i < _mulIds.Length; ++i)
-                {
-                    int index = _mulIds[i];
-                    if (index < 0)
-                    {
-                        continue;
-                    }
-
-                    MultiComponentList multi = Client.Multis.GetComponents(index);
-                    if (multi == MultiComponentList.Empty)
-                    {
-                        continue;
-                    }
-
-                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index, _appSettings)}.wsc");
-                    multi.ExportToWscFile(fileName);
-                }
-
-                FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All Multis saved successfully.");
-            }
+            await ExportAllMulMultis("uoa", index => $"Multi {Utils.FormatExportId(index, _appSettings)}.uoa",
+                (multi, fileName) => multi.ExportToUOAFile(fileName));
         }
 
-        private void OnClick_SaveAllCSV(object sender, EventArgs e)
+        private async void OnClick_SaveAllWSC(object sender, EventArgs e)
         {
-            using (FolderBrowserDialog dialog = new FolderBrowserDialog())
-            {
-                dialog.Description = "Select directory";
-                dialog.ShowNewFolderButton = true;
-                if (dialog.ShowDialog() != DialogResult.OK)
-                {
-                    return;
-                }
-
-                for (int i = 0; i < _mulIds.Length; ++i)
-                {
-                    int index = _mulIds[i];
-                    if (index < 0)
-                    {
-                        continue;
-                    }
-
-                    MultiComponentList multi = Client.Multis.GetComponents(index);
-                    if (multi == MultiComponentList.Empty)
-                    {
-                        continue;
-                    }
-
-                    string fileName = Path.Combine(dialog.SelectedPath, $"{index:D4}.csv");
-                    multi.ExportToCsvFile(fileName);
-                }
-
-                FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All Multis saved successfully.");
-            }
+            await ExportAllMulMultis("wsc", index => $"Multi {Utils.FormatExportId(index, _appSettings)}.wsc",
+                (multi, fileName) => multi.ExportToWscFile(fileName));
         }
 
-        private void OnClick_SaveAllUox3(object sender, EventArgs e)
+        private async void OnClick_SaveAllCSV(object sender, EventArgs e)
         {
-            using (FolderBrowserDialog dialog = new FolderBrowserDialog())
-            {
-                dialog.Description = "Select directory";
-                dialog.ShowNewFolderButton = true;
-                if (dialog.ShowDialog() != DialogResult.OK)
-                {
-                    return;
-                }
+            await ExportAllMulMultis("csv", index => $"{index:D4}.csv",
+                (multi, fileName) => multi.ExportToCsvFile(fileName));
+        }
 
-                for (int i = 0; i < _mulIds.Length; ++i)
-                {
-                    int index = _mulIds[i];
-                    if (index < 0)
-                    {
-                        continue;
-                    }
-
-                    MultiComponentList multi = Client.Multis.GetComponents(index);
-                    if (multi == MultiComponentList.Empty)
-                    {
-                        continue;
-                    }
-
-                    string fileName = Path.Combine(dialog.SelectedPath, $"Multi {Utils.FormatExportId(index, _appSettings)}.uox3");
-                    multi.ExportToUox3File(fileName);
-                }
-
-                FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All Multis saved successfully.");
-            }
+        private async void OnClick_SaveAllUox3(object sender, EventArgs e)
+        {
+            await ExportAllMulMultis("uox3", index => $"Multi {Utils.FormatExportId(index, _appSettings)}.uox3",
+                (multi, fileName) => multi.ExportToUox3File(fileName));
         }
 
         private void OnExportCsvFile(object sender, EventArgs e)
@@ -1169,26 +1098,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ChangeUopComponentList(MultiComponentList multi)
         {
-            UopComponentBox.Clear();
-            if (multi == MultiComponentList.Empty)
-            {
-                return;
-            }
-
-            bool isUohsa = Client.Art.IsUOAHS();
-            for (int x = 0; x < multi.Width; ++x)
-            {
-                for (int y = 0; y < multi.Height; ++y)
-                {
-                    foreach (var mTile in multi.Tiles[x][y])
-                    {
-                        UopComponentBox.AppendText(
-                            isUohsa
-                                ? $"0x{mTile.Id:X4} {x,3} {y,3} {mTile.Z,2} {mTile.Flag,2} {mTile.Unk1,2}\n"
-                                : $"0x{mTile.Id:X4} {x,3} {y,3} {mTile.Z,2} {mTile.Flag,2}\n");
-                    }
-                }
-            }
+            ShowComponentList(UopComponentBox, multi);
         }
 
         private void OnValue_HeightChangeUop(object sender, EventArgs e)
@@ -1520,163 +1430,73 @@ namespace UoFiddler.Controls.UserControls
             FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
         }
 
-        private void OnUopClick_SaveAllBmp(object sender, EventArgs e) =>
-            ExportAllUopMultis(ImageFormat.Bmp, _settings.PreviewBackgroundColor);
+        private async void OnUopClick_SaveAllBmp(object sender, EventArgs e) =>
+            await ExportAllUopMultis(ImageFormat.Bmp, _settings.PreviewBackgroundColor);
 
-        private void OnUopClick_SaveAllTiff(object sender, EventArgs e) =>
-            ExportAllUopMultis(ImageFormat.Tiff, _settings.PreviewBackgroundColor);
+        private async void OnUopClick_SaveAllTiff(object sender, EventArgs e) =>
+            await ExportAllUopMultis(ImageFormat.Tiff, _settings.PreviewBackgroundColor);
 
-        private void OnUopClick_SaveAllJpg(object sender, EventArgs e) =>
-            ExportAllUopMultis(ImageFormat.Jpeg, _settings.PreviewBackgroundColor);
+        private async void OnUopClick_SaveAllJpg(object sender, EventArgs e) =>
+            await ExportAllUopMultis(ImageFormat.Jpeg, _settings.PreviewBackgroundColor);
 
-        private void OnUopClick_SaveAllPng(object sender, EventArgs e) =>
-            ExportAllUopMultis(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : _settings.PreviewBackgroundColor);
+        private async void OnUopClick_SaveAllPng(object sender, EventArgs e) =>
+            await ExportAllUopMultis(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : _settings.PreviewBackgroundColor);
 
-        private void ExportAllUopMultis(ImageFormat imageFormat, Color backgroundColor)
+        /// <summary>
+        /// Exports every multi of the MultiCollection.uop list that is not empty, one file each.
+        /// </summary>
+        private Task ExportAllUopMultis(string extension, Func<int, string> fileName, Action<MultiComponentList, string> export)
+        {
+            return ExportAllAsync(_uopIds, $"Export to {extension}", "All UOP Multis saved successfully.", (index, folder) =>
+            {
+                MultiComponentList multi = Client.Multis.GetUopComponents(index);
+                if (multi == MultiComponentList.Empty)
+                {
+                    return;
+                }
+
+                export(multi, Path.Combine(folder, fileName(index)));
+            });
+        }
+
+        private Task ExportAllUopMultis(ImageFormat imageFormat, Color backgroundColor)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
-            using var dialog = new FolderBrowserDialog { Description = "Select directory", ShowNewFolderButton = true };
-            if (dialog.ShowDialog() != DialogResult.OK)
-            {
-                return;
-            }
 
-            const int maxHeight = 127;
-            for (int i = 0; i < _uopIds.Length; i++)
-            {
-                int index = _uopIds[i];
-                if (index < 0)
+            return ExportAllUopMultis(fileExtension, index => $"UopMulti {Utils.FormatExportId(index, _appSettings)}.{fileExtension}",
+                (multi, fileName) =>
                 {
-                    continue;
-                }
-
-                MultiComponentList multi = Client.Multis.GetUopComponents(index);
-                if (multi == MultiComponentList.Empty)
-                {
-                    continue;
-                }
-
-                string fileName = Path.Combine(dialog.SelectedPath, $"UopMulti {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
-                using Bitmap bitmap = multi.GetImage(maxHeight);
-                if (bitmap != null)
-                {
-                    SaveImage(bitmap, fileName, imageFormat, backgroundColor);
-                }
-            }
-
-            FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All UOP Multis saved successfully.");
+                    const int maxHeight = 127;
+                    using Bitmap bitmap = multi.GetImage(maxHeight);
+                    if (bitmap != null)
+                    {
+                        SaveImage(bitmap, fileName, imageFormat, backgroundColor);
+                    }
+                });
         }
 
-        private void OnUopClick_SaveAllText(object sender, EventArgs e)
+        private async void OnUopClick_SaveAllText(object sender, EventArgs e)
         {
-            using var dialog = new FolderBrowserDialog { Description = "Select directory", ShowNewFolderButton = true };
-            if (dialog.ShowDialog() != DialogResult.OK)
-            {
-                return;
-            }
-
-            for (int i = 0; i < _uopIds.Length; ++i)
-            {
-                int index = _uopIds[i];
-                if (index < 0)
-                {
-                    continue;
-                }
-
-                MultiComponentList multi = Client.Multis.GetUopComponents(index);
-                if (multi == MultiComponentList.Empty)
-                {
-                    continue;
-                }
-
-                multi.ExportToTextFile(Path.Combine(dialog.SelectedPath, $"UopMulti {Utils.FormatExportId(index, _appSettings)}.txt"));
-            }
-
-            FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All UOP Multis saved successfully.");
+            await ExportAllUopMultis("txt", index => $"UopMulti {Utils.FormatExportId(index, _appSettings)}.txt",
+                (multi, fileName) => multi.ExportToTextFile(fileName));
         }
 
-        private void OnUopClick_SaveAllUOA(object sender, EventArgs e)
+        private async void OnUopClick_SaveAllUOA(object sender, EventArgs e)
         {
-            using var dialog = new FolderBrowserDialog { Description = "Select directory", ShowNewFolderButton = true };
-            if (dialog.ShowDialog() != DialogResult.OK)
-            {
-                return;
-            }
-
-            for (int i = 0; i < _uopIds.Length; ++i)
-            {
-                int index = _uopIds[i];
-                if (index < 0)
-                {
-                    continue;
-                }
-
-                MultiComponentList multi = Client.Multis.GetUopComponents(index);
-                if (multi == MultiComponentList.Empty)
-                {
-                    continue;
-                }
-
-                multi.ExportToUOAFile(Path.Combine(dialog.SelectedPath, $"UopMulti {Utils.FormatExportId(index, _appSettings)}.uoa"));
-            }
-
-            FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All UOP Multis saved successfully.");
+            await ExportAllUopMultis("uoa", index => $"UopMulti {Utils.FormatExportId(index, _appSettings)}.uoa",
+                (multi, fileName) => multi.ExportToUOAFile(fileName));
         }
 
-        private void OnUopClick_SaveAllWSC(object sender, EventArgs e)
+        private async void OnUopClick_SaveAllWSC(object sender, EventArgs e)
         {
-            using var dialog = new FolderBrowserDialog { Description = "Select directory", ShowNewFolderButton = true };
-            if (dialog.ShowDialog() != DialogResult.OK)
-            {
-                return;
-            }
-
-            for (int i = 0; i < _uopIds.Length; ++i)
-            {
-                int index = _uopIds[i];
-                if (index < 0)
-                {
-                    continue;
-                }
-
-                MultiComponentList multi = Client.Multis.GetUopComponents(index);
-                if (multi == MultiComponentList.Empty)
-                {
-                    continue;
-                }
-
-                multi.ExportToWscFile(Path.Combine(dialog.SelectedPath, $"UopMulti {Utils.FormatExportId(index, _appSettings)}.wsc"));
-            }
-
-            FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All UOP Multis saved successfully.");
+            await ExportAllUopMultis("wsc", index => $"UopMulti {Utils.FormatExportId(index, _appSettings)}.wsc",
+                (multi, fileName) => multi.ExportToWscFile(fileName));
         }
 
-        private void OnUopClick_SaveAllCSV(object sender, EventArgs e)
+        private async void OnUopClick_SaveAllCSV(object sender, EventArgs e)
         {
-            using var dialog = new FolderBrowserDialog { Description = "Select directory", ShowNewFolderButton = true };
-            if (dialog.ShowDialog() != DialogResult.OK)
-            {
-                return;
-            }
-
-            for (int i = 0; i < _uopIds.Length; ++i)
-            {
-                int index = _uopIds[i];
-                if (index < 0)
-                {
-                    continue;
-                }
-
-                MultiComponentList multi = Client.Multis.GetUopComponents(index);
-                if (multi == MultiComponentList.Empty)
-                {
-                    continue;
-                }
-
-                multi.ExportToCsvFile(Path.Combine(dialog.SelectedPath, $"{index:D4}_uop.csv"));
-            }
-
-            FileSavedDialog.Show(FindForm(), dialog.SelectedPath, "All UOP Multis saved successfully.");
+            await ExportAllUopMultis("csv", index => $"{index:D4}_uop.csv",
+                (multi, fileName) => multi.ExportToCsvFile(fileName));
         }
 
         private void OnClick_SaveAllToXML(object sender, EventArgs e)
