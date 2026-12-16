@@ -62,11 +62,16 @@ namespace UoFiddler.Controls.UserControls
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+
+            _reload = new DeferredReload(this, Reload);
         }
 
         private List<int> _textureList = new List<int>();
         private bool _showFreeSlots;
         private bool _loaded;
+
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
         private int _selectedTextureId = -1;
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -87,6 +92,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 OnLoad(this, EventArgs.Empty);
             }
+
+            _reload.Flush();
 
             if (!_textureList.Contains(textureId))
             {
@@ -174,7 +181,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnTextureChangeEvent(object sender, int index)
         {
-            if (!_loaded)
+            // A pending reload rebuilds the list from the files anyway.
+            if (!_loaded || _reload.IsPending)
             {
                 return;
             }
@@ -228,7 +236,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         private void OnClickFindNext(object sender, EventArgs e)

@@ -70,6 +70,8 @@ namespace UoFiddler.Controls.UserControls
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
+            _reload = new DeferredReload(this, Reload);
+
             ApplyDarkModeIfNeeded();
 
             if (!File.Exists(_multiXmlFileName))
@@ -111,6 +113,9 @@ namespace UoFiddler.Controls.UserControls
 
         private bool _loaded;
         private bool _showFreeSlots;
+
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
 
         // Virtual ListView backing: row index → multi id. _mulIds includes both
         // present and (when _showFreeSlots is on) empty slots; emptiness is
@@ -327,8 +332,9 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnFilePathChangeEvent()
         {
+            // The store at once, for every reader; the lists when the tab is next shown.
             Client.Multis.ReloadUop();
-            Reload();
+            _reload.Request();
         }
 
         private void OnPreviewBackgroundColorChanged()
@@ -339,7 +345,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnMultiChangeEvent(object sender, int id)
         {
-            if (!_loaded)
+            // A pending reload rebuilds the list from the files anyway.
+            if (!_loaded || _reload.IsPending)
             {
                 return;
             }
@@ -394,6 +401,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 return;
             }
+
+            _reload.Flush();
 
             int pos = Array.IndexOf(_mulIds, id);
             if (pos < 0)

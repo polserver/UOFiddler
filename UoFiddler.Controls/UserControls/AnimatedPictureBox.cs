@@ -52,9 +52,9 @@ namespace UoFiddler.Controls.UserControls
                 _frameIndex = 0;
                 _frames = value ?? [];
 
-                if (_animate && _frames.Count != 0 && !_timer.Enabled)
+                if (_frames.Count != 0)
                 {
-                    _timer.Start();
+                    UpdateTimer();
                 }
 
                 (_drawCenter, _animationSize) = _frames.GetAnimationDetails();
@@ -135,17 +135,32 @@ namespace UoFiddler.Controls.UserControls
             get => _animate;
             set
             {
-                if (!value && _timer.Enabled)
-                {
-                    _timer.Stop();
-                }
-                else if (value && _frames.Count != 0 && !_timer.Enabled)
-                {
-                    _timer.Start();
-                }
-
                 _animate = value;
+                UpdateTimer();
             }
+        }
+
+        /// <summary>
+        /// Runs the frame timer while animating with frames and visible (on a shown tab or in an
+        /// undocked window); a hidden box keeps its frame and resumes when shown again.
+        /// </summary>
+        private void UpdateTimer()
+        {
+            bool run = _animate && _frames.Count != 0 && Visible;
+            if (run && !_timer.Enabled)
+            {
+                _timer.Start();
+            }
+            else if (!run && _timer.Enabled)
+            {
+                _timer.Stop();
+            }
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            UpdateTimer();
         }
 
         public AnimatedPictureBox()

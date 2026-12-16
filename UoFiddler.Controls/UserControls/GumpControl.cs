@@ -79,6 +79,8 @@ namespace UoFiddler.Controls.UserControls
                 _rowBackgroundBrush.Dispose();
                 _tagFont?.Dispose();
             };
+
+            _reload = new DeferredReload(this, Reload);
         }
 
         private sealed record GumpEntry(string Name, string[] Tags)
@@ -103,6 +105,9 @@ namespace UoFiddler.Controls.UserControls
 
         private bool _loaded;
         private bool _eventsSubscribed;
+
+        // A reload after the client files changed, held while the tab is hidden.
+        private readonly DeferredReload _reload;
         private bool _showFreeSlots;
         private Dictionary<int, GumpEntry> _gumpEntries = new();
         private string _activeNameFilter = string.Empty;
@@ -483,7 +488,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         private void OnPreviewBackgroundColorChanged()
@@ -493,7 +498,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnGumpChangeEvent(object sender, int index)
         {
-            if (!_loaded)
+            // A pending reload rebuilds the list from the files anyway.
+            if (!_loaded || _reload.IsPending)
             {
                 return;
             }
@@ -1158,6 +1164,8 @@ namespace UoFiddler.Controls.UserControls
                 OnLoad(EventArgs.Empty);
             }
 
+            _reload.Flush();
+
             TabPageNavigator.ActivateOwningTabPage(this);
 
             Search(gumpId);
@@ -1169,6 +1177,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 OnLoad(EventArgs.Empty);
             }
+
+            _reload.Flush();
 
             return _ids.BinarySearch(gumpId) >= 0;
         }

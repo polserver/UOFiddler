@@ -68,6 +68,8 @@ namespace UoFiddler.Controls.UserControls
 
             // Add intensity submenu items to the Normal + Altitude menu
             AddAltitudeIntensityMenuItems();
+
+            _reload = new DeferredReload(this, Reload);
         }
 
         private void AddAltitudeIntensityMenuItems()
@@ -197,6 +199,10 @@ namespace UoFiddler.Controls.UserControls
 
         private bool _loaded;
 
+        // A reload after the client files or the map sizes changed, held while the tab is hidden. MapsReloading
+        // still stops the loader and an extract at once.
+        private readonly DeferredReload _reload;
+
         /// <summary>
         /// ReLoads if loaded
         /// </summary>
@@ -269,12 +275,12 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnMapSizeChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         private void OnFilePathChangeEvent()
         {
-            Reload();
+            _reload.Request();
         }
 
         // Neither the loader nor an extract may read the map files while they are closed and replaced.
@@ -454,7 +460,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!_loaded)
+            // A pending reload sets the scroll bars from the reloaded map.
+            if (!_loaded || _reload.IsPending)
             {
                 return;
             }
@@ -670,6 +677,29 @@ namespace UoFiddler.Controls.UserControls
         private void OnClick_ShowClientLoc(object sender, EventArgs e)
         {
             _syncWithClient = !_syncWithClient;
+            UpdateSyncTimer();
+        }
+
+        /// <summary>
+        /// Polls the game client only while syncing and while the map is visible (on its tab or in an
+        /// undocked window); the sync only moves the client marker, so a hidden map skips it and
+        /// catches up as soon as it is shown again.
+        /// </summary>
+        private void UpdateSyncTimer()
+        {
+            timer1.Enabled = _syncWithClient && Visible;
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+
+            bool wasRunning = timer1.Enabled;
+            UpdateSyncTimer();
+            if (!wasRunning && timer1.Enabled)
+            {
+                SyncClientTimer(this, EventArgs.Empty);
+            }
         }
 
         private void OnClick_GotoClientLoc(object sender, EventArgs e)
@@ -1216,6 +1246,9 @@ namespace UoFiddler.Controls.UserControls
 
         private void AddOverlay(int x, int y, int mapId, Color color, string text)
         {
+            // The marker form may answer after the tab was hidden; its reload re-reads the markers, so it runs first.
+            _reload.Flush();
+
             OverlayCursor o = _overlays.Add(x, y, mapId, color, text);
             TreeNode node = new TreeNode(text)
             {
@@ -1438,7 +1471,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnResizeMap(object sender, EventArgs e)
         {
-            if (!_loaded)
+            // A pending reload sets the scroll bars from the reloaded map.
+            if (!_loaded || _reload.IsPending)
             {
                 return;
             }
