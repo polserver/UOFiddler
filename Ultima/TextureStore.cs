@@ -282,7 +282,8 @@ namespace Ultima
             // Three ints per entry (lookup, length, extra).
             int[] idxRecords = new int[idxLength * 3];
             // The files are only created once every entry is encoded, so a failed save leaves them alone.
-            MemoryStream memMul = new MemoryStream();
+            // Sized like the file being replaced: entries are deduplicated, so the new one is rarely larger.
+            MemoryStream memMul = new MemoryStream(GetLoadedMulLength());
             ushort[] entry = ArrayPool<ushort>.Shared.Rent(128 * 128);
             try
             {
@@ -380,6 +381,28 @@ namespace Ultima
             }
 
             _modified.Clear();
+        }
+
+        /// <summary>
+        /// Length of the texmaps.mul this store reads, or 0 when there is none or it cannot be asked.
+        /// </summary>
+        private int GetLoadedMulLength()
+        {
+            try
+            {
+                string mulPath = _fileIndex.MulPath;
+                if (string.IsNullOrEmpty(mulPath))
+                {
+                    return 0;
+                }
+
+                FileInfo info = new FileInfo(mulPath);
+                return info.Exists ? (int)Math.Min(info.Length, Array.MaxLength) : 0;
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
         }
 
         private static int GetExtraFlag(int length)
