@@ -141,6 +141,13 @@ namespace UoFiddler.Tests
             await Assert.That(StandardCommands.KeyText(Keys.Enter)).IsEqualTo("Enter");
             await Assert.That(StandardCommands.KeyText(Keys.Control | Keys.D0)).IsEqualTo("Ctrl+0");
             await Assert.That(StandardCommands.KeyText(Keys.Escape)).IsEqualTo("Esc");
+            await Assert.That(StandardCommands.KeyText(Keys.Shift | Keys.Oemplus)).IsEqualTo("+");
+            await Assert.That(StandardCommands.KeyText(Keys.Add)).IsEqualTo("Num +");
+            await Assert.That(StandardCommands.KeyText(Keys.OemMinus)).IsEqualTo("-");
+            await Assert.That(StandardCommands.KeyText(Keys.Subtract)).IsEqualTo("Num -");
+            await Assert.That(StandardCommands.KeyText(Keys.Control | Keys.Oemplus)).IsEqualTo("Ctrl++");
+            await Assert.That(StandardCommands.KeyText(Keys.Control | Keys.NumPad0)).IsEqualTo("Ctrl+Num 0");
+            await Assert.That(StandardCommands.KeyText(Keys.NumPad7)).IsEqualTo("Num 7");
         }
     }
 }

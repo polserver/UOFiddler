@@ -33,8 +33,13 @@ namespace UoFiddler.Controls.Forms
 
         private void PopulateShortcuts()
         {
+            AddHeader("Commands");
+            Add("Ctrl + S",                     "Save");
+            Add("Ctrl + E",                     "Export the selected multi as an image (last chosen format)");
+            Add("Delete",                       "Remove the selected multi (multi.mul list)");
+
             AddHeader("Preview");
-            Add("Fit preview to window",        "Toggle button on toolbar — scales to fit or shows at 100% with scrollbars");
+            Add("Fit Preview to Window",        "Toggle button on toolbar — scales to fit or shows at 100% with scrollbars");
 
             AddHeader("Zoom (100% mode only)");
             Add("Ctrl + Mouse Wheel",           "Zoom In / Out");

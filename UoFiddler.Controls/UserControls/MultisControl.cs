@@ -18,6 +18,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
@@ -25,12 +26,13 @@ using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class MultisControl : UserControl
+    public partial class MultisControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
@@ -38,11 +40,19 @@ namespace UoFiddler.Controls.UserControls
         private readonly FileChangeTracker _changes;
         private readonly ClientFileSaveCommand _saveCommand;
         private readonly BulkExportRunner _exportRunner = new BulkExportRunner();
+        private readonly UiMemory _uiMemory;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
+        private const string _exportFormatKey = "Multis";
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         private readonly string _multiXmlFileName;
         private readonly XmlDocument _xmlDocument;
@@ -50,7 +60,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppEvents _events;
 
         public MultisControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes, AppEvents events, ClientFileSaveCommand saveCommand)
+            FileChangeTracker changes, AppEvents events, ClientFileSaveCommand saveCommand, UiMemory uiMemory)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(paths);
@@ -59,6 +69,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
             ArgumentNullException.ThrowIfNull(saveCommand);
+            ArgumentNullException.ThrowIfNull(uiMemory);
 
             _client = client;
             _appSettings = appSettings;
@@ -67,10 +78,36 @@ namespace UoFiddler.Controls.UserControls
             _events = events;
             _multiXmlFileName = Path.Combine(paths.AppDataPath, "Multilist.xml");
             _saveCommand = saveCommand;
+            _uiMemory = uiMemory;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
             _reload = new DeferredReload(this, Reload);
+
+            _status = new TabStatusLine(statusStrip, statusMessageLabel);
+            _saveButtonState = SaveButtonState.Bind(saveToolStripButton, _changes, FileChangeTracker.Multis);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(() => listViewMulti.Focused || listViewUop.Focused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => _loaded, saveToolStripButton);
+            Commands.Add(StandardCommands.Export, ExportSelectedImage, CanExportSelectedImage,
+                extractImageToolStripMenuItem, uopExtractImageToolStripMenuItem);
+            Commands.Add(StandardCommands.Remove, () => OnClickRemove(this, EventArgs.Empty), CanRemoveSelected, removeToolStripMenuItem);
+
+            // The preview zoom keys, one command per key; they only work in the 100% mode.
+            (string Id, string Text, Keys Key, Action Run)[] zoomKeys =
+            {
+                ("ZoomIn", "Zoom in", Keys.Oemplus | Keys.Shift, ZoomIn),
+                ("ZoomInNumpad", "Zoom in", Keys.Add, ZoomIn),
+                ("ZoomOut", "Zoom out", Keys.OemMinus, ZoomOut),
+                ("ZoomOutNumpad", "Zoom out", Keys.Subtract, ZoomOut),
+                ("ZoomReset", "Reset zoom", Keys.D0 | Keys.Control, ZoomReset),
+                ("ZoomResetNumpad", "Reset zoom", Keys.NumPad0 | Keys.Control, ZoomReset)
+            };
+            foreach ((string id, string text, Keys key, Action run) in zoomKeys)
+            {
+                Commands.AddCustom(id, text, key, TabCommandScope.Tab, run, () => !_previewFitMode);
+            }
 
             ApplyDarkModeIfNeeded();
 
@@ -305,6 +342,7 @@ namespace UoFiddler.Controls.UserControls
 
             using (new WaitCursorScope(this))
             {
+                _status.ClearMessage();
                 _changes.SetLoaded(FileChangeTracker.TileData, true);
                 _changes.SetLoaded(FileChangeTracker.Art, true);
                 _changes.SetLoaded(FileChangeTracker.Multis, true);
@@ -444,6 +482,7 @@ namespace UoFiddler.Controls.UserControls
         private void AfterSelect_Multi(object sender, EventArgs e)
         {
             _mulSelectPending = false;
+            _status.ClearMessage();
             int id = GetSelectedMulId();
             MultiComponentList multi = id >= 0 ? Client.Multis.GetComponents(id) : MultiComponentList.Empty;
             if (multi == MultiComponentList.Empty)
@@ -650,38 +689,74 @@ namespace UoFiddler.Controls.UserControls
             box.AppendText(text.ToString());
         }
 
+        private bool IsUopActive => tabControlSource.SelectedTab == tabPageUop;
+
+        private Color GetImageBackground(ImageFormat imageFormat)
+        {
+            return Equals(imageFormat, ImageFormat.Png) && _useTransparencyForPng
+                ? Color.Transparent
+                : _settings.PreviewBackgroundColor;
+        }
+
+        private bool CanExportSelectedImage()
+        {
+            return IsUopActive ? _uopBitmap != null : _mulBitmap != null;
+        }
+
+        private void ExportSelectedImage()
+        {
+            ImageFormat imageFormat = Utils.GetImageFormatFor(_uiMemory.GetExportFormat(_exportFormatKey));
+            if (IsUopActive)
+            {
+                ExportUopImageAs(imageFormat);
+            }
+            else
+            {
+                ExportMulImageAs(imageFormat);
+            }
+        }
+
         private void Extract_Image_ClickBmp(object sender, EventArgs e)
         {
-            ExtractMultiImage(ImageFormat.Bmp, _settings.PreviewBackgroundColor);
+            ExportMulImageAs(ImageFormat.Bmp);
         }
 
         private void Extract_Image_ClickTiff(object sender, EventArgs e)
         {
-            ExtractMultiImage(ImageFormat.Tiff, _settings.PreviewBackgroundColor);
+            ExportMulImageAs(ImageFormat.Tiff);
         }
 
         private void Extract_Image_ClickJpg(object sender, EventArgs e)
         {
-            ExtractMultiImage(ImageFormat.Jpeg, _settings.PreviewBackgroundColor);
+            ExportMulImageAs(ImageFormat.Jpeg);
         }
 
         private void Extract_Image_ClickPng(object sender, EventArgs e)
         {
-            ExtractMultiImage(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : _settings.PreviewBackgroundColor);
+            ExportMulImageAs(ImageFormat.Png);
         }
 
-        private void ExtractMultiImage(ImageFormat imageFormat, Color backgroundColor)
+        private void ExportMulImageAs(ImageFormat imageFormat)
+        {
+            if (ExtractMultiImage(imageFormat))
+            {
+                _uiMemory.SetExportFormat(_exportFormatKey, Utils.GetFileExtensionFor(imageFormat));
+            }
+        }
+
+        private bool ExtractMultiImage(ImageFormat imageFormat)
         {
             if (_mulBitmap == null)
             {
-                return;
+                return false;
             }
 
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string floorSuffix = HeightChangeMulti.Value > 0 ? $"_Z{HeightChangeMulti.Value:000}" : string.Empty;
             string fileName = Path.Combine(_settings.OutputPath, $"Multi {Utils.FormatExportId(GetSelectedMulId(), _appSettings)}{floorSuffix}.{fileExtension}");
-            SaveImage(_mulBitmap, fileName, imageFormat, backgroundColor);
-            FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
+            SaveImage(_mulBitmap, fileName, imageFormat, GetImageBackground(imageFormat));
+            SaveFeedback.Exported(_status, fileName);
+            return true;
         }
 
         private static void SaveImage(Image sourceImage, string fileName, ImageFormat imageFormat, Color backgroundColor)
@@ -721,7 +796,7 @@ namespace UoFiddler.Controls.UserControls
             string fileName = Path.Combine(path, $"Multi {Utils.FormatExportId(id, _appSettings)}.txt");
             multi.ExportToTextFile(fileName);
 
-            FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private void OnExportWscFile(object sender, EventArgs e)
@@ -742,7 +817,7 @@ namespace UoFiddler.Controls.UserControls
             string fileName = Path.Combine(path, $"Multi {Utils.FormatExportId(id, _appSettings)}.wsc");
             multi.ExportToWscFile(fileName);
 
-            FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private void OnExportUOAFile(object sender, EventArgs e)
@@ -763,12 +838,18 @@ namespace UoFiddler.Controls.UserControls
             string fileName = Path.Combine(path, $"Multi {Utils.FormatExportId(id, _appSettings)}.uoa");
             multi.ExportToUOAFile(fileName);
 
-            FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private async void OnClickSave(object sender, EventArgs e)
         {
             await _saveCommand.RunAsync(this, FileType.MultiCollection, Client.Multis.Save, FileChangeTracker.Multis);
+        }
+
+        private bool CanRemoveSelected()
+        {
+            int id = GetSelectedMulId();
+            return !IsUopActive && id >= 0 && Client.Multis.HasComponents(id);
         }
 
         private void OnClickRemove(object sender, EventArgs e)
@@ -833,29 +914,37 @@ namespace UoFiddler.Controls.UserControls
 
         private async void OnClick_SaveAllBmp(object sender, EventArgs e)
         {
-            await ExportAllMultis(ImageFormat.Bmp, _settings.PreviewBackgroundColor);
+            await ExportAllImagesAs(ImageFormat.Bmp);
         }
 
         private async void OnClick_SaveAllTiff(object sender, EventArgs e)
         {
-            await ExportAllMultis(ImageFormat.Tiff, _settings.PreviewBackgroundColor);
+            await ExportAllImagesAs(ImageFormat.Tiff);
         }
 
         private async void OnClick_SaveAllJpg(object sender, EventArgs e)
         {
-            await ExportAllMultis(ImageFormat.Jpeg, _settings.PreviewBackgroundColor);
+            await ExportAllImagesAs(ImageFormat.Jpeg);
         }
 
         private async void OnClick_SaveAllPng(object sender, EventArgs e)
         {
-            await ExportAllMultis(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : _settings.PreviewBackgroundColor);
+            await ExportAllImagesAs(ImageFormat.Png);
+        }
+
+        // One Misc menu serves both lists: it exports the one of the shown source.
+        private Task ExportAllImagesAs(ImageFormat imageFormat)
+        {
+            Color backgroundColor = GetImageBackground(imageFormat);
+            return IsUopActive ? ExportAllUopMultis(imageFormat, backgroundColor) : ExportAllMultis(imageFormat, backgroundColor);
         }
 
         /// <summary>
         /// Asks for a folder, then exports every id of <paramref name="ids"/> (skipping the placeholder -1)
-        /// there on a worker thread through <see cref="_exportRunner"/>.
+        /// there on a worker thread through <see cref="_exportRunner"/>. <paramref name="exportOne"/> returns
+        /// whether it wrote a file.
         /// </summary>
-        private async Task ExportAllAsync(int[] ids, string caption, string doneMessage, Action<int, string> exportOne)
+        private async Task ExportAllAsync(int[] ids, string caption, Func<int, string, bool> exportOne)
         {
             string folder;
             using (FolderBrowserDialog dialog = new FolderBrowserDialog())
@@ -870,18 +959,19 @@ namespace UoFiddler.Controls.UserControls
                 folder = dialog.SelectedPath;
             }
 
+            int written = 0;
             bool done = await _exportRunner.RunAsync(this, caption, ids.Length, i =>
             {
                 int index = ids[i];
-                if (index >= 0)
+                if (index >= 0 && exportOne(index, folder))
                 {
-                    exportOne(index, folder);
+                    Interlocked.Increment(ref written);
                 }
             });
 
             if (done)
             {
-                FileSavedDialog.Show(FindForm(), folder, doneMessage);
+                SaveFeedback.Saved(FindForm(), folder, written);
             }
         }
 
@@ -889,17 +979,20 @@ namespace UoFiddler.Controls.UserControls
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
-            return ExportAllAsync(_mulIds, $"Export to {fileExtension}", "All Multis saved successfully.", (index, folder) =>
+            return ExportAllAsync(_mulIds, $"Export to {fileExtension}", (index, folder) =>
             {
                 const int maximumMultiHeight = 127;
                 string fileName = Path.Combine(folder, $"Multi {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
                 using (Bitmap multiBitmap = Client.Multis.GetComponents(index)?.GetImage(maximumMultiHeight))
                 {
-                    if (multiBitmap != null)
+                    if (multiBitmap == null)
                     {
-                        SaveImage(multiBitmap, fileName, imageFormat, backgroundColor);
+                        return false;
                     }
+
+                    SaveImage(multiBitmap, fileName, imageFormat, backgroundColor);
+                    return true;
                 }
             });
         }
@@ -909,42 +1002,73 @@ namespace UoFiddler.Controls.UserControls
         /// </summary>
         private Task ExportAllMulMultis(string extension, Func<int, string> fileName, Action<MultiComponentList, string> export)
         {
-            return ExportAllAsync(_mulIds, $"Export to {extension}", "All Multis saved successfully.", (index, folder) =>
+            return ExportAllAsync(_mulIds, $"Export to {extension}", (index, folder) =>
             {
                 MultiComponentList multi = Client.Multis.GetComponents(index);
                 if (multi == MultiComponentList.Empty)
                 {
-                    return;
+                    return false;
                 }
 
                 export(multi, Path.Combine(folder, fileName(index)));
+                return true;
             });
         }
 
+        // The parts menu of Misc also serves both lists; the multi.mul list has two more formats.
         private async void OnClick_SaveAllText(object sender, EventArgs e)
         {
+            if (IsUopActive)
+            {
+                await ExportAllUopMultis("txt", index => $"UopMulti {Utils.FormatExportId(index, _appSettings)}.txt",
+                    (multi, fileName) => multi.ExportToTextFile(fileName));
+                return;
+            }
+
             await ExportAllMulMultis("txt", index => $"Multi {Utils.FormatExportId(index, _appSettings)}.txt",
                 (multi, fileName) => multi.ExportToTextFile(fileName));
         }
 
         private async void OnClick_SaveAllUOA(object sender, EventArgs e)
         {
+            if (IsUopActive)
+            {
+                await ExportAllUopMultis("uoa", index => $"UopMulti {Utils.FormatExportId(index, _appSettings)}.uoa",
+                    (multi, fileName) => multi.ExportToUOAFile(fileName));
+                return;
+            }
+
             await ExportAllMulMultis("uoa", index => $"Multi {Utils.FormatExportId(index, _appSettings)}.uoa",
                 (multi, fileName) => multi.ExportToUOAFile(fileName));
         }
 
         private async void OnClick_SaveAllWSC(object sender, EventArgs e)
         {
+            if (IsUopActive)
+            {
+                await ExportAllUopMultis("wsc", index => $"UopMulti {Utils.FormatExportId(index, _appSettings)}.wsc",
+                    (multi, fileName) => multi.ExportToWscFile(fileName));
+                return;
+            }
+
             await ExportAllMulMultis("wsc", index => $"Multi {Utils.FormatExportId(index, _appSettings)}.wsc",
                 (multi, fileName) => multi.ExportToWscFile(fileName));
         }
 
         private async void OnClick_SaveAllCSV(object sender, EventArgs e)
         {
+            if (IsUopActive)
+            {
+                await ExportAllUopMultis("csv", index => $"{index:D4}_uop.csv",
+                    (multi, fileName) => multi.ExportToCsvFile(fileName));
+                return;
+            }
+
             await ExportAllMulMultis("csv", index => $"{index:D4}.csv",
                 (multi, fileName) => multi.ExportToCsvFile(fileName));
         }
 
+        // Only offered for the multi.mul list.
         private async void OnClick_SaveAllUox3(object sender, EventArgs e)
         {
             await ExportAllMulMultis("uox3", index => $"Multi {Utils.FormatExportId(index, _appSettings)}.uox3",
@@ -968,7 +1092,7 @@ namespace UoFiddler.Controls.UserControls
             string path = _settings.OutputPath;
             string fileName = Path.Combine(path, $"{id:D4}.csv");
             multi.ExportToCsvFile(fileName);
-            FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private void OnExportUox3File(object sender, EventArgs e)
@@ -988,7 +1112,7 @@ namespace UoFiddler.Controls.UserControls
             string path = _settings.OutputPath;
             string fileName = Path.Combine(path, $"Multi {Utils.FormatExportId(id, _appSettings)}.uox3");
             multi.ExportToUox3File(fileName);
-            FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private void ChangeBackgroundColorToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1055,6 +1179,7 @@ namespace UoFiddler.Controls.UserControls
         private void AfterSelect_UopMulti(object sender, EventArgs e)
         {
             _uopSelectPending = false;
+            _status.ClearMessage();
             int id = GetSelectedUopId();
             MultiComponentList multi = id >= 0 ? Client.Multis.GetUopComponents(id) : MultiComponentList.Empty;
             if (multi == MultiComponentList.Empty)
@@ -1144,16 +1269,10 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnToggleFitMode(object sender, EventArgs e)
         {
-            _previewFitMode = ((System.Windows.Forms.ToolStripButton)sender).Checked;
-            fitModeToolStripMenuItem.CheckedChanged -= OnToggleFitMode;
-            uopFitModeToolStripMenuItem.CheckedChanged -= OnToggleFitMode;
-            fitModeToolStripMenuItem.Checked = _previewFitMode;
-            uopFitModeToolStripMenuItem.Checked = _previewFitMode;
-            fitModeToolStripMenuItem.CheckedChanged += OnToggleFitMode;
-            uopFitModeToolStripMenuItem.CheckedChanged += OnToggleFitMode;
+            _previewFitMode = fitModeToolStripMenuItem.Checked;
             UpdateMulPictureBox();
             UpdateUopPictureBox();
-            UpdateZoomStatus();
+            UpdateFactLabel();
         }
 
         private static void CenterPictureBox(PictureBox pic, Panel panel, Size bitmapSize)
@@ -1280,24 +1399,39 @@ namespace UoFiddler.Controls.UserControls
 
         private void UpdateZoomStatus()
         {
-            SetMulStatus(_mulStatusBase);
-            SetUopStatus(_uopStatusBase);
+            UpdateFactLabel();
         }
 
         private void SetMulStatus(string baseText)
         {
             _mulStatusBase = baseText;
-            StatusMultiText.Text = _previewFitMode
-                ? baseText
-                : $"{baseText}  Zoom: {_zoomLevel * 100:F0}%";
+            UpdateFactLabel();
         }
 
         private void SetUopStatus(string baseText)
         {
             _uopStatusBase = baseText;
-            StatusUopText.Text = _previewFitMode
+            UpdateFactLabel();
+        }
+
+        // The fact label shows the selection of the shown source.
+        private void UpdateFactLabel()
+        {
+            string baseText = IsUopActive ? _uopStatusBase : _mulStatusBase;
+            statusFactLabel.Text = _previewFitMode
                 ? baseText
                 : $"{baseText}  Zoom: {_zoomLevel * 100:F0}%";
+        }
+
+        private void OnSourceTabChanged(object sender, EventArgs e)
+        {
+            _status.ClearMessage();
+
+            // UOX3 and CentrED+ exports exist for the multi.mul list only.
+            bool uop = IsUopActive;
+            toUOX3FileToolStripMenuItem.Visible = !uop;
+            toXMLFileToolStripMenuItem.Visible = !uop;
+            UpdateFactLabel();
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -1319,28 +1453,7 @@ namespace UoFiddler.Controls.UserControls
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (_previewFitMode)
-            {
-                return base.ProcessCmdKey(ref msg, keyData);
-            }
-
-            switch (keyData)
-            {
-                case Keys.Oemplus | Keys.Shift:
-                case Keys.Add:
-                    ZoomIn();
-                    return true;
-                case Keys.OemMinus:
-                case Keys.Subtract:
-                    ZoomOut();
-                    return true;
-                case Keys.D0 | Keys.Control:
-                case Keys.NumPad0 | Keys.Control:
-                    ZoomReset();
-                    return true;
-                default:
-                    return base.ProcessCmdKey(ref msg, keyData);
-            }
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void OnClickHelp(object sender, EventArgs e)
@@ -1350,30 +1463,39 @@ namespace UoFiddler.Controls.UserControls
         }
 
         private void UopExtract_Image_ClickBmp(object sender, EventArgs e) =>
-            ExtractUopMultiImage(ImageFormat.Bmp, _settings.PreviewBackgroundColor);
+            ExportUopImageAs(ImageFormat.Bmp);
 
         private void UopExtract_Image_ClickTiff(object sender, EventArgs e) =>
-            ExtractUopMultiImage(ImageFormat.Tiff, _settings.PreviewBackgroundColor);
+            ExportUopImageAs(ImageFormat.Tiff);
 
         private void UopExtract_Image_ClickJpg(object sender, EventArgs e) =>
-            ExtractUopMultiImage(ImageFormat.Jpeg, _settings.PreviewBackgroundColor);
+            ExportUopImageAs(ImageFormat.Jpeg);
 
         private void UopExtract_Image_ClickPng(object sender, EventArgs e) =>
-            ExtractUopMultiImage(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : _settings.PreviewBackgroundColor);
+            ExportUopImageAs(ImageFormat.Png);
 
-        private void ExtractUopMultiImage(ImageFormat imageFormat, Color backgroundColor)
+        private void ExportUopImageAs(ImageFormat imageFormat)
+        {
+            if (ExtractUopMultiImage(imageFormat))
+            {
+                _uiMemory.SetExportFormat(_exportFormatKey, Utils.GetFileExtensionFor(imageFormat));
+            }
+        }
+
+        private bool ExtractUopMultiImage(ImageFormat imageFormat)
         {
             if (_uopBitmap == null)
             {
-                return;
+                return false;
             }
 
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string floorSuffix = HeightChangeUop.Value > 0 ? $"_Z{HeightChangeUop.Value:000}" : string.Empty;
             int id = GetSelectedUopId();
             string fileName = Path.Combine(_settings.OutputPath, $"UopMulti {Utils.FormatExportId(id, _appSettings)}{floorSuffix}.{fileExtension}");
-            SaveImage(_uopBitmap, fileName, imageFormat, backgroundColor);
-            FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
+            SaveImage(_uopBitmap, fileName, imageFormat, GetImageBackground(imageFormat));
+            SaveFeedback.Exported(_status, fileName);
+            return true;
         }
 
         private void OnUopExportTextFile(object sender, EventArgs e)
@@ -1390,7 +1512,7 @@ namespace UoFiddler.Controls.UserControls
             }
             string fileName = Path.Combine(_settings.OutputPath, $"UopMulti {Utils.FormatExportId(id, _appSettings)}.txt");
             multi.ExportToTextFile(fileName);
-            FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private void OnUopExportUOAFile(object sender, EventArgs e)
@@ -1407,7 +1529,7 @@ namespace UoFiddler.Controls.UserControls
             }
             string fileName = Path.Combine(_settings.OutputPath, $"UopMulti {Utils.FormatExportId(id, _appSettings)}.uoa");
             multi.ExportToUOAFile(fileName);
-            FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private void OnUopExportWscFile(object sender, EventArgs e)
@@ -1424,7 +1546,7 @@ namespace UoFiddler.Controls.UserControls
             }
             string fileName = Path.Combine(_settings.OutputPath, $"UopMulti {Utils.FormatExportId(id, _appSettings)}.wsc");
             multi.ExportToWscFile(fileName);
-            FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private void OnUopExportCsvFile(object sender, EventArgs e)
@@ -1441,35 +1563,24 @@ namespace UoFiddler.Controls.UserControls
             }
             string fileName = Path.Combine(_settings.OutputPath, $"{id:D4}_uop.csv");
             multi.ExportToCsvFile(fileName);
-            FileSavedDialog.Show(FindForm(), fileName, "Multi saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
         }
-
-        private async void OnUopClick_SaveAllBmp(object sender, EventArgs e) =>
-            await ExportAllUopMultis(ImageFormat.Bmp, _settings.PreviewBackgroundColor);
-
-        private async void OnUopClick_SaveAllTiff(object sender, EventArgs e) =>
-            await ExportAllUopMultis(ImageFormat.Tiff, _settings.PreviewBackgroundColor);
-
-        private async void OnUopClick_SaveAllJpg(object sender, EventArgs e) =>
-            await ExportAllUopMultis(ImageFormat.Jpeg, _settings.PreviewBackgroundColor);
-
-        private async void OnUopClick_SaveAllPng(object sender, EventArgs e) =>
-            await ExportAllUopMultis(ImageFormat.Png, _useTransparencyForPng ? Color.Transparent : _settings.PreviewBackgroundColor);
 
         /// <summary>
         /// Exports every multi of the MultiCollection.uop list that is not empty, one file each.
         /// </summary>
         private Task ExportAllUopMultis(string extension, Func<int, string> fileName, Action<MultiComponentList, string> export)
         {
-            return ExportAllAsync(_uopIds, $"Export to {extension}", "All UOP Multis saved successfully.", (index, folder) =>
+            return ExportAllAsync(_uopIds, $"Export to {extension}", (index, folder) =>
             {
                 MultiComponentList multi = Client.Multis.GetUopComponents(index);
                 if (multi == MultiComponentList.Empty)
                 {
-                    return;
+                    return false;
                 }
 
                 export(multi, Path.Combine(folder, fileName(index)));
+                return true;
             });
         }
 
@@ -1477,40 +1588,25 @@ namespace UoFiddler.Controls.UserControls
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
-            return ExportAllUopMultis(fileExtension, index => $"UopMulti {Utils.FormatExportId(index, _appSettings)}.{fileExtension}",
-                (multi, fileName) =>
+            return ExportAllAsync(_uopIds, $"Export to {fileExtension}", (index, folder) =>
+            {
+                const int maxHeight = 127;
+                MultiComponentList multi = Client.Multis.GetUopComponents(index);
+                if (multi == MultiComponentList.Empty)
                 {
-                    const int maxHeight = 127;
-                    using Bitmap bitmap = multi.GetImage(maxHeight);
-                    if (bitmap != null)
-                    {
-                        SaveImage(bitmap, fileName, imageFormat, backgroundColor);
-                    }
-                });
-        }
+                    return false;
+                }
 
-        private async void OnUopClick_SaveAllText(object sender, EventArgs e)
-        {
-            await ExportAllUopMultis("txt", index => $"UopMulti {Utils.FormatExportId(index, _appSettings)}.txt",
-                (multi, fileName) => multi.ExportToTextFile(fileName));
-        }
+                using Bitmap bitmap = multi.GetImage(maxHeight);
+                if (bitmap == null)
+                {
+                    return false;
+                }
 
-        private async void OnUopClick_SaveAllUOA(object sender, EventArgs e)
-        {
-            await ExportAllUopMultis("uoa", index => $"UopMulti {Utils.FormatExportId(index, _appSettings)}.uoa",
-                (multi, fileName) => multi.ExportToUOAFile(fileName));
-        }
-
-        private async void OnUopClick_SaveAllWSC(object sender, EventArgs e)
-        {
-            await ExportAllUopMultis("wsc", index => $"UopMulti {Utils.FormatExportId(index, _appSettings)}.wsc",
-                (multi, fileName) => multi.ExportToWscFile(fileName));
-        }
-
-        private async void OnUopClick_SaveAllCSV(object sender, EventArgs e)
-        {
-            await ExportAllUopMultis("csv", index => $"{index:D4}_uop.csv",
-                (multi, fileName) => multi.ExportToCsvFile(fileName));
+                string fileName = Path.Combine(folder, $"UopMulti {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
+                SaveImage(bitmap, fileName, imageFormat, backgroundColor);
+                return true;
+            });
         }
 
         private void OnClick_SaveAllToXML(object sender, EventArgs e)
@@ -1581,7 +1677,7 @@ namespace UoFiddler.Controls.UserControls
                 groupWriter.WriteEndDocument();
             }
 
-            FileSavedDialog.Show(FindForm(), fileName, "All Multis saved successfully.");
+            SaveFeedback.Saved(FindForm(), fileName, 2);
         }
 
         private sealed class MouseWheelFilter : IMessageFilter
