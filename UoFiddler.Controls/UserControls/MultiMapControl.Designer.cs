@@ -60,8 +60,13 @@ namespace UoFiddler.Controls.UserControls
             this.asTiffToolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
             this.asPngToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.asPngToolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
+            this.statusStrip1 = new System.Windows.Forms.StatusStrip();
+            this.sizeToolStripStatusLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            this.mapToolStripStatusLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            this.MessageLabel = new System.Windows.Forms.ToolStripStatusLabel();
             ((System.ComponentModel.ISupportInitialize)(this.pictureBox)).BeginInit();
             this.toolStrip1.SuspendLayout();
+            this.statusStrip1.SuspendLayout();
             this.SuspendLayout();
             // 
             // pictureBox
@@ -70,7 +75,7 @@ namespace UoFiddler.Controls.UserControls
             this.pictureBox.Location = new System.Drawing.Point(0, 25);
             this.pictureBox.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.pictureBox.Name = "pictureBox";
-            this.pictureBox.Size = new System.Drawing.Size(631, 369);
+            this.pictureBox.Size = new System.Drawing.Size(631, 347);
             this.pictureBox.TabIndex = 0;
             this.pictureBox.TabStop = false;
             this.pictureBox.Paint += new System.Windows.Forms.PaintEventHandler(this.OnPaint);
@@ -82,7 +87,7 @@ namespace UoFiddler.Controls.UserControls
             // hScrollBar
             // 
             this.hScrollBar.Dock = System.Windows.Forms.DockStyle.Bottom;
-            this.hScrollBar.Location = new System.Drawing.Point(0, 377);
+            this.hScrollBar.Location = new System.Drawing.Point(0, 355);
             this.hScrollBar.Name = "hScrollBar";
             this.hScrollBar.Size = new System.Drawing.Size(614, 17);
             this.hScrollBar.TabIndex = 1;
@@ -93,7 +98,7 @@ namespace UoFiddler.Controls.UserControls
             this.vScrollBar.Dock = System.Windows.Forms.DockStyle.Right;
             this.vScrollBar.Location = new System.Drawing.Point(614, 25);
             this.vScrollBar.Name = "vScrollBar";
-            this.vScrollBar.Size = new System.Drawing.Size(17, 369);
+            this.vScrollBar.Size = new System.Drawing.Size(17, 347);
             this.vScrollBar.TabIndex = 2;
             this.vScrollBar.Scroll += new System.Windows.Forms.ScrollEventHandler(this.HandleScroll);
             // 
@@ -125,8 +130,8 @@ namespace UoFiddler.Controls.UserControls
             this.toolStripDropDownButton1.Image = ((System.Drawing.Image)(resources.GetObject("toolStripDropDownButton1.Image")));
             this.toolStripDropDownButton1.ImageTransparentColor = System.Drawing.Color.Magenta;
             this.toolStripDropDownButton1.Name = "toolStripDropDownButton1";
-            this.toolStripDropDownButton1.Size = new System.Drawing.Size(52, 22);
-            this.toolStripDropDownButton1.Text = "Load..";
+            this.toolStripDropDownButton1.Size = new System.Drawing.Size(38, 22);
+            this.toolStripDropDownButton1.Text = "Load";
             // 
             // multiMapToolStripMenuItem
             // 
@@ -191,21 +196,21 @@ namespace UoFiddler.Controls.UserControls
             this.toolStripDropDownButton2.Image = ((System.Drawing.Image)(resources.GetObject("toolStripDropDownButton2.Image")));
             this.toolStripDropDownButton2.ImageTransparentColor = System.Drawing.Color.Magenta;
             this.toolStripDropDownButton2.Name = "toolStripDropDownButton2";
-            this.toolStripDropDownButton2.Size = new System.Drawing.Size(73, 22);
-            this.toolStripDropDownButton2.Text = "Generate..";
+            this.toolStripDropDownButton2.Size = new System.Drawing.Size(62, 22);
+            this.toolStripDropDownButton2.Text = "Generate";
             // 
             // multiMapFromImageToolStripMenuItem
             // 
             this.multiMapFromImageToolStripMenuItem.Name = "multiMapFromImageToolStripMenuItem";
-            this.multiMapFromImageToolStripMenuItem.Size = new System.Drawing.Size(191, 22);
-            this.multiMapFromImageToolStripMenuItem.Text = "MultiMap from Image";
+            this.multiMapFromImageToolStripMenuItem.Size = new System.Drawing.Size(203, 22);
+            this.multiMapFromImageToolStripMenuItem.Text = "MultiMap from Image...";
             this.multiMapFromImageToolStripMenuItem.Click += new System.EventHandler(this.OnClickGenerateRLE);
             // 
             // facetFromImageToolStripMenuItem
             // 
             this.facetFromImageToolStripMenuItem.Name = "facetFromImageToolStripMenuItem";
-            this.facetFromImageToolStripMenuItem.Size = new System.Drawing.Size(191, 22);
-            this.facetFromImageToolStripMenuItem.Text = "Facet from Image";
+            this.facetFromImageToolStripMenuItem.Size = new System.Drawing.Size(203, 22);
+            this.facetFromImageToolStripMenuItem.Text = "Facet from Image...";
             this.facetFromImageToolStripMenuItem.Click += new System.EventHandler(this.OnClickGenerateFacetFromImage);
             // 
             // toolStripDropDownButton3
@@ -219,36 +224,69 @@ namespace UoFiddler.Controls.UserControls
             this.toolStripDropDownButton3.Image = ((System.Drawing.Image)(resources.GetObject("toolStripDropDownButton3.Image")));
             this.toolStripDropDownButton3.ImageTransparentColor = System.Drawing.Color.Magenta;
             this.toolStripDropDownButton3.Name = "toolStripDropDownButton3";
-            this.toolStripDropDownButton3.Size = new System.Drawing.Size(60, 22);
-            this.toolStripDropDownButton3.Text = "Export..";
+            this.toolStripDropDownButton3.Size = new System.Drawing.Size(49, 22);
+            this.toolStripDropDownButton3.Text = "Export";
+            this.toolStripDropDownButton3.DropDownOpening += new System.EventHandler(this.OnExportDropDownOpening);
+            this.toolStripDropDownButton3.ToolTipText = "Export the shown image";
             // 
             // asBmpToolStripMenuItem1
             // 
             this.asBmpToolStripMenuItem1.Name = "asBmpToolStripMenuItem1";
             this.asBmpToolStripMenuItem1.Size = new System.Drawing.Size(121, 22);
-            this.asBmpToolStripMenuItem1.Text = "As Bmp..";
+            this.asBmpToolStripMenuItem1.Text = "As Bmp";
             this.asBmpToolStripMenuItem1.Click += new System.EventHandler(this.OnClickExportBmp);
             // 
             // asTiffToolStripMenuItem1
             // 
             this.asTiffToolStripMenuItem1.Name = "asTiffToolStripMenuItem1";
             this.asTiffToolStripMenuItem1.Size = new System.Drawing.Size(121, 22);
-            this.asTiffToolStripMenuItem1.Text = "As Tiff..";
+            this.asTiffToolStripMenuItem1.Text = "As Tiff";
             this.asTiffToolStripMenuItem1.Click += new System.EventHandler(this.OnClickExportTiff);
             // 
             // asPngToolStripMenuItem
             // 
             this.asPngToolStripMenuItem.Name = "asPngToolStripMenuItem";
             this.asPngToolStripMenuItem.Size = new System.Drawing.Size(121, 22);
-            this.asPngToolStripMenuItem.Text = "As Jpg..";
+            this.asPngToolStripMenuItem.Text = "As Jpg";
             this.asPngToolStripMenuItem.Click += new System.EventHandler(this.OnClickExportJpg);
             // 
             // asPngToolStripMenuItem1
             // 
             this.asPngToolStripMenuItem1.Name = "asPngToolStripMenuItem1";
             this.asPngToolStripMenuItem1.Size = new System.Drawing.Size(121, 22);
-            this.asPngToolStripMenuItem1.Text = "As Png..";
+            this.asPngToolStripMenuItem1.Text = "As Png";
             this.asPngToolStripMenuItem1.Click += new System.EventHandler(this.OnClickExportPng);
+            // 
+            // statusStrip1
+            // 
+            this.statusStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.sizeToolStripStatusLabel,
+            this.mapToolStripStatusLabel,
+            this.MessageLabel});
+            this.statusStrip1.Location = new System.Drawing.Point(0, 372);
+            this.statusStrip1.Name = "statusStrip1";
+            this.statusStrip1.Size = new System.Drawing.Size(631, 22);
+            this.statusStrip1.TabIndex = 6;
+            this.statusStrip1.Text = "statusStrip1";
+            // 
+            // sizeToolStripStatusLabel
+            // 
+            this.sizeToolStripStatusLabel.Name = "sizeToolStripStatusLabel";
+            this.sizeToolStripStatusLabel.Size = new System.Drawing.Size(33, 17);
+            this.sizeToolStripStatusLabel.Text = "Size:";
+            // 
+            // mapToolStripStatusLabel
+            // 
+            this.mapToolStripStatusLabel.Name = "mapToolStripStatusLabel";
+            this.mapToolStripStatusLabel.Size = new System.Drawing.Size(34, 17);
+            this.mapToolStripStatusLabel.Text = "Map:";
+            // 
+            // MessageLabel
+            // 
+            this.MessageLabel.Name = "MessageLabel";
+            this.MessageLabel.Size = new System.Drawing.Size(544, 17);
+            this.MessageLabel.Spring = true;
+            this.MessageLabel.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
             // 
             // MultiMapControl
             // 
@@ -258,6 +296,7 @@ namespace UoFiddler.Controls.UserControls
             this.Controls.Add(this.vScrollBar);
             this.Controls.Add(this.pictureBox);
             this.Controls.Add(this.toolStrip1);
+            this.Controls.Add(this.statusStrip1);
             this.DoubleBuffered = true;
             this.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.Name = "MultiMapControl";
@@ -266,6 +305,8 @@ namespace UoFiddler.Controls.UserControls
             ((System.ComponentModel.ISupportInitialize)(this.pictureBox)).EndInit();
             this.toolStrip1.ResumeLayout(false);
             this.toolStrip1.PerformLayout();
+            this.statusStrip1.ResumeLayout(false);
+            this.statusStrip1.PerformLayout();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -285,9 +326,13 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ToolStripMenuItem facet05ToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem facetFromImageToolStripMenuItem;
         private System.Windows.Forms.HScrollBar hScrollBar;
+        private System.Windows.Forms.ToolStripStatusLabel mapToolStripStatusLabel;
         private System.Windows.Forms.ToolStripMenuItem multiMapFromImageToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem multiMapToolStripMenuItem;
+        private System.Windows.Forms.ToolStripStatusLabel MessageLabel;
         private System.Windows.Forms.PictureBox pictureBox;
+        private System.Windows.Forms.ToolStripStatusLabel sizeToolStripStatusLabel;
+        private System.Windows.Forms.StatusStrip statusStrip1;
         private System.Windows.Forms.ToolStrip toolStrip1;
         private System.Windows.Forms.ToolStripDropDownButton toolStripDropDownButton1;
         private System.Windows.Forms.ToolStripDropDownButton toolStripDropDownButton2;
