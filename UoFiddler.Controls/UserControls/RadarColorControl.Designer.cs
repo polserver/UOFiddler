@@ -94,16 +94,19 @@ namespace UoFiddler.Controls.UserControls
             buttonCurrentToRangeAverage = new System.Windows.Forms.Button();
             buttonRangeToIndividualAverage = new System.Windows.Forms.Button();
             buttonRangeToRangeAverage = new System.Windows.Forms.Button();
-            groupFile = new System.Windows.Forms.GroupBox();
-            buttonSaveFile = new System.Windows.Forms.Button();
-            buttonRevertAll = new System.Windows.Forms.Button();
-            buttonExport = new System.Windows.Forms.Button();
-            buttonImport = new System.Windows.Forms.Button();
-            buttonAverageAll = new System.Windows.Forms.Button();
-            label1 = new System.Windows.Forms.Label();
-            progressBar1 = new System.Windows.Forms.ProgressBar();
-            label2 = new System.Windows.Forms.Label();
-            progressBar2 = new System.Windows.Forms.ProgressBar();
+            MainToolStrip = new System.Windows.Forms.ToolStrip();
+            miscToolStripDropDownButton = new System.Windows.Forms.ToolStripDropDownButton();
+            exportToCsvToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            importFromCsvToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
+            revertAllToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            autoFillToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            saveToolStripButton = new System.Windows.Forms.ToolStripButton();
+            radarColorStatusStrip = new System.Windows.Forms.StatusStrip();
+            IndexStatusLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            ColorStatusLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            MessageLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            ProgressBar = new System.Windows.Forms.ToolStripProgressBar();
             toolTip = new System.Windows.Forms.ToolTip(components);
             colorDialog = new System.Windows.Forms.ColorDialog();
             contextMenuStrip1.SuspendLayout();
@@ -146,7 +149,8 @@ namespace UoFiddler.Controls.UserControls
             ((System.ComponentModel.ISupportInitialize)numericUpDownB).BeginInit();
             groupSingleTile.SuspendLayout();
             groupBatch.SuspendLayout();
-            groupFile.SuspendLayout();
+            MainToolStrip.SuspendLayout();
+            radarColorStatusStrip.SuspendLayout();
             SuspendLayout();
             // 
             // tileViewItem
@@ -176,14 +180,14 @@ namespace UoFiddler.Controls.UserControls
             // 
             selectInItemsTabToolStripMenuItem.Name = "selectInItemsTabToolStripMenuItem";
             selectInItemsTabToolStripMenuItem.Size = new System.Drawing.Size(182, 22);
-            selectInItemsTabToolStripMenuItem.Text = "Select in Items tab";
+            selectInItemsTabToolStripMenuItem.Text = "Select in Items";
             selectInItemsTabToolStripMenuItem.Click += OnClickSelectItemsTab;
             // 
             // selectInTiledataTabToolStripMenuItem
             // 
             selectInTiledataTabToolStripMenuItem.Name = "selectInTiledataTabToolStripMenuItem";
             selectInTiledataTabToolStripMenuItem.Size = new System.Drawing.Size(182, 22);
-            selectInTiledataTabToolStripMenuItem.Text = "Select in Tiledata tab";
+            selectInTiledataTabToolStripMenuItem.Text = "Select in TileData";
             selectInTiledataTabToolStripMenuItem.Click += OnClickSelectItemTiledataTab;
             // 
             // setAsRangeFromToolStripMenuItem
@@ -227,14 +231,14 @@ namespace UoFiddler.Controls.UserControls
             // 
             toolStripMenuItem1.Name = "toolStripMenuItem1";
             toolStripMenuItem1.Size = new System.Drawing.Size(188, 22);
-            toolStripMenuItem1.Text = "Select in Landtiles tab";
+            toolStripMenuItem1.Text = "Select in Land Tiles";
             toolStripMenuItem1.Click += OnClickSelectLandTilesTab;
             // 
             // toolStripMenuItem2
             // 
             toolStripMenuItem2.Name = "toolStripMenuItem2";
             toolStripMenuItem2.Size = new System.Drawing.Size(188, 22);
-            toolStripMenuItem2.Text = "Select in Tiledata tab";
+            toolStripMenuItem2.Text = "Select in TileData";
             toolStripMenuItem2.Click += OnClickSelectLandTiledataTab;
             // 
             // setAsRangeFromToolStripMenuItem1
@@ -287,7 +291,7 @@ namespace UoFiddler.Controls.UserControls
             // splitContainer5
             // 
             splitContainer5.Dock = System.Windows.Forms.DockStyle.Fill;
-            splitContainer5.Location = new System.Drawing.Point(0, 0);
+            splitContainer5.Location = new System.Drawing.Point(0, 25);
             splitContainer5.Margin = new System.Windows.Forms.Padding(4);
             splitContainer5.Name = "splitContainer5";
             // 
@@ -301,8 +305,7 @@ namespace UoFiddler.Controls.UserControls
             splitContainer5.Panel2.Controls.Add(groupColorValue);
             splitContainer5.Panel2.Controls.Add(groupSingleTile);
             splitContainer5.Panel2.Controls.Add(groupBatch);
-            splitContainer5.Panel2.Controls.Add(groupFile);
-            splitContainer5.Size = new System.Drawing.Size(840, 600);
+            splitContainer5.Size = new System.Drawing.Size(840, 553);
             splitContainer5.SplitterDistance = 275;
             splitContainer5.TabIndex = 1;
             // 
@@ -321,7 +324,7 @@ namespace UoFiddler.Controls.UserControls
             // splitContainer6.Panel2
             // 
             splitContainer6.Panel2.Controls.Add(pictureBoxArt);
-            splitContainer6.Size = new System.Drawing.Size(275, 600);
+            splitContainer6.Size = new System.Drawing.Size(275, 553);
             splitContainer6.SplitterDistance = 354;
             splitContainer6.SplitterWidth = 5;
             splitContainer6.TabIndex = 0;
@@ -337,6 +340,7 @@ namespace UoFiddler.Controls.UserControls
             tabControl2.SelectedIndex = 0;
             tabControl2.Size = new System.Drawing.Size(275, 354);
             tabControl2.TabIndex = 0;
+            tabControl2.SelectedIndexChanged += OnTabPageChanged;
             // 
             // tabPage3
             // 
@@ -664,9 +668,10 @@ namespace UoFiddler.Controls.UserControls
             buttonSaveColor.Name = "buttonSaveColor";
             buttonSaveColor.Size = new System.Drawing.Size(210, 26);
             buttonSaveColor.TabIndex = 4;
-            buttonSaveColor.Text = "Save Color";
+            buttonSaveColor.Text = "Apply";
+            toolTip.SetToolTip(buttonSaveColor, "Write the edited color to the selected entry in memory");
             buttonSaveColor.UseVisualStyleBackColor = true;
-            buttonSaveColor.Click += OnClickSaveColor;
+            buttonSaveColor.Click += OnClickApply;
             // 
             // groupBatch
             // 
@@ -771,117 +776,118 @@ namespace UoFiddler.Controls.UserControls
             buttonRangeToRangeAverage.UseVisualStyleBackColor = true;
             buttonRangeToRangeAverage.Click += OnClickRangeToRangeAverage;
             // 
-            // groupFile
+            // MainToolStrip
             // 
-            groupFile.Controls.Add(buttonSaveFile);
-            groupFile.Controls.Add(buttonRevertAll);
-            groupFile.Controls.Add(buttonExport);
-            groupFile.Controls.Add(buttonImport);
-            groupFile.Controls.Add(buttonAverageAll);
-            groupFile.Controls.Add(label1);
-            groupFile.Controls.Add(progressBar1);
-            groupFile.Controls.Add(label2);
-            groupFile.Controls.Add(progressBar2);
-            groupFile.Location = new System.Drawing.Point(4, 268);
-            groupFile.Name = "groupFile";
-            groupFile.Size = new System.Drawing.Size(488, 90);
-            groupFile.TabIndex = 4;
-            groupFile.TabStop = false;
-            groupFile.Text = "File";
+            MainToolStrip.GripStyle = System.Windows.Forms.ToolStripGripStyle.Hidden;
+            MainToolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { miscToolStripDropDownButton, saveToolStripButton });
+            MainToolStrip.Location = new System.Drawing.Point(0, 0);
+            MainToolStrip.Name = "MainToolStrip";
+            MainToolStrip.RenderMode = System.Windows.Forms.ToolStripRenderMode.System;
+            MainToolStrip.Size = new System.Drawing.Size(840, 25);
+            MainToolStrip.TabIndex = 0;
+            MainToolStrip.Text = "toolStrip1";
             // 
-            // buttonSaveFile
+            // miscToolStripDropDownButton
             // 
-            buttonSaveFile.Location = new System.Drawing.Point(10, 22);
-            buttonSaveFile.Margin = new System.Windows.Forms.Padding(4);
-            buttonSaveFile.Name = "buttonSaveFile";
-            buttonSaveFile.Size = new System.Drawing.Size(100, 26);
-            buttonSaveFile.TabIndex = 0;
-            buttonSaveFile.Text = "Save File";
-            buttonSaveFile.UseVisualStyleBackColor = true;
-            buttonSaveFile.Click += OnClickSaveFile;
+            miscToolStripDropDownButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            miscToolStripDropDownButton.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { exportToCsvToolStripMenuItem, importFromCsvToolStripMenuItem, toolStripSeparator1, revertAllToolStripMenuItem, autoFillToolStripMenuItem });
+            miscToolStripDropDownButton.ImageTransparentColor = System.Drawing.Color.Magenta;
+            miscToolStripDropDownButton.Name = "miscToolStripDropDownButton";
+            miscToolStripDropDownButton.Size = new System.Drawing.Size(45, 22);
+            miscToolStripDropDownButton.Text = "Misc";
             // 
-            // buttonRevertAll
+            // exportToCsvToolStripMenuItem
             // 
-            buttonRevertAll.Enabled = false;
-            buttonRevertAll.Location = new System.Drawing.Point(117, 22);
-            buttonRevertAll.Name = "buttonRevertAll";
-            buttonRevertAll.Size = new System.Drawing.Size(100, 26);
-            buttonRevertAll.TabIndex = 1;
-            buttonRevertAll.Text = "Revert All";
-            buttonRevertAll.UseVisualStyleBackColor = true;
-            buttonRevertAll.Click += OnClickRevertAll;
+            exportToCsvToolStripMenuItem.Name = "exportToCsvToolStripMenuItem";
+            exportToCsvToolStripMenuItem.Size = new System.Drawing.Size(210, 22);
+            exportToCsvToolStripMenuItem.Text = "Export to CSV";
+            exportToCsvToolStripMenuItem.Click += OnClickExport;
             // 
-            // buttonExport
+            // importFromCsvToolStripMenuItem
             // 
-            buttonExport.Location = new System.Drawing.Point(224, 22);
-            buttonExport.Margin = new System.Windows.Forms.Padding(4);
-            buttonExport.Name = "buttonExport";
-            buttonExport.Size = new System.Drawing.Size(100, 26);
-            buttonExport.TabIndex = 2;
-            buttonExport.Text = "Export..";
-            buttonExport.UseVisualStyleBackColor = true;
-            buttonExport.Click += OnClickExport;
+            importFromCsvToolStripMenuItem.Name = "importFromCsvToolStripMenuItem";
+            importFromCsvToolStripMenuItem.Size = new System.Drawing.Size(210, 22);
+            importFromCsvToolStripMenuItem.Text = "Import from CSV...";
+            importFromCsvToolStripMenuItem.Click += OnClickImport;
             // 
-            // buttonImport
+            // toolStripSeparator1
             // 
-            buttonImport.Location = new System.Drawing.Point(331, 22);
-            buttonImport.Margin = new System.Windows.Forms.Padding(4);
-            buttonImport.Name = "buttonImport";
-            buttonImport.Size = new System.Drawing.Size(100, 26);
-            buttonImport.TabIndex = 3;
-            buttonImport.Text = "Import..";
-            buttonImport.UseVisualStyleBackColor = true;
-            buttonImport.Click += OnClickImport;
+            toolStripSeparator1.Name = "toolStripSeparator1";
+            toolStripSeparator1.Size = new System.Drawing.Size(207, 6);
             // 
-            // buttonAverageAll
+            // revertAllToolStripMenuItem
             // 
-            buttonAverageAll.Location = new System.Drawing.Point(10, 55);
-            buttonAverageAll.Margin = new System.Windows.Forms.Padding(4);
-            buttonAverageAll.Name = "buttonAverageAll";
-            buttonAverageAll.Size = new System.Drawing.Size(160, 26);
-            buttonAverageAll.TabIndex = 4;
-            buttonAverageAll.TabStop = false;
-            buttonAverageAll.Text = "Auto-fill empty entries";
-            buttonAverageAll.UseVisualStyleBackColor = true;
-            buttonAverageAll.Click += OnClickMeanColorAll;
+            revertAllToolStripMenuItem.Enabled = false;
+            revertAllToolStripMenuItem.Name = "revertAllToolStripMenuItem";
+            revertAllToolStripMenuItem.Size = new System.Drawing.Size(210, 22);
+            revertAllToolStripMenuItem.Text = "Revert All";
+            revertAllToolStripMenuItem.Click += OnClickRevertAll;
             // 
-            // label1
+            // autoFillToolStripMenuItem
             // 
-            label1.AutoSize = true;
-            label1.Location = new System.Drawing.Point(178, 57);
-            label1.Name = "label1";
-            label1.Size = new System.Drawing.Size(39, 15);
-            label1.TabIndex = 5;
-            label1.Text = "Items:";
+            autoFillToolStripMenuItem.Name = "autoFillToolStripMenuItem";
+            autoFillToolStripMenuItem.Size = new System.Drawing.Size(210, 22);
+            autoFillToolStripMenuItem.Text = "Auto-Fill Empty Entries";
+            autoFillToolStripMenuItem.Click += OnClickMeanColorAll;
             // 
-            // progressBar1
+            // saveToolStripButton
             // 
-            progressBar1.Location = new System.Drawing.Point(222, 55);
-            progressBar1.Name = "progressBar1";
-            progressBar1.Size = new System.Drawing.Size(125, 22);
-            progressBar1.TabIndex = 6;
+            saveToolStripButton.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
+            saveToolStripButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            saveToolStripButton.ImageTransparentColor = System.Drawing.Color.Magenta;
+            saveToolStripButton.Name = "saveToolStripButton";
+            saveToolStripButton.Size = new System.Drawing.Size(35, 22);
+            saveToolStripButton.Text = "Save";
+            saveToolStripButton.ToolTipText = "Save";
+            saveToolStripButton.Click += OnClickSave;
             // 
-            // label2
+            // radarColorStatusStrip
             // 
-            label2.AutoSize = true;
-            label2.Location = new System.Drawing.Point(353, 57);
-            label2.Name = "label2";
-            label2.Size = new System.Drawing.Size(36, 15);
-            label2.TabIndex = 7;
-            label2.Text = "Land:";
+            radarColorStatusStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { IndexStatusLabel, ColorStatusLabel, MessageLabel, ProgressBar });
+            radarColorStatusStrip.Location = new System.Drawing.Point(0, 578);
+            radarColorStatusStrip.Name = "radarColorStatusStrip";
+            radarColorStatusStrip.Padding = new System.Windows.Forms.Padding(1, 0, 16, 0);
+            radarColorStatusStrip.Size = new System.Drawing.Size(840, 22);
+            radarColorStatusStrip.SizingGrip = false;
+            radarColorStatusStrip.TabIndex = 2;
+            radarColorStatusStrip.Text = "statusStrip1";
             // 
-            // progressBar2
+            // IndexStatusLabel
             // 
-            progressBar2.Location = new System.Drawing.Point(393, 55);
-            progressBar2.Name = "progressBar2";
-            progressBar2.Size = new System.Drawing.Size(85, 22);
-            progressBar2.TabIndex = 8;
+            IndexStatusLabel.AutoSize = false;
+            IndexStatusLabel.Name = "IndexStatusLabel";
+            IndexStatusLabel.Size = new System.Drawing.Size(130, 17);
+            IndexStatusLabel.Text = "Index:";
+            IndexStatusLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // ColorStatusLabel
+            // 
+            ColorStatusLabel.AutoSize = false;
+            ColorStatusLabel.Name = "ColorStatusLabel";
+            ColorStatusLabel.Size = new System.Drawing.Size(150, 17);
+            ColorStatusLabel.Text = "Color:";
+            ColorStatusLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // MessageLabel
+            // 
+            MessageLabel.Name = "MessageLabel";
+            MessageLabel.Size = new System.Drawing.Size(526, 17);
+            MessageLabel.Spring = true;
+            MessageLabel.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            // 
+            // ProgressBar
+            // 
+            ProgressBar.Name = "ProgressBar";
+            ProgressBar.Size = new System.Drawing.Size(117, 16);
+            ProgressBar.Visible = false;
             //
             // RadarColorControl
             //
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             Controls.Add(splitContainer5);
+            Controls.Add(radarColorStatusStrip);
+            Controls.Add(MainToolStrip);
             DoubleBuffered = true;
             Margin = new System.Windows.Forms.Padding(4);
             Name = "RadarColorControl";
@@ -931,18 +937,18 @@ namespace UoFiddler.Controls.UserControls
             groupSingleTile.ResumeLayout(false);
             groupBatch.ResumeLayout(false);
             groupBatch.PerformLayout();
-            groupFile.ResumeLayout(false);
-            groupFile.PerformLayout();
+            MainToolStrip.ResumeLayout(false);
+            MainToolStrip.PerformLayout();
+            radarColorStatusStrip.ResumeLayout(false);
+            radarColorStatusStrip.PerformLayout();
             ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion
 
         private System.Windows.Forms.Button buttonSaveColor;
-        private System.Windows.Forms.Button buttonSaveFile;
         private System.Windows.Forms.Button buttonCurrentToRangeAverage;
-        private System.Windows.Forms.Button buttonExport;
-        private System.Windows.Forms.Button buttonImport;
         private System.Windows.Forms.Button buttonMean;
         private System.Windows.Forms.ComboBox comboMeanStrategy;
         private System.Windows.Forms.Button buttonStrategyHelp;
@@ -971,13 +977,7 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem2;
         private UoFiddler.Controls.UserControls.TileView.TileViewControl tileViewItem;
         private UoFiddler.Controls.UserControls.TileView.TileViewControl tileViewLand;
-        private System.Windows.Forms.Button buttonAverageAll;
-        private System.Windows.Forms.ProgressBar progressBar1;
-        private System.Windows.Forms.Label label2;
-        private System.Windows.Forms.Label label1;
-        private System.Windows.Forms.ProgressBar progressBar2;
         private System.Windows.Forms.Button buttonRevert;
-        private System.Windows.Forms.Button buttonRevertAll;
         private System.Windows.Forms.Button buttonRangeToRangeAverage;
         private System.Windows.Forms.Button buttonRangeToIndividualAverage;
         private System.Windows.Forms.Label label4;
@@ -1001,8 +1001,20 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.GroupBox groupColorValue;
         private System.Windows.Forms.GroupBox groupSingleTile;
         private System.Windows.Forms.GroupBox groupBatch;
-        private System.Windows.Forms.GroupBox groupFile;
         private System.Windows.Forms.Label labelHex;
         private System.Windows.Forms.Label labelRgb;
+        private System.Windows.Forms.ToolStrip MainToolStrip;
+        private System.Windows.Forms.ToolStripDropDownButton miscToolStripDropDownButton;
+        private System.Windows.Forms.ToolStripMenuItem exportToCsvToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem importFromCsvToolStripMenuItem;
+        private System.Windows.Forms.ToolStripSeparator toolStripSeparator1;
+        private System.Windows.Forms.ToolStripMenuItem revertAllToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem autoFillToolStripMenuItem;
+        private System.Windows.Forms.ToolStripButton saveToolStripButton;
+        private System.Windows.Forms.StatusStrip radarColorStatusStrip;
+        private System.Windows.Forms.ToolStripStatusLabel IndexStatusLabel;
+        private System.Windows.Forms.ToolStripStatusLabel ColorStatusLabel;
+        private System.Windows.Forms.ToolStripStatusLabel MessageLabel;
+        private System.Windows.Forms.ToolStripProgressBar ProgressBar;
     }
 }
