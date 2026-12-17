@@ -11,32 +11,42 @@
 
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Drawing;
 using System.IO;
-using System.Linq;
 using System.Windows.Forms;
 using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
-using UoFiddler.Controls.Forms;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class SoundsControl : UserControl
+    public partial class SoundsControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly ClientFileSaveCommand _saveCommand;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
+
+        // Filters the list once typing in the name box pauses.
+        private readonly InputDebouncer _nameFilterDebouncer;
+
+        // The name the list is filtered by; empty when Filter is off or the name box is empty.
+        private string _activeNameFilter = string.Empty;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         private const int _soundsLength = 0xFFF;
 
@@ -115,6 +125,50 @@ namespace UoFiddler.Controls.UserControls
             _soundIdOffset = GetSoundIdOffset();
 
             _reload = new DeferredReload(this, ReloadNow);
+            _nameFilterDebouncer = new InputDebouncer(this, ApplyNameFilter);
+
+            _status = new TabStatusLine(statusStripSounds, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(saveToolStripButton, _changes, FileChangeTracker.Sound);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(IsEntryListFocused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => _loaded, saveToolStripButton);
+            Commands.Add(StandardCommands.FindName, () => FocusSearchBox(searchByNameToolStripTextBox), null, searchByNameToolStripTextBox);
+            Commands.Add(StandardCommands.GoToIndex, () => FocusSearchBox(searchByIdToolStripTextBox), null, searchByIdToolStripTextBox);
+            Commands.Add(StandardCommands.FindNext, () => FindNextName(true), HasNameSearchText, findNextToolStripButton);
+            Commands.Add(StandardCommands.FindPrevious, () => FindNextName(false), HasNameSearchText);
+            Commands.Add(StandardCommands.Export, () => OnClickExtract(this, EventArgs.Empty), HasValidSoundSelected, extractSoundToolStripMenuItem);
+            Commands.Add(StandardCommands.Remove, () => OnClickRemove(this, EventArgs.Empty), HasValidSoundSelected, removeSoundToolStripMenuItem);
+            Commands.Add(StandardCommands.Rename, BeginRename, CanRename, renameToolStripMenuItem);
+            Commands.Add(StandardCommands.PrimaryAction, () => OnClickPlay(this, EventArgs.Empty), HasValidSoundSelected,
+                playSoundToolStripMenuItem, playToolStripButton);
+            Commands.AddCustom("Stop", "Stop", Keys.Escape, TabCommandScope.EntryList, StopSound, () => _sp != null, stopToolStripButton);
+        }
+
+        /// <summary>
+        /// The list has the focus and no rename is in progress: its edit box keeps Enter, Esc and Delete.
+        /// </summary>
+        private bool IsEntryListFocused()
+        {
+            return listView.Focused && !_isEditingLabel;
+        }
+
+        /// <summary>
+        /// The selected row is a sound that exists (not a free slot).
+        /// </summary>
+        private bool HasValidSoundSelected()
+        {
+            int? id = SelectedSoundId;
+            return id != null && Client.Sounds.IsValidSound(id.Value, out _, out _);
+        }
+
+        /// <summary>
+        /// The selected row is a sound whose name can be edited (not translated).
+        /// </summary>
+        private bool CanRename()
+        {
+            int? id = SelectedSoundId;
+            return id != null && Client.Sounds.IsValidSound(id.Value, out _, out bool translated) && !translated;
         }
 
         // A reload after the client files or the sound options changed, held while the tab is hidden.
@@ -138,7 +192,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            nameSortToolStripMenuItem.Checked = false;
+            nameSortToolStripButton.Checked = false;
 
             OnLoad(this, EventArgs.Empty);
         }
@@ -156,50 +210,7 @@ namespace UoFiddler.Controls.UserControls
 
                 int? oldItem = SelectedSoundId;
 
-                listView.BeginUpdate();
-                try
-                {
-                    listView.SelectedIndices.Clear();
-                    _rows.Clear();
-
-                    _soundIdOffset = GetSoundIdOffset();
-
-                    _underlineFont?.Dispose();
-                    _underlineFont = new Font(Font, FontStyle.Underline);
-
-                    for (int i = 0; i < _soundsLength; ++i)
-                    {
-                        if (Client.Sounds.IsValidSound(i, out string name, out bool translated))
-                        {
-                            _rows.Add(new SoundRow(i, $"0x{i + _soundIdOffset:X3} {name}", translated, false));
-                        }
-                        else if (showFreeSlotsToolStripMenuItem.Checked)
-                        {
-                            _rows.Add(new SoundRow(i, $"0x{i:X3} ", false, true));
-                        }
-                    }
-
-                    // Rows come in text order, as the sorted non-virtual list inserted them. That is id order
-                    // (every id has three hex digits) except with the POL offset and free slots: free 0x5BF
-                    // ("0x5BF ") goes before sound 0x5BE ("0x5BF name"). Only then do they need sorting.
-                    if (_soundIdOffset != 0 && showFreeSlotsToolStripMenuItem.Checked)
-                    {
-                        _rows.Sort((a, b) => string.CompareOrdinal(a.Text, b.Text));
-                    }
-
-                    listView.VirtualListSize = _rows.Count;
-                }
-                finally
-                {
-                    listView.EndUpdate();
-                }
-
-                listView.Invalidate();
-
-                if (_rows.Count > 0)
-                {
-                    SelectRow(0);
-                }
+                PopulateRows();
 
                 _sp = new System.Media.SoundPlayer();
                 if (!_loaded)
@@ -214,6 +225,67 @@ namespace UoFiddler.Controls.UserControls
                 {
                     SearchId(oldItem.Value);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Builds the rows from the sound file, honouring free slots, the name filter and the name sort, and
+        /// selects the first row.
+        /// </summary>
+        private void PopulateRows()
+        {
+            listView.BeginUpdate();
+            try
+            {
+                listView.SelectedIndices.Clear();
+                _rows.Clear();
+
+                _soundIdOffset = GetSoundIdOffset();
+
+                _underlineFont?.Dispose();
+                _underlineFont = new Font(Font, FontStyle.Underline);
+
+                bool hasNameFilter = _activeNameFilter.Length > 0;
+                for (int i = 0; i < _soundsLength; ++i)
+                {
+                    if (Client.Sounds.IsValidSound(i, out string name, out bool translated))
+                    {
+                        if (hasNameFilter && !name.ContainsCaseInsensitive(_activeNameFilter))
+                        {
+                            continue;
+                        }
+
+                        string text = nameSortToolStripButton.Checked
+                            ? $"{name} 0x{i + _soundIdOffset:X3}"
+                            : $"0x{i + _soundIdOffset:X3} {name}";
+                        _rows.Add(new SoundRow(i, text, translated, false));
+                    }
+                    else if (showFreeSlotsToolStripButton.Checked && !hasNameFilter)
+                    {
+                        _rows.Add(new SoundRow(i, $"0x{i:X3} ", false, true));
+                    }
+                }
+
+                // Rows come in text order, as the sorted non-virtual list inserted them. That is id order
+                // (every id has three hex digits) except with the POL offset and free slots: free 0x5BF
+                // ("0x5BF ") goes before sound 0x5BE ("0x5BF name"). Only then do they need sorting.
+                if (_soundIdOffset != 0 && showFreeSlotsToolStripButton.Checked)
+                {
+                    _rows.Sort((a, b) => string.CompareOrdinal(a.Text, b.Text));
+                }
+
+                listView.VirtualListSize = _rows.Count;
+            }
+            finally
+            {
+                listView.EndUpdate();
+            }
+
+            listView.Invalidate();
+
+            if (_rows.Count > 0)
+            {
+                SelectRow(0);
             }
         }
 
@@ -303,7 +375,6 @@ namespace UoFiddler.Controls.UserControls
             // A Windows Forms timer ticks on the UI thread.
             TimeSpan diff = DateTime.Now - _spTimerStart;
             playing.Value = Math.Min(100, (int)(diff.TotalMilliseconds * 100d / _spTimerMax));
-            SoundPlaytimeBar.Value = playing.Value;
 
             if (diff.TotalMilliseconds < _spTimerMax)
             {
@@ -311,10 +382,8 @@ namespace UoFiddler.Controls.UserControls
             }
 
             playing.Visible = false;
-            SoundPlaytimeBar.Value = 0;
 
-            stopButton.Visible = false;
-            StopSoundButton.Enabled = false;
+            stopToolStripButton.Enabled = false;
             _spTimer.Stop();
         }
 
@@ -354,9 +423,7 @@ namespace UoFiddler.Controls.UserControls
             _spTimer.Stop();
             _playing = false;
             playing.Visible = false;
-            SoundPlaytimeBar.Value = 0;
-            stopButton.Visible = false;
-            StopSoundButton.Enabled = false;
+            stopToolStripButton.Enabled = false;
         }
 
         private void PlaySound(int id)
@@ -365,9 +432,7 @@ namespace UoFiddler.Controls.UserControls
             _spTimer.Stop();
             _playing = false;
             playing.Visible = false;
-            SoundPlaytimeBar.Value = 0;
-            stopButton.Visible = false;
-            StopSoundButton.Enabled = false;
+            stopToolStripButton.Enabled = false;
 
             if (listView.SelectedIndices.Count == 0)
             {
@@ -387,9 +452,7 @@ namespace UoFiddler.Controls.UserControls
 
                 playing.Value = 0;
                 playing.Visible = true;
-                SoundPlaytimeBar.Value = 0;
-                stopButton.Visible = true;
-                StopSoundButton.Enabled = true;
+                stopToolStripButton.Enabled = true;
                 _spTimerStart = DateTime.Now;
                 _spTimerMax = (int)(Client.Sounds.GetSoundLength(id) * 1000);
                 _spTimer.Interval = 50;
@@ -408,50 +471,51 @@ namespace UoFiddler.Controls.UserControls
                 StopSound();
             }
 
+            _status.ClearMessage();
+            UpdateSelectionState();
+        }
+
+        /// <summary>
+        /// Enables the per-sound items and fills the status labels for the selected row.
+        /// </summary>
+        private void UpdateSelectionState()
+        {
             int selectedIndex = SelectedIndex;
             SoundRow selected = (uint)selectedIndex < (uint)_rows.Count ? _rows[selectedIndex] : null;
 
-            if (selected == null)
-            {
-                playSoundToolStripMenuItem.Enabled = false;
-                extractSoundToolStripMenuItem.Enabled = false;
-                removeSoundToolStripMenuItem.Enabled = false;
-                replaceToolStripMenuItem.Enabled = false;
-                replaceToolStripMenuItem.Text = "Insert/Replace";
-            }
-
-            if (selected != null)
-            {
-                double length = Client.Sounds.GetSoundLength(selected.Id);
-                seconds.Text = length > 0 ? $"{length:f}s" : "Empty Slot";
-            }
-
-            bool isValidSound = selected != null && Client.Sounds.IsValidSound(selected.Id, out _, out _);
+            string name = string.Empty;
+            bool translated = false;
+            bool isValidSound = selected != null && Client.Sounds.IsValidSound(selected.Id, out name, out translated);
 
             playSoundToolStripMenuItem.Enabled = isValidSound;
+            playToolStripButton.Enabled = isValidSound;
             extractSoundToolStripMenuItem.Enabled = isValidSound;
             removeSoundToolStripMenuItem.Enabled = isValidSound;
+            renameToolStripMenuItem.Enabled = isValidSound && !translated;
+            replaceToolStripMenuItem.Enabled = selected != null;
 
-            replaceToolStripMenuItem.Enabled = true;
-            replaceToolStripMenuItem.Text = isValidSound ? "Replace" : "Insert";
-
-            SelectedSoundGroup.Visible = selected != null;
-
-            if (selected != null)
+            if (selected == null)
             {
-                SelectedSoundGroup.Text = $"Current Sound: {selected.Text} - Duration: {seconds.Text}";
-                IdInsertTextbox.Text = $"0x{selected.Id + _soundIdOffset:X}";
+                IDLabel.Text = "ID:";
+                NameLabel.Text = "Name:";
+                LengthLabel.Text = "Length:";
+                return;
             }
+
+            double length = Client.Sounds.GetSoundLength(selected.Id);
+            IDLabel.Text = $"ID: {TabStatusLine.FormatId(selected.Id + _soundIdOffset)}";
+            NameLabel.Text = isValidSound ? $"Name: {name}" : "Name:";
+            LengthLabel.Text = length > 0 ? $"Length: {length:f}s" : "Length: Empty Slot";
         }
 
         private void OnChangeSort(object sender, EventArgs e)
         {
-            if (showFreeSlotsToolStripMenuItem.Checked)
+            if (showFreeSlotsToolStripButton.Checked)
             {
-                showFreeSlotsToolStripMenuItem.Checked = false;
+                showFreeSlotsToolStripButton.Checked = false;
                 nextFreeSlotToolStripMenuItem.Enabled = false;
                 ReloadNow();
-                nameSortToolStripMenuItem.Checked = true;
+                nameSortToolStripButton.Checked = true;
             }
 
             int? oldItem = SelectedSoundId;
@@ -463,7 +527,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 string name = row.Text;
 
-                int splitIndex = nameSortToolStripMenuItem.Checked
+                int splitIndex = nameSortToolStripButton.Checked
                     ? name.IndexOf(delimiter, StringComparison.Ordinal)
                     : name.LastIndexOf(delimiter, StringComparison.Ordinal);
 
@@ -561,8 +625,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            MessageBox.Show($"Sound saved to {fileName}", "Saved", MessageBoxButtons.OK, MessageBoxIcon.Information,
-                MessageBoxDefaultButton.Button1);
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private async void OnClickSave(object sender, EventArgs e)
@@ -591,7 +654,7 @@ namespace UoFiddler.Controls.UserControls
 
             Client.Sounds.Remove(id);
 
-            if (!showFreeSlotsToolStripMenuItem.Checked)
+            if (!showFreeSlotsToolStripButton.Checked)
             {
                 // A virtual list keeps the selection by index: clear it, or the next row would read as selected.
                 listView.SelectedIndices.Clear();
@@ -617,7 +680,7 @@ namespace UoFiddler.Controls.UserControls
 
             Client.Sounds.SaveSoundListToCsv(fileName, _soundIdOffset);
 
-            FileSavedDialog.Show(FindForm(), fileName, "SoundList saved successfully.");
+            SaveFeedback.Saved(FindForm(), fileName);
         }
 
         public bool SearchId(int id)
@@ -640,33 +703,32 @@ namespace UoFiddler.Controls.UserControls
         {
             ReloadNow();
 
-            nextFreeSlotToolStripMenuItem.Enabled = showFreeSlotsToolStripMenuItem.Checked;
+            UpdateFindFreeSlotItem();
+        }
+
+        /// <summary>
+        /// Find Next Free Slot works only while free slots are listed; a name filter hides them.
+        /// </summary>
+        private void UpdateFindFreeSlotItem()
+        {
+            nextFreeSlotToolStripMenuItem.Enabled = showFreeSlotsToolStripButton.Checked && _activeNameFilter.Length == 0;
         }
 
         private void OnClickReplace(object sender, EventArgs e)
         {
             string file;
-            if (sender != null)
+            using (OpenFileDialog dialog = new OpenFileDialog())
             {
-                using (OpenFileDialog dialog = new OpenFileDialog())
+                dialog.Multiselect = false;
+                dialog.Title = "Choose wave file";
+                dialog.CheckFileExists = true;
+                dialog.Filter = "wav file (*.wav)|*.wav";
+                if (dialog.ShowDialog() != DialogResult.OK)
                 {
-                    dialog.Multiselect = false;
-                    dialog.Title = "Choose wave file";
-                    dialog.CheckFileExists = true;
-                    dialog.Filter = "wav file (*.wav)|*.wav";
-                    if (dialog.ShowDialog() == DialogResult.OK)
-                    {
-                        file = dialog.FileName;
-                    }
-                    else
-                    {
-                        return;
-                    }
+                    return;
                 }
-            }
-            else
-            {
-                file = _wavChosen;
+
+                file = dialog.FileName;
             }
 
             int selectedIndex = SelectedIndex;
@@ -680,7 +742,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (!File.Exists(file))
             {
-                MessageBox.Show("Invalid Filename", "Add/Replace", MessageBoxButtons.OK, MessageBoxIcon.Error, MessageBoxDefaultButton.Button1);
+                MessageBox.Show("Invalid Filename", "Replace", MessageBoxButtons.OK, MessageBoxIcon.Error, MessageBoxDefaultButton.Button1);
                 return;
             }
 
@@ -710,7 +772,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            string text = nameSortToolStripMenuItem.Checked
+            string text = nameSortToolStripButton.Checked
                 ? $"{name} 0x{id + _soundIdOffset:X3}"
                 : $"0x{id + _soundIdOffset:X3} {name}";
             SoundRow row = new SoundRow(id, text, false, false);
@@ -754,47 +816,23 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private void TreeView_KeyDown(object sender, KeyEventArgs e)
+        private void OnClickRename(object sender, EventArgs e)
         {
-            if (e.KeyCode == Keys.Escape)
+            BeginRename();
+        }
+
+        /// <summary>
+        /// F2 and the Rename item: edits the selected row's name in place.
+        /// </summary>
+        private void BeginRename()
+        {
+            int index = SelectedIndex;
+            if (index < 0)
             {
-                StopSound();
-
-                e.Handled = true;
-                e.SuppressKeyPress = true;
+                return;
             }
-            else if (e.KeyCode == Keys.F2)
-            {
-                int index = SelectedIndex;
-                if (index < 0)
-                {
-                    return;
-                }
 
-                listView.Items[index].BeginEdit();
-
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-            }
-            else if (e.KeyCode == Keys.Enter)
-            {
-                if (_isEditingLabel)
-                {
-                    return;
-                }
-
-                OnClickPlay(this, e);
-
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-            }
-            else if (e.KeyCode == Keys.F && e.Control)
-            {
-                SearchNameTextbox.Focus();
-
-                e.SuppressKeyPress = true;
-                e.Handled = true;
-            }
+            listView.Items[index].BeginEdit();
         }
 
         private bool _isEditingLabel;
@@ -830,10 +868,11 @@ namespace UoFiddler.Controls.UserControls
 
             Client.Sounds.IsValidSound(id, out string name, out _);
 
-            row.Text = nameSortToolStripMenuItem.Checked
+            row.Text = nameSortToolStripButton.Checked
                 ? $"{name} 0x{id + _soundIdOffset:X3}"
                 : $"0x{id + _soundIdOffset:X3} {name}";
             listView.RedrawItems(e.Item, e.Item, false);
+            UpdateSelectionState();
 
             // ListView semantics: CancelEdit=true rejects the framework's
             // auto-apply of e.Label, since we already updated Text above.
@@ -874,73 +913,110 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private string _wavChosen;
-
-        private void WavChooseInsertButton_Click(object sender, EventArgs e)
+        private void SearchByIdToolStripTextBox_KeyDown(object sender, KeyEventArgs e)
         {
-            using (OpenFileDialog dialog = new OpenFileDialog())
+            if (e.KeyCode != Keys.Enter)
             {
-                dialog.Multiselect = false;
-                dialog.Title = "Choose wave file";
-                dialog.CheckFileExists = true;
-                dialog.Filter = "wav file (*.wav)|*.wav";
-
-                if (dialog.ShowDialog() == DialogResult.OK)
-                {
-                    _wavChosen = dialog.FileName;
-                    WavFileInsertTextbox.Text = _wavChosen;
-                }
+                return;
             }
-        }
 
-        private void AddInsertReplaceButton_Click(object sender, EventArgs e)
-        {
-            OnClickReplace(null, e);
-        }
+            e.Handled = true;
+            e.SuppressKeyPress = true;
 
-        private void SearchByIdButton_Click(object sender, EventArgs e)
-        {
-            if (!Utils.ConvertStringToInt(SearchNameTextbox.Text, out int id))
+            if (!Utils.ConvertStringToInt(searchByIdToolStripTextBox.Text, out int id))
             {
                 return;
             }
 
             if (!SearchId(id))
             {
-                MessageBox.Show($"Can't find Sound with ID {SearchNameTextbox.Text}?");
+                MessageBox.Show($"Can't find Sound with ID {searchByIdToolStripTextBox.Text}?");
             }
         }
 
+        // Keys are routed here rather than set as menu ShortcutKeys, so text boxes keep their own keys.
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == Keys.F3)
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private static void FocusSearchBox(ToolStripTextBox box)
+        {
+            box.Focus();
+            box.SelectAll();
+        }
+
+        private void SearchByNameToolStripTextBox_TextChanged(object sender, EventArgs e)
+        {
+            _nameFilterDebouncer.Restart();
+        }
+
+        private void SearchByNameToolStripTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            // Enter applies the filter at once and selects the first match, as Search by Name did.
+            if (e.KeyCode != Keys.Enter)
             {
-                GoNextResultButton_Click(null, EventArgs.Empty);
-                return true;
+                return;
             }
 
-            if (keyData == (Keys.F3 | Keys.Shift))
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+
+            _nameFilterDebouncer.Flush();
+            DoSearchName(searchByNameToolStripTextBox.Text, false, false);
+        }
+
+        private void FilterByNameToolStripButton_CheckedChanged(object sender, EventArgs e)
+        {
+            _nameFilterDebouncer.Cancel();
+            ApplyNameFilter();
+        }
+
+        /// <summary>
+        /// Runs once typing in the name box pauses (or on Enter): lists only the sounds whose name contains
+        /// the typed text while Filter is checked; unchecked, the list shows every sound.
+        /// </summary>
+        private void ApplyNameFilter()
+        {
+            string filter = filterByNameToolStripButton.Checked ? searchByNameToolStripTextBox.Text.Trim() : string.Empty;
+            if (filter == _activeNameFilter)
             {
-                GoPrevResultButton_Click(null, EventArgs.Empty);
-                return true;
+                return;
             }
 
-            return base.ProcessCmdKey(ref msg, keyData);
+            _activeNameFilter = filter;
+            UpdateFindFreeSlotItem();
+            if (!_loaded)
+            {
+                return;
+            }
+
+            int? oldItem = SelectedSoundId;
+            PopulateRows();
+            if (oldItem != null)
+            {
+                SearchId(oldItem.Value);
+            }
         }
 
-        private void SearchByNameButton_Click(object sender, EventArgs e)
+        private bool HasNameSearchText()
         {
-            DoSearchName(SearchNameTextbox.Text, false, false);
+            return searchByNameToolStripTextBox.Text.Trim().Length > 0;
         }
 
-        private void GoNextResultButton_Click(object sender, EventArgs e)
+        private void FindNextToolStripButton_Click(object sender, EventArgs e)
         {
-            DoSearchName(SearchNameTextbox.Text, true, false);
+            FindNextName(true);
         }
 
-        private void GoPrevResultButton_Click(object sender, EventArgs e)
+        /// <summary>
+        /// F3 / Shift+F3 and the Find next button: the next or previous row whose text contains the name box.
+        /// </summary>
+        private void FindNextName(bool forward)
         {
-            DoSearchName(SearchNameTextbox.Text, false, true);
+            _nameFilterDebouncer.Flush();
+
+            DoSearchName(searchByNameToolStripTextBox.Text, forward, !forward);
         }
 
         private void ExportAllSoundsToolStripMenuItem_Click(object sender, EventArgs e)
@@ -948,13 +1024,9 @@ namespace UoFiddler.Controls.UserControls
             ExportAllSounds();
         }
 
-        private void ExportAllSoundsButton_Click(object sender, EventArgs e)
-        {
-            ExportAllSounds();
-        }
-
         private void ExportAllSounds()
         {
+            int written = 0;
             for (int i = 0; i < _soundsLength; ++i)
             {
                 if (!Client.Sounds.IsValidSound(i, out string name, out _))
@@ -962,7 +1034,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                string fileName = includeSoundIdCheckBox.Checked
+                string fileName = includeSoundIdToolStripMenuItem.Checked
                     ? $"0x{i:X4} {name}"
                     : $"{name}";
 
@@ -980,10 +1052,11 @@ namespace UoFiddler.Controls.UserControls
                         stream.WriteTo(fs);
                     }
                 }
+
+                ++written;
             }
 
-            MessageBox.Show("Extract all sounds complete.", "Saved", MessageBoxButtons.OK, MessageBoxIcon.Information,
-                MessageBoxDefaultButton.Button1);
+            SaveFeedback.Saved(FindForm(), _settings.OutputPath, written);
         }
     }
 }
