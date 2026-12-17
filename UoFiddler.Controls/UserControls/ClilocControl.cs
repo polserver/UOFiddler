@@ -19,17 +19,24 @@ using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class ClilocControl : UserControl
+    public partial class ClilocControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         /// <summary>
         /// The client this control reads from.
@@ -53,13 +60,60 @@ namespace UoFiddler.Controls.UserControls
             FindEntry.TextBox.PreviewKeyDown += FindEntry_PreviewKeyDown;
 
             _reload = new DeferredReload(this, Reload);
+
+            _status = new TabStatusLine(statusStrip1, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(toolStripButton1, _changes, FileChangeTracker.Cliloc);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(IsEntryListFocused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => _loaded, toolStripButton1);
+            Commands.Add(StandardCommands.FindName, () => FocusSearchBox(FindEntry), null, FindEntry);
+            Commands.Add(StandardCommands.GoToIndex, () => FocusSearchBox(GotoEntry), null, GotoEntry);
+            Commands.Add(StandardCommands.FindNext, () => FindEntryClick(this, EventArgs.Empty), HasFindText, FindButton);
+            Commands.Add(StandardCommands.FindPrevious, FindPreviousEntry, HasFindText);
+            Commands.Add(StandardCommands.Remove, () => OnClick_DeleteEntry(this, EventArgs.Empty), HasSelectedEntry, deleteEntryToolStripMenuItem);
+            Commands.Add(StandardCommands.PrimaryAction, OpenSelectedEntry, HasSelectedEntry);
+        }
+
+        /// <summary>
+        /// The grid has the focus and no cell is being edited: the edit box keeps Enter, Delete and the like.
+        /// </summary>
+        private bool IsEntryListFocused()
+        {
+            return dataGridView1.Focused && !dataGridView1.IsCurrentCellInEditMode;
+        }
+
+        private bool HasSelectedEntry()
+        {
+            return dataGridView1.SelectedCells.Count > 0;
+        }
+
+        private bool HasFindText()
+        {
+            return !string.IsNullOrEmpty(FindEntry.Text);
+        }
+
+        private static void FocusSearchBox(ToolStripTextBox box)
+        {
+            box.Focus();
+            box.SelectAll();
+        }
+
+        private void UpdateStatusLabels()
+        {
+            NumberLabel.Text = dataGridView1.SelectedCells.Count > 0 && dataGridView1.SelectedCells[0].OwningRow.Cells[0].Value is int number
+                ? $"Number: {number}"
+                : "Number:";
+            EntriesLabel.Text = $"Entries: {_cliloc?.Entries.Count ?? 0}";
+        }
+
+        private void OnSelectionChanged(object sender, EventArgs e)
+        {
+            UpdateStatusLabels();
         }
 
         // A reload after the client files changed, held while the tab is hidden.
         private readonly DeferredReload _reload;
-
-        private const string _searchNumberPlaceholder = "Enter Number";
-        private const string _searchTextPlaceholder = "Enter Text";
 
         private readonly BindingSource _source = new BindingSource();
         private StringList _cliloc;
@@ -142,6 +196,7 @@ namespace UoFiddler.Controls.UserControls
                     dataGridView1.Columns[2].ReadOnly = true;
                 }
                 dataGridView1.Invalidate();
+                UpdateStatusLabels();
                 LangComboBox.Items[2] = Client.Files.GetFilePath("cliloc.custom1") != null
                     ? $"Custom 1 ({Path.GetExtension(Client.Files.GetFilePath("cliloc.custom1"))})"
                     : "Custom 1";
@@ -221,6 +276,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             dataGridView1.Invalidate();
+            UpdateStatusLabels();
         }
 
         private void GotoNr(object sender, EventArgs e)
@@ -252,7 +308,15 @@ namespace UoFiddler.Controls.UserControls
 
         private void FindEntryClick(object sender, EventArgs e)
         {
-            if (string.IsNullOrEmpty(FindEntry.Text) || FindEntry.Text == _searchTextPlaceholder)
+            FindNextEntry();
+        }
+
+        /// <summary>
+        /// Finds the next entry whose text matches, after the selected row (from the first row with none selected).
+        /// </summary>
+        private void FindNextEntry()
+        {
+            if (string.IsNullOrEmpty(FindEntry.Text))
             {
                 MessageBox.Show("Please provide search text", "Find Entry", MessageBoxButtons.OK, MessageBoxIcon.Error,
                     MessageBoxDefaultButton.Button1);
@@ -297,24 +361,12 @@ namespace UoFiddler.Controls.UserControls
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == Keys.F3)
-            {
-                FindEntryClick(null, EventArgs.Empty);
-                return true;
-            }
-
-            if (keyData == (Keys.F3 | Keys.Shift))
-            {
-                FindPreviousEntry();
-                return true;
-            }
-
-            return base.ProcessCmdKey(ref msg, keyData);
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void FindPreviousEntry()
         {
-            if (string.IsNullOrEmpty(FindEntry.Text) || FindEntry.Text == _searchTextPlaceholder)
+            if (string.IsNullOrEmpty(FindEntry.Text))
             {
                 MessageBox.Show("Please provide search text", "Find Entry", MessageBoxButtons.OK, MessageBoxIcon.Error,
                     MessageBoxDefaultButton.Button1);
@@ -326,11 +378,9 @@ namespace UoFiddler.Controls.UserControls
 
             bool hasErrors = false;
 
-            int startRow = dataGridView1.Rows.GetFirstRow(DataGridViewElementStates.Selected) - 1;
-            if (startRow < 0)
-            {
-                startRow = dataGridView1.Rows.Count - 1;
-            }
+            // Stops at the top like Find next stops at the bottom; with nothing selected it starts at the last row.
+            int selectedRow = dataGridView1.Rows.GetFirstRow(DataGridViewElementStates.Selected);
+            int startRow = selectedRow < 0 ? dataGridView1.Rows.Count - 1 : selectedRow - 1;
 
             startRow = Math.Min(startRow, RowCount - 1);
             for (int i = startRow; i >= 0; --i)
@@ -382,9 +432,10 @@ namespace UoFiddler.Controls.UserControls
             _sortColumn = 0;
             _sortOrder = SortOrder.Ascending;
             dataGridView1.Invalidate();
+            UpdateStatusLabels();
             _changes.SetChanged(FileChangeTracker.Cliloc, false);
 
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "CliLoc saved successfully.");
+            SaveFeedback.Saved(this, fileName);
         }
 
         private void OnCell_dbClick(object sender, DataGridViewCellEventArgs e)
@@ -394,10 +445,20 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            int cellNr = (int)dataGridView1.Rows[e.RowIndex].Cells[0].Value;
-            string cellText = (string)dataGridView1.Rows[e.RowIndex].Cells[1].Value;
+            OpenEntry(e.RowIndex);
+        }
+
+        private void OpenEntry(int rowIndex)
+        {
+            int cellNr = (int)dataGridView1.Rows[rowIndex].Cells[0].Value;
+            string cellText = (string)dataGridView1.Rows[rowIndex].Cells[1].Value;
 
             new ClilocDetailForm(cellNr, cellText, SaveEntry).Show();
+        }
+
+        private void OpenSelectedEntry()
+        {
+            OpenEntry(dataGridView1.SelectedCells[0].OwningRow.Index);
         }
 
         private void OnClick_AddEntry(object sender, EventArgs e)
@@ -428,6 +489,7 @@ namespace UoFiddler.Controls.UserControls
             _source.ResetBindings(false);
             dataGridView1.Invalidate();
             _changes.SetChanged(FileChangeTracker.Cliloc, true);
+            UpdateStatusLabels();
         }
 
         private void OnHeaderClicked(object sender, DataGridViewCellMouseEventArgs e)
@@ -459,6 +521,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             dataGridView1.Invalidate();
+            UpdateStatusLabels();
         }
 
         private void OnCLick_CopyClilocNumber(object sender, EventArgs e)
@@ -561,6 +624,7 @@ namespace UoFiddler.Controls.UserControls
                     dataGridView1.FirstDisplayedScrollingRowIndex = index;
 
                     _changes.SetChanged(FileChangeTracker.Cliloc, true);
+                    UpdateStatusLabels();
 
                     return;
                 }
@@ -581,6 +645,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _changes.SetChanged(FileChangeTracker.Cliloc, true);
+            UpdateStatusLabels();
         }
 
         private static void FindEntry_PreviewKeyDown(object sender, PreviewKeyDownEventArgs e)
@@ -604,7 +669,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            FileSavedDialog.Show(FindForm(), fileName, "CliLoc saved successfully.");
+            SaveFeedback.Saved(this, fileName);
         }
 
         private void OnClickImportCSV(object sender, EventArgs e)
@@ -694,6 +759,7 @@ namespace UoFiddler.Controls.UserControls
                         _changes.SetChanged(FileChangeTracker.Cliloc, true);
                         _source.ResetBindings(false);
                         dataGridView1.Invalidate();
+                        UpdateStatusLabels();
                         MessageBox.Show(this, $"{count} entries changed.", "Import Done", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
                     else
@@ -757,6 +823,7 @@ namespace UoFiddler.Controls.UserControls
 
                 _source.ResetBindings(false);
                 dataGridView1.Invalidate();
+                UpdateStatusLabels();
 
                 MessageBox.Show(
                     this,
@@ -895,22 +962,6 @@ namespace UoFiddler.Controls.UserControls
             throw new ArgumentException("Tile id out of range.", nameof(tileId));
         }
 
-        private void GotoEntry_Enter(object sender, EventArgs e)
-        {
-            if (GotoEntry.Text == _searchNumberPlaceholder)
-            {
-                GotoEntry.Text = "";
-            }
-        }
-
-        private void FindEntry_Enter(object sender, EventArgs e)
-        {
-            if (FindEntry.Text == _searchTextPlaceholder)
-            {
-                FindEntry.Text = "";
-            }
-        }
-
         private void GotoEntry_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode != Keys.Enter)
@@ -930,7 +981,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            FindEntryClick(sender, e);
+            FindNextEntry();
             e.SuppressKeyPress = true;
             e.Handled = true;
         }
