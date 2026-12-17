@@ -25,14 +25,10 @@ namespace UoFiddler.Tests
 {
     /// <summary>
     /// <see cref="TabConventions.Check"/> on a synthetic tab that follows every rule and on copies of it that break one
-    /// rule each; then the real tabs of a session, minus those not converted yet.
+    /// rule each; then every real tab of a session.
     /// </summary>
     public class TabConventionTests
     {
-        private static readonly HashSet<string> _notYetConverted = new HashSet<string>
-        {
-        };
-
         [Test]
         public async Task Clean_tab_has_no_violations()
         {
@@ -226,10 +222,9 @@ namespace UoFiddler.Tests
 
         [Test]
         [NotInParallel(TestAppData.StaticsKey)]
-        public async Task Every_converted_tab_follows_the_conventions()
+        public async Task Every_tab_follows_the_conventions()
         {
             List<string> violations = WithSessionTabs(tabs => tabs.All
-                .Where(tab => !_notYetConverted.Contains(tab.GetType().Name))
                 .SelectMany(tab => TabConventions.Check(tab).Select(line => $"{tab.GetType().Name}: {line}"))
                 .ToList());
 
@@ -239,15 +234,11 @@ namespace UoFiddler.Tests
 
         [Test]
         [NotInParallel(TestAppData.StaticsKey)]
-        public async Task Allow_list_names_only_real_tabs()
+        public async Task Every_tab_is_checked()
         {
-            List<string> names = WithSessionTabs(tabs => tabs.All.Select(tab => tab.GetType().Name).ToList());
+            int count = WithSessionTabs(tabs => tabs.All.Count());
 
-            await Assert.That(names.Count).IsEqualTo(22);
-            foreach (string name in _notYetConverted)
-            {
-                await Assert.That(names).Contains(name);
-            }
+            await Assert.That(count).IsEqualTo(22);
         }
 
         private static async Task AssertOneLine(IReadOnlyList<string> lines, string rule)
