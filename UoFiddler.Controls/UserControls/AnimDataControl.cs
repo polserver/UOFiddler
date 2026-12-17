@@ -24,7 +24,7 @@ using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class AnimDataControl : UserControl
+    public partial class AnimDataControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly AppPaths _paths;
@@ -32,11 +32,17 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         public AnimDataControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
             FileChangeTracker changes, AppEvents events)
@@ -56,6 +62,19 @@ namespace UoFiddler.Controls.UserControls
             _events = events;
             InitializeComponent();
             _reload = new DeferredReload(this, Reload);
+
+            _status = new TabStatusLine(statusStrip1, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(saveToolStripButton, _changes, FileChangeTracker.AnimData);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(() => treeView1.Focused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => _loaded, saveToolStripButton);
+            Commands.Add(StandardCommands.GoToIndex, FocusSearchBox, null, searchByIdToolStripTextBox);
+            Commands.Add(StandardCommands.FindNext, () => FindEntry(true), HasIndexText, findNextToolStripButton);
+            Commands.Add(StandardCommands.FindPrevious, () => FindEntry(false), HasIndexText);
+            Commands.Add(StandardCommands.Export, () => OnClick_ExportAsGif(this, EventArgs.Empty), () => _selAnimdataEntry != null,
+                exportAnimationToolStripMenuItem);
+            Commands.Add(StandardCommands.Remove, () => OnClickRemoveAnim(this, EventArgs.Empty), CanRemoveEntry, removeToolStripMenuItem);
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             MainPictureBox.FrameChanged += MainPictureBox_FrameChanged;
@@ -83,7 +102,7 @@ namespace UoFiddler.Controls.UserControls
                 {
                     var newGraphic = _currentSelect + value;
 
-                    toolStripStatusGraphic.Text = $"Graphic: {newGraphic} (0x{newGraphic:X})";
+                    toolStripStatusGraphic.Text = $"Graphic: {TabStatusLine.FormatId(newGraphic)}";
                     MainPictureBox.FrameIndex = value;
                     _currentFrame = value;
                 }
@@ -115,10 +134,11 @@ namespace UoFiddler.Controls.UserControls
                     }
                     treeViewFrames.EndUpdate();
 
-                    toolStripStatusBaseGraphic.Text = $"Base Graphic: {value} (0x{value:X})";
-                    toolStripStatusGraphic.Text = $"Graphic: {value} (0x{value:X})";
+                    toolStripStatusBaseGraphic.Text = $"Base Graphic: {TabStatusLine.FormatId(value)}";
+                    toolStripStatusGraphic.Text = $"Graphic: {TabStatusLine.FormatId(value)}";
 
                     _currentSelect = value;
+                    _status.ClearMessage();
 
                     SetPicture();
                 }
@@ -131,7 +151,7 @@ namespace UoFiddler.Controls.UserControls
         {
             var newGraphic = _currentSelect + MainPictureBox.FrameIndex;
 
-            toolStripStatusGraphic.Text = $"Graphic: {newGraphic} (0x{newGraphic:X})";
+            toolStripStatusGraphic.Text = $"Graphic: {TabStatusLine.FormatId(newGraphic)}";
         }
 
         private void SetPicture()
@@ -196,6 +216,7 @@ namespace UoFiddler.Controls.UserControls
                 MainPictureBox.Reset();
                 animateToolStripMenuItem.Checked = false;
                 showFrameBoundsToolStripMenuItem.Checked = false;
+                _status.ClearMessage();
                 _loaded = false;
                 OnLoad(this, EventArgs.Empty);
             }
@@ -697,7 +718,15 @@ namespace UoFiddler.Controls.UserControls
                 _changes.SetChanged(FileChangeTracker.AnimData, false);
             }
 
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, SaveFeedback.OneFile);
+            SaveFeedback.Saved(FindForm(), _settings.OutputPath);
+        }
+
+        /// <summary>
+        /// An entry node is selected (a frame node cannot be removed as an entry).
+        /// </summary>
+        private bool CanRemoveEntry()
+        {
+            return treeView1.SelectedNode != null && treeView1.SelectedNode.Parent == null;
         }
 
         private void OnClickRemoveAnim(object sender, EventArgs e)
@@ -776,7 +805,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void ContextMenuStrip1_Opening(object sender, CancelEventArgs e)
         {
-            var enabled = treeView1.SelectedNode.Parent == null;
+            bool enabled = CanRemoveEntry();
 
             removeToolStripMenuItem.Enabled = enabled;
             addToolStripMenuItem.Enabled = enabled;
@@ -818,7 +847,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 var outputFile = Path.Combine(_settings.OutputPath, $"AnimData {Utils.FormatExportId(_currentSelect, _appSettings)}.gif");
                 MainPictureBox.Frames.ToGif(outputFile, delay: 150, showFrameBounds: MainPictureBox.ShowFrameBounds);
-                MessageBox.Show($"Saved to {outputFile}");
+                SaveFeedback.Exported(_status, outputFile);
             }
         }
 
@@ -828,7 +857,26 @@ namespace UoFiddler.Controls.UserControls
             showFrameBoundsToolStripMenuItem.Checked = MainPictureBox.ShowFrameBounds;
         }
 
-        private void SearchByIdToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
+        private void SearchByIdToolStripTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            // Enter goes to the entry with exactly that id.
+            if (e.KeyCode != Keys.Enter)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            SelectEntryByIndexText();
+        }
+
+        // Typing selects the entry with exactly that id; F3 does not change the text, so Find next is not reset.
+        private void SearchByIdToolStripTextBox_TextChanged(object sender, EventArgs e)
+        {
+            SelectEntryByIndexText();
+        }
+
+        private void SelectEntryByIndexText()
         {
             if (!Utils.ConvertStringToInt(searchByIdToolStripTextBox.Text, out int indexValue, 0, Client.Art.GetMaxItemId()))
             {
@@ -842,10 +890,72 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
 
-                treeView1.SelectedNode = node;
-                node.EnsureVisible();
+                SelectEntryNode(node);
                 return;
             }
+        }
+
+        private void FindNextToolStripButton_Click(object sender, EventArgs e)
+        {
+            FindEntry(true);
+        }
+
+        private void FocusSearchBox()
+        {
+            searchByIdToolStripTextBox.Focus();
+            searchByIdToolStripTextBox.SelectAll();
+        }
+
+        private bool HasIndexText()
+        {
+            return !string.IsNullOrWhiteSpace(searchByIdToolStripTextBox.Text);
+        }
+
+        private void SelectEntryNode(TreeNode node)
+        {
+            treeView1.SelectedNode = node;
+            node.EnsureVisible();
+        }
+
+        /// <summary>
+        /// F3 / Shift+F3 and Find next: the next or previous entry after the selected one whose id equals the
+        /// index box value or starts with its text (decimal or 0x hex); stops at the ends of the tree.
+        /// </summary>
+        private void FindEntry(bool forward)
+        {
+            string text = searchByIdToolStripTextBox.Text.Trim();
+            if (text.Length == 0)
+            {
+                return;
+            }
+
+            bool isNumber = Utils.ConvertStringToInt(text, out int value, 0, Client.Art.GetMaxItemId());
+
+            bool Matches(int id)
+            {
+                return (isNumber && id == value)
+                    || id.ToString().StartsWith(text, StringComparison.Ordinal)
+                    || $"0x{id:X}".StartsWith(text, StringComparison.OrdinalIgnoreCase)
+                    || $"0x{id:X4}".StartsWith(text, StringComparison.OrdinalIgnoreCase);
+            }
+
+            TreeNode selected = treeView1.SelectedNode?.Parent ?? treeView1.SelectedNode;
+            int current = selected == null ? -1 : selected.Index;
+            int step = forward ? 1 : -1;
+            for (int i = current < 0 && !forward ? treeView1.Nodes.Count - 1 : current + step; i >= 0 && i < treeView1.Nodes.Count; i += step)
+            {
+                if (Matches((int)treeView1.Nodes[i].Tag))
+                {
+                    SelectEntryNode(treeView1.Nodes[i]);
+                    return;
+                }
+            }
+        }
+
+        // Keys are routed here rather than set as menu ShortcutKeys, so text boxes keep their own keys.
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
 
         internal bool SelectAnimData(int graphic)
