@@ -45,6 +45,10 @@ namespace UoFiddler.Controls.UserControls
             EditTileIdUpDown = new System.Windows.Forms.NumericUpDown();
             ApplyButton = new System.Windows.Forms.Button();
             RevertButton = new System.Windows.Forms.Button();
+            statusStrip = new System.Windows.Forms.StatusStrip();
+            TileLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            CategoriesLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            MessageLabel = new System.Windows.Forms.ToolStripStatusLabel();
             toolStrip.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(splitContainer1)).BeginInit();
             splitContainer1.Panel1.SuspendLayout();
@@ -54,15 +58,16 @@ namespace UoFiddler.Controls.UserControls
             ((System.ComponentModel.ISupportInitialize)(DetailPictureBox)).BeginInit();
             editPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(EditTileIdUpDown)).BeginInit();
+            statusStrip.SuspendLayout();
             SuspendLayout();
             //
             // toolStrip
             //
             toolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
                 ReloadButton,
-                SaveButton,
                 toolStripSeparator1,
-                FileFilterDropDown});
+                FileFilterDropDown,
+                SaveButton});
             toolStrip.Location = new System.Drawing.Point(0, 0);
             toolStrip.Name = "toolStrip";
             toolStrip.Size = new System.Drawing.Size(800, 25);
@@ -76,15 +81,6 @@ namespace UoFiddler.Controls.UserControls
             ReloadButton.Text = "Reload";
             ReloadButton.Click += new System.EventHandler(OnReloadClick);
             //
-            // SaveButton
-            //
-            SaveButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            SaveButton.Enabled = false;
-            SaveButton.Name = "SaveButton";
-            SaveButton.Size = new System.Drawing.Size(82, 22);
-            SaveButton.Text = "Save changes";
-            SaveButton.Click += new System.EventHandler(OnSaveClick);
-            //
             // toolStripSeparator1
             //
             toolStripSeparator1.Name = "toolStripSeparator1";
@@ -95,7 +91,18 @@ namespace UoFiddler.Controls.UserControls
             FileFilterDropDown.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
             FileFilterDropDown.Name = "FileFilterDropDown";
             FileFilterDropDown.Size = new System.Drawing.Size(64, 22);
-            FileFilterDropDown.Text = "Files...";
+            FileFilterDropDown.Text = "Files";
+            // 
+            // SaveButton
+            // 
+            SaveButton.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
+            SaveButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            SaveButton.Enabled = false;
+            SaveButton.Name = "SaveButton";
+            SaveButton.Size = new System.Drawing.Size(35, 22);
+            SaveButton.Text = "Save";
+            SaveButton.ToolTipText = "Save";
+            SaveButton.Click += new System.EventHandler(OnSaveClick);
             //
             // splitContainer1
             //
@@ -104,7 +111,7 @@ namespace UoFiddler.Controls.UserControls
             splitContainer1.Name = "splitContainer1";
             splitContainer1.Panel1.Controls.Add(GroupsTreeView);
             splitContainer1.Panel2.Controls.Add(rightPanel);
-            splitContainer1.Size = new System.Drawing.Size(800, 575);
+            splitContainer1.Size = new System.Drawing.Size(800, 553);
             splitContainer1.SplitterDistance = 320;
             splitContainer1.TabIndex = 1;
             //
@@ -115,7 +122,7 @@ namespace UoFiddler.Controls.UserControls
             GroupsTreeView.HideSelection = false;
             GroupsTreeView.Location = new System.Drawing.Point(0, 0);
             GroupsTreeView.Name = "GroupsTreeView";
-            GroupsTreeView.Size = new System.Drawing.Size(320, 575);
+            GroupsTreeView.Size = new System.Drawing.Size(320, 553);
             GroupsTreeView.TabIndex = 0;
             GroupsTreeView.AfterSelect += new System.Windows.Forms.TreeViewEventHandler(OnTreeAfterSelect);
             GroupsTreeView.BeforeExpand += new System.Windows.Forms.TreeViewCancelEventHandler(OnTreeBeforeExpand);
@@ -140,7 +147,7 @@ namespace UoFiddler.Controls.UserControls
             rightPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 180F));
             rightPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
             rightPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 44F));
-            rightPanel.Size = new System.Drawing.Size(476, 575);
+            rightPanel.Size = new System.Drawing.Size(476, 553);
             rightPanel.TabIndex = 0;
             //
             // DetailPictureBox
@@ -160,7 +167,7 @@ namespace UoFiddler.Controls.UserControls
             InfoLabel.Location = new System.Drawing.Point(3, 183);
             InfoLabel.Name = "InfoLabel";
             InfoLabel.Padding = new System.Windows.Forms.Padding(4);
-            InfoLabel.Size = new System.Drawing.Size(470, 345);
+            InfoLabel.Size = new System.Drawing.Size(470, 323);
             InfoLabel.TabIndex = 1;
             InfoLabel.Text = "Select a tile slot in the tree to view its art and details.";
             //
@@ -171,7 +178,7 @@ namespace UoFiddler.Controls.UserControls
             editPanel.Controls.Add(ApplyButton);
             editPanel.Controls.Add(RevertButton);
             editPanel.Dock = System.Windows.Forms.DockStyle.Fill;
-            editPanel.Location = new System.Drawing.Point(3, 534);
+            editPanel.Location = new System.Drawing.Point(3, 512);
             editPanel.Name = "editPanel";
             editPanel.Size = new System.Drawing.Size(470, 38);
             editPanel.TabIndex = 2;
@@ -215,12 +222,49 @@ namespace UoFiddler.Controls.UserControls
             RevertButton.Text = "Revert";
             RevertButton.UseVisualStyleBackColor = true;
             RevertButton.Click += new System.EventHandler(OnRevertClick);
+            // 
+            // statusStrip
+            // 
+            statusStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
+                TileLabel,
+                CategoriesLabel,
+                MessageLabel});
+            statusStrip.Location = new System.Drawing.Point(0, 578);
+            statusStrip.Name = "statusStrip";
+            statusStrip.Size = new System.Drawing.Size(800, 22);
+            statusStrip.SizingGrip = false;
+            statusStrip.TabIndex = 2;
+            statusStrip.Text = "statusStrip";
+            // 
+            // TileLabel
+            // 
+            TileLabel.AutoSize = false;
+            TileLabel.Name = "TileLabel";
+            TileLabel.Size = new System.Drawing.Size(150, 17);
+            TileLabel.Text = "Tile ID:";
+            TileLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // CategoriesLabel
+            // 
+            CategoriesLabel.AutoSize = false;
+            CategoriesLabel.Name = "CategoriesLabel";
+            CategoriesLabel.Size = new System.Drawing.Size(130, 17);
+            CategoriesLabel.Text = "Categories: 0";
+            CategoriesLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // MessageLabel
+            // 
+            MessageLabel.Name = "MessageLabel";
+            MessageLabel.Size = new System.Drawing.Size(505, 17);
+            MessageLabel.Spring = true;
+            MessageLabel.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
             //
             // TileGroupsControl
             //
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             Controls.Add(splitContainer1);
+            Controls.Add(statusStrip);
             Controls.Add(toolStrip);
             Name = "TileGroupsControl";
             Size = new System.Drawing.Size(800, 600);
@@ -236,6 +280,8 @@ namespace UoFiddler.Controls.UserControls
             editPanel.ResumeLayout(false);
             editPanel.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(EditTileIdUpDown)).EndInit();
+            statusStrip.ResumeLayout(false);
+            statusStrip.PerformLayout();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -258,5 +304,9 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.Button ApplyButton;
         private System.Windows.Forms.Button RevertButton;
         private System.Windows.Forms.ContextMenuStrip nodeContextMenu;
+        private System.Windows.Forms.StatusStrip statusStrip;
+        private System.Windows.Forms.ToolStripStatusLabel TileLabel;
+        private System.Windows.Forms.ToolStripStatusLabel CategoriesLabel;
+        private System.Windows.Forms.ToolStripStatusLabel MessageLabel;
     }
 }

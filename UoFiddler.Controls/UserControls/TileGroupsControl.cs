@@ -20,12 +20,13 @@ using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Classes.TilesInfo;
 using UoFiddler.Controls.Forms;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class TileGroupsControl : UserControl
+    public partial class TileGroupsControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly ProfileSettings _settings;
@@ -45,6 +46,13 @@ namespace UoFiddler.Controls.UserControls
         /// <summary>The tag of the placeholder child of a node whose children have not been made yet.</summary>
         private readonly object _childrenPending = new object();
 
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
+
         public TileGroupsControl(UltimaClient client, ProfileSettings settings, FileChangeTracker changes,
             AppEvents events)
         {
@@ -60,6 +68,32 @@ namespace UoFiddler.Controls.UserControls
             _cliloc = new TileGroupCliloc(client);
             InitializeComponent();
             _reload = new DeferredReload(this, ReloadFiles);
+
+            _status = new TabStatusLine(statusStrip, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(SaveButton, _changes, FileChangeTracker.TileGroups);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(() => GroupsTreeView.Focused);
+            Commands.Add(StandardCommands.Save, () => OnSaveClick(this, EventArgs.Empty), AnyDirty, SaveButton);
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private void UpdateStatusLabels()
+        {
+            TileLabel.Text = _currentSlot != null
+                ? $"Tile ID: {TabStatusLine.FormatId(_currentSlot.TileId)}"
+                : "Tile ID:";
+
+            int categories = 0;
+            foreach (TileGroupFile file in _files)
+            {
+                categories += file.Categories.Count;
+            }
+            CategoriesLabel.Text = $"Categories: {categories}";
         }
 
         private void OnControlLoad(object sender, EventArgs e)
@@ -133,13 +167,13 @@ namespace UoFiddler.Controls.UserControls
             if (saved.Count > 0)
             {
                 RefreshAllTreeNodes();
-                string names = string.Join(", ", saved.ConvertAll(Path.GetFileName));
-                FileSavedDialog.Show(FindForm(), saved[0], $"Saved {names} to the output folder.");
+                SaveFeedback.Saved(this, saved[0], saved.Count);
             }
         }
 
         private void ReloadFiles()
         {
+            _status.ClearMessage();
             _cliloc.Reset();
             _files.Clear();
             _files.AddRange(TileGroupRegistry.LoadAll(Client, out List<string> errors));
@@ -583,6 +617,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnTreeAfterSelect(object sender, TreeViewEventArgs e)
         {
+            _status.ClearMessage();
             if (e.Node?.Tag is TileSlot slot)
             {
                 ShowSlot(slot);
@@ -649,6 +684,7 @@ namespace UoFiddler.Controls.UserControls
             EditTileIdUpDown.Value = Math.Min(EditTileIdUpDown.Maximum, Math.Max(EditTileIdUpDown.Minimum, slot.TileId));
             ApplyButton.Enabled = true;
             RevertButton.Enabled = true;
+            UpdateStatusLabels();
         }
 
         private void ClearDetailPane()
@@ -660,6 +696,7 @@ namespace UoFiddler.Controls.UserControls
             EditTileIdUpDown.Enabled = false;
             ApplyButton.Enabled = false;
             RevertButton.Enabled = false;
+            UpdateStatusLabels();
         }
 
         private void DrawPreview(int tileId)
@@ -785,6 +822,7 @@ namespace UoFiddler.Controls.UserControls
         {
             bool dirty = AnyDirty();
             SaveButton.Enabled = dirty;
+            UpdateStatusLabels();
             _changes.SetChanged(FileChangeTracker.TileGroups, dirty);
         }
     }

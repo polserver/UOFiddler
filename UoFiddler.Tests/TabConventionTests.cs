@@ -33,7 +33,7 @@ namespace UoFiddler.Tests
         {
             "MapControl",
             "MultiMapControl",
-            "VerdataControl", "TileGroupsControl"
+            "VerdataControl"
         };
 
         [Test]
