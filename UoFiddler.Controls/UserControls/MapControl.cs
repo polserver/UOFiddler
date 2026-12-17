@@ -24,6 +24,7 @@ using Microsoft.Extensions.Logging;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 using UoFiddler.Controls.Plugin;
@@ -1562,7 +1563,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (await _facetWorkRunner.RunAsync(this, "Rewrite map", 1, _ => maps.RewriteMap(outputPath, mapId, width, height)))
             {
-                FileSavedDialog.Show(FindForm(), outputPath, "Files saved successfully.");
+                FileSavedDialog.Show(FindForm(), outputPath, SaveFeedback.OneFile); // map{n}.mul only
             }
         }
 

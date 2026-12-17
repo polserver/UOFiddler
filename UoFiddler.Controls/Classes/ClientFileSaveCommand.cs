@@ -19,6 +19,7 @@ using Microsoft.Extensions.Logging;
 using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 
 namespace UoFiddler.Controls.Classes
@@ -353,7 +354,8 @@ namespace UoFiddler.Controls.Classes
         {
             var sb = new StringBuilder();
 
-            sb.Append("Saved ").Append(string.Join(", ", result.FilesWritten)).Append('.');
+            sb.Append(result.FilesWritten.Count == 1 ? SaveFeedback.OneFile : SaveFeedback.ManyFiles(result.FilesWritten.Count))
+                .AppendLine().Append(string.Join(", ", result.FilesWritten));
 
             foreach (string warning in result.Warnings)
             {

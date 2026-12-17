@@ -19,6 +19,7 @@ using System.Windows.Forms.VisualStyles;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -410,7 +411,7 @@ namespace UoFiddler.Controls.UserControls
             Client.Hues.Save(path);
             _changes.SetChanged(FileChangeTracker.Hues, false);
 
-            FileSavedDialog.Show(FindForm(), path, "Files saved successfully.");
+            FileSavedDialog.Show(FindForm(), path, SaveFeedback.OneFile);
         }
 
         private void OnTextChangedReplace(object sender, EventArgs e)
