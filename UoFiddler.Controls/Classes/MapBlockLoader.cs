@@ -156,7 +156,8 @@ namespace UoFiddler.Controls.Classes
 
         /// <summary>
         /// Replaces the visible work with <paramref name="missing"/>, rendered in whole columns nearest the
-        /// centre of <paramref name="view"/> first, then prefetches a ring around the view.
+        /// centre of <paramref name="view"/> first, then prefetches a ring around the view unless
+        /// <paramref name="prefetch"/> is false.
         /// </summary>
         /// <param name="map">The facet drawn</param>
         /// <param name="statics">Include statics</param>
@@ -164,8 +165,9 @@ namespace UoFiddler.Controls.Classes
         /// <param name="mipShift">3 full, 2 half, 1 quarter</param>
         /// <param name="missing">The blocks <see cref="Map.DrawCached"/> reported missing</param>
         /// <param name="view">The drawn region, in blocks</param>
+        /// <param name="prefetch">Also render a ring around the view once the visible blocks are done</param>
         public void Request(Map map, bool statics, MapAltitudeMode mode, int mipShift, IReadOnlyList<Point> missing,
-            Rectangle view)
+            Rectangle view, bool prefetch = true)
         {
             ArgumentNullException.ThrowIfNull(map);
             ArgumentNullException.ThrowIfNull(missing);
@@ -211,7 +213,7 @@ namespace UoFiddler.Controls.Classes
                     _view = key;
                     _viewRect = view;
                     _prefetch?.Dispose();
-                    _prefetch = Ring(view, map.Width >> 3, map.Height >> 3).GetEnumerator();
+                    _prefetch = prefetch ? Ring(view, map.Width >> 3, map.Height >> 3).GetEnumerator() : null;
                 }
 
                 EnsureThread();

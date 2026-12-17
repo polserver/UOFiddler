@@ -10,11 +10,15 @@
  ***************************************************************************/
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Ultima;
 using Ultima.Maps;
 using UoFiddler.Controls.Classes;
@@ -39,29 +43,27 @@ namespace UoFiddler.Controls.UserControls
     /// button pans, the wheel zooms and a double click re-fits.
     /// </summary>
     /// <remarks>
-    /// Rendering reuses <see cref="Map.GetImage(int, int, int, int, Bitmap, bool)"/> and its half and
-    /// quarter resolution siblings, which fill a caller-supplied bitmap from a block rectangle. The
-    /// rendered window is cached and rebuilt on a worker behind a short debounce, while painting maps
-    /// blocks to the control every frame - so a pan slides the cached bitmap straight away and the
-    /// fresh render simply replaces it when it lands.
+    /// Paints like the Map tab: <see cref="Map.DrawCached"/> fills a buffer from the block caches, the
+    /// blocks it misses go to a <see cref="MapBlockLoader"/>, and the buffer is refilled as they land.
+    /// The buffer is refilled only when the blocks on screen, the resolution or the map change, so a
+    /// pan within a block or a selection drag only redraws it, scaled, at the view's fractional offset.
     /// </remarks>
     public sealed partial class MapRegionPreview : UserControl
     {
         /// <summary>Blocks of context left around the selection when the view is framed on it.</summary>
         private const int DefaultMarginBlocks = 6;
 
-        /// <summary>How far in the wheel can go. Eight blocks across a panel is 64 tiles.</summary>
-        private const int MinViewBlocks = 8;
+        /// <summary>How far one wheel notch zooms.</summary>
+        private const double WheelZoomFactor = 1.3d;
 
-        /// <summary>
-        /// Map rendering walks per-instance caches and file streams that are not safe to use from
-        /// two threads, and the source map is shared between a source panel and the overlay of a
-        /// destination panel, so every render in the process takes this.
-        /// </summary>
-        private static readonly object _renderLock = new object();
+        /// <summary>The longest side, in pixels, the overlay buffer is allowed before it drops a resolution.</summary>
+        private const int MaxOverlayPixels = 4096;
 
-        private readonly System.Windows.Forms.Timer _debounce = new System.Windows.Forms.Timer { Interval = 120 };
-        private readonly BackgroundWorker _worker = new BackgroundWorker();
+        private readonly MapPreviewViewport _viewport = new MapPreviewViewport();
+
+        // The blocks the last refill found missing, reused across refills.
+        private readonly List<Point> _missing = new List<Point>();
+        private readonly List<Point> _overlayMissing = new List<Point>();
 
         // Paint resources, created on first use and kept for the life of the control.
         private SolidBrush _highlightBrush;
@@ -69,11 +71,17 @@ namespace UoFiddler.Controls.UserControls
         private Pen _shadowPen;
         private Pen _selectionPen;
 
-        private Bitmap _rendered;
-        private Bitmap _overlayRendered;
-        private RenderRequest _renderedRequest;
-        private RenderRequest _pending;
-        private bool _hasPending;
+        // Render the blocks the buffers miss off the UI thread; created on first use.
+        private MapBlockLoader _loader;
+        private MapBlockLoader _overlayLoader;
+
+        private Bitmap _buffer;
+        private BufferKey _bufferKey;
+        private bool _bufferDirty = true;
+
+        private Bitmap _overlayBuffer;
+        private BufferKey _overlayKey;
+        private bool _overlayDirty = true;
 
         private Map _map;
         private MapSize _mapSize;
@@ -84,23 +92,17 @@ namespace UoFiddler.Controls.UserControls
         private string _message;
 
         /// <summary>
-        /// The blocks on screen. Deliberately not derived from the selection: drawing a region must
-        /// not move the map out from under the hand drawing it.
+        /// False until the view has been framed on the selection. Deliberately not re-framed on every
+        /// selection change: drawing a region must not move the map out from under the hand drawing it.
         /// </summary>
-        private int _viewX;
-        private int _viewY;
-        private int _viewWidth;
-        private int _viewHeight;
         private bool _viewFramed;
 
         private bool _dragging;
-        private Point _dragStartBlock;
         private BlockRectangle _dragOrigin;
+        private Point _dragStartBlock;
 
         private bool _panning;
-        private Point _panStartMouse;
-        private int _panStartX;
-        private int _panStartY;
+        private Point _panLast;
 
         public MapRegionPreview()
         {
@@ -109,15 +111,21 @@ namespace UoFiddler.Controls.UserControls
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
-            _debounce.Tick += OnDebounceTick;
-            _worker.DoWork += OnWorkerDoWork;
-            _worker.RunWorkerCompleted += OnWorkerCompleted;
+            _viewport.Resize(ClientSize);
         }
 
         /// <summary>Raised when a drag changed <see cref="Selection"/>.</summary>
         public event EventHandler SelectionChanged;
 
-        /// <summary>The facet to draw. May be built on a directory other than the loaded client.</summary>
+        /// <summary>The logger the block loaders write to. Set by the owner; logs nothing by default.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public ILogger<MapBlockLoader> LoaderLogger { get; set; } = NullLogger<MapBlockLoader>.Instance;
+
+        /// <summary>
+        /// The facet to draw. May be built on a directory other than the loaded client. Replacing it
+        /// stops the loader first, so nothing reads the old map afterwards.
+        /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Map Map
@@ -125,7 +133,15 @@ namespace UoFiddler.Controls.UserControls
             get => _map;
             set
             {
+                if (ReferenceEquals(_map, value))
+                {
+                    return;
+                }
+
+                _loader?.Cancel();
                 _map = value;
+                _bufferDirty = true;
+
                 ResetView();
             }
         }
@@ -137,7 +153,14 @@ namespace UoFiddler.Controls.UserControls
             get => _mapSize;
             set
             {
+                if (_mapSize == value)
+                {
+                    return;
+                }
+
                 _mapSize = value;
+                _viewport.MapSize = value;
+
                 ResetView();
             }
         }
@@ -155,7 +178,7 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 _showStatics = value;
-                Rebuild();
+                Invalidate();
             }
         }
 
@@ -172,7 +195,10 @@ namespace UoFiddler.Controls.UserControls
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool DarkMode { get; set; }
 
-        /// <summary>The block rectangle outlined on top of the map.</summary>
+        /// <summary>
+        /// The block rectangle outlined on top of the map. Setting one that is off screen brings the
+        /// view to it; one still on screen leaves the view where the user put it.
+        /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public BlockRectangle Selection
@@ -180,18 +206,21 @@ namespace UoFiddler.Controls.UserControls
             get => _selection;
             set
             {
-                bool wasVisible = _viewFramed && Intersects(CurrentWindow(), value);
+                if (Same(_selection, value))
+                {
+                    return;
+                }
+
+                bool wasVisible = _viewFramed && !_viewport.IsEmpty && Intersects(_viewport.VisibleBlocks, value);
 
                 _selection = value;
 
-                // A selection that lands somewhere else entirely brings the view with it; one that is
-                // still on screen leaves the view where the user put it.
                 if (!wasVisible)
                 {
                     _viewFramed = false;
                 }
 
-                Rebuild();
+                Invalidate();
             }
         }
 
@@ -207,8 +236,16 @@ namespace UoFiddler.Controls.UserControls
             get => _overlayMap;
             set
             {
+                if (ReferenceEquals(_overlayMap, value))
+                {
+                    return;
+                }
+
+                _overlayLoader?.Cancel();
                 _overlayMap = value;
-                Rebuild();
+                _overlayDirty = true;
+
+                Invalidate();
             }
         }
 
@@ -219,8 +256,13 @@ namespace UoFiddler.Controls.UserControls
             get => _overlaySelection;
             set
             {
+                if (Same(_overlaySelection, value))
+                {
+                    return;
+                }
+
                 _overlaySelection = value;
-                Rebuild();
+                Invalidate();
             }
         }
 
@@ -237,171 +279,106 @@ namespace UoFiddler.Controls.UserControls
             get => _message;
             set
             {
+                if (string.Equals(_message, value, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
                 _message = value;
                 Invalidate();
             }
         }
 
-        /// <summary>True when part of the selection lies outside the blocks on screen.</summary>
+        /// <summary>True when part of the selection lies outside the panel.</summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public bool SelectionTruncated { get; private set; }
-
-        /// <summary>Queues a rebuild of the rendered window.</summary>
-        public void Rebuild()
+        public bool SelectionTruncated
         {
-            _debounce.Stop();
-            _debounce.Start();
-            Invalidate();
+            get
+            {
+                if (!EnsureView())
+                {
+                    return false;
+                }
+
+                RectangleF rectangle = _viewport.ToScreen(_selection);
+
+                return rectangle.Left < -0.5f || rectangle.Top < -0.5f ||
+                       rectangle.Right > ClientSize.Width + 0.5f || rectangle.Bottom > ClientSize.Height + 0.5f;
+            }
         }
 
-        /// <summary>The blocks the panel is showing, selection plus margin, panned and clamped.</summary>
+        /// <summary>The facet blocks the panel is showing, whole blocks.</summary>
+        [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public BlockRectangle Window => CurrentWindow();
+        public BlockRectangle Window => EnsureView() ? _viewport.VisibleBlocks : default;
+
+        /// <summary>Redraws the map and the overlay from the block caches.</summary>
+        public void Rebuild()
+        {
+            _bufferDirty = true;
+            _overlayDirty = true;
+
+            Invalidate();
+        }
 
         /// <summary>Drops the pan and zoom back to framing the selection.</summary>
         public void ResetView()
         {
             _viewFramed = false;
 
-            Rebuild();
+            Invalidate();
         }
 
-        /// <summary>
-        /// The blocks currently on screen. Pure arithmetic, so painting can call it every frame.
-        /// </summary>
-        private BlockRectangle CurrentWindow()
+        private MapBlockLoader Loader =>
+            _loader ??= new MapBlockLoader(UiContext(), OnBlocksLoaded, LoaderLogger ?? NullLogger<MapBlockLoader>.Instance);
+
+        private MapBlockLoader OverlayLoader =>
+            _overlayLoader ??= new MapBlockLoader(UiContext(), OnOverlayBlocksLoaded,
+                LoaderLogger ?? NullLogger<MapBlockLoader>.Instance);
+
+        private static SynchronizationContext UiContext()
         {
-            if (_mapSize.IsEmpty)
-            {
-                SelectionTruncated = false;
-
-                return default;
-            }
-
-            if (!_viewFramed)
-            {
-                FrameSelection();
-            }
-
-            ClampView();
-
-            var window = new BlockRectangle(_viewX, _viewY,
-                _viewX + _viewWidth - 1, _viewY + _viewHeight - 1);
-
-            SelectionTruncated =
-                _selection.BlockX1 < window.BlockX1 || _selection.BlockX2 > window.BlockX2 ||
-                _selection.BlockY1 < window.BlockY1 || _selection.BlockY2 > window.BlockY2;
-
-            return window;
+            return SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         }
 
-        /// <summary>Puts the selection back on screen with a margin of context around it.</summary>
-        private void FrameSelection()
+        private void OnBlocksLoaded()
         {
-            int width = Math.Max(1, _selection.BlockWidth) + (DefaultMarginBlocks * 2);
-            int height = Math.Max(1, _selection.BlockHeight) + (DefaultMarginBlocks * 2);
-
-            SetView(_selection.BlockX1 - DefaultMarginBlocks, _selection.BlockY1 - DefaultMarginBlocks,
-                width, height);
-
-            _viewFramed = true;
-        }
-
-        /// <summary>
-        /// Stores a view, grown to the shape of the panel so the map fills it rather than sitting in
-        /// a letterbox, then clamped to the facet. The growth is centred on what was asked for.
-        /// </summary>
-        private void SetView(int x, int y, int width, int height)
-        {
-            if (_mapSize.IsEmpty)
+            if (IsDisposed)
             {
                 return;
             }
 
-            int wantedWidth = Math.Clamp(width, MinViewBlocks, _mapSize.BlockWidth);
-            int wantedHeight = Math.Clamp(height, MinViewBlocks, _mapSize.BlockHeight);
+            _bufferDirty = true;
+            Invalidate();
+        }
 
-            width = wantedWidth;
-            height = wantedHeight;
-
-            if (ClientSize.Width > 0 && ClientSize.Height > 0)
+        private void OnOverlayBlocksLoaded()
+        {
+            if (IsDisposed)
             {
-                double aspect = (double)ClientSize.Width / ClientSize.Height;
-
-                int neededWidth = (int)Math.Round(height * aspect);
-                int neededHeight = (int)Math.Round(width / aspect);
-
-                // Only ever grow, and only when a whole block is missing, so putting a view that
-                // already has the panel's shape back through here leaves it alone. Rounding up on
-                // every pass would inflate the view a block at a time.
-                if (neededWidth > width)
-                {
-                    width = neededWidth;
-                }
-                else if (neededHeight > height)
-                {
-                    height = neededHeight;
-                }
+                return;
             }
 
-            _viewWidth = width;
-            _viewHeight = height;
-
-            // Growing one axis must not shove the view sideways off what was asked for.
-            _viewX = x - ((_viewWidth - wantedWidth) / 2);
-            _viewY = y - ((_viewHeight - wantedHeight) / 2);
-
-            ClampView();
+            _overlayDirty = true;
+            Invalidate();
         }
 
-        /// <summary>Pulls the stored view back onto the facet without reshaping it.</summary>
-        private void ClampView()
+        /// <summary>Frames the selection the first time there is a map and a panel to frame it in.</summary>
+        private bool EnsureView()
         {
-            _viewWidth = Math.Clamp(_viewWidth, 1, _mapSize.BlockWidth);
-            _viewHeight = Math.Clamp(_viewHeight, 1, _mapSize.BlockHeight);
-
-            _viewX = Math.Clamp(_viewX, 0, Math.Max(0, _mapSize.BlockWidth - _viewWidth));
-            _viewY = Math.Clamp(_viewY, 0, Math.Max(0, _mapSize.BlockHeight - _viewHeight));
-        }
-
-        /// <summary>
-        /// The largest of the three native scales whose bitmap still fits a couple of panels worth
-        /// of pixels. Anything finer would be thrown away by the scale down to the panel.
-        /// </summary>
-        private int ChoosePixelsPerBlock(BlockRectangle window)
-        {
-            int budgetX = Math.Max(64, ClientSize.Width * 2);
-            int budgetY = Math.Max(64, ClientSize.Height * 2);
-
-            foreach (int candidate in new[] { 8, 4, 2 })
+            if (_viewport.IsEmpty)
             {
-                if (window.BlockWidth * candidate <= budgetX && window.BlockHeight * candidate <= budgetY)
-                {
-                    return candidate;
-                }
+                return false;
             }
 
-            return 2;
-        }
-
-        /// <summary>Pixels per block on screen for the window currently framed.</summary>
-        private float ScreenScale(BlockRectangle window)
-        {
-            if (window.BlockWidth <= 0 || window.BlockHeight <= 0)
+            if (!_viewFramed)
             {
-                return 0f;
+                _viewport.Frame(_selection, DefaultMarginBlocks);
+                _viewFramed = true;
             }
 
-            return Math.Min((float)ClientSize.Width / window.BlockWidth, (float)ClientSize.Height / window.BlockHeight);
-        }
-
-        /// <summary>Top left of the framed window in control pixels, centred.</summary>
-        private PointF ScreenOrigin(BlockRectangle window, float scale)
-        {
-            return new PointF(
-                (ClientSize.Width - (window.BlockWidth * scale)) / 2f,
-                (ClientSize.Height - (window.BlockHeight * scale)) / 2f);
+            return _viewport.Scale > 0;
         }
 
         private static bool Intersects(BlockRectangle window, BlockRectangle selection)
@@ -410,169 +387,167 @@ namespace UoFiddler.Controls.UserControls
                    selection.BlockY2 >= window.BlockY1 && selection.BlockY1 <= window.BlockY2;
         }
 
-        private void OnDebounceTick(object sender, EventArgs e)
+        private static bool Same(BlockRectangle a, BlockRectangle b)
         {
-            _debounce.Stop();
-
-            if (_map == null || _mapSize.IsEmpty || ClientSize.Width < 8 || ClientSize.Height < 8)
-            {
-                return;
-            }
-
-            BlockRectangle window = CurrentWindow();
-
-            var request = new RenderRequest
-            {
-                Map = _map,
-                Window = window,
-                PixelsPerBlock = ChoosePixelsPerBlock(window),
-                Statics = _showStatics,
-                OverlayMap = _overlayMap,
-                OverlayWindow = _overlaySelection
-            };
-
-            if (request.Equals(_renderedRequest))
-            {
-                Invalidate();
-
-                return;
-            }
-
-            _pending = request;
-            _hasPending = true;
-
-            if (_worker.IsBusy)
-            {
-                return;
-            }
-
-            _hasPending = false;
-            _worker.RunWorkerAsync(request);
+            return a.BlockX1 == b.BlockX1 && a.BlockY1 == b.BlockY1 &&
+                   a.BlockX2 == b.BlockX2 && a.BlockY2 == b.BlockY2;
         }
 
-        private void OnWorkerDoWork(object sender, DoWorkEventArgs e)
+        /// <summary>
+        /// Makes sure <paramref name="bitmap"/> holds at least <paramref name="width"/> x
+        /// <paramref name="height"/> pixels, replacing it when too small or far too large.
+        /// </summary>
+        private static void EnsureBitmap(ref Bitmap bitmap, int width, int height)
         {
-            var request = (RenderRequest)e.Argument;
-
-            lock (_renderLock)
-            {
-                Bitmap map = Render(request.Map, request.Window, request.PixelsPerBlock, request.Statics);
-                Bitmap overlay = request.OverlayMap == null
-                    ? null
-                    : Render(request.OverlayMap, request.OverlayWindow, request.PixelsPerBlock, request.Statics);
-
-                e.Result = new RenderResult { Request = request, Map = map, Overlay = overlay };
-            }
-        }
-
-        private static Bitmap Render(Map map, BlockRectangle window, int pixelsPerBlock, bool statics)
-        {
-            if (map == null || window.BlockWidth <= 0 || window.BlockHeight <= 0)
-            {
-                return null;
-            }
-
-            var bitmap = new Bitmap(window.BlockWidth * pixelsPerBlock, window.BlockHeight * pixelsPerBlock,
-                PixelFormat.Format16bppRgb555);
-
-            switch (pixelsPerBlock)
-            {
-                case 8:
-                    map.GetImage(window.BlockX1, window.BlockY1, window.BlockWidth, window.BlockHeight, bitmap, statics);
-                    break;
-
-                case 4:
-                    map.GetImageHalf(window.BlockX1, window.BlockY1, window.BlockWidth, window.BlockHeight, bitmap, statics);
-                    break;
-
-                default:
-                    map.GetImageQuarter(window.BlockX1, window.BlockY1, window.BlockWidth, window.BlockHeight, bitmap, statics);
-                    break;
-            }
-
-            return bitmap;
-        }
-
-        private void OnWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
-        {
-            if (e.Error == null && e.Result is RenderResult result)
-            {
-                _rendered?.Dispose();
-                _overlayRendered?.Dispose();
-
-                _rendered = result.Map;
-                _overlayRendered = result.Overlay;
-                _renderedRequest = result.Request;
-
-                Invalidate();
-            }
-
-            if (!_hasPending || _map == null || IsDisposed)
+            if (bitmap != null && bitmap.Width >= width && bitmap.Height >= height &&
+                (long)bitmap.Width * bitmap.Height <= 4L * width * height)
             {
                 return;
             }
 
-            // Something changed while that render was in flight.
-            _hasPending = false;
-            _worker.RunWorkerAsync(_pending);
+            bitmap?.Dispose();
+            bitmap = new Bitmap(width, height, PixelFormat.Format16bppRgb555);
+        }
+
+        /// <summary>Refills the map buffer from the caches when what it shows has changed.</summary>
+        private bool RefillBuffer(BlockRectangle blocks, int mipShift)
+        {
+            BufferKey key = new BufferKey(_map, blocks.BlockX1, blocks.BlockY1, blocks.BlockWidth, blocks.BlockHeight,
+                mipShift, _showStatics);
+
+            if (!_bufferDirty && _buffer != null && key == _bufferKey)
+            {
+                return true;
+            }
+
+            EnsureBitmap(ref _buffer, blocks.BlockWidth << mipShift, blocks.BlockHeight << mipShift);
+
+            _missing.Clear();
+
+            try
+            {
+                _map.DrawCached(blocks.BlockX1, blocks.BlockY1, blocks.BlockWidth, blocks.BlockHeight, _buffer,
+                    _showStatics, MapAltitudeMode.Normal, mipShift, _missing);
+            }
+            catch (ObjectDisposedException)
+            {
+                // The map was closed under the panel; its owner is going away.
+                return false;
+            }
+
+            _bufferKey = key;
+            _bufferDirty = false;
+
+            Loader.Request(_map, _showStatics, MapAltitudeMode.Normal, mipShift, _missing,
+                new Rectangle(blocks.BlockX1, blocks.BlockY1, blocks.BlockWidth, blocks.BlockHeight));
+
+            return true;
+        }
+
+        /// <summary>
+        /// Refills the overlay buffer when its region, resolution or map changed. A pan does not touch it.
+        /// </summary>
+        private bool RefillOverlay(int mipShift)
+        {
+            BlockRectangle blocks = _overlaySelection;
+
+            if (blocks.BlockWidth <= 0 || blocks.BlockHeight <= 0)
+            {
+                return false;
+            }
+
+            // A large piece does not need more pixels than fit a big screen.
+            while (mipShift > 1 &&
+                   ((blocks.BlockWidth << mipShift) > MaxOverlayPixels || (blocks.BlockHeight << mipShift) > MaxOverlayPixels))
+            {
+                mipShift--;
+            }
+
+            BufferKey key = new BufferKey(_overlayMap, blocks.BlockX1, blocks.BlockY1, blocks.BlockWidth,
+                blocks.BlockHeight, mipShift, _showStatics);
+
+            if (!_overlayDirty && _overlayBuffer != null && key == _overlayKey)
+            {
+                return true;
+            }
+
+            EnsureBitmap(ref _overlayBuffer, blocks.BlockWidth << mipShift, blocks.BlockHeight << mipShift);
+
+            _overlayMissing.Clear();
+
+            try
+            {
+                _overlayMap.DrawCached(blocks.BlockX1, blocks.BlockY1, blocks.BlockWidth, blocks.BlockHeight,
+                    _overlayBuffer, _showStatics, MapAltitudeMode.Normal, mipShift, _overlayMissing);
+            }
+            catch (ObjectDisposedException)
+            {
+                return false;
+            }
+
+            _overlayKey = key;
+            _overlayDirty = false;
+
+            OverlayLoader.Request(_overlayMap, _showStatics, MapAltitudeMode.Normal, mipShift, _overlayMissing,
+                new Rectangle(blocks.BlockX1, blocks.BlockY1, blocks.BlockWidth, blocks.BlockHeight), prefetch: false);
+
+            return true;
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            e.Graphics.Clear(BackColor);
+            Graphics g = e.Graphics;
+            g.Clear(BackColor);
 
             if (!string.IsNullOrEmpty(_message))
             {
-                DrawCentredText(e.Graphics, _message);
+                DrawCentredText(g, _message);
 
                 return;
             }
 
-            BlockRectangle window = CurrentWindow();
-            float scale = ScreenScale(window);
-
-            if (_rendered == null || scale <= 0)
+            if (_map == null || !EnsureView())
             {
-                DrawCentredText(e.Graphics, "Rendering...");
+                DrawCentredText(g, "Rendering...");
 
                 return;
             }
 
-            PointF origin = ScreenOrigin(window, scale);
+            BlockRectangle visible = _viewport.VisibleBlocks;
+            int mipShift = _viewport.MipShift;
 
-            e.Graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
-            e.Graphics.PixelOffsetMode = PixelOffsetMode.Half;
+            if (!RefillBuffer(visible, mipShift))
+            {
+                return;
+            }
 
-            // The cached bitmap covers whatever window it was rendered for, which is not necessarily
-            // the one framed now - during a pan it lags by the distance dragged. Drawing it at its
-            // own block position makes the stale image slide with the pan instead of sitting still.
-            e.Graphics.DrawImage(_rendered, BlockRect(origin, window, scale, _renderedRequest.Window));
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
 
-            DrawHighlights(e.Graphics, origin, window, scale);
-            DrawOverlay(e.Graphics, origin, window, scale);
-            DrawSelection(e.Graphics, origin, window, scale);
+            DrawBuffer(g, _buffer, _bufferKey, _viewport.ToScreen(visible));
+            DrawHighlights(g, visible);
+            DrawOverlay(g, mipShift);
+            DrawSelection(g);
 
             if (SelectionTruncated)
             {
-                DrawNote(e.Graphics, "the region runs past the view - zoom out with the wheel to see all of it");
+                DrawNote(g, "the region runs past the view - zoom out with the wheel to see all of it");
             }
-            else if (_debounce.Enabled || _worker.IsBusy)
+            else if (_loader?.HasPendingVisible == true || (_overlayMap != null && _overlayLoader?.HasPendingVisible == true))
             {
-                DrawNote(e.Graphics, "rendering...");
+                DrawNote(g, "rendering...");
             }
         }
 
-        /// <summary>Where a block rectangle sits on screen, given the window currently framed.</summary>
-        private static RectangleF BlockRect(PointF origin, BlockRectangle window, float scale, BlockRectangle blocks)
+        /// <summary>Draws the part of a buffer its key covers into <paramref name="target"/>.</summary>
+        private static void DrawBuffer(Graphics g, Bitmap buffer, BufferKey key, RectangleF target)
         {
-            return new RectangleF(
-                origin.X + ((blocks.BlockX1 - window.BlockX1) * scale),
-                origin.Y + ((blocks.BlockY1 - window.BlockY1) * scale),
-                Math.Max(1f, blocks.BlockWidth * scale),
-                Math.Max(1f, blocks.BlockHeight * scale));
+            RectangleF source = new RectangleF(0, 0, key.Width << key.MipShift, key.Height << key.MipShift);
+
+            g.DrawImage(buffer, target, source, GraphicsUnit.Pixel);
         }
 
-        private void DrawHighlights(Graphics g, PointF origin, BlockRectangle window, float scale)
+        private void DrawHighlights(Graphics g, BlockRectangle visible)
         {
             if (BlockHighlight == null)
             {
@@ -581,36 +556,39 @@ namespace UoFiddler.Controls.UserControls
 
             _highlightBrush ??= new SolidBrush(Color.FromArgb(90, Color.Gold));
 
-            for (int x = window.BlockX1; x <= window.BlockX2; ++x)
+            float scale = (float)_viewport.Scale;
+
+            for (int x = visible.BlockX1; x <= visible.BlockX2; ++x)
             {
-                for (int y = window.BlockY1; y <= window.BlockY2; ++y)
+                for (int y = visible.BlockY1; y <= visible.BlockY2; ++y)
                 {
                     if (!BlockHighlight(x, y))
                     {
                         continue;
                     }
 
-                    g.FillRectangle(_highlightBrush,
-                        origin.X + ((x - window.BlockX1) * scale),
-                        origin.Y + ((y - window.BlockY1) * scale),
-                        Math.Max(1f, scale), Math.Max(1f, scale));
+                    RectangleF block = _viewport.ToScreen(new BlockRectangle(x, y, x, y));
+
+                    g.FillRectangle(_highlightBrush, block.X, block.Y, Math.Max(1f, scale), Math.Max(1f, scale));
                 }
             }
         }
 
-        private void DrawOverlay(Graphics g, PointF origin, BlockRectangle window, float scale)
+        private void DrawOverlay(Graphics g, int mipShift)
         {
-            if (_overlayRendered == null)
+            if (_overlayMap == null || !RefillOverlay(mipShift))
             {
                 return;
             }
 
-            g.DrawImage(_overlayRendered, BlockRect(origin, window, scale, _selection));
+            DrawBuffer(g, _overlayBuffer, _overlayKey, _viewport.ToScreen(_selection));
         }
 
-        private void DrawSelection(Graphics g, PointF origin, BlockRectangle window, float scale)
+        private void DrawSelection(Graphics g)
         {
-            RectangleF rectangle = BlockRect(origin, window, scale, _selection);
+            RectangleF rectangle = _viewport.ToScreen(_selection);
+            rectangle.Width = Math.Max(1f, rectangle.Width);
+            rectangle.Height = Math.Max(1f, rectangle.Height);
 
             _shadowPen ??= new Pen(Color.FromArgb(160, Color.Black), 3f);
             _selectionPen ??= new Pen(DarkMode ? Color.OrangeRed : Color.Red, 1.5f);
@@ -638,31 +616,16 @@ namespace UoFiddler.Controls.UserControls
             g.DrawString(text, Font, Brushes.White, 2, ClientSize.Height - size.Height);
         }
 
-        private bool TryBlockAt(Point location, out int blockX, out int blockY)
+        private bool TryBlockAt(Point location, out Point block)
         {
-            blockX = 0;
-            blockY = 0;
-
-            if (_mapSize.IsEmpty)
+            if (!EnsureView())
             {
+                block = Point.Empty;
+
                 return false;
             }
 
-            BlockRectangle window = CurrentWindow();
-            float scale = ScreenScale(window);
-
-            if (scale <= 0)
-            {
-                return false;
-            }
-
-            PointF origin = ScreenOrigin(window, scale);
-
-            blockX = window.BlockX1 + (int)Math.Floor((location.X - origin.X) / scale);
-            blockY = window.BlockY1 + (int)Math.Floor((location.Y - origin.Y) / scale);
-
-            blockX = Math.Clamp(blockX, 0, _mapSize.BlockWidth - 1);
-            blockY = Math.Clamp(blockY, 0, _mapSize.BlockHeight - 1);
+            block = _viewport.BlockAt(location);
 
             return true;
         }
@@ -674,31 +637,29 @@ namespace UoFiddler.Controls.UserControls
             if (e.Button == MouseButtons.Right)
             {
                 _panning = true;
-                _panStartMouse = e.Location;
-                _panStartX = _viewX;
-                _panStartY = _viewY;
+                _panLast = e.Location;
                 Cursor = Cursors.SizeAll;
 
                 return;
             }
 
             if (e.Button != MouseButtons.Left || Mode == MapPreviewMode.ReadOnly ||
-                !TryBlockAt(e.Location, out int blockX, out int blockY))
+                !TryBlockAt(e.Location, out Point block))
             {
                 return;
             }
 
             _dragging = true;
-            _dragStartBlock = new Point(blockX, blockY);
+            _dragStartBlock = block;
             _dragOrigin = _selection;
 
             if (Mode == MapPreviewMode.Rectangle)
             {
-                SetSelection(new BlockRectangle(blockX, blockY, blockX, blockY));
+                SetSelection(new BlockRectangle(block.X, block.Y, block.X, block.Y));
             }
             else
             {
-                MoveSelectionTo(blockX, blockY);
+                MoveSelectionTo(block);
             }
         }
 
@@ -708,12 +669,15 @@ namespace UoFiddler.Controls.UserControls
 
             if (_panning)
             {
-                Pan(e.Location);
+                _viewport.Pan(e.X - _panLast.X, e.Y - _panLast.Y);
+                _panLast = e.Location;
+
+                Invalidate();
 
                 return;
             }
 
-            if (!_dragging || !TryBlockAt(e.Location, out int blockX, out int blockY))
+            if (!_dragging || !TryBlockAt(e.Location, out Point block))
             {
                 return;
             }
@@ -721,12 +685,12 @@ namespace UoFiddler.Controls.UserControls
             if (Mode == MapPreviewMode.Rectangle)
             {
                 SetSelection(new BlockRectangle(
-                    Math.Min(_dragStartBlock.X, blockX), Math.Min(_dragStartBlock.Y, blockY),
-                    Math.Max(_dragStartBlock.X, blockX), Math.Max(_dragStartBlock.Y, blockY)));
+                    Math.Min(_dragStartBlock.X, block.X), Math.Min(_dragStartBlock.Y, block.Y),
+                    Math.Max(_dragStartBlock.X, block.X), Math.Max(_dragStartBlock.Y, block.Y)));
             }
             else
             {
-                MoveSelectionTo(blockX, blockY);
+                MoveSelectionTo(block);
             }
         }
 
@@ -746,35 +710,11 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        /// <summary>Drags the view under the cursor, a block per block-sized step of the mouse.</summary>
-        private void Pan(Point location)
-        {
-            BlockRectangle window = CurrentWindow();
-            float scale = ScreenScale(window);
-
-            if (scale <= 0)
-            {
-                return;
-            }
-
-            _viewX = _panStartX - (int)Math.Round((location.X - _panStartMouse.X) / scale);
-            _viewY = _panStartY - (int)Math.Round((location.Y - _panStartMouse.Y) / scale);
-
-            ClampView();
-
-            Rebuild();
-        }
-
         /// <summary>Centres the fixed-size selection on a block, clamped so it stays on the map.</summary>
-        private void MoveSelectionTo(int blockX, int blockY)
+        private void MoveSelectionTo(Point block)
         {
-            int width = _dragOrigin.BlockWidth;
-            int height = _dragOrigin.BlockHeight;
-
-            int x1 = Math.Clamp(blockX - (width / 2), 0, Math.Max(0, _mapSize.BlockWidth - width));
-            int y1 = Math.Clamp(blockY - (height / 2), 0, Math.Max(0, _mapSize.BlockHeight - height));
-
-            SetSelection(new BlockRectangle(x1, y1, x1 + width - 1, y1 + height - 1));
+            SetSelection(_viewport.MoveTo(_dragOrigin,
+                block.X - (_dragOrigin.BlockWidth / 2), block.Y - (_dragOrigin.BlockHeight / 2)));
         }
 
         /// <summary>
@@ -783,6 +723,11 @@ namespace UoFiddler.Controls.UserControls
         /// </summary>
         private void SetSelection(BlockRectangle selection)
         {
+            if (Same(_selection, selection))
+            {
+                return;
+            }
+
             _selection = selection;
 
             Invalidate();
@@ -793,38 +738,14 @@ namespace UoFiddler.Controls.UserControls
         {
             base.OnMouseWheel(e);
 
-            if (_mapSize.IsEmpty)
+            if (!EnsureView() || e.Delta == 0)
             {
                 return;
             }
 
-            BlockRectangle window = CurrentWindow();
-            float scale = ScreenScale(window);
+            _viewport.ZoomAt(e.Location, e.Delta > 0 ? WheelZoomFactor : 1d / WheelZoomFactor);
 
-            if (scale <= 0)
-            {
-                return;
-            }
-
-            PointF origin = ScreenOrigin(window, scale);
-
-            // Where the cursor sits in the window, as a fraction of it. Keeping that fraction over
-            // the same block is what makes the wheel zoom towards what is under the pointer.
-            double acrossX = Math.Clamp((e.Location.X - origin.X) / (window.BlockWidth * scale), 0d, 1d);
-            double acrossY = Math.Clamp((e.Location.Y - origin.Y) / (window.BlockHeight * scale), 0d, 1d);
-
-            double anchorX = window.BlockX1 + (acrossX * window.BlockWidth);
-            double anchorY = window.BlockY1 + (acrossY * window.BlockHeight);
-
-            double factor = e.Delta > 0 ? 1d / 1.3d : 1.3d;
-
-            int width = (int)Math.Round(window.BlockWidth * factor);
-            int height = (int)Math.Round(window.BlockHeight * factor);
-
-            SetView((int)Math.Round(anchorX - (acrossX * width)),
-                (int)Math.Round(anchorY - (acrossY * height)), width, height);
-
-            Rebuild();
+            Invalidate();
         }
 
         protected override void OnDoubleClick(EventArgs e)
@@ -838,23 +759,25 @@ namespace UoFiddler.Controls.UserControls
         {
             base.OnResize(e);
 
-            if (_viewFramed)
-            {
-                SetView(_viewX, _viewY, _viewWidth, _viewHeight);
-            }
+            _viewport.Resize(ClientSize);
 
-            Rebuild();
+            Invalidate();
         }
 
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
-                _debounce.Stop();
-                _debounce.Dispose();
-                _worker.Dispose();
-                _rendered?.Dispose();
-                _overlayRendered?.Dispose();
+                _loader?.Dispose();
+                _loader = null;
+                _overlayLoader?.Dispose();
+                _overlayLoader = null;
+
+                _buffer?.Dispose();
+                _buffer = null;
+                _overlayBuffer?.Dispose();
+                _overlayBuffer = null;
+
                 _highlightBrush?.Dispose();
                 _noteBrush?.Dispose();
                 _shadowPen?.Dispose();
@@ -866,44 +789,7 @@ namespace UoFiddler.Controls.UserControls
             base.Dispose(disposing);
         }
 
-        private struct RenderRequest : IEquatable<RenderRequest>
-        {
-            public Map Map;
-            public BlockRectangle Window;
-            public int PixelsPerBlock;
-            public bool Statics;
-            public Map OverlayMap;
-            public BlockRectangle OverlayWindow;
-
-            public bool Equals(RenderRequest other)
-            {
-                return ReferenceEquals(Map, other.Map) &&
-                       PixelsPerBlock == other.PixelsPerBlock &&
-                       Statics == other.Statics &&
-                       Same(Window, other.Window) &&
-                       ReferenceEquals(OverlayMap, other.OverlayMap) &&
-                       Same(OverlayWindow, other.OverlayWindow);
-            }
-
-            public override bool Equals(object obj) => obj is RenderRequest other && Equals(other);
-
-            public override int GetHashCode() => HashCode.Combine(Map, Window.BlockX1, Window.BlockY1,
-                Window.BlockX2, Window.BlockY2, PixelsPerBlock, Statics, OverlayMap);
-
-            private static bool Same(BlockRectangle a, BlockRectangle b)
-            {
-                return a.BlockX1 == b.BlockX1 && a.BlockY1 == b.BlockY1 &&
-                       a.BlockX2 == b.BlockX2 && a.BlockY2 == b.BlockY2;
-            }
-        }
-
-        private sealed class RenderResult
-        {
-            public RenderRequest Request { get; init; }
-
-            public Bitmap Map { get; init; }
-
-            public Bitmap Overlay { get; init; }
-        }
+        /// <summary>What a buffer holds: the map, the blocks, the resolution and the statics switch.</summary>
+        private readonly record struct BufferKey(Map Map, int X, int Y, int Width, int Height, int MipShift, bool Statics);
     }
 }

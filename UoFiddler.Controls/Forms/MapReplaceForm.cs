@@ -414,6 +414,10 @@ namespace UoFiddler.Controls.Forms
         /// </summary>
         private void RebuildSourceMap(SupportedMap map)
         {
+            // The panels stop their loaders on the old map before its files close.
+            previewSource.Map = null;
+            previewTarget.OverlayMap = null;
+
             _sourceMap?.Tiles.CloseStreams();
             _sourceMap = null;
 
@@ -932,6 +936,9 @@ namespace UoFiddler.Controls.Forms
             _zCancellation?.Dispose();
             _zCancellation = null;
             _zWorker.Dispose();
+
+            previewSource.Map = null;
+            previewTarget.OverlayMap = null;
 
             _sourceMap?.Tiles.CloseStreams();
             _sourceMap = null;
