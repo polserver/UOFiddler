@@ -17,19 +17,28 @@ using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
 using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class GumpControl : UserControl
+    public partial class GumpControl : UserControl, ITabCommands
     {
+        // The key UiMemory remembers this tab's export format under.
+        private const string _exportFormatKey = "Gumps";
+
+        // The name prefix the single and bulk exports write, which Replace from Folder reads back.
+        private const string _exportNamePrefix = "Gump ";
+
         private readonly UltimaClient _client;
         private readonly AppPaths _paths;
         private readonly AppSettings _appSettings;
@@ -40,15 +49,25 @@ namespace UoFiddler.Controls.UserControls
 
         // Tells the save command the preload reads the gumps; held from its start to its completed event.
         private IDisposable _preloadRead;
+
+        // Number of gumps the running preload reads; the progress bar's maximum.
+        private int _preloadTotal;
         private readonly AppEvents _events;
+        private readonly UiMemory _uiMemory;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
+
         public GumpControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes, AppEvents events, ClientFileSaveCommand saveCommand)
+            FileChangeTracker changes, AppEvents events, ClientFileSaveCommand saveCommand, UiMemory uiMemory)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(paths);
@@ -57,6 +76,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
             ArgumentNullException.ThrowIfNull(saveCommand);
+            ArgumentNullException.ThrowIfNull(uiMemory);
 
             _client = client;
             _paths = paths;
@@ -65,12 +85,11 @@ namespace UoFiddler.Controls.UserControls
             _changes = changes;
             _events = events;
             _saveCommand = saveCommand;
+            _uiMemory = uiMemory;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint,
                 true);
             ConfigureListView();
-
-            ProgressBar.Visible = false;
 
             pictureBox.BackColor = _settings.PreviewBackgroundColor;
 
@@ -82,6 +101,22 @@ namespace UoFiddler.Controls.UserControls
 
             _reload = new DeferredReload(this, Reload);
             _nameFilterDebouncer = new InputDebouncer(this, ApplyNameFilter);
+
+            _status = new TabStatusLine(statusStrip, MessageLabel, ProgressBar);
+            _saveButtonState = SaveButtonState.Bind(saveToolStripButton, _changes, FileChangeTracker.Gumps);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(() => listView.Focused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => _loaded, saveToolStripButton);
+            Commands.Add(StandardCommands.FindName, () => FocusSearchBox(searchByNameToolStripTextBox), null, searchByNameToolStripTextBox);
+            Commands.Add(StandardCommands.GoToIndex, () => FocusSearchBox(searchByIdToolStripTextBox), null, searchByIdToolStripTextBox);
+            Commands.Add(StandardCommands.FindNext, () => FindNextName(true), HasNameSearchText, findNextToolStripButton);
+            Commands.Add(StandardCommands.FindPrevious, () => FindNextName(false), HasNameSearchText);
+            Commands.Add(StandardCommands.Export, () => ExportGumpImage(SelectedGumpId, Utils.GetImageFormatFor(_uiMemory.GetExportFormat(_exportFormatKey))),
+                HasValidSelection, extractImageToolStripMenuItem);
+            Commands.Add(StandardCommands.Remove, () => OnClickRemove(this, EventArgs.Empty), HasValidSelection, removeToolStripMenuItem);
+            Commands.Add(StandardCommands.Copy, () => OnClickCopyImage(this, EventArgs.Empty), HasValidSelection, copyImageToolStripMenuItem);
+            Commands.Add(StandardCommands.Paste, () => OnClickPasteImage(this, EventArgs.Empty), CanPasteImage, pasteImageToolStripMenuItem);
         }
 
         private sealed record GumpEntry(string Name, string[] Tags)
@@ -263,6 +298,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _loaded = false;
+            _status.ClearMessage();
             OnLoad(EventArgs.Empty);
         }
 
@@ -294,7 +330,7 @@ namespace UoFiddler.Controls.UserControls
                     // Once, on the first load: the client is only set after construction.
                     if (!Client.Options.CacheData)
                     {
-                        Preload.Visible = false;
+                        preloadToolStripMenuItem.Visible = false;
                     }
 
                     _events.FilePathChanged += OnFilePathChangeEvent;
@@ -695,6 +731,7 @@ namespace UoFiddler.Controls.UserControls
         {
             int previousPosition = _selectedPosition;
             _selectedPosition = listView.SelectedIndices.Count > 0 ? listView.SelectedIndices[0] : -1;
+            _status.ClearMessage();
 
             // Only the rows that lost or gained the selection look different.
             InvalidateRow(previousPosition);
@@ -715,7 +752,7 @@ namespace UoFiddler.Controls.UserControls
                 if (bmp != null)
                 {
                     pictureBox.BackgroundImage = bmp;
-                    IDLabel.Text = $"ID: 0x{i:X} ({i})";
+                    IDLabel.Text = $"ID: {TabStatusLine.FormatId(i)}";
                     SizeLabel.Text = $"Size: {bmp.Width},{bmp.Height}";
                 }
                 else
@@ -769,9 +806,22 @@ namespace UoFiddler.Controls.UserControls
 
         private void ContextMenuStrip_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            copyImageToolStripMenuItem.Enabled = HasValidSelection();
+            pasteImageToolStripMenuItem.Enabled = CanPasteImage();
+        }
+
+        /// <summary>
+        /// True when the selected row is a gump that exists (not a free slot).
+        /// </summary>
+        private bool HasValidSelection()
+        {
             int id = SelectedGumpId;
-            copyImageToolStripMenuItem.Enabled = id >= 0 && Client.Gumps.IsValidIndex(id);
-            pasteImageToolStripMenuItem.Enabled = id >= 0 && ImageClipboard.ContainsImage();
+            return id >= 0 && Client.Gumps.IsValidIndex(id);
+        }
+
+        private bool CanPasteImage()
+        {
+            return SelectedGumpId >= 0 && ImageClipboard.ContainsImage();
         }
 
         private void OnClickCopyImage(object sender, EventArgs e)
@@ -823,24 +873,11 @@ namespace UoFiddler.Controls.UserControls
             _changes.SetChanged(FileChangeTracker.Gumps, true);
         }
 
+        // Keys are routed here rather than set as menu ShortcutKeys: a shortcut on a ContextMenuStrip is
+        // processed for the whole form, which would swallow Ctrl+C/Ctrl+V in every text box on every tab.
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            // Copy/paste is handled here rather than as menu ShortcutKeys: a shortcut on a
-            // ContextMenuStrip is processed for the whole form, which would swallow Ctrl+C/Ctrl+V in
-            // every text box on every tab.
-            if (keyData == (Keys.Control | Keys.C) && listView.Focused)
-            {
-                OnClickCopyImage(this, EventArgs.Empty);
-                return true;
-            }
-
-            if (keyData == (Keys.Control | Keys.V) && listView.Focused)
-            {
-                OnClickPasteImage(this, EventArgs.Empty);
-                return true;
-            }
-
-            return base.ProcessCmdKey(ref msg, keyData);
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void OnClickReplace(object sender, EventArgs e)
@@ -881,6 +918,67 @@ namespace UoFiddler.Controls.UserControls
 
                     _changes.SetChanged(FileChangeTracker.Gumps, true);
                 }
+            }
+        }
+
+        private void OnClickReplaceFromFolder(object sender, EventArgs e)
+        {
+            int selectedId = SelectedGumpId;
+
+            int replaced = ReplaceFromFolderRunner.Run(this, IsIndexValid, ReplaceGumpFromFile, _exportNamePrefix);
+
+            listView.VirtualListSize = _ids.Count;
+            listView.Invalidate();
+
+            // Rows added before the selection moved it; select the same gump again and refresh the labels.
+            if (selectedId < 0 || !Search(selectedId))
+            {
+                ListView_SelectedIndexChanged(this, EventArgs.Empty);
+            }
+
+            if (replaced > 0)
+            {
+                _changes.SetChanged(FileChangeTracker.Gumps, true);
+            }
+        }
+
+        /// <summary>
+        /// True for an id inside the gump file's slots; negatives are refused.
+        /// </summary>
+        private bool IsIndexValid(int index)
+        {
+            return index >= 0 && index < Client.Gumps.GetCount();
+        }
+
+        /// <summary>
+        /// Replaces one gump from an image file; throws <see cref="ArgumentException"/> when the size does not fit.
+        /// </summary>
+        private void ReplaceGumpFromFile(string fileName, int index)
+        {
+            using (Bitmap bmpTemp = new Bitmap(fileName))
+            {
+                // The idx packs width and height into one int; the decoder refuses past 0xFFFF on either axis.
+                if (bmpTemp.Width == 0 || bmpTemp.Height == 0 || bmpTemp.Width > 0xFFFF || bmpTemp.Height > 0xFFFF)
+                {
+                    throw new ArgumentException($"{bmpTemp.Width}x{bmpTemp.Height}, gumps may be up to 65535x65535");
+                }
+
+                Bitmap bitmap = new Bitmap(bmpTemp);
+
+                if (fileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
+                {
+                    bitmap = Utils.ConvertBmpAndDispose(bitmap);
+                }
+
+                Client.Gumps.ReplaceGump(index, bitmap);
+            }
+
+            _events.RaiseGumpChanged(this, index);
+
+            int position = _ids.BinarySearch(index);
+            if (position < 0)
+            {
+                _ids.Insert(~position, index);
             }
         }
 
@@ -1026,73 +1124,93 @@ namespace UoFiddler.Controls.UserControls
 
         private void Extract_Image_ClickBmp(object sender, EventArgs e)
         {
-            int i = SelectedGumpId;
-            ExportGumpImage(i, ImageFormat.Bmp);
+            ExportGumpImageAs(ImageFormat.Bmp);
         }
 
         private void Extract_Image_ClickTiff(object sender, EventArgs e)
         {
-            int i = SelectedGumpId;
-            ExportGumpImage(i, ImageFormat.Tiff);
+            ExportGumpImageAs(ImageFormat.Tiff);
         }
 
         private void Extract_Image_ClickJpg(object sender, EventArgs e)
         {
-            int i = SelectedGumpId;
-            ExportGumpImage(i, ImageFormat.Jpeg);
+            ExportGumpImageAs(ImageFormat.Jpeg);
         }
 
         private void Extract_Image_ClickPng(object sender, EventArgs e)
         {
-            int i = SelectedGumpId;
-            ExportGumpImage(i, ImageFormat.Png);
+            ExportGumpImageAs(ImageFormat.Png);
         }
 
-        private void ExportGumpImage(int index, ImageFormat imageFormat)
+        /// <summary>
+        /// A format menu item's export: remembers the format for Ctrl+E once the export succeeded.
+        /// </summary>
+        private void ExportGumpImageAs(ImageFormat imageFormat)
+        {
+            if (ExportGumpImage(SelectedGumpId, imageFormat))
+            {
+                _uiMemory.SetExportFormat(_exportFormatKey, Utils.GetFileExtensionFor(imageFormat));
+            }
+        }
+
+        /// <summary>
+        /// Exports one gump to the output folder; false when the id is no gump.
+        /// </summary>
+        private bool ExportGumpImage(int index, ImageFormat imageFormat)
         {
             // The menu entries reach this with the selected id, which is -1 when nothing is selected.
             if (index < 0 || !Client.Gumps.IsValidIndex(index))
             {
-                return;
+                return false;
             }
 
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
-            string fileName = Path.Combine(_settings.OutputPath, $"Gump {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
+            string fileName = Path.Combine(_settings.OutputPath, $"{_exportNamePrefix}{Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
             using (Bitmap bit = new Bitmap(Client.Gumps.GetGump(index)))
             {
                 bit.Save(fileName, imageFormat);
             }
 
-            MessageBox.Show(
-                $"Gump saved to {fileName}",
-                "Saved",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information,
-                MessageBoxDefaultButton.Button1);
+            SaveFeedback.Exported(_status, fileName);
+            return true;
         }
 
-        private void OnClick_SaveAllBmp(object sender, EventArgs e)
+        private async void OnClick_SaveAllBmp(object sender, EventArgs e)
         {
-            ExportAllGumps(ImageFormat.Bmp);
+            await ExportAllGumpsAs(ImageFormat.Bmp);
         }
 
-        private void OnClick_SaveAllTiff(object sender, EventArgs e)
+        private async void OnClick_SaveAllTiff(object sender, EventArgs e)
         {
-            ExportAllGumps(ImageFormat.Tiff);
+            await ExportAllGumpsAs(ImageFormat.Tiff);
         }
 
-        private void OnClick_SaveAllJpg(object sender, EventArgs e)
+        private async void OnClick_SaveAllJpg(object sender, EventArgs e)
         {
-            ExportAllGumps(ImageFormat.Jpeg);
+            await ExportAllGumpsAs(ImageFormat.Jpeg);
         }
 
-        private void OnClick_SaveAllPng(object sender, EventArgs e)
+        private async void OnClick_SaveAllPng(object sender, EventArgs e)
         {
-            ExportAllGumps(ImageFormat.Png);
+            await ExportAllGumpsAs(ImageFormat.Png);
         }
 
-        private async void ExportAllGumps(ImageFormat imageFormat)
+        /// <summary>
+        /// A format menu item's Export All: remembers the format for Ctrl+E once the export finished.
+        /// </summary>
+        private async Task ExportAllGumpsAs(ImageFormat imageFormat)
+        {
+            if (await ExportAllGumps(imageFormat))
+            {
+                _uiMemory.SetExportFormat(_exportFormatKey, Utils.GetFileExtensionFor(imageFormat));
+            }
+        }
+
+        /// <summary>
+        /// Exports every listed gump to a chosen folder; false when cancelled or failed.
+        /// </summary>
+        private async Task<bool> ExportAllGumps(ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
@@ -1103,13 +1221,14 @@ namespace UoFiddler.Controls.UserControls
                 dialog.ShowNewFolderButton = true;
                 if (dialog.ShowDialog() != DialogResult.OK)
                 {
-                    return;
+                    return false;
                 }
 
                 folder = dialog.SelectedPath;
             }
 
             int[] ids = _ids.ToArray();
+            int written = 0;
             bool done = await _exportRunner.RunAsync(this, $"Export to {fileExtension}", ids.Length, i =>
             {
                 int index = ids[i];
@@ -1118,7 +1237,7 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                string fileName = Path.Combine(folder, $"Gump {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
+                string fileName = Path.Combine(folder, $"{_exportNamePrefix}{Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
                 Bitmap gump = Client.Gumps.GetGump(index);
                 if (gump is null)
                 {
@@ -1129,12 +1248,16 @@ namespace UoFiddler.Controls.UserControls
                 {
                     bit.Save(fileName, imageFormat);
                 }
+
+                Interlocked.Increment(ref written);
             });
 
             if (done)
             {
-                FileSavedDialog.Show(FindForm(), folder, "All Gumps saved successfully.");
+                SaveFeedback.Saved(FindForm(), folder, written);
             }
+
+            return done;
         }
 
         private void OnClickShowFreeSlots(object sender, EventArgs e)
@@ -1150,11 +1273,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ProgressBar.Minimum = 1;
-            ProgressBar.Maximum = Client.Gumps.GetCount();
-            ProgressBar.Step = 1;
-            ProgressBar.Value = 1;
-            ProgressBar.Visible = true;
+            _preloadTotal = Client.Gumps.GetCount();
+            _status.ShowProgress(0, _preloadTotal);
             // Saves of the gumps are refused until the workers are done (see PreLoaderCompleted).
             _preloadRead = _saveCommand.BeginBackgroundRead(FileType.GumpartLegacyMul);
             PreLoader.RunWorkerAsync();
@@ -1167,14 +1287,14 @@ namespace UoFiddler.Controls.UserControls
 
         private void PreLoaderProgressChanged(object sender, ProgressChangedEventArgs e)
         {
-            ProgressBar.Value = Math.Min(ProgressBar.Maximum, Math.Max(ProgressBar.Minimum, e.ProgressPercentage));
+            _status.ShowProgress(e.ProgressPercentage, _preloadTotal);
         }
 
         private void PreLoaderCompleted(object sender, RunWorkerCompletedEventArgs e)
         {
             _preloadRead?.Dispose();
             _preloadRead = null;
-            ProgressBar.Visible = false;
+            _status.HideProgress();
         }
 
         internal void SelectGump(int gumpId)
@@ -1234,41 +1354,91 @@ namespace UoFiddler.Controls.UserControls
             return true;
         }
 
-        private void Gump_KeyUp(object sender, KeyEventArgs e)
+        private static void FocusSearchBox(ToolStripTextBox box)
         {
-            if (e.Control && e.KeyCode == Keys.F)
-            {
-                searchByIdToolStripTextBox.Focus();
-                e.SuppressKeyPress = true;
-                e.Handled = true;
-                return;
-            }
+            box.Focus();
+            box.SelectAll();
+        }
 
-            if (e.Control && e.KeyCode == Keys.G)
-            {
-                searchByNameToolStripTextBox.Focus();
-                e.SuppressKeyPress = true;
-                e.Handled = true;
-            }
+        private void SearchByNameToolStripTextBox_TextChanged(object sender, EventArgs e)
+        {
+            _nameFilterDebouncer.Restart();
         }
 
         private void SearchByNameToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
         {
-            _nameFilterDebouncer.Restart();
-
+            // F3 / Shift+F3 run through the command table; typing goes through TextChanged; Enter applies at once.
             if (e.KeyCode == Keys.Enter)
             {
                 _nameFilterDebouncer.Flush();
             }
         }
 
+        private void FilterByNameToolStripButton_CheckedChanged(object sender, EventArgs e)
+        {
+            _nameFilterDebouncer.Cancel();
+            ApplyNameFilter();
+        }
+
         /// <summary>
-        /// Runs once typing in the name box pauses (or on Enter): filters the list by the typed name.
+        /// Runs once typing in the name box pauses (or on Enter): filters the list by the typed name while
+        /// the Filter button is checked; unchecked, the list shows every gump.
         /// </summary>
         private void ApplyNameFilter()
         {
-            _activeNameFilter = searchByNameToolStripTextBox.Text.Trim();
+            string filter = filterByNameToolStripButton.Checked ? searchByNameToolStripTextBox.Text.Trim() : string.Empty;
+            if (filter == _activeNameFilter)
+            {
+                return;
+            }
+
+            _activeNameFilter = filter;
+            if (!_loaded)
+            {
+                return;
+            }
+
             PopulateListBox(!_showFreeSlots);
+        }
+
+        private bool HasNameSearchText()
+        {
+            return searchByNameToolStripTextBox.Text.Trim().Length > 0;
+        }
+
+        private void FindNextToolStripButton_Click(object sender, EventArgs e)
+        {
+            FindNextName(true);
+        }
+
+        /// <summary>
+        /// F3 / Shift+F3 and the Find next button: selects the next or previous listed gump whose name
+        /// matches the name box, wrapping at the ends.
+        /// </summary>
+        private void FindNextName(bool forward)
+        {
+            _nameFilterDebouncer.Flush();
+
+            string name = searchByNameToolStripTextBox.Text.Trim();
+            if (name.Length == 0 || _ids.Count == 0)
+            {
+                return;
+            }
+
+            int start = _selectedPosition >= 0 && _selectedPosition < _ids.Count
+                ? _selectedPosition
+                : (forward ? _ids.Count - 1 : 0);
+            int step = forward ? 1 : -1;
+            for (int n = 1; n <= _ids.Count; ++n)
+            {
+                int position = ((start + (n * step)) % _ids.Count + _ids.Count) % _ids.Count;
+                if (_gumpEntries.TryGetValue(_ids[position], out GumpEntry entry)
+                    && entry.Name.ContainsCaseInsensitive(name))
+                {
+                    SelectPosition(position);
+                    return;
+                }
+            }
         }
 
         private void InsertStartingFromTb_KeyDown(object sender, KeyEventArgs e)
