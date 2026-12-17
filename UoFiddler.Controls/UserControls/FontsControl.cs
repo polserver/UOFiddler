@@ -19,18 +19,25 @@ using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class FontsControl : UserControl
+    public partial class FontsControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         /// <summary>
         /// The client this control reads from.
@@ -60,10 +67,28 @@ namespace UoFiddler.Controls.UserControls
 
             Disposed += (_, _) => ClearGlyphCache();
 
+            _status = new TabStatusLine(statusStrip1, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(SaveButton, _changes, FileChangeTracker.AsciiFont, FileChangeTracker.UnicodeFont);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(() => FontsTileView.Focused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => _loaded, SaveButton);
+            Commands.Add(StandardCommands.Export, () => OnClickExport(this, EventArgs.Empty), HasSelection, exportCharacterToolStripMenuItem);
+
             _reload = new DeferredReload(this, Reload);
         }
 
         private bool _loaded;
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private bool HasSelection()
+        {
+            return treeView.SelectedNode?.Parent != null && FontsTileView.SelectedIndices.Count > 0;
+        }
 
         // A reload after the client files changed, held while the tab is hidden.
         private readonly DeferredReload _reload;
@@ -103,12 +128,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            int i = FontsTileView.SelectedIndices[0];
-            toolStripStatusLabel1.Text =
-                string.Format("'{0}' : {1} (0x{1:X}) XOffset: {2} YOffset: {3}",
-                    (char)i, i,
-                    Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].XOffset,
-                    Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].YOffset);
+            UpdateStatusStrip();
         }
 
         private void OnLoad(object sender, EventArgs e)
@@ -269,7 +289,7 @@ namespace UoFiddler.Controls.UserControls
                 bmp.Save(fileName, ImageFormat.Tiff);
             }
 
-            FileSavedDialog.Show(FindForm(), fileName, "Character saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private static int AsciiFontOffset => 32;
@@ -329,14 +349,14 @@ namespace UoFiddler.Controls.UserControls
             {
                 string fileName = Client.UnicodeFonts.Save(path, (int)treeView.SelectedNode.Tag);
                 _changes.SetChanged(FileChangeTracker.UnicodeFont, false);
-                FileSavedDialog.Show(FindForm(), fileName, "Unicode fonts saved successfully.");
+                SaveFeedback.Saved(FindForm(), fileName);
             }
             else
             {
                 string fileName = Path.Combine(path, "fonts.mul");
                 Client.AsciiFonts.Save(fileName);
                 _changes.SetChanged(FileChangeTracker.AsciiFont, false);
-                FileSavedDialog.Show(FindForm(), fileName, "Fonts saved successfully.");
+                SaveFeedback.Saved(FindForm(), fileName);
             }
         }
 
@@ -496,19 +516,29 @@ namespace UoFiddler.Controls.UserControls
 
         private void UpdateStatusStrip()
         {
+            _status.ClearMessage();
+
             if (FontsTileView.SelectedIndices.Count == 0)
             {
-                toolStripStatusLabel1.Text = string.Empty;
+                CharacterLabel.Text = "Character:";
+                OffsetsLabel.Text = string.Empty;
                 return;
             }
 
             int i = FontsTileView.SelectedIndices[0];
 
-            toolStripStatusLabel1.Text = (int)treeView.SelectedNode.Parent.Tag == 1
-                ? string.Format("'{0}' : {1} (0x{1:X}) XOffset: {2} YOffset: {3}", (char)i, i,
-                    Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].XOffset,
-                    Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i].YOffset)
-                : string.Format("'{0}' : {1} (0x{1:X})", (char)(_fonts[i] + AsciiFontOffset), _fonts[i] + AsciiFontOffset);
+            if ((int)treeView.SelectedNode.Parent.Tag == 1)
+            {
+                UnicodeChar character = Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[i];
+                CharacterLabel.Text = $"Character: '{(char)i}' {TabStatusLine.FormatId(i)}";
+                OffsetsLabel.Text = $"XOffset: {character.XOffset} YOffset: {character.YOffset}";
+            }
+            else
+            {
+                int code = _fonts[i] + AsciiFontOffset;
+                CharacterLabel.Text = $"Character: '{(char)code}' {TabStatusLine.FormatId(code)}";
+                OffsetsLabel.Text = string.Empty;
+            }
         }
 
         private void LoadUnicodeFontsCheckBox_CheckedChanged(object sender, EventArgs e)

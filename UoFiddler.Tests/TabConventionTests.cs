@@ -32,7 +32,7 @@ namespace UoFiddler.Tests
         private static readonly HashSet<string> _notYetConverted = new HashSet<string>
         {
             "AnimationListControl",
-            "FontsControl", "ClilocControl", "MapControl", "SpeechControl",
+            "ClilocControl", "MapControl", "SpeechControl",
             "SkillsControl", "AnimDataControl", "MultiMapControl", "DressControl", "TileDataControl", "RadarColorControl",
             "SkillGroupControl", "VerdataControl", "TileGroupsControl"
         };
