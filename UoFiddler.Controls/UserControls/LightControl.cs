@@ -24,13 +24,23 @@ using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class LightControl : UserControl
+    public partial class LightControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly UiMemory _uiMemory;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
+
+        // The key UiMemory remembers this tab's export format under.
+        private const string _exportFormatKey = "Light";
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         /// <summary>
         /// The client this control reads from.
@@ -38,19 +48,21 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         public LightControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
-            AppEvents events)
+            AppEvents events, UiMemory uiMemory)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(uiMemory);
 
             _client = client;
             _appSettings = appSettings;
             _settings = settings;
             _changes = changes;
             _events = events;
+            _uiMemory = uiMemory;
             InitializeComponent();
             _reload = new DeferredReload(this, Reload);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -59,6 +71,16 @@ namespace UoFiddler.Controls.UserControls
             LightTileText.Text = _lightTile.ToString();
 
             Disposed += (_, _) => _ownedPreview?.Dispose();
+
+            _status = new TabStatusLine(StatusStrip, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(SaveButton, _changes, FileChangeTracker.Light);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(() => listViewLights.Focused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => _loaded, SaveButton);
+            Commands.Add(StandardCommands.Export, () => ExportSelected(Utils.GetImageFormatFor(_uiMemory.GetExportFormat(_exportFormatKey))),
+                HasSelection, exportImageToolStripMenuItem);
+            Commands.Add(StandardCommands.Remove, () => OnClickRemove(this, EventArgs.Empty), HasSelection, removeToolStripMenuItem);
         }
 
         private bool _loaded;
@@ -86,7 +108,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            pictureBoxPreview.BackColor = _appSettings.DarkMode ? Color.LightGray : Color.White;
+            pictureBoxPreview.BackColor = _settings.PreviewBackgroundColor;
+            _status.ClearMessage();
 
             using (new WaitCursorScope(this))
             {
@@ -120,6 +143,7 @@ namespace UoFiddler.Controls.UserControls
                 if (!_loaded)
                 {
                     _events.FilePathChanged += OnFilePathChangeEvent;
+                    _events.PreviewBackgroundColorChanged += OnPreviewBackgroundColorChanged;
                 }
 
                 _loaded = true;
@@ -132,6 +156,28 @@ namespace UoFiddler.Controls.UserControls
         private void OnFilePathChangeEvent()
         {
             _reload.Request();
+        }
+
+        private void OnPreviewBackgroundColorChanged()
+        {
+            pictureBoxPreview.BackColor = _settings.PreviewBackgroundColor;
+            pictureBoxPreview.Invalidate();
+        }
+
+        private void ChangeBackgroundColorToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            if (colorDialog.ShowDialog() != DialogResult.OK)
+            {
+                return;
+            }
+
+            _settings.PreviewBackgroundColor = colorDialog.Color;
+            _events.RaisePreviewBackgroundColorChanged();
+        }
+
+        private bool HasSelection()
+        {
+            return GetSelectedLightId() >= 0;
         }
 
         private int GetSelectedLightId()
@@ -257,7 +303,24 @@ namespace UoFiddler.Controls.UserControls
 
         private void AfterSelect(object sender, EventArgs e)
         {
+            _status.ClearMessage();
+            UpdateStatusLabels();
             ShowPreview();
+        }
+
+        private void UpdateStatusLabels()
+        {
+            int id = GetSelectedLightId();
+            if (id < 0)
+            {
+                IdLabel.Text = "ID:";
+                SizeLabel.Text = "Size:";
+                return;
+            }
+
+            IdLabel.Text = $"ID: {TabStatusLine.FormatId(id)}";
+            Bitmap light = Client.Light.GetLight(id);
+            SizeLabel.Text = light == null ? "Size:" : $"Size: {light.Width}x{light.Height}";
         }
 
         private void OnClickRemove(object sender, EventArgs e)
@@ -395,49 +458,49 @@ namespace UoFiddler.Controls.UserControls
         {
             Client.Light.Save(_settings.OutputPath);
             _changes.SetChanged(FileChangeTracker.Light, false);
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, SaveFeedback.ManyFiles(2));
+            SaveFeedback.Saved(FindForm(), _settings.OutputPath, 2);
         }
 
         private void OnClickExportBmp(object sender, EventArgs e)
         {
-            int i = GetSelectedLightId();
-            if (i < 0)
-            {
-                return;
-            }
-
-            string path = _settings.OutputPath;
-            string fileName = Path.Combine(path, $"Light {Utils.FormatExportId(i, _appSettings)}.bmp");
-            Client.Light.GetLight(i).Save(fileName, ImageFormat.Bmp);
-            FileSavedDialog.Show(FindForm(), fileName, "Light saved successfully.");
+            ExportSelectedAs(ImageFormat.Bmp);
         }
 
         private void OnClickExportTiff(object sender, EventArgs e)
         {
-            int i = GetSelectedLightId();
-            if (i < 0)
-            {
-                return;
-            }
-
-            string path = _settings.OutputPath;
-            string fileName = Path.Combine(path, $"Light {Utils.FormatExportId(i, _appSettings)}.tiff");
-            Client.Light.GetLight(i).Save(fileName, ImageFormat.Tiff);
-            FileSavedDialog.Show(FindForm(), fileName, "Light saved successfully.");
+            ExportSelectedAs(ImageFormat.Tiff);
         }
 
         private void OnClickExportJpg(object sender, EventArgs e)
         {
+            ExportSelectedAs(ImageFormat.Jpeg);
+        }
+
+        private void OnClickExportPng(object sender, EventArgs e)
+        {
+            ExportSelectedAs(ImageFormat.Png);
+        }
+
+        private void ExportSelectedAs(ImageFormat format)
+        {
+            if (ExportSelected(format))
+            {
+                _uiMemory.SetExportFormat(_exportFormatKey, Utils.GetFileExtensionFor(format));
+            }
+        }
+
+        private bool ExportSelected(ImageFormat format)
+        {
             int i = GetSelectedLightId();
             if (i < 0)
             {
-                return;
+                return false;
             }
 
-            string path = _settings.OutputPath;
-            string fileName = Path.Combine(path, $"Light {Utils.FormatExportId(i, _appSettings)}.jpg");
-            Client.Light.GetLight(i).Save(fileName, ImageFormat.Jpeg);
-            FileSavedDialog.Show(FindForm(), fileName, "Light saved successfully.");
+            string fileName = Path.Combine(_settings.OutputPath, $"Light {Utils.FormatExportId(i, _appSettings)}.{Utils.GetFileExtensionFor(format)}");
+            Client.Light.GetLight(i).Save(fileName, format);
+            SaveFeedback.Exported(_status, fileName);
+            return true;
         }
 
         private void IgPreviewClicked(object sender, EventArgs e)
@@ -524,6 +587,11 @@ namespace UoFiddler.Controls.UserControls
             _lightTile = index;
 
             ShowPreview();
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
     }
 }
