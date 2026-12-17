@@ -39,8 +39,9 @@ namespace UoFiddler.Controls.UserControls
 
     /// <summary>
     /// Draws a window of a map facet with a block-aligned selection rectangle over it, so a region
-    /// can be seen and placed rather than only typed. The left button sets the region, the right
-    /// button pans, the wheel zooms and a double click re-fits.
+    /// can be seen and placed rather than only typed. The left button sets the region (and, with
+    /// <see cref="AllowAdjustSelection"/>, moves or resizes it), the right or middle button pans, the
+    /// wheel zooms towards the pointer and a double click re-fits.
     /// </summary>
     /// <remarks>
     /// Paints like the Map tab: <see cref="Map.DrawCached"/> fills a buffer from the block caches, the
@@ -101,7 +102,13 @@ namespace UoFiddler.Controls.UserControls
         private BlockRectangle _dragOrigin;
         private Point _dragStartBlock;
 
+        // What the drag grabbed: None draws a new rectangle (or centres a fixed-size one on the pointer),
+        // anything else moves or resizes the selection from where the drag started.
+        private MapPreviewHit _dragHit;
+        private Point _dragStartPoint;
+
         private bool _panning;
+        private MouseButtons _panButton;
         private Point _panLast;
 
         public MapRegionPreview()
@@ -116,6 +123,22 @@ namespace UoFiddler.Controls.UserControls
 
         /// <summary>Raised when a drag changed <see cref="Selection"/>.</summary>
         public event EventHandler SelectionChanged;
+
+        /// <summary>Raised when <see cref="HoverTile"/> changed.</summary>
+        public event EventHandler HoverTileChanged;
+
+        /// <summary>The tile under the pointer, or null when the pointer is off the map or the panel.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Point? HoverTile { get; private set; }
+
+        /// <summary>
+        /// In <see cref="MapPreviewMode.Rectangle"/>, lets a drag inside the selection move it and a drag
+        /// on an edge or corner resize it; a drag elsewhere still draws a new one. Off by default.
+        /// </summary>
+        [DefaultValue(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool AllowAdjustSelection { get; set; }
 
         /// <summary>The logger the block loaders write to. Set by the owner; logs nothing by default.</summary>
         [Browsable(false)]
@@ -326,6 +349,26 @@ namespace UoFiddler.Controls.UserControls
         public void ResetView()
         {
             _viewFramed = false;
+
+            Invalidate();
+        }
+
+        /// <summary>Frames the selection with a margin of context around it.</summary>
+        public void FitSelection()
+        {
+            ResetView();
+        }
+
+        /// <summary>Zooms out to the whole facet.</summary>
+        public void FitMap()
+        {
+            if (_viewport.IsEmpty)
+            {
+                return;
+            }
+
+            _viewport.FitMap();
+            _viewFramed = true;
 
             Invalidate();
         }
@@ -634,16 +677,20 @@ namespace UoFiddler.Controls.UserControls
         {
             base.OnMouseDown(e);
 
-            if (e.Button == MouseButtons.Right)
+            if (e.Button is MouseButtons.Right or MouseButtons.Middle)
             {
-                _panning = true;
-                _panLast = e.Location;
-                Cursor = Cursors.SizeAll;
+                if (!_panning && !_dragging)
+                {
+                    _panning = true;
+                    _panButton = e.Button;
+                    _panLast = e.Location;
+                    Cursor = Cursors.SizeAll;
+                }
 
                 return;
             }
 
-            if (e.Button != MouseButtons.Left || Mode == MapPreviewMode.ReadOnly ||
+            if (e.Button != MouseButtons.Left || _panning || Mode == MapPreviewMode.ReadOnly ||
                 !TryBlockAt(e.Location, out Point block))
             {
                 return;
@@ -651,7 +698,15 @@ namespace UoFiddler.Controls.UserControls
 
             _dragging = true;
             _dragStartBlock = block;
+            _dragStartPoint = e.Location;
             _dragOrigin = _selection;
+            _dragHit = GrabAt(e.Location);
+
+            if (_dragHit != MapPreviewHit.None)
+            {
+                // Moves or resizes from here on; a click without a drag changes nothing.
+                return;
+            }
 
             if (Mode == MapPreviewMode.Rectangle)
             {
@@ -667,6 +722,8 @@ namespace UoFiddler.Controls.UserControls
         {
             base.OnMouseMove(e);
 
+            UpdateHover(e.Location);
+
             if (_panning)
             {
                 _viewport.Pan(e.X - _panLast.X, e.Y - _panLast.Y);
@@ -677,7 +734,21 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!_dragging || !TryBlockAt(e.Location, out Point block))
+            if (!_dragging)
+            {
+                UpdateCursor(e.Location);
+
+                return;
+            }
+
+            if (_dragHit != MapPreviewHit.None)
+            {
+                SetSelection(_viewport.DragSelection(_dragOrigin, _dragHit, _dragStartPoint, e.Location));
+
+                return;
+            }
+
+            if (!TryBlockAt(e.Location, out Point block))
             {
                 return;
             }
@@ -698,16 +769,103 @@ namespace UoFiddler.Controls.UserControls
         {
             base.OnMouseUp(e);
 
-            if (_panning && e.Button == MouseButtons.Right)
+            if (_panning && e.Button == _panButton)
             {
                 _panning = false;
-                Cursor = Cursors.Default;
+                UpdateCursor(e.Location);
             }
 
             if (e.Button == MouseButtons.Left)
             {
                 _dragging = false;
+                _dragHit = MapPreviewHit.None;
+                UpdateCursor(e.Location);
             }
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            base.OnMouseCaptureChanged(e);
+
+            if (Capture)
+            {
+                return;
+            }
+
+            // Capture taken away mid-gesture (a dialog, Alt+Tab): the button-up will not come.
+            _panning = false;
+            _dragging = false;
+            _dragHit = MapPreviewHit.None;
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+
+            UpdateHover(null);
+        }
+
+        /// <summary>
+        /// What a left press at <paramref name="location"/> grabs: with <see cref="AllowAdjustSelection"/> in
+        /// Rectangle mode the selection's inside, edges and corners; in MoveFixedSize mode its inside, so
+        /// the piece keeps the grab offset. None draws a new rectangle or centres the piece on the pointer.
+        /// </summary>
+        private MapPreviewHit GrabAt(Point location)
+        {
+            switch (Mode)
+            {
+                case MapPreviewMode.Rectangle when AllowAdjustSelection:
+                    return _viewport.HitTest(location, _selection);
+
+                case MapPreviewMode.MoveFixedSize:
+                    return _viewport.ToScreen(_selection).Contains(location) ? MapPreviewHit.Inside : MapPreviewHit.None;
+
+                default:
+                    return MapPreviewHit.None;
+            }
+        }
+
+        /// <summary>Shows what a left press would do at <paramref name="location"/>.</summary>
+        private void UpdateCursor(Point location)
+        {
+            Cursor cursor = Cursors.Default;
+
+            if (_map != null && string.IsNullOrEmpty(_message) && Mode != MapPreviewMode.ReadOnly && EnsureView())
+            {
+                cursor = GrabAt(location) switch
+                {
+                    MapPreviewHit.Inside => Cursors.SizeAll,
+                    MapPreviewHit.Left or MapPreviewHit.Right => Cursors.SizeWE,
+                    MapPreviewHit.Top or MapPreviewHit.Bottom => Cursors.SizeNS,
+                    MapPreviewHit.TopLeft or MapPreviewHit.BottomRight => Cursors.SizeNWSE,
+                    MapPreviewHit.TopRight or MapPreviewHit.BottomLeft => Cursors.SizeNESW,
+                    _ => Cursors.Default
+                };
+            }
+
+            if (Cursor != cursor)
+            {
+                Cursor = cursor;
+            }
+        }
+
+        /// <summary>Tracks the tile under the pointer; null clears it.</summary>
+        private void UpdateHover(Point? location)
+        {
+            Point? tile = null;
+
+            if (location.HasValue && _map != null && string.IsNullOrEmpty(_message) && EnsureView())
+            {
+                tile = _viewport.TileAt(location.Value);
+            }
+
+            if (tile == HoverTile)
+            {
+                return;
+            }
+
+            HoverTile = tile;
+            HoverTileChanged?.Invoke(this, EventArgs.Empty);
         }
 
         /// <summary>Centres the fixed-size selection on a block, clamped so it stays on the map.</summary>
@@ -745,6 +903,7 @@ namespace UoFiddler.Controls.UserControls
 
             _viewport.ZoomAt(e.Location, e.Delta > 0 ? WheelZoomFactor : 1d / WheelZoomFactor);
 
+            UpdateHover(e.Location);
             Invalidate();
         }
 
