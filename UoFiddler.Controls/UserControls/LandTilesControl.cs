@@ -19,19 +19,24 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class LandTilesControl : UserControl
+    public partial class LandTilesControl : UserControl, ITabCommands
     {
+        // The key UiMemory remembers this tab's export format under.
+        private const string _exportFormatKey = "LandTiles";
+
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
@@ -40,15 +45,22 @@ namespace UoFiddler.Controls.UserControls
         private readonly BulkExportRunner _exportRunner = new BulkExportRunner();
         private readonly AppEvents _events;
         private readonly TabNavigator _navigator;
+        private readonly UiMemory _uiMemory;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
+
         public LandTilesControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
             AppEvents events,
-            TabNavigator navigator, ClientFileSaveCommand saveCommand)
+            TabNavigator navigator, ClientFileSaveCommand saveCommand, UiMemory uiMemory)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
@@ -57,6 +69,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(events);
             ArgumentNullException.ThrowIfNull(navigator);
             ArgumentNullException.ThrowIfNull(saveCommand);
+            ArgumentNullException.ThrowIfNull(uiMemory);
 
             _client = client;
             _appSettings = appSettings;
@@ -65,6 +78,7 @@ namespace UoFiddler.Controls.UserControls
             _events = events;
             _navigator = navigator;
             _saveCommand = saveCommand;
+            _uiMemory = uiMemory;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -73,6 +87,23 @@ namespace UoFiddler.Controls.UserControls
             searchByNameToolStripTextBox.TextChanged += SearchByNameToolStripTextBox_TextChanged;
 
             _reload = new DeferredReload(this, Reload);
+
+            _status = new TabStatusLine(StatusStrip, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(SaveButton, _changes, FileChangeTracker.Art);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(() => LandTilesTileView.Focused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => IsLoaded, SaveButton);
+            Commands.Add(StandardCommands.FindName, () => FocusSearchBox(searchByNameToolStripTextBox), null, searchByNameToolStripTextBox);
+            Commands.Add(StandardCommands.GoToIndex, () => FocusSearchBox(searchByIdToolStripTextBox), null, searchByIdToolStripTextBox);
+            Commands.Add(StandardCommands.FindNext, () => FindNextName(true), HasNameSearchText, searchByNameToolStripButton);
+            Commands.Add(StandardCommands.FindPrevious, () => FindNextName(false), HasNameSearchText);
+            Commands.Add(StandardCommands.Export, () => ExportSelected(Utils.GetImageFormatFor(_uiMemory.GetExportFormat(_exportFormatKey))),
+                HasValidSelection, exportImageToolStripMenuItem);
+            Commands.Add(StandardCommands.Remove, () => OnClickRemove(this, EventArgs.Empty), HasValidSelection, removeToolStripMenuItem);
+            Commands.Add(StandardCommands.Copy, () => OnClickCopyImage(this, EventArgs.Empty), CanCopyImage, copyImageToolStripMenuItem);
+            Commands.Add(StandardCommands.Paste, () => OnClickPasteImage(this, EventArgs.Empty),
+                () => LandTilesTileView.SelectedIndices.Count > 0 || _selectedGraphicId >= 0, pasteImageToolStripMenuItem);
         }
 
         public bool IsLoaded { get; private set; }
@@ -107,6 +138,7 @@ namespace UoFiddler.Controls.UserControls
             set
             {
                 _selectedGraphicId = value < 0 ? 0 : value;
+                _status.ClearMessage();
                 UpdateToolStripLabels(_selectedGraphicId);
                 LandTilesTileView.FocusIndex = _tileList.IndexOf(_selectedGraphicId);
             }
@@ -270,8 +302,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
+            GraphicLabel.Text = $"Graphic: {TabStatusLine.FormatId(graphic)}";
             NameLabel.Text = $"Name: {Client.TileData.LandTable[graphic].Name}";
-            GraphicLabel.Text = string.Format("ID: 0x{0:X4} ({0})", graphic);
             FlagsLabel.Text = $"Flags: {Client.TileData.LandTable[graphic].Flags}";
         }
 
@@ -747,44 +779,70 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickExportBmp(object sender, EventArgs e)
         {
-            ExportSelected(ImageFormat.Bmp);
+            ExportSelectedAs(ImageFormat.Bmp);
         }
 
         private void OnClickExportTiff(object sender, EventArgs e)
         {
-            ExportSelected(ImageFormat.Tiff);
+            ExportSelectedAs(ImageFormat.Tiff);
         }
 
         private void OnClickExportJpg(object sender, EventArgs e)
         {
-            ExportSelected(ImageFormat.Jpeg);
+            ExportSelectedAs(ImageFormat.Jpeg);
         }
 
         private void OnClickExportPng(object sender, EventArgs e)
         {
-            ExportSelected(ImageFormat.Png);
+            ExportSelectedAs(ImageFormat.Png);
         }
 
-        private void ExportSelected(ImageFormat imageFormat)
+        /// <summary>
+        /// A format menu item's export: remembers the format for Ctrl+E once the export succeeded.
+        /// </summary>
+        private void ExportSelectedAs(ImageFormat imageFormat)
+        {
+            if (ExportSelected(imageFormat))
+            {
+                _uiMemory.SetExportFormat(_exportFormatKey, Utils.GetFileExtensionFor(imageFormat));
+            }
+        }
+
+        /// <summary>
+        /// Exports the selected land tiles; false when none of them is a valid land tile.
+        /// </summary>
+        private bool ExportSelected(ImageFormat imageFormat)
         {
             var ids = GetSelectedGraphicIds().Where(Client.Art.IsValidLand).ToList();
             if (ids.Count == 0)
             {
-                return;
+                return false;
             }
 
             if (ids.Count == 1)
             {
                 ExportLandTileImage(ids[0], imageFormat);
-                return;
+                return true;
             }
 
             ExportMultipleLandTileImages(ids, imageFormat);
+            return true;
+        }
+
+        private bool HasValidSelection()
+        {
+            return GetSelectedGraphicIds().Exists(Client.Art.IsValidLand);
+        }
+
+        private bool CanCopyImage()
+        {
+            return _selectedGraphicId >= 0 && Client.Art.IsValidLand(_selectedGraphicId);
         }
 
         private void ExportMultipleLandTileImages(List<int> ids, ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
+            int written = 0;
 
             foreach (int index in ids)
             {
@@ -799,9 +857,11 @@ namespace UoFiddler.Controls.UserControls
                 {
                     bit.Save(fileName, imageFormat);
                 }
+
+                ++written;
             }
 
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, $"{ids.Count} land tiles saved successfully.");
+            SaveFeedback.Saved(FindForm(), _settings.OutputPath, written);
         }
 
         private void ExportLandTileImage(int index, ImageFormat imageFormat)
@@ -819,8 +879,7 @@ namespace UoFiddler.Controls.UserControls
                 bit.Save(fileName, imageFormat);
             }
 
-            MessageBox.Show($"Landtile saved to {fileName}", "Saved", MessageBoxButtons.OK, MessageBoxIcon.Information,
-                MessageBoxDefaultButton.Button1);
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private void OnClickSelectTiledata(object sender, EventArgs e)
@@ -863,15 +922,15 @@ namespace UoFiddler.Controls.UserControls
         private void LandTilesContextMenuStrip_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
             int selectedCount = LandTilesTileView.SelectedIndices.Count;
-            copyImageToolStripMenuItem.Enabled = _selectedGraphicId >= 0 && Client.Art.IsValidLand(_selectedGraphicId);
+            copyImageToolStripMenuItem.Enabled = CanCopyImage();
             pasteImageToolStripMenuItem.Enabled = selectedCount > 0 && ImageClipboard.ContainsImage();
             pasteImageToolStripMenuItem.Text = selectedCount > 1 ? $"Paste Image into {selectedCount}" : "Paste Image";
             removeToolStripMenuItem.Text = selectedCount > 1 ? $"Remove {selectedCount}" : "Remove";
-            exportImageToolStripMenuItem.Text = selectedCount > 1 ? $"Export {selectedCount} Images..." : "Export Image..";
-            replaceToolStripMenuItem.Text = selectedCount > 1 ? $"Replace {selectedCount}" : "Replace";
+            exportImageToolStripMenuItem.Text = selectedCount > 1 ? $"Export {selectedCount} Images" : "Export Image";
+            replaceToolStripMenuItem.Text = selectedCount > 1 ? $"Replace {selectedCount}..." : "Replace...";
             selectInTileDataTabToolStripMenuItem.Text = selectedCount > 1
-                ? $"Select {selectedCount} in TileData tab"
-                : "Select in TileData tab";
+                ? $"Select {selectedCount} in TileData"
+                : "Select in TileData";
 
             bool hasTexture = _selectedGraphicId >= 0
                 && Client.TileData.LandTable[_selectedGraphicId].TextureId != 0
@@ -881,25 +940,39 @@ namespace UoFiddler.Controls.UserControls
 
         private async void OnClick_SaveAllBmp(object sender, EventArgs e)
         {
-            await ExportAllLandTiles(ImageFormat.Bmp);
+            await ExportAllLandTilesAs(ImageFormat.Bmp);
         }
 
         private async void OnClick_SaveAllTiff(object sender, EventArgs e)
         {
-            await ExportAllLandTiles(ImageFormat.Tiff);
+            await ExportAllLandTilesAs(ImageFormat.Tiff);
         }
 
         private async void OnClick_SaveAllJpg(object sender, EventArgs e)
         {
-            await ExportAllLandTiles(ImageFormat.Jpeg);
+            await ExportAllLandTilesAs(ImageFormat.Jpeg);
         }
 
         private async void OnClick_SaveAllPng(object sender, EventArgs e)
         {
-            await ExportAllLandTiles(ImageFormat.Png);
+            await ExportAllLandTilesAs(ImageFormat.Png);
         }
 
-        private async Task ExportAllLandTiles(ImageFormat imageFormat)
+        /// <summary>
+        /// A format menu item's Export All: remembers the format for Ctrl+E once the export finished.
+        /// </summary>
+        private async Task ExportAllLandTilesAs(ImageFormat imageFormat)
+        {
+            if (await ExportAllLandTiles(imageFormat))
+            {
+                _uiMemory.SetExportFormat(_exportFormatKey, Utils.GetFileExtensionFor(imageFormat));
+            }
+        }
+
+        /// <summary>
+        /// Exports every valid land tile to a chosen folder; false when cancelled or failed.
+        /// </summary>
+        private async Task<bool> ExportAllLandTiles(ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
@@ -909,10 +982,11 @@ namespace UoFiddler.Controls.UserControls
                 dialog.ShowNewFolderButton = true;
                 if (dialog.ShowDialog() != DialogResult.OK)
                 {
-                    return;
+                    return false;
                 }
 
                 string folder = dialog.SelectedPath;
+                int written = 0;
 
                 // All land tiles, not only the ones the name filter shows
                 bool done = await _exportRunner.RunAsync(this, $"Export to {fileExtension}", _landTileMax, index =>
@@ -935,12 +1009,16 @@ namespace UoFiddler.Controls.UserControls
                     {
                         bit.Save(fileName, imageFormat);
                     }
+
+                    Interlocked.Increment(ref written);
                 });
 
                 if (done)
                 {
-                    FileSavedDialog.Show(FindForm(), folder, "All land tiles saved successfully.");
+                    SaveFeedback.Saved(FindForm(), folder, written);
                 }
+
+                return done;
             }
         }
 
@@ -1471,60 +1549,38 @@ namespace UoFiddler.Controls.UserControls
             SelectedGraphicId = indexValue;
         }
 
+        // Keys are routed here rather than set as menu ShortcutKeys: a shortcut on a ContextMenuStrip is
+        // processed for the whole form, which would swallow Ctrl+C/Ctrl+V in every text box on every tab.
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            // Copy/paste is handled here rather than as menu ShortcutKeys: a shortcut on a
-            // ContextMenuStrip is processed for the whole form, which would swallow Ctrl+C/Ctrl+V in
-            // every text box on every tab.
-            if (keyData == (Keys.Control | Keys.C) && LandTilesTileView.Focused)
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private static void FocusSearchBox(ToolStripTextBox box)
+        {
+            box.Focus();
+            box.SelectAll();
+        }
+
+        private bool HasNameSearchText()
+        {
+            return !string.IsNullOrEmpty(searchByNameToolStripTextBox.Text);
+        }
+
+        /// <summary>
+        /// F3 / Shift+F3 and the Find next button: the next or previous tile whose name matches the name box.
+        /// </summary>
+        private void FindNextName(bool forward)
+        {
+            SettleNameSearch();
+            if (forward)
             {
-                OnClickCopyImage(this, EventArgs.Empty);
-                return true;
+                SearchName(searchByNameToolStripTextBox.Text, true);
             }
-
-            if (keyData == (Keys.Control | Keys.V) && LandTilesTileView.Focused)
+            else
             {
-                OnClickPasteImage(this, EventArgs.Empty);
-                return true;
+                SearchNamePrevious(searchByNameToolStripTextBox.Text);
             }
-
-            if (keyData == (Keys.Control | Keys.F))
-            {
-                searchByNameToolStripTextBox.Focus();
-                searchByNameToolStripTextBox.SelectAll();
-                return true;
-            }
-
-            if (keyData == (Keys.Control | Keys.G))
-            {
-                searchByIdToolStripTextBox.Focus();
-                searchByIdToolStripTextBox.SelectAll();
-                return true;
-            }
-
-            if (keyData == Keys.F3 || keyData == (Keys.F3 | Keys.Shift))
-            {
-                if (searchByNameToolStripTextBox.TextBox.Focused)
-                {
-                    return false;
-                }
-
-                if (!string.IsNullOrEmpty(searchByNameToolStripTextBox.Text))
-                {
-                    SettleNameSearch();
-                    if (keyData == Keys.F3)
-                    {
-                        SearchName(searchByNameToolStripTextBox.Text, true);
-                    }
-                    else
-                    {
-                        SearchNamePrevious(searchByNameToolStripTextBox.Text);
-                    }
-                }
-                return true;
-            }
-
-            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         private bool SearchNamePrevious(string name)
@@ -1564,21 +1620,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void SearchByNameToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.F3)
-            {
-                SettleNameSearch();
-                if (e.Shift)
-                {
-                    SearchNamePrevious(searchByNameToolStripTextBox.Text);
-                }
-                else
-                {
-                    SearchName(searchByNameToolStripTextBox.Text, true);
-                }
-                return;
-            }
-
-            // Typing is handled by TextChanged through the debouncer; Enter runs it at once
+            // F3 / Shift+F3 run through the command table; typing is handled by TextChanged through the debouncer; Enter runs it at once
             if (e.KeyCode == Keys.Enter)
             {
                 _nameSearchDebouncer.Flush();
@@ -1587,8 +1629,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void SearchByNameToolStripButton_Click(object sender, EventArgs e)
         {
-            SettleNameSearch();
-            SearchName(searchByNameToolStripTextBox.Text, true);
+            FindNextName(true);
         }
     }
 }
