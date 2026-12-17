@@ -21,8 +21,6 @@ namespace UoFiddler.Controls.UserControls
             toolStrip = new System.Windows.Forms.ToolStrip();
             buttonReload = new System.Windows.Forms.ToolStripButton();
             buttonLoadFile = new System.Windows.Forms.ToolStripButton();
-            toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
-            labelCurrentFile = new System.Windows.Forms.ToolStripLabel();
             splitContainerMain = new System.Windows.Forms.SplitContainer();
             splitContainerLeft = new System.Windows.Forms.SplitContainer();
             panelTypeList = new System.Windows.Forms.Panel();
@@ -63,7 +61,12 @@ namespace UoFiddler.Controls.UserControls
             PictureBoxContextMenuStrip = new System.Windows.Forms.ContextMenuStrip(components);
             changeBackgroundColorToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             colorDialog = new System.Windows.Forms.ColorDialog();
+            statusStrip = new System.Windows.Forms.StatusStrip();
+            labelFileName = new System.Windows.Forms.ToolStripStatusLabel();
+            labelEntries = new System.Windows.Forms.ToolStripStatusLabel();
+            MessageLabel = new System.Windows.Forms.ToolStripStatusLabel();
             toolStrip.SuspendLayout();
+            statusStrip.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)splitContainerMain).BeginInit();
             splitContainerMain.Panel1.SuspendLayout();
             splitContainerMain.Panel2.SuspendLayout();
@@ -100,7 +103,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             // toolStrip
             // 
-            toolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { buttonReload, buttonLoadFile, toolStripSeparator1, labelCurrentFile });
+            toolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { buttonReload, buttonLoadFile });
             toolStrip.Location = new System.Drawing.Point(0, 0);
             toolStrip.Name = "toolStrip";
             toolStrip.Size = new System.Drawing.Size(900, 25);
@@ -119,19 +122,8 @@ namespace UoFiddler.Controls.UserControls
             buttonLoadFile.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
             buttonLoadFile.Name = "buttonLoadFile";
             buttonLoadFile.Size = new System.Drawing.Size(60, 22);
-            buttonLoadFile.Text = "Load File…";
+            buttonLoadFile.Text = "Load File...";
             buttonLoadFile.Click += OnClickLoadFile;
-            //
-            // toolStripSeparator1
-            //
-            toolStripSeparator1.Name = "toolStripSeparator1";
-            toolStripSeparator1.Size = new System.Drawing.Size(6, 25);
-            //
-            // labelCurrentFile
-            //
-            labelCurrentFile.Name = "labelCurrentFile";
-            labelCurrentFile.Size = new System.Drawing.Size(38, 22);
-            labelCurrentFile.Text = "";
             //
             // splitContainerMain
             // 
@@ -147,7 +139,7 @@ namespace UoFiddler.Controls.UserControls
             // splitContainerMain.Panel2
             // 
             splitContainerMain.Panel2.Controls.Add(splitContainerRight);
-            splitContainerMain.Size = new System.Drawing.Size(900, 575);
+            splitContainerMain.Size = new System.Drawing.Size(900, 553);
             splitContainerMain.SplitterDistance = 300;
             splitContainerMain.TabIndex = 1;
             // 
@@ -486,7 +478,7 @@ namespace UoFiddler.Controls.UserControls
             //
             changeBackgroundColorToolStripMenuItem.Name = "changeBackgroundColorToolStripMenuItem";
             changeBackgroundColorToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            changeBackgroundColorToolStripMenuItem.Text = "Change background color";
+            changeBackgroundColorToolStripMenuItem.Text = "Change Background Color...";
             changeBackgroundColorToolStripMenuItem.Click += ChangeBackgroundColorToolStripMenuItem_Click;
             //
             // richTextBoxDetails
@@ -572,17 +564,47 @@ namespace UoFiddler.Controls.UserControls
             richTextBoxMultiComponents.TabIndex = 0;
             richTextBoxMultiComponents.Text = "";
             //
+            // statusStrip
+            //
+            statusStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { labelFileName, labelEntries, MessageLabel });
+            statusStrip.Location = new System.Drawing.Point(0, 578);
+            statusStrip.Name = "statusStrip";
+            statusStrip.Size = new System.Drawing.Size(900, 22);
+            statusStrip.TabIndex = 2;
+            statusStrip.Text = "statusStrip";
+            //
+            // labelFileName
+            //
+            labelFileName.Name = "labelFileName";
+            labelFileName.Size = new System.Drawing.Size(0, 17);
+            //
+            // labelEntries
+            //
+            labelEntries.Name = "labelEntries";
+            labelEntries.Size = new System.Drawing.Size(57, 17);
+            labelEntries.Text = "Entries: 0";
+            //
+            // MessageLabel
+            //
+            MessageLabel.Name = "MessageLabel";
+            MessageLabel.Size = new System.Drawing.Size(828, 17);
+            MessageLabel.Spring = true;
+            MessageLabel.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            //
             // VerdataControl
             //
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             Controls.Add(splitContainerMain);
             Controls.Add(toolStrip);
+            Controls.Add(statusStrip);
             Name = "VerdataControl";
             Size = new System.Drawing.Size(900, 600);
             Load += OnLoad;
             toolStrip.ResumeLayout(false);
             toolStrip.PerformLayout();
+            statusStrip.ResumeLayout(false);
+            statusStrip.PerformLayout();
             splitContainerMain.Panel1.ResumeLayout(false);
             splitContainerMain.Panel2.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)splitContainerMain).EndInit();
@@ -630,8 +652,6 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ToolStrip toolStrip;
         private System.Windows.Forms.ToolStripButton buttonReload;
         private System.Windows.Forms.ToolStripButton buttonLoadFile;
-        private System.Windows.Forms.ToolStripSeparator toolStripSeparator1;
-        private System.Windows.Forms.ToolStripLabel labelCurrentFile;
         private System.Windows.Forms.SplitContainer splitContainerMain;
         private System.Windows.Forms.SplitContainer splitContainerLeft;
         private System.Windows.Forms.Panel panelTypeList;
@@ -672,5 +692,9 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ContextMenuStrip PictureBoxContextMenuStrip;
         private System.Windows.Forms.ToolStripMenuItem changeBackgroundColorToolStripMenuItem;
         private System.Windows.Forms.ColorDialog colorDialog;
+        private System.Windows.Forms.StatusStrip statusStrip;
+        private System.Windows.Forms.ToolStripStatusLabel labelFileName;
+        private System.Windows.Forms.ToolStripStatusLabel labelEntries;
+        private System.Windows.Forms.ToolStripStatusLabel MessageLabel;
     }
 }
