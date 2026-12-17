@@ -11,19 +11,12 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Runtime.ExceptionServices;
-using System.Security;
-using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
-using Serilog;
 using Serilog.Events;
 using Ultima;
-using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
@@ -41,8 +34,6 @@ namespace UoFiddler.Tests
     [NotInParallel(TestAppData.StaticsKey)]
     public class CompositionTests
     {
-        private const string ProfileName = "Options_composition.xml";
-
         /// <summary>
         /// The plugin types the solution builds into the app's plugins folder.
         /// </summary>
@@ -62,30 +53,15 @@ namespace UoFiddler.Tests
         /// </summary>
         private static readonly string[] _pluginTabs = { "Compare", "PluginTest", "Multi Editor", "UOP Packer" };
 
-        /// <summary>
-        /// The app's build output of the same configuration as this test assembly; its plugins folder is what the
-        /// app loads.
-        /// </summary>
-        private static string AppOutputDirectory
-        {
-            get
-            {
-                DirectoryInfo testOutput = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
-                string configuration = testOutput.Parent!.Name;
-                DirectoryInfo repository = testOutput.Parent.Parent!.Parent!.Parent!;
-                return Path.Combine(repository.FullName, "UoFiddler", "bin", configuration);
-            }
-        }
-
         [Test]
         public async Task Session_builds_main_form_with_every_tab_and_plugin()
         {
             using TestAppData appData = new TestAppData();
-            AppPaths paths = new AppPaths(appData.Paths.AppDataPath, AppOutputDirectory);
+            AppPaths paths = new AppPaths(appData.Paths.AppDataPath, TestSession.AppOutputDirectory);
             string clientDirectory = appData.CreateDirectory("client");
 
             CollectingSink sink = new CollectingSink();
-            SessionFacts facts = RunOnSta(() => BuildSession(paths, clientDirectory, sink));
+            SessionFacts facts = TestSession.RunOnSta(() => BuildSession(paths, clientDirectory, sink));
 
             // Every tab control once, in the tab page with its tag, reading the session's client.
             await Assert.That(facts.TabErrors).IsEmpty();
@@ -125,11 +101,11 @@ namespace UoFiddler.Tests
         public async Task Second_session_starts_from_fresh_settings_and_client()
         {
             using TestAppData appData = new TestAppData();
-            AppPaths paths = new AppPaths(appData.Paths.AppDataPath, AppOutputDirectory);
+            AppPaths paths = new AppPaths(appData.Paths.AppDataPath, TestSession.AppOutputDirectory);
             string clientDirectory = appData.CreateDirectory("client");
 
             CollectingSink sink = new CollectingSink();
-            List<SessionSnapshot> sessions = RunOnSta(() => BuildTwoSessions(paths, clientDirectory, sink));
+            List<SessionSnapshot> sessions = TestSession.RunOnSta(() => BuildTwoSessions(paths, clientDirectory, sink));
             SessionSnapshot first = sessions[0];
             SessionSnapshot second = sessions[1];
 
@@ -166,16 +142,7 @@ namespace UoFiddler.Tests
         /// </summary>
         private static List<SessionSnapshot> BuildTwoSessions(AppPaths paths, string clientDirectory, CollectingSink sink)
         {
-            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-            Serilog.Core.Logger serilog = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Sink(sink).CreateLogger();
-
-            ServiceCollection services = new ServiceCollection();
-            Startup.ConfigureServices(services, serilog, paths);
-            using ServiceProvider provider = Startup.BuildServiceProvider(services);
-
-            provider.GetRequiredService<AppDataBootstrapper>().Run();
-            List<string> available = provider.GetRequiredService<PluginCatalog>().Plugins.Select(p => p.TypeName).ToList();
-            WriteProfile(paths, clientDirectory, available);
+            using ServiceProvider provider = TestSession.CreateProvider(paths, clientDirectory, sink, out List<string> available);
 
             List<SessionSnapshot> sessions = new List<SessionSnapshot>();
             for (int i = 0; i < 2; i++)
@@ -183,8 +150,7 @@ namespace UoFiddler.Tests
                 SessionSnapshot snapshot = new SessionSnapshot { AvailablePlugins = available };
                 using (IServiceScope scope = provider.CreateScope())
                 {
-                    ProfileData data = provider.GetRequiredService<IProfileStore>().Load(ProfileName);
-                    scope.ServiceProvider.GetRequiredService<ProfileSession>().Open(ProfileName, data);
+                    TestSession.Open(provider, scope);
 
                     scope.ServiceProvider.GetRequiredService<MainForm>();
                     snapshot.Settings = scope.ServiceProvider.GetRequiredService<ProfileSettings>();
@@ -219,19 +185,8 @@ namespace UoFiddler.Tests
 
         private static SessionFacts BuildSession(AppPaths paths, string clientDirectory, CollectingSink sink)
         {
-            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-            Serilog.Core.Logger serilog = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Sink(sink).CreateLogger();
-
-            ServiceCollection services = new ServiceCollection();
-            Startup.ConfigureServices(services, serilog, paths);
-            using ServiceProvider provider = Startup.BuildServiceProvider(services);
-
             // The profile enables every plugin found, as a user would in Manage Plugins.
-            provider.GetRequiredService<AppDataBootstrapper>().Run();
-            List<string> available = provider.GetRequiredService<PluginCatalog>().Plugins.Select(p => p.TypeName).ToList();
-            WriteProfile(paths, clientDirectory, available);
-
-            ProfileData data = provider.GetRequiredService<IProfileStore>().Load(ProfileName);
+            using ServiceProvider provider = TestSession.CreateProvider(paths, clientDirectory, sink, out List<string> available);
 
             SessionFacts facts = new SessionFacts { AvailablePlugins = available };
 
@@ -240,7 +195,7 @@ namespace UoFiddler.Tests
             MainForm form;
             try
             {
-                scope.ServiceProvider.GetRequiredService<ProfileSession>().Open(ProfileName, data);
+                TestSession.Open(provider, scope);
 
                 form = scope.ServiceProvider.GetRequiredService<MainForm>();
                 client = scope.ServiceProvider.GetRequiredService<UltimaClient>();
@@ -344,46 +299,6 @@ namespace UoFiddler.Tests
                     yield return descendant;
                 }
             }
-        }
-
-        private static void WriteProfile(AppPaths paths, string clientDirectory, IEnumerable<string> plugins)
-        {
-            StringBuilder xml = new StringBuilder();
-            xml.AppendLine("<?xml version=\"1.0\" encoding=\"utf-8\"?>");
-            xml.AppendLine("<Options>");
-            foreach (string plugin in plugins)
-            {
-                xml.AppendLine($"  <Plugin name=\"{SecurityElement.Escape(plugin)}\" />");
-            }
-            xml.AppendLine($"  <RootPath path=\"{SecurityElement.Escape(clientDirectory)}\" />");
-            xml.AppendLine("</Options>");
-            File.WriteAllText(Path.Combine(paths.AppDataPath, ProfileName), xml.ToString());
-        }
-
-        /// <summary>
-        /// Runs <paramref name="action"/> on a new STA thread, as WinForms needs, and rethrows what it threw.
-        /// </summary>
-        private static T RunOnSta<T>(Func<T> action)
-        {
-            T result = default;
-            ExceptionDispatchInfo error = null;
-            Thread thread = new Thread(() =>
-            {
-                try
-                {
-                    result = action();
-                }
-                catch (Exception ex)
-                {
-                    error = ExceptionDispatchInfo.Capture(ex);
-                }
-            });
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-            thread.Join();
-
-            error?.Throw();
-            return result;
         }
 
         private sealed class SessionFacts
