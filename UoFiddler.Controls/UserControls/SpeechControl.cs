@@ -17,12 +17,13 @@ using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class SpeechControl : UserControl
+    public partial class SpeechControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly ProfileSettings _settings;
@@ -33,8 +34,13 @@ namespace UoFiddler.Controls.UserControls
         /// </summary>
         public UltimaClient Client => _client;
 
-        private const string _idEntryPlaceholder = "Find ID...";
-        private const string _keywordEntryPlaceholder = "KeyWord...";
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
+        private bool _lastSearchWasId;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         private readonly BindingSource _source;
         private readonly AppEvents _events;
@@ -59,8 +65,66 @@ namespace UoFiddler.Controls.UserControls
 
             _source = new BindingSource();
 
-            IDEntry.Text = _idEntryPlaceholder;
-            KeyWordEntry.Text = _keywordEntryPlaceholder;
+            _status = new TabStatusLine(statusStrip1, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(toolStripButton1, _changes, FileChangeTracker.Speech);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(IsEntryListFocused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => _loaded, toolStripButton1);
+            Commands.Add(StandardCommands.FindName, () => FocusSearchBox(KeyWordEntry), null, KeyWordEntry);
+            Commands.Add(StandardCommands.GoToIndex, () => FocusSearchBox(IDEntry), null, IDEntry);
+            Commands.Add(StandardCommands.FindNext, FindNext, HasSearchText, FindNextButton);
+            Commands.Add(StandardCommands.FindPrevious, FindPrevious, HasSearchText);
+            Commands.Add(StandardCommands.Remove, () => OnDeleteEntry(this, EventArgs.Empty), HasSelectedEntry, deleteEntryToolStripMenuItem);
+        }
+
+        /// <summary>
+        /// The grid has the focus and no cell is being edited: the edit box keeps Enter, Delete and the like.
+        /// </summary>
+        private bool IsEntryListFocused()
+        {
+            return dataGridView1.Focused && !dataGridView1.IsCurrentCellInEditMode;
+        }
+
+        private bool HasSelectedEntry()
+        {
+            return dataGridView1.SelectedCells.Count > 0;
+        }
+
+        private bool HasSearchText()
+        {
+            return !string.IsNullOrEmpty(IDEntry.Text) || !string.IsNullOrEmpty(KeyWordEntry.Text);
+        }
+
+        private static void FocusSearchBox(ToolStripTextBox box)
+        {
+            box.Focus();
+            box.SelectAll();
+        }
+
+        /// <summary>
+        /// True when Find next and Find previous work on the ID box: the only box with text, or the one searched last when both have text.
+        /// </summary>
+        private bool SearchUsesId()
+        {
+            bool hasId = !string.IsNullOrEmpty(IDEntry.Text);
+            bool hasKeyword = !string.IsNullOrEmpty(KeyWordEntry.Text);
+
+            return hasId && (!hasKeyword || _lastSearchWasId);
+        }
+
+        private void UpdateStatusLabels()
+        {
+            IDLabel.Text = dataGridView1.SelectedCells.Count > 0 && dataGridView1.SelectedCells[0].OwningRow.Cells[0].Value is short id
+                ? $"ID: {id}"
+                : "ID:";
+            EntriesLabel.Text = $"Entries: {Client.Speech.Entries.Count}";
+        }
+
+        private void OnSelectionChanged(object sender, EventArgs e)
+        {
+            _status.ClearMessage();
+            UpdateStatusLabels();
         }
 
         /// <summary>
@@ -97,6 +161,8 @@ namespace UoFiddler.Controls.UserControls
             }
 
             dataGridView1.Invalidate();
+            _status.ClearMessage();
+            UpdateStatusLabels();
 
             if (!_loaded)
             {
@@ -147,6 +213,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             dataGridView1.Invalidate();
+            UpdateStatusLabels();
         }
 
         private void OnCellValueChanged(object sender, DataGridViewCellEventArgs e)
@@ -196,12 +263,36 @@ namespace UoFiddler.Controls.UserControls
             MessageBox.Show("KeyWord not found.", "Entry", MessageBoxButtons.OK, MessageBoxIcon.Error, MessageBoxDefaultButton.Button1);
         }
 
-        private void OnClickFindID(object sender, EventArgs e)
+        private void OnClickFindNext(object sender, EventArgs e)
         {
-            FindId(0);
+            FindNext();
         }
 
-        private void OnClickNextID(object sender, EventArgs e)
+        private void FindNext()
+        {
+            if (SearchUsesId())
+            {
+                FindNextId();
+            }
+            else
+            {
+                FindNextKeyWord();
+            }
+        }
+
+        private void FindPrevious()
+        {
+            if (SearchUsesId())
+            {
+                FindIdPrevious();
+            }
+            else
+            {
+                FindKeyWordPrevious();
+            }
+        }
+
+        private void FindNextId()
         {
             if (dataGridView1.SelectedRows.Count > 0)
             {
@@ -213,12 +304,7 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private void OnClickFindKeyWord(object sender, EventArgs e)
-        {
-            FindKeyWord(0);
-        }
-
-        private void OnClickNextKeyWord(object sender, EventArgs e)
+        private void FindNextKeyWord()
         {
             if (dataGridView1.SelectedRows.Count > 0)
             {
@@ -232,36 +318,7 @@ namespace UoFiddler.Controls.UserControls
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == Keys.F3 || keyData == (Keys.F3 | Keys.Shift))
-            {
-                bool isNext = keyData == Keys.F3;
-
-                if (IDEntry.Focused)
-                {
-                    if (isNext)
-                    {
-                        OnClickNextID(null, EventArgs.Empty);
-                    }
-                    else
-                    {
-                        FindIdPrevious();
-                    }
-                }
-                else
-                {
-                    if (isNext)
-                    {
-                        OnClickNextKeyWord(null, EventArgs.Empty);
-                    }
-                    else
-                    {
-                        FindKeyWordPrevious();
-                    }
-                }
-                return true;
-            }
-
-            return base.ProcessCmdKey(ref msg, keyData);
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void FindIdPrevious()
@@ -272,14 +329,10 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
+            // Stops at the top like Find next stops at the bottom; with nothing selected it starts at the last row.
             int startRow = dataGridView1.SelectedRows.Count > 0
                 ? dataGridView1.SelectedRows[0].Index - 1
                 : dataGridView1.Rows.Count - 1;
-
-            if (startRow < 0)
-            {
-                startRow = dataGridView1.Rows.Count - 1;
-            }
 
             for (int i = startRow; i >= 0; --i)
             {
@@ -298,21 +351,17 @@ namespace UoFiddler.Controls.UserControls
 
         private void FindKeyWordPrevious()
         {
-            if (string.IsNullOrEmpty(KeyWordEntry.Text) || KeyWordEntry.Text == _keywordEntryPlaceholder)
+            if (string.IsNullOrEmpty(KeyWordEntry.Text))
             {
                 return;
             }
 
             string toFind = KeyWordEntry.Text;
 
+            // Stops at the top like Find next stops at the bottom; with nothing selected it starts at the last row.
             int startRow = dataGridView1.SelectedRows.Count > 0
                 ? dataGridView1.SelectedRows[0].Index - 1
                 : dataGridView1.Rows.Count - 1;
-
-            if (startRow < 0)
-            {
-                startRow = dataGridView1.Rows.Count - 1;
-            }
 
             for (int i = startRow; i >= 0; --i)
             {
@@ -342,7 +391,9 @@ namespace UoFiddler.Controls.UserControls
 
             _changes.SetChanged(FileChangeTracker.Speech, false);
 
-            FileSavedDialog.Show(FindForm(), fileName, "Speech saved successfully.");
+            UpdateStatusLabels();
+
+            SaveFeedback.Saved(this, fileName);
         }
 
         private void OnAddEntry(object sender, EventArgs e)
@@ -354,6 +405,7 @@ namespace UoFiddler.Controls.UserControls
             dataGridView1.FirstDisplayedScrollingRowIndex = dataGridView1.Rows.Count - 1;
 
             _changes.SetChanged(FileChangeTracker.Speech, true);
+            UpdateStatusLabels();
         }
 
         private void OnDeleteEntry(object sender, EventArgs e)
@@ -368,6 +420,7 @@ namespace UoFiddler.Controls.UserControls
             dataGridView1.Invalidate();
 
             _changes.SetChanged(FileChangeTracker.Speech, true);
+            UpdateStatusLabels();
         }
 
         private void OnClickExport(object sender, EventArgs e)
@@ -377,7 +430,7 @@ namespace UoFiddler.Controls.UserControls
 
             Client.Speech.ExportToCsv(fileName);
 
-            FileSavedDialog.Show(FindForm(), fileName, "Speech saved successfully.");
+            SaveFeedback.Saved(this, fileName);
         }
 
         private void OnClickImport(object sender, EventArgs e)
@@ -398,25 +451,36 @@ namespace UoFiddler.Controls.UserControls
 
                 _source.DataSource = Client.Speech.Entries;
                 dataGridView1.Invalidate();
+                UpdateStatusLabels();
             }
 
             dialog.Dispose();
         }
 
-        private void IDEntry_Enter(object sender, EventArgs e)
+        private void IDEntry_KeyDown(object sender, KeyEventArgs e)
         {
-            if (IDEntry.Text == _idEntryPlaceholder)
+            if (e.KeyCode != Keys.Enter)
             {
-                IDEntry.Text = string.Empty;
+                return;
             }
+
+            _lastSearchWasId = true;
+            FindId(0);
+            e.SuppressKeyPress = true;
+            e.Handled = true;
         }
 
-        private void KeyWordEntry_Enter(object sender, EventArgs e)
+        private void KeyWordEntry_KeyDown(object sender, KeyEventArgs e)
         {
-            if (KeyWordEntry.Text == _keywordEntryPlaceholder)
+            if (e.KeyCode != Keys.Enter)
             {
-                KeyWordEntry.Text = string.Empty;
+                return;
             }
+
+            _lastSearchWasId = false;
+            FindKeyWord(0);
+            e.SuppressKeyPress = true;
+            e.Handled = true;
         }
     }
 }
