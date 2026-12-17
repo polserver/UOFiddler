@@ -22,13 +22,12 @@ using Ultima.Helpers;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
-using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 using UoFiddler.Controls.UserControls.TileView;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class RadarColorControl : UserControl
+    public partial class RadarColorControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
@@ -36,6 +35,8 @@ namespace UoFiddler.Controls.UserControls
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
         private readonly TabNavigator _navigator;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
 
         // Caches the palettes of this session's radarcol for the snapping strategies.
         private readonly RadarColorAveraging _averaging = new RadarColorAveraging();
@@ -44,6 +45,10 @@ namespace UoFiddler.Controls.UserControls
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         public RadarColorControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings,
             FileChangeTracker changes, AppEvents events,
@@ -76,8 +81,13 @@ namespace UoFiddler.Controls.UserControls
             tileViewLand.SelectedIndices.CollectionChanged += OnLandSelectedIndicesChanged;
 
             _filterDebouncer = new InputDebouncer(this, RunPendingFilter, _debounceTimeout);
+            _status = new TabStatusLine(radarColorStatusStrip, MessageLabel, ProgressBar);
+            _saveButtonState = SaveButtonState.Bind(saveToolStripButton, _changes, FileChangeTracker.RadarColor);
+            Commands = new TabCommandTable(() => tileViewItem.Focused || tileViewLand.Focused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => IsLoaded, saveToolStripButton);
             Disposed += (_, _) =>
             {
+                _saveButtonState.Dispose();
                 _rowBrush.Dispose();
                 _rowPen.Dispose();
                 _previewImage?.Dispose();
@@ -170,6 +180,37 @@ namespace UoFiddler.Controls.UserControls
             // the Items/LandTiles tabs.
             tv.TileHighlightColor = _settings.TileSelectionColor;
             tv.TileHighLightOpacity = 0.4;
+        }
+
+        // Keys are routed here rather than set as menu ShortcutKeys, which would be processed for the whole form.
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private void OnTabPageChanged(object sender, EventArgs e)
+        {
+            _status.ClearMessage();
+            UpdateStatusLabels();
+        }
+
+        /// <summary>
+        /// Index and stored radar color of the selected entry of the showing list (Items or Land).
+        /// </summary>
+        private void UpdateStatusLabels()
+        {
+            bool land = tabControl2.SelectedIndex != 0;
+            int graphic = land ? GetSelectedLandGraphic() : GetSelectedItemGraphic();
+            if (graphic < 0)
+            {
+                IndexStatusLabel.Text = "Index:";
+                ColorStatusLabel.Text = "Color:";
+                return;
+            }
+
+            ushort color = land ? Client.RadarColors.GetLandColor(graphic) : Client.RadarColors.GetItemColor(graphic);
+            IndexStatusLabel.Text = $"Index: {TabStatusLine.FormatId(graphic)}";
+            ColorStatusLabel.Text = $"Color: {TabStatusLine.FormatId(color)}";
         }
 
         private void OnTileViewSizeChanged(object sender, EventArgs e)
@@ -275,6 +316,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnItemFocusChanged(object sender, TileView.TileViewControl.ListViewFocusedItemSelectionChangedEventArgs e)
         {
+            _status.ClearMessage();
             if (e.FocusedItemIndex < 0 || e.FocusedItemIndex >= _itemIndices.Length)
             {
                 return;
@@ -284,6 +326,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnLandFocusChanged(object sender, TileView.TileViewControl.ListViewFocusedItemSelectionChangedEventArgs e)
         {
+            _status.ClearMessage();
             if (e.FocusedItemIndex < 0 || e.FocusedItemIndex >= _landIndices.Length)
             {
                 return;
@@ -559,6 +602,9 @@ namespace UoFiddler.Controls.UserControls
 
             ResetItemView();
             ResetLandView();
+
+            _status.ClearMessage();
+            UpdateStatusLabels();
 
             if (!IsLoaded)
             {
@@ -862,7 +908,8 @@ namespace UoFiddler.Controls.UserControls
             CurrentColor = Client.RadarColors.GetItemColor(_selectedIndex);
 
             buttonRevert.Enabled = _originalItemColors.ContainsKey(_selectedIndex);
-            buttonRevertAll.Enabled = _originalLandColors.Count > 0 || _originalItemColors.Count > 0;
+            revertAllToolStripMenuItem.Enabled = _originalLandColors.Count > 0 || _originalItemColors.Count > 0;
+            UpdateStatusLabels();
         }
 
         private void UpdateSelectedLandPreview(int graphic)
@@ -892,7 +939,8 @@ namespace UoFiddler.Controls.UserControls
             CurrentColor = Client.RadarColors.GetLandColor(_selectedIndex);
 
             buttonRevert.Enabled = _originalLandColors.ContainsKey(_selectedIndex);
-            buttonRevertAll.Enabled = _originalLandColors.Count > 0 || _originalItemColors.Count > 0;
+            revertAllToolStripMenuItem.Enabled = _originalLandColors.Count > 0 || _originalItemColors.Count > 0;
+            UpdateStatusLabels();
         }
 
         private void OnClickMeanColor(object sender, EventArgs e)
@@ -906,7 +954,8 @@ namespace UoFiddler.Controls.UserControls
             CurrentColor = _averaging.Compute(Client.RadarColors, image, CurrentStrategy);
         }
 
-        private void OnClickSaveFile(object sender, EventArgs e)
+        // Writes the file only; a color edited in the edit controls but not yet applied is not part of it.
+        private void OnClickSave(object sender, EventArgs e)
         {
             string path = _settings.OutputPath;
             string fileName = Path.Combine(path, "radarcol.mul");
@@ -919,7 +968,7 @@ namespace UoFiddler.Controls.UserControls
 
             _changes.SetChanged(FileChangeTracker.RadarColor, false);
 
-            FileSavedDialog.Show(FindForm(), fileName, SaveFeedback.OneFile);
+            SaveFeedback.Saved(FindForm(), fileName);
         }
 
         private void SaveColor()
@@ -989,13 +1038,14 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _changes.SetChanged(FileChangeTracker.RadarColor, false);
-            buttonRevertAll.Enabled = false;
+            revertAllToolStripMenuItem.Enabled = false;
             buttonRevert.Enabled = false;
 
             _originalItemColors.Clear();
             _originalLandColors.Clear();
             tileViewItem.Invalidate();
             tileViewLand.Invalidate();
+            UpdateStatusLabels();
         }
 
         private void OnClickRevert(object sender, EventArgs e)
@@ -1026,11 +1076,13 @@ namespace UoFiddler.Controls.UserControls
             if (_originalItemColors.Count == 0 && _originalLandColors.Count == 0)
             {
                 _changes.SetChanged(FileChangeTracker.RadarColor, false);
-                buttonRevertAll.Enabled = false;
+                revertAllToolStripMenuItem.Enabled = false;
             }
+
+            UpdateStatusLabels();
         }
 
-        private void OnClickSaveColor(object sender, EventArgs e)
+        private void OnClickApply(object sender, EventArgs e)
         {
             SaveColor();
             if (tabControl2.SelectedIndex == 0)
@@ -1038,16 +1090,18 @@ namespace UoFiddler.Controls.UserControls
                 if (_originalItemColors.ContainsKey(_selectedIndex))
                 {
                     buttonRevert.Enabled = true;
-                    buttonRevertAll.Enabled = true;
+                    revertAllToolStripMenuItem.Enabled = true;
                     _changes.SetChanged(FileChangeTracker.RadarColor, true);
                 }
             }
             else if (_originalLandColors.ContainsKey(_selectedIndex))
             {
                 buttonRevert.Enabled = true;
-                buttonRevertAll.Enabled = true;
+                revertAllToolStripMenuItem.Enabled = true;
                 _changes.SetChanged(FileChangeTracker.RadarColor, true);
             }
+
+            UpdateStatusLabels();
         }
 
         private void OnClickSetRangeFrom(object sender, EventArgs e)
@@ -1195,11 +1249,13 @@ namespace UoFiddler.Controls.UserControls
             var enableRevert = isItemTile ? _originalItemColors.ContainsKey(_selectedIndex) : _originalLandColors.ContainsKey(_selectedIndex);
 
             buttonRevert.Enabled = enableRevert;
-            buttonRevertAll.Enabled |= enableRevert;
+            revertAllToolStripMenuItem.Enabled |= enableRevert;
             if (enableRevert)
             {
                 _changes.SetChanged(FileChangeTracker.RadarColor, true);
             }
+
+            UpdateStatusLabels();
         }
 
         private void OnClickRangeToRangeAverage(object sender, EventArgs e)
@@ -1232,9 +1288,11 @@ namespace UoFiddler.Controls.UserControls
 
             if (enableRevertAll)
             {
-                buttonRevertAll.Enabled = true;
+                revertAllToolStripMenuItem.Enabled = true;
                 _changes.SetChanged(FileChangeTracker.RadarColor, true);
             }
+
+            UpdateStatusLabels();
         }
 
         private void OnClickRangeToIndividualAverage(object sender, EventArgs e)
@@ -1274,9 +1332,11 @@ namespace UoFiddler.Controls.UserControls
 
             if (enableRevertAll)
             {
-                buttonRevertAll.Enabled = true;
+                revertAllToolStripMenuItem.Enabled = true;
                 _changes.SetChanged(FileChangeTracker.RadarColor, true);
             }
+
+            UpdateStatusLabels();
         }
 
         private void OnClickSelectItemsTab(object sender, EventArgs e)
@@ -1371,7 +1431,14 @@ namespace UoFiddler.Controls.UserControls
             string fileName = Path.Combine(path, "RadarColor.csv");
             Client.RadarColors.ExportToCSV(fileName);
 
-            FileSavedDialog.Show(FindForm(), fileName, SaveFeedback.OneFile);
+            SaveFeedback.Saved(FindForm(), fileName);
+        }
+
+        // TabStatusLine only knows "Saved to"; a plain message goes straight to the label.
+        private void ShowFilledMessage(int count)
+        {
+            _status.ClearMessage();
+            MessageLabel.Text = count == 1 ? "Filled 1 empty entry." : $"Filled {count} empty entries.";
         }
 
         private void OnClickMeanColorAll(object sender, EventArgs e)
@@ -1387,70 +1454,87 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (Client.TileData.ItemTable != null)
+            int itemsLength = Client.TileData.ItemTable != null ? Client.Art.GetMaxItemId() : 0;
+            int landLength = Client.TileData.LandTable?.Length ?? 0;
+            int total = itemsLength + landLength;
+            int done = 0;
+            int filled = 0;
+
+            try
             {
-                int itemsLength = Client.Art.GetMaxItemId();
-                progressBar1.Maximum = itemsLength;
-                bool[] validStatics = Client.Art.GetValidStatics();
-
-                for (int i = 0; i < itemsLength; ++i)
+                if (Client.TileData.ItemTable != null)
                 {
-                    progressBar1.Value++;
-                    if (!validStatics[i])
-                    {
-                        continue;
-                    }
+                    bool[] validStatics = Client.Art.GetValidStatics();
 
-                    if (Client.RadarColors.GetItemColor(i) != 0)
+                    for (int i = 0; i < itemsLength; ++i)
                     {
-                        continue;
-                    }
+                        if (++done % 256 == 0)
+                        {
+                            _status.ShowProgress(done, total);
+                        }
 
-                    Bitmap image = Client.Art.GetStatic(i);
-                    if (image == null)
+                        if (!validStatics[i])
+                        {
+                            continue;
+                        }
+
+                        if (Client.RadarColors.GetItemColor(i) != 0)
+                        {
+                            continue;
+                        }
+
+                        Bitmap image = Client.Art.GetStatic(i);
+                        if (image == null)
+                        {
+                            continue;
+                        }
+
+                        var currentColor = _averaging.Compute(Client.RadarColors, image, CurrentStrategy);
+                        Client.RadarColors.SetItemColor(i, currentColor);
+                        _changes.SetChanged(FileChangeTracker.RadarColor, true);
+                        ++filled;
+                    }
+                }
+
+                if (Client.TileData.LandTable != null)
+                {
+                    for (int i = 0; i < landLength; ++i)
                     {
-                        continue;
-                    }
+                        if (++done % 256 == 0)
+                        {
+                            _status.ShowProgress(done, total);
+                        }
 
-                    var currentColor = _averaging.Compute(Client.RadarColors, image, CurrentStrategy);
-                    Client.RadarColors.SetItemColor(i, currentColor);
-                    _changes.SetChanged(FileChangeTracker.RadarColor, true);
+                        if (!Client.Art.IsValidLand(i))
+                        {
+                            continue;
+                        }
+
+                        if (Client.RadarColors.GetLandColor(i) != 0)
+                        {
+                            continue;
+                        }
+
+                        Bitmap image = Client.Art.GetLand(i);
+                        if (image == null)
+                        {
+                            continue;
+                        }
+
+                        var currentColor = _averaging.Compute(Client.RadarColors, image, CurrentStrategy);
+                        Client.RadarColors.SetLandColor(i, currentColor);
+                        _changes.SetChanged(FileChangeTracker.RadarColor, true);
+                        ++filled;
+                    }
                 }
             }
-
-            if (Client.TileData.LandTable != null)
+            finally
             {
-                int landLength = Client.TileData.LandTable.Length;
-                progressBar2.Maximum = landLength;
-                for (int i = 0; i < landLength; ++i)
-                {
-                    progressBar2.Value++;
-                    if (!Client.Art.IsValidLand(i))
-                    {
-                        continue;
-                    }
-
-                    if (Client.RadarColors.GetLandColor(i) != 0)
-                    {
-                        continue;
-                    }
-
-                    Bitmap image = Client.Art.GetLand(i);
-                    if (image == null)
-                    {
-                        continue;
-                    }
-
-                    var currentColor = _averaging.Compute(Client.RadarColors, image, CurrentStrategy);
-                    Client.RadarColors.SetLandColor(i, currentColor);
-                    _changes.SetChanged(FileChangeTracker.RadarColor, true);
-                }
+                _status.HideProgress();
             }
 
-            MessageBox.Show("Done!", "Average All");
-
-            progressBar1.Value = 0;
-            progressBar2.Value = 0;
+            ShowFilledMessage(filled);
+            UpdateStatusLabels();
         }
 
 
