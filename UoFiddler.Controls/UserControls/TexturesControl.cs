@@ -17,6 +17,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
@@ -28,8 +29,11 @@ using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class TexturesControl : UserControl
+    public partial class TexturesControl : UserControl, ITabCommands
     {
+        // The key UiMemory remembers this tab's export format under.
+        private const string _exportFormatKey = "Textures";
+
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
         private readonly BulkExportRunner _exportRunner = new BulkExportRunner();
@@ -37,15 +41,22 @@ namespace UoFiddler.Controls.UserControls
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
         private readonly TabNavigator _navigator;
+        private readonly UiMemory _uiMemory;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
+
         public TexturesControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
             AppEvents events,
-            TabNavigator navigator)
+            TabNavigator navigator, UiMemory uiMemory)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(appSettings);
@@ -53,6 +64,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
             ArgumentNullException.ThrowIfNull(navigator);
+            ArgumentNullException.ThrowIfNull(uiMemory);
 
             _client = client;
             _appSettings = appSettings;
@@ -60,11 +72,26 @@ namespace UoFiddler.Controls.UserControls
             _changes = changes;
             _events = events;
             _navigator = navigator;
+            _uiMemory = uiMemory;
             InitializeComponent();
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
             _reload = new DeferredReload(this, Reload);
+
+            _status = new TabStatusLine(statusStrip, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(SaveButton, _changes, FileChangeTracker.Texture);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(() => TextureTileView.Focused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => _loaded, SaveButton);
+            Commands.Add(StandardCommands.GoToIndex, () => FocusSearchBox(searchByIdToolStripTextBox), null, searchByIdToolStripTextBox);
+            Commands.Add(StandardCommands.FindName, () => FocusSearchBox(searchByIdToolStripTextBox));
+            Commands.Add(StandardCommands.Export, () => ExportSelected(Utils.GetImageFormatFor(_uiMemory.GetExportFormat(_exportFormatKey))),
+                HasValidSelection, exportImageToolStripMenuItem);
+            Commands.Add(StandardCommands.Remove, () => OnClickRemove(this, EventArgs.Empty), HasValidSelection, removeToolStripMenuItem);
+            Commands.Add(StandardCommands.Copy, () => OnClickCopyImage(this, EventArgs.Empty), CanCopyImage, copyImageToolStripMenuItem);
+            Commands.Add(StandardCommands.Paste, () => OnClickPasteImage(this, EventArgs.Empty), CanPasteImage, pasteImageToolStripMenuItem);
         }
 
         private List<int> _textureList = new List<int>();
@@ -82,6 +109,7 @@ namespace UoFiddler.Controls.UserControls
             set
             {
                 _selectedTextureId = value < 0 ? 0 : value;
+                _status.ClearMessage();
                 UpdateLabels(_selectedTextureId);
                 TextureTileView.FocusIndex = _textureList.IndexOf(_selectedTextureId);
             }
@@ -174,10 +202,17 @@ namespace UoFiddler.Controls.UserControls
                 {
                     _events.FilePathChanged += OnFilePathChangeEvent;
                     _events.TextureChanged += OnTextureChangeEvent;
+                    _events.PreviewBackgroundColorChanged += OnPreviewBackgroundColorChanged;
                 }
 
                 _loaded = true;
             }
+        }
+
+        private void OnPreviewBackgroundColorChanged()
+        {
+            TextureTileView.BackColor = _settings.PreviewBackgroundColor;
+            TextureTileView.Invalidate();
         }
 
         private void OnTextureChangeEvent(object sender, int index)
@@ -668,49 +703,87 @@ namespace UoFiddler.Controls.UserControls
 
             _changes.SetChanged(FileChangeTracker.Texture, false);
 
-            FileSavedDialog.Show(FindForm(), outputPath, SaveFeedback.ManyFiles(2));
+            // texmaps.mul and texidx.mul
+            SaveFeedback.Saved(FindForm(), outputPath, 2);
         }
 
         private void OnClickExportBmp(object sender, EventArgs e)
         {
-            ExportSelected(ImageFormat.Bmp);
+            ExportSelectedAs(ImageFormat.Bmp);
         }
 
         private void OnClickExportTiff(object sender, EventArgs e)
         {
-            ExportSelected(ImageFormat.Tiff);
+            ExportSelectedAs(ImageFormat.Tiff);
         }
 
         private void OnClickExportJpg(object sender, EventArgs e)
         {
-            ExportSelected(ImageFormat.Jpeg);
+            ExportSelectedAs(ImageFormat.Jpeg);
         }
 
         private void OnClickExportPng(object sender, EventArgs e)
         {
-            ExportSelected(ImageFormat.Png);
+            ExportSelectedAs(ImageFormat.Png);
         }
 
-        private void ExportSelected(ImageFormat imageFormat)
+        /// <summary>
+        /// A format menu item's export: remembers the format for Ctrl+E once the export succeeded.
+        /// </summary>
+        private void ExportSelectedAs(ImageFormat imageFormat)
+        {
+            if (ExportSelected(imageFormat))
+            {
+                _uiMemory.SetExportFormat(_exportFormatKey, Utils.GetFileExtensionFor(imageFormat));
+            }
+        }
+
+        /// <summary>
+        /// Exports the selected textures; false when none of them exists.
+        /// </summary>
+        private bool ExportSelected(ImageFormat imageFormat)
         {
             var ids = GetSelectedTextureIds().Where(Client.Textures.TestTexture).ToList();
             if (ids.Count == 0)
             {
-                return;
+                return false;
             }
 
             if (ids.Count == 1)
             {
                 ExportTextureImage(ids[0], imageFormat);
-                return;
+                return true;
             }
 
             ExportMultipleTextureImages(ids, imageFormat);
+            return true;
+        }
+
+        private bool HasValidSelection()
+        {
+            return GetSelectedTextureIds().Exists(Client.Textures.TestTexture);
+        }
+
+        private bool CanCopyImage()
+        {
+            return _selectedTextureId >= 0 && Client.Textures.TestTexture(_selectedTextureId);
+        }
+
+        private bool CanPasteImage()
+        {
+            return TextureTileView.SelectedIndices.Count > 0 || _selectedTextureId >= 0;
+        }
+
+        private static void FocusSearchBox(ToolStripTextBox box)
+        {
+            box.Focus();
+            box.SelectAll();
         }
 
         private void ExportMultipleTextureImages(List<int> ids, ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
+            int written = 0;
 
             foreach (int index in ids)
             {
@@ -725,9 +798,11 @@ namespace UoFiddler.Controls.UserControls
                 {
                     bit.Save(fileName, imageFormat);
                 }
+
+                ++written;
             }
 
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, $"{ids.Count} textures saved successfully.");
+            SaveFeedback.Saved(FindForm(), _settings.OutputPath, written);
         }
 
         private void ExportTextureImage(int index, ImageFormat imageFormat)
@@ -745,8 +820,7 @@ namespace UoFiddler.Controls.UserControls
                 bit.Save(fileName, imageFormat);
             }
 
-            MessageBox.Show($"Texture saved to {fileName}", "Saved", MessageBoxButtons.OK, MessageBoxIcon.Information,
-                MessageBoxDefaultButton.Button1);
+            SaveFeedback.Exported(_status, fileName);
         }
 
         /// <summary>
@@ -787,7 +861,7 @@ namespace UoFiddler.Controls.UserControls
         {
             var width = Client.Textures.TestTexture(graphic) ? Client.Textures.GetTexture(graphic).Width : 0;
 
-            GraphicLabel.Text = string.Format("Graphic: 0x{0:X4} ({0}) [{1}x{1}]", graphic, width);
+            GraphicLabel.Text = $"Graphic: {TabStatusLine.FormatId(graphic)} [{width}x{width}]";
         }
 
         private void TextureTileView_DrawItem(object sender, TileView.TileViewControl.DrawTileListItemEventArgs e)
@@ -858,25 +932,39 @@ namespace UoFiddler.Controls.UserControls
 
         private async void ExportAllAsBmp_Click(object sender, EventArgs e)
         {
-            await ExportAllTextures(ImageFormat.Bmp);
+            await ExportAllTexturesAs(ImageFormat.Bmp);
         }
 
         private async void ExportAllAsTiff_Click(object sender, EventArgs e)
         {
-            await ExportAllTextures(ImageFormat.Tiff);
+            await ExportAllTexturesAs(ImageFormat.Tiff);
         }
 
         private async void ExportAllAsJpeg_Click(object sender, EventArgs e)
         {
-            await ExportAllTextures(ImageFormat.Jpeg);
+            await ExportAllTexturesAs(ImageFormat.Jpeg);
         }
 
         private async void ExportAllAsPng_Click(object sender, EventArgs e)
         {
-            await ExportAllTextures(ImageFormat.Png);
+            await ExportAllTexturesAs(ImageFormat.Png);
         }
 
-        private async Task ExportAllTextures(ImageFormat imageFormat)
+        /// <summary>
+        /// A format menu item's Export All: remembers the format for Ctrl+E once the export finished.
+        /// </summary>
+        private async Task ExportAllTexturesAs(ImageFormat imageFormat)
+        {
+            if (await ExportAllTextures(imageFormat))
+            {
+                _uiMemory.SetExportFormat(_exportFormatKey, Utils.GetFileExtensionFor(imageFormat));
+            }
+        }
+
+        /// <summary>
+        /// Exports every texture to a chosen folder; false when cancelled or failed.
+        /// </summary>
+        private async Task<bool> ExportAllTextures(ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
@@ -886,11 +974,12 @@ namespace UoFiddler.Controls.UserControls
                 dialog.ShowNewFolderButton = true;
                 if (dialog.ShowDialog() != DialogResult.OK)
                 {
-                    return;
+                    return false;
                 }
 
                 int[] ids = _textureList.ToArray();
                 string folder = dialog.SelectedPath;
+                int written = 0;
 
                 bool done = await _exportRunner.RunAsync(this, $"Export to {fileExtension}", ids.Length, i =>
                 {
@@ -913,13 +1002,16 @@ namespace UoFiddler.Controls.UserControls
                     {
                         bit.Save(fileName, imageFormat);
                     }
+
+                    Interlocked.Increment(ref written);
                 });
 
                 if (done)
                 {
-                    MessageBox.Show($"All textures saved to {folder}", "Saved", MessageBoxButtons.OK,
-                        MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
+                    SaveFeedback.Saved(FindForm(), folder, written);
                 }
+
+                return done;
             }
         }
 
@@ -1029,11 +1121,68 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
+        private void OnClickReplaceFromFolder(object sender, EventArgs e)
+        {
+            int replaced = ReplaceFromFolderRunner.Run(this, IsIndexValid, ReplaceTextureFromFile, "Texture ");
+
+            TextureTileView.VirtualListSize = _textureList.Count;
+            TextureTileView.Invalidate();
+
+            if (replaced > 0)
+            {
+                _changes.SetChanged(FileChangeTracker.Texture, true);
+            }
+        }
+
+        /// <summary>
+        /// Replaces one texture from an image file; throws <see cref="ArgumentException"/> when the size does not fit.
+        /// </summary>
+        private void ReplaceTextureFromFile(string fileName, int index)
+        {
+            using (Bitmap bmpTemp = new Bitmap(fileName))
+            {
+                if (!IsValidTextureSize(bmpTemp))
+                {
+                    throw new ArgumentException($"{bmpTemp.Width}x{bmpTemp.Height}, textures must be 64x64 or 128x128");
+                }
+
+                Bitmap bitmap = new Bitmap(bmpTemp);
+
+                if (fileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
+                {
+                    bitmap = Utils.ConvertBmpAndDispose(bitmap);
+                }
+
+                Client.Textures.Replace(index, bitmap);
+            }
+
+            _events.RaiseTextureChanged(this, index);
+
+            int position = _textureList.BinarySearch(index);
+            if (position < 0)
+            {
+                _textureList.Insert(~position, index);
+            }
+        }
+
+        private void ChangeBackgroundColorToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            if (colorDialog.ShowDialog() != DialogResult.OK)
+            {
+                return;
+            }
+
+            _settings.PreviewBackgroundColor = colorDialog.Color;
+            _events.RaisePreviewBackgroundColorChanged();
+        }
+
         public void UpdateTileView()
         {
             TextureTileView.TileBorderColor = _settings.RemoveTileBorder
                 ? Color.Transparent
                 : Color.Gray;
+
+            TextureTileView.BackColor = _settings.PreviewBackgroundColor;
 
             var sameFocusColor = TextureTileView.TileFocusColor == _settings.TileFocusColor;
             var sameSelectionColor = TextureTileView.TileHighlightColor == _settings.TileSelectionColor;
@@ -1099,42 +1248,22 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
+        // Keys are routed here rather than set as menu ShortcutKeys: a shortcut on a ContextMenuStrip is
+        // processed for the whole form, which would swallow Ctrl+C/Ctrl+V in every text box on every tab.
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            // Copy/paste is handled here rather than as menu ShortcutKeys: a shortcut on a
-            // ContextMenuStrip is processed for the whole form, which would swallow Ctrl+C/Ctrl+V in
-            // every text box on every tab.
-            if (keyData == (Keys.Control | Keys.C) && TextureTileView.Focused)
-            {
-                OnClickCopyImage(this, EventArgs.Empty);
-                return true;
-            }
-
-            if (keyData == (Keys.Control | Keys.V) && TextureTileView.Focused)
-            {
-                OnClickPasteImage(this, EventArgs.Empty);
-                return true;
-            }
-
-            if (keyData == (Keys.Control | Keys.F) || keyData == (Keys.Control | Keys.G))
-            {
-                searchByIdToolStripTextBox.Focus();
-                searchByIdToolStripTextBox.SelectAll();
-                return true;
-            }
-
-            return base.ProcessCmdKey(ref msg, keyData);
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void contextMenuStrip_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
             int selectedCount = TextureTileView.SelectedIndices.Count;
-            copyImageToolStripMenuItem.Enabled = _selectedTextureId >= 0 && Client.Textures.TestTexture(_selectedTextureId);
+            copyImageToolStripMenuItem.Enabled = CanCopyImage();
             pasteImageToolStripMenuItem.Enabled = selectedCount > 0 && ImageClipboard.ContainsImage();
             pasteImageToolStripMenuItem.Text = selectedCount > 1 ? $"Paste Image into {selectedCount}" : "Paste Image";
             removeToolStripMenuItem.Text = selectedCount > 1 ? $"Remove {selectedCount}" : "Remove";
-            exportImageToolStripMenuItem.Text = selectedCount > 1 ? $"Export {selectedCount} Images..." : "Export Image..";
-            replaceToolStripMenuItem.Text = selectedCount > 1 ? $"Replace {selectedCount}" : "Replace";
+            exportImageToolStripMenuItem.Text = selectedCount > 1 ? $"Export {selectedCount} Images" : "Export Image";
+            replaceToolStripMenuItem.Text = selectedCount > 1 ? $"Replace {selectedCount}..." : "Replace...";
 
             bool hasLandTile = _selectedTextureId >= 0
                 && _selectedTextureId < 0x4000
