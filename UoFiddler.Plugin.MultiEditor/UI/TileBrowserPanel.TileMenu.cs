@@ -27,12 +27,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             _tileMenu.Items.Add(new ToolStripMenuItem($"0x{id:X4}  {TileBrowserThumbnails.NameOf(Client.TileData, id)}") { Enabled = false });
 
-            var use = new ToolStripMenuItem("Draw with this tile");
+            var use = new ToolStripMenuItem("Draw with This Tile");
             use.Click += (_, _) => ChooseTile(id);
             _tileMenu.Items.Add(use);
             _tileMenu.Items.Add(new ToolStripSeparator());
 
-            var add = new ToolStripMenuItem("Add to favorites");
+            var add = new ToolStripMenuItem("Add to Favorites");
             foreach (FavoritePage page in _favorites.Pages)
             {
                 var item = new ToolStripMenuItem(page.Name) { Enabled = !page.Tiles.Contains(id) };
@@ -41,7 +41,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             add.DropDownItems.Add(new ToolStripSeparator());
-            var newPage = new ToolStripMenuItem("New page...");
+            var newPage = new ToolStripMenuItem("New Page...");
             newPage.Click += (_, _) =>
             {
                 if (NewFavoritePage() is { } page)
@@ -59,13 +59,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             if (holders.Count == 1)
             {
                 FavoritePage page = holders[0];
-                var remove = new ToolStripMenuItem($"Remove from favorites (\"{page.Name}\")");
+                var remove = new ToolStripMenuItem($"Remove from Favorites (\"{page.Name}\")");
                 remove.Click += (_, _) => RemoveFavorite(page, id);
                 _tileMenu.Items.Add(remove);
             }
             else if (holders.Count > 1)
             {
-                var remove = new ToolStripMenuItem("Remove from favorites");
+                var remove = new ToolStripMenuItem("Remove from Favorites");
                 foreach (FavoritePage page in holders)
                 {
                     var item = new ToolStripMenuItem(page.Name);
@@ -77,12 +77,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             _tileMenu.Items.Add(new ToolStripSeparator());
-            var copy = new ToolStripMenuItem("Copy id");
+            var copy = new ToolStripMenuItem("Copy Id");
             copy.Click += (_, _) => CopyId(id);
             _tileMenu.Items.Add(copy);
 
             TileBrowserCategory category = _catalog?.FindCategoryOf(id);
-            var show = new ToolStripMenuItem(category != null ? $"Show in category ({category.Path})" : "Show in category")
+            var show = new ToolStripMenuItem(category != null ? $"Show in Category ({category.Path})" : "Show in Category")
             {
                 Enabled = category != null && !(grid == _tilesGrid && _category == category && TileFilter() == null)
             };
@@ -90,7 +90,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _tileMenu.Items.Add(show);
 
             _tileMenu.Items.Add(new ToolStripSeparator());
-            var showIds = new ToolStripMenuItem("Show ids under tiles") { Checked = grid.ShowIds };
+            var showIds = new ToolStripMenuItem("Show Ids Under Tiles") { Checked = grid.ShowIds };
             showIds.Click += (_, _) =>
             {
                 bool value = !grid.ShowIds;

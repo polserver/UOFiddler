@@ -522,21 +522,21 @@ namespace UoFiddler.Forms
             // 
             optionsToolStripMenuItem.Name = "optionsToolStripMenuItem";
             optionsToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            optionsToolStripMenuItem.Text = "Options..";
+            optionsToolStripMenuItem.Text = "Options...";
             optionsToolStripMenuItem.Click += OnClickOptions;
             // 
             // pathSettingsMenuItem
             // 
             pathSettingsMenuItem.Name = "pathSettingsMenuItem";
             pathSettingsMenuItem.Size = new System.Drawing.Size(212, 22);
-            pathSettingsMenuItem.Text = "Path Settings..";
+            pathSettingsMenuItem.Text = "Path Settings...";
             pathSettingsMenuItem.Click += Click_path;
             //
             // switchProfileMenuItem
             //
             switchProfileMenuItem.Name = "switchProfileMenuItem";
             switchProfileMenuItem.Size = new System.Drawing.Size(212, 22);
-            switchProfileMenuItem.Text = "Switch Profile..";
+            switchProfileMenuItem.Text = "Switch Profile...";
             switchProfileMenuItem.Click += OnClickSwitchProfile;
             //
             // tsSettingsSeparator
@@ -806,7 +806,7 @@ namespace UoFiddler.Forms
             // 
             manageToolStripMenuItem.Name = "manageToolStripMenuItem";
             manageToolStripMenuItem.Size = new System.Drawing.Size(123, 22);
-            manageToolStripMenuItem.Text = "Manage..";
+            manageToolStripMenuItem.Text = "Manage...";
             manageToolStripMenuItem.Click += OnClickToolManage;
             // 
             // toolStripDropDownButtonPlugins
@@ -823,7 +823,7 @@ namespace UoFiddler.Forms
             // 
             manageToolStripMenuItem1.Name = "manageToolStripMenuItem1";
             manageToolStripMenuItem1.Size = new System.Drawing.Size(123, 22);
-            manageToolStripMenuItem1.Text = "Manage..";
+            manageToolStripMenuItem1.Text = "Manage...";
             manageToolStripMenuItem1.Click += OnClickManagePlugins;
             // 
             // tsPluginsSeparator

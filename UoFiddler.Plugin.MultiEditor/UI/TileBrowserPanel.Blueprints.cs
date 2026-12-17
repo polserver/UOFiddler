@@ -379,7 +379,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 string shown = _blueprintGroup;
                 bool favorite = favorites.Contains(shown, StringComparer.OrdinalIgnoreCase);
                 chooser.DropDownItems.Add(new ToolStripSeparator());
-                chooser.DropDownItems.Add(favorite ? $"Remove \"{shown}\" from favorites" : $"Add \"{shown}\" to favorites", null,
+                chooser.DropDownItems.Add(favorite ? $"Remove \"{shown}\" from Favorites" : $"Add \"{shown}\" to Favorites", null,
                     (_, _) => SetFavoriteGroup(shown, !favorite));
                 chooser.DropDownItems.Add($"Rename \"{shown}\"...", null, (_, _) => RenameBlueprintGroup(shown));
                 chooser.DropDownItems.Add($"Remove \"{shown}\" (its blueprints become ungrouped)", null, (_, _) => RemoveBlueprintGroup(shown));
@@ -408,7 +408,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                     if (e.Button == MouseButtons.Right)
                     {
                         ClearMenu(_blueprintMenu.Items);
-                        _blueprintMenu.Items.Add($"Remove \"{favorite}\" from favorites", null, (_, _) => SetFavoriteGroup(favorite, false));
+                        _blueprintMenu.Items.Add($"Remove \"{favorite}\" from Favorites", null, (_, _) => SetFavoriteGroup(favorite, false));
                         _blueprintMenu.Show(_blueprintGroupBar, _blueprintGroupBar.PointToClient(Cursor.Position));
                     }
                 };
@@ -502,7 +502,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             ClearMenu(_blueprintMenu.Items);
             _blueprintMenu.Items.Add("Place", null, (_, _) => PlaceSelectedBlueprint());
 
-            var move = new ToolStripMenuItem("Move to group");
+            var move = new ToolStripMenuItem("Move to Group");
             void Target(string text, string group)
             {
                 var item = new ToolStripMenuItem(text) { Checked = blueprint.Group == group, Enabled = blueprint.Group != group };
@@ -517,7 +517,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             move.DropDownItems.Add(new ToolStripSeparator());
-            move.DropDownItems.Add("New group...", null, (_, _) => CreateBlueprintGroup(blueprint));
+            move.DropDownItems.Add("New Group...", null, (_, _) => CreateBlueprintGroup(blueprint));
             _blueprintMenu.Items.Add(move);
             _blueprintMenu.Items.Add("Rename...", null, (_, _) => RenameSelectedBlueprint());
             _blueprintMenu.Items.Add("Delete", null, (_, _) => DeleteSelectedBlueprint());

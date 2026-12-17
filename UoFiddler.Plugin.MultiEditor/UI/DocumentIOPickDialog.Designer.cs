@@ -130,7 +130,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _saveBlueprints.Name = "_saveBlueprints";
             _saveBlueprints.Size = new System.Drawing.Size(145, 23);
             _saveBlueprints.TabIndex = 10;
-            _saveBlueprints.Text = "Save as blueprints...";
+            _saveBlueprints.Text = "Save as Blueprints...";
             _saveBlueprints.UseVisualStyleBackColor = true;
             _saveBlueprints.Visible = false;
             _saveBlueprints.Click += SaveBlueprints_Click;

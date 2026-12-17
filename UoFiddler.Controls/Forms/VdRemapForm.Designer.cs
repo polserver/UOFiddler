@@ -105,7 +105,7 @@ namespace UoFiddler.Controls.Forms
             DefaultsButton.Name = "DefaultsButton";
             DefaultsButton.Size = new System.Drawing.Size(120, 27);
             DefaultsButton.TabIndex = 5;
-            DefaultsButton.Text = "Default mapping";
+            DefaultsButton.Text = "Default Mapping";
             DefaultsButton.UseVisualStyleBackColor = true;
             DefaultsButton.Click += OnClickDefaults;
             //

@@ -154,7 +154,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _showHidden.Name = "_showHidden";
             _showHidden.Size = new System.Drawing.Size(160, 26);
             _showHidden.TabIndex = 2;
-            _showHidden.Text = "Show hidden tiles";
+            _showHidden.Text = "Show Hidden Tiles";
             _showHidden.UseVisualStyleBackColor = true;
             _showHidden.Click += ShowHidden_Click;
             // 
@@ -164,7 +164,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _editFloors.Name = "_editFloors";
             _editFloors.Size = new System.Drawing.Size(106, 26);
             _editFloors.TabIndex = 3;
-            _editFloors.Text = "Edit floors...";
+            _editFloors.Text = "Edit Floors...";
             _editFloors.UseVisualStyleBackColor = true;
             _editFloors.Click += EditFloors_Click;
             // 
@@ -352,7 +352,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             stackDeleteButton.Name = "stackDeleteButton";
             stackDeleteButton.Size = new System.Drawing.Size(56, 26);
             stackDeleteButton.TabIndex = 2;
-            stackDeleteButton.Text = "Delete";
+            stackDeleteButton.Text = "Remove";
             stackDeleteButton.UseVisualStyleBackColor = true;
             stackDeleteButton.Click += StackDeleteButton_Click;
             // 
@@ -580,7 +580,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             groupDeleteButton.Name = "groupDeleteButton";
             groupDeleteButton.Size = new System.Drawing.Size(56, 26);
             groupDeleteButton.TabIndex = 8;
-            groupDeleteButton.Text = "Delete";
+            groupDeleteButton.Text = "Remove";
             groupDeleteButton.UseVisualStyleBackColor = true;
             groupDeleteButton.Click += GroupDeleteButton_Click;
             // 
@@ -613,7 +613,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             selectionKeepButton.Name = "selectionKeepButton";
             selectionKeepButton.Size = new System.Drawing.Size(76, 26);
             selectionKeepButton.TabIndex = 11;
-            selectionKeepButton.Text = "Keep only";
+            selectionKeepButton.Text = "Keep Only";
             selectionKeepButton.UseVisualStyleBackColor = true;
             selectionKeepButton.Click += SelectionKeepButton_Click;
             // 

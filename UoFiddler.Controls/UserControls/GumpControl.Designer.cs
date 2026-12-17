@@ -267,7 +267,7 @@ namespace UoFiddler.Controls.UserControls
             insertToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { InsertText });
             insertToolStripMenuItem.Name = "insertToolStripMenuItem";
             insertToolStripMenuItem.Size = new System.Drawing.Size(206, 22);
-            insertToolStripMenuItem.Text = "Insert At...";
+            insertToolStripMenuItem.Text = "Insert At";
             // 
             // InsertText
             // 
@@ -281,7 +281,7 @@ namespace UoFiddler.Controls.UserControls
             toolStripMenuItem1.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { InsertStartingFromTb });
             toolStripMenuItem1.Name = "toolStripMenuItem1";
             toolStripMenuItem1.Size = new System.Drawing.Size(206, 22);
-            toolStripMenuItem1.Text = "Insert Starting From...";
+            toolStripMenuItem1.Text = "Insert Starting From";
             // 
             // InsertStartingFromTb
             // 
@@ -395,34 +395,34 @@ namespace UoFiddler.Controls.UserControls
             exportAllToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { asBmpToolStripMenuItem1, asTiffToolStripMenuItem1, asJpgToolStripMenuItem, asPngToolStripMenuItem });
             exportAllToolStripMenuItem.Name = "exportAllToolStripMenuItem";
             exportAllToolStripMenuItem.Size = new System.Drawing.Size(367, 22);
-            exportAllToolStripMenuItem.Text = "Export All...";
+            exportAllToolStripMenuItem.Text = "Export All";
             // 
             // asBmpToolStripMenuItem1
             // 
             asBmpToolStripMenuItem1.Name = "asBmpToolStripMenuItem1";
             asBmpToolStripMenuItem1.Size = new System.Drawing.Size(115, 22);
-            asBmpToolStripMenuItem1.Text = "As Bmp";
+            asBmpToolStripMenuItem1.Text = "As Bmp...";
             asBmpToolStripMenuItem1.Click += OnClick_SaveAllBmp;
             // 
             // asTiffToolStripMenuItem1
             // 
             asTiffToolStripMenuItem1.Name = "asTiffToolStripMenuItem1";
             asTiffToolStripMenuItem1.Size = new System.Drawing.Size(115, 22);
-            asTiffToolStripMenuItem1.Text = "As Tiff";
+            asTiffToolStripMenuItem1.Text = "As Tiff...";
             asTiffToolStripMenuItem1.Click += OnClick_SaveAllTiff;
             // 
             // asJpgToolStripMenuItem
             // 
             asJpgToolStripMenuItem.Name = "asJpgToolStripMenuItem";
             asJpgToolStripMenuItem.Size = new System.Drawing.Size(115, 22);
-            asJpgToolStripMenuItem.Text = "As Jpg";
+            asJpgToolStripMenuItem.Text = "As Jpg...";
             asJpgToolStripMenuItem.Click += OnClick_SaveAllJpg;
             // 
             // asPngToolStripMenuItem
             // 
             asPngToolStripMenuItem.Name = "asPngToolStripMenuItem";
             asPngToolStripMenuItem.Size = new System.Drawing.Size(115, 22);
-            asPngToolStripMenuItem.Text = "As Png";
+            asPngToolStripMenuItem.Text = "As Png...";
             asPngToolStripMenuItem.Click += OnClick_SaveAllPng;
             // 
             // preloadToolStripMenuItem

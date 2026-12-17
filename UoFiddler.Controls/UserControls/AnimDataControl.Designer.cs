@@ -285,7 +285,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             hueToolStripMenuItem.Name = "hueToolStripMenuItem";
             hueToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
-            hueToolStripMenuItem.Text = "Hue";
+            hueToolStripMenuItem.Text = "Hue...";
             hueToolStripMenuItem.Click += OnClick_Hue;
             // 
             // animateToolStripMenuItem

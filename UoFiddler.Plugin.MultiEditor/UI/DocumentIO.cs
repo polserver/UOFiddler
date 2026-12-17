@@ -16,6 +16,7 @@ using System.Xml;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Plugin.MultiEditor.Model;
 using UoFiddler.Plugin.MultiEditor.Storage;
@@ -396,7 +397,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return false;
             }
 
-            FileSavedDialog.Show(owner, fileName, "Multi design saved successfully.");
+            FileSavedDialog.Show(owner, fileName, SaveFeedback.OneFile);
             return true;
         }
 

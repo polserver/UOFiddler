@@ -251,12 +251,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             bool bottom = _session.Layers.Count > 0 && _session.Layers[0] == layer;
             _menu.Items.Add("Rename", null, (_, _) => item.BeginEdit());
             _menu.Items.Add("Duplicate", null, (_, _) => Duplicate(layer));
-            _menu.Items.Add("Delete", null, (_, _) => Delete(layer)).Enabled = _session.Layers.Count > 1;
-            _menu.Items.Add("Merge down", null, (_, _) => MergeDown(layer)).Enabled = !bottom;
+            _menu.Items.Add("Remove", null, (_, _) => Delete(layer)).Enabled = _session.Layers.Count > 1;
+            _menu.Items.Add("Merge Down", null, (_, _) => MergeDown(layer)).Enabled = !bottom;
             _menu.Items.Add(new ToolStripSeparator());
-            _menu.Items.Add("Show only this layer", null, (_, _) => _session.SoloLayer(layer));
-            _menu.Items.Add("Select tiles on this layer", null, (_, _) => _session.SelectLayer(layer));
-            _menu.Items.Add("Move selection to this layer", null, (_, _) => _session.MoveSelectionToLayer(layer)).Enabled = _session.Selection.Count > 0;
+            _menu.Items.Add("Show Only This Layer", null, (_, _) => _session.SoloLayer(layer));
+            _menu.Items.Add("Select Tiles on This Layer", null, (_, _) => _session.SelectLayer(layer));
+            _menu.Items.Add("Move Selection to This Layer", null, (_, _) => _session.MoveSelectionToLayer(layer)).Enabled = _session.Selection.Count > 0;
             _menu.Show(_list, location);
         }
 

@@ -403,25 +403,25 @@ namespace UoFiddler.Controls.UserControls
             switch (node.Tag)
             {
                 case TileGroupFile file:
-                    nodeContextMenu.Items.Add("Add category...", null, (s, a) => AddCategory(file));
+                    nodeContextMenu.Items.Add("Add Category...", null, (s, a) => AddCategory(file));
                     break;
                 case TileCategory category:
                     if (category.File.HasStyleColumn)
                     {
-                        nodeContextMenu.Items.Add("Add style...", null, (s, a) => AddStyle(category));
+                        nodeContextMenu.Items.Add("Add Style...", null, (s, a) => AddStyle(category));
                     }
                     nodeContextMenu.Items.Add("Rename...", null, (s, a) => RenameCategory(category));
                     if (category.File.HasTidColumn)
                     {
-                        nodeContextMenu.Items.Add("Set cliloc TID...", null, (s, a) => EditCategoryTid(category));
+                        nodeContextMenu.Items.Add("Set Cliloc TID...", null, (s, a) => EditCategoryTid(category));
                     }
                     nodeContextMenu.Items.Add(new ToolStripSeparator());
-                    nodeContextMenu.Items.Add("Delete category", null, (s, a) => DeleteCategory(category));
+                    nodeContextMenu.Items.Add("Remove Category", null, (s, a) => DeleteCategory(category));
                     break;
                 case TileStyle style when style.Index >= 0:
                     nodeContextMenu.Items.Add("Rename...", null, (s, a) => RenameStyle(style));
                     nodeContextMenu.Items.Add(new ToolStripSeparator());
-                    nodeContextMenu.Items.Add("Delete style", null, (s, a) => DeleteStyle(style));
+                    nodeContextMenu.Items.Add("Remove Style", null, (s, a) => DeleteStyle(style));
                     break;
                 default:
                     e.Cancel = true;

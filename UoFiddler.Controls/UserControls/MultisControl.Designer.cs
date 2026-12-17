@@ -302,34 +302,34 @@ namespace UoFiddler.Controls.UserControls
             exportAllImagesToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { aToolStripMenuItem, asTiffToolStripMenuItem1, asJpgToolStripMenuItem, asPngToolStripMenuItem1 });
             exportAllImagesToolStripMenuItem.Name = "exportAllImagesToolStripMenuItem";
             exportAllImagesToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            exportAllImagesToolStripMenuItem.Text = "Export All Images...";
+            exportAllImagesToolStripMenuItem.Text = "Export All Images";
             // 
             // aToolStripMenuItem
             // 
             aToolStripMenuItem.Name = "aToolStripMenuItem";
             aToolStripMenuItem.Size = new System.Drawing.Size(115, 22);
-            aToolStripMenuItem.Text = "As Bmp";
+            aToolStripMenuItem.Text = "As Bmp...";
             aToolStripMenuItem.Click += OnClick_SaveAllBmp;
             // 
             // asTiffToolStripMenuItem1
             // 
             asTiffToolStripMenuItem1.Name = "asTiffToolStripMenuItem1";
             asTiffToolStripMenuItem1.Size = new System.Drawing.Size(115, 22);
-            asTiffToolStripMenuItem1.Text = "As Tiff";
+            asTiffToolStripMenuItem1.Text = "As Tiff...";
             asTiffToolStripMenuItem1.Click += OnClick_SaveAllTiff;
             // 
             // asJpgToolStripMenuItem
             // 
             asJpgToolStripMenuItem.Name = "asJpgToolStripMenuItem";
             asJpgToolStripMenuItem.Size = new System.Drawing.Size(115, 22);
-            asJpgToolStripMenuItem.Text = "As Jpg";
+            asJpgToolStripMenuItem.Text = "As Jpg...";
             asJpgToolStripMenuItem.Click += OnClick_SaveAllJpg;
             // 
             // asPngToolStripMenuItem1
             // 
             asPngToolStripMenuItem1.Name = "asPngToolStripMenuItem1";
             asPngToolStripMenuItem1.Size = new System.Drawing.Size(115, 22);
-            asPngToolStripMenuItem1.Text = "As Png";
+            asPngToolStripMenuItem1.Text = "As Png...";
             asPngToolStripMenuItem1.Click += OnClick_SaveAllPng;
             // 
             // ChangeBackgroundColorToolStripMenuItem
@@ -361,41 +361,41 @@ namespace UoFiddler.Controls.UserControls
             exportAllPartsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { toTextFileToolStripMenuItem1, toUOAFileToolStripMenuItem, toWSCFileToolStripMenuItem, toCSVFileToolStripMenuItem, toUOX3FileToolStripMenuItem, toXMLFileToolStripMenuItem });
             exportAllPartsToolStripMenuItem.Name = "exportAllPartsToolStripMenuItem";
             exportAllPartsToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            exportAllPartsToolStripMenuItem.Text = "Export All Parts...";
+            exportAllPartsToolStripMenuItem.Text = "Export All Parts";
             // 
             // toTextFileToolStripMenuItem1
             // 
             toTextFileToolStripMenuItem1.Name = "toTextFileToolStripMenuItem1";
             toTextFileToolStripMenuItem1.Size = new System.Drawing.Size(196, 22);
-            toTextFileToolStripMenuItem1.Text = "To Text File";
+            toTextFileToolStripMenuItem1.Text = "To Text File...";
             toTextFileToolStripMenuItem1.Click += OnClick_SaveAllText;
             // 
             // toUOAFileToolStripMenuItem
             // 
             toUOAFileToolStripMenuItem.Name = "toUOAFileToolStripMenuItem";
             toUOAFileToolStripMenuItem.Size = new System.Drawing.Size(196, 22);
-            toUOAFileToolStripMenuItem.Text = "To UOA File";
+            toUOAFileToolStripMenuItem.Text = "To UOA File...";
             toUOAFileToolStripMenuItem.Click += OnClick_SaveAllUOA;
             // 
             // toWSCFileToolStripMenuItem
             // 
             toWSCFileToolStripMenuItem.Name = "toWSCFileToolStripMenuItem";
             toWSCFileToolStripMenuItem.Size = new System.Drawing.Size(196, 22);
-            toWSCFileToolStripMenuItem.Text = "To WSC File";
+            toWSCFileToolStripMenuItem.Text = "To WSC File...";
             toWSCFileToolStripMenuItem.Click += OnClick_SaveAllWSC;
             // 
             // toCSVFileToolStripMenuItem
             // 
             toCSVFileToolStripMenuItem.Name = "toCSVFileToolStripMenuItem";
             toCSVFileToolStripMenuItem.Size = new System.Drawing.Size(196, 22);
-            toCSVFileToolStripMenuItem.Text = "To CSV File";
+            toCSVFileToolStripMenuItem.Text = "To CSV File...";
             toCSVFileToolStripMenuItem.Click += OnClick_SaveAllCSV;
             // 
             // toUOX3FileToolStripMenuItem
             // 
             toUOX3FileToolStripMenuItem.Name = "toUOX3FileToolStripMenuItem";
             toUOX3FileToolStripMenuItem.Size = new System.Drawing.Size(196, 22);
-            toUOX3FileToolStripMenuItem.Text = "To UOX3 File";
+            toUOX3FileToolStripMenuItem.Text = "To UOX3 File...";
             toUOX3FileToolStripMenuItem.Click += OnClick_SaveAllUox3;
             // 
             // toXMLFileToolStripMenuItem

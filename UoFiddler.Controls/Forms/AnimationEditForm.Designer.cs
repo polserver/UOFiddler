@@ -271,7 +271,7 @@
             //
             copyActionToolStripMenuItem.Name = "copyActionToolStripMenuItem";
             copyActionToolStripMenuItem.Size = new System.Drawing.Size(157, 22);
-            copyActionToolStripMenuItem.Text = "Copy Action To..";
+            copyActionToolStripMenuItem.Text = "Copy Action To...";
             copyActionToolStripMenuItem.ToolTipText = "Copy the selected action, all directions, to another body or action";
             copyActionToolStripMenuItem.Click += OnClickCopyAction;
             //
@@ -280,7 +280,7 @@
             extractImagesToolStripMenuItem1.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { asBmpToolStripMenuItem, asTiffToolStripMenuItem, asJpgToolStripMenuItem, asPngToolStripMenuItem });
             extractImagesToolStripMenuItem1.Name = "extractImagesToolStripMenuItem1";
             extractImagesToolStripMenuItem1.Size = new System.Drawing.Size(157, 22);
-            extractImagesToolStripMenuItem1.Text = "Extract Images..";
+            extractImagesToolStripMenuItem1.Text = "Export Images";
             // 
             // asBmpToolStripMenuItem
             // 
@@ -319,20 +319,20 @@
             importToolStripMenuItem1.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { fromvdToolStripMenuItem, actionFromVdToolStripMenuItem });
             importToolStripMenuItem1.Name = "importToolStripMenuItem1";
             importToolStripMenuItem1.Size = new System.Drawing.Size(157, 22);
-            importToolStripMenuItem1.Text = "Import..";
+            importToolStripMenuItem1.Text = "Import";
             // 
             // fromvdToolStripMenuItem
             // 
             fromvdToolStripMenuItem.Name = "fromvdToolStripMenuItem";
             fromvdToolStripMenuItem.Size = new System.Drawing.Size(165, 22);
-            fromvdToolStripMenuItem.Text = "Body from .vd";
+            fromvdToolStripMenuItem.Text = "Body from .vd...";
             fromvdToolStripMenuItem.Click += OnClickImportFromVD;
             //
             // actionFromVdToolStripMenuItem
             //
             actionFromVdToolStripMenuItem.Name = "actionFromVdToolStripMenuItem";
             actionFromVdToolStripMenuItem.Size = new System.Drawing.Size(165, 22);
-            actionFromVdToolStripMenuItem.Text = "Action from .vd";
+            actionFromVdToolStripMenuItem.Text = "Action from .vd...";
             actionFromVdToolStripMenuItem.ToolTipText = "Replace the selected action, all directions, with a single-action .vd";
             actionFromVdToolStripMenuItem.Click += OnClickImportActionFromVD;
             // 
@@ -341,7 +341,7 @@
             exportToolStripMenuItem1.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { tovdToolStripMenuItem, actionToVdToolStripMenuItem, tovdScaledToolStripMenuItem, actionToVdScaledToolStripMenuItem, tovdRemappedToolStripMenuItem });
             exportToolStripMenuItem1.Name = "exportToolStripMenuItem1";
             exportToolStripMenuItem1.Size = new System.Drawing.Size(157, 22);
-            exportToolStripMenuItem1.Text = "Export..";
+            exportToolStripMenuItem1.Text = "Export";
             // 
             // tovdToolStripMenuItem
             // 
@@ -482,7 +482,7 @@
             exportToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { bmpToolStripMenuItem, tiffToolStripMenuItem, textToolStripMenuItem });
             exportToolStripMenuItem.Name = "exportToolStripMenuItem";
             exportToolStripMenuItem.Size = new System.Drawing.Size(116, 22);
-            exportToolStripMenuItem.Text = "Export..";
+            exportToolStripMenuItem.Text = "Export";
             // 
             // bmpToolStripMenuItem
             // 
@@ -513,27 +513,27 @@
             importToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { fromTxtToolStripMenuItem, fromGifToolStripMenuItem, fromImageToolStripMenuItem });
             importToolStripMenuItem.Name = "importToolStripMenuItem";
             importToolStripMenuItem.Size = new System.Drawing.Size(116, 22);
-            importToolStripMenuItem.Text = "Import..";
+            importToolStripMenuItem.Text = "Import";
             // 
             // fromTxtToolStripMenuItem
             // 
             fromTxtToolStripMenuItem.Name = "fromTxtToolStripMenuItem";
             fromTxtToolStripMenuItem.Size = new System.Drawing.Size(138, 22);
-            fromTxtToolStripMenuItem.Text = "From Txt";
+            fromTxtToolStripMenuItem.Text = "From Txt...";
             fromTxtToolStripMenuItem.Click += OnClickImportPalette;
             // 
             // fromGifToolStripMenuItem
             // 
             fromGifToolStripMenuItem.Name = "fromGifToolStripMenuItem";
             fromGifToolStripMenuItem.Size = new System.Drawing.Size(138, 22);
-            fromGifToolStripMenuItem.Text = "From Gif";
+            fromGifToolStripMenuItem.Text = "From Gif...";
             fromGifToolStripMenuItem.Click += FromGifToolStripMenuItem_Click;
             // 
             // fromImageToolStripMenuItem
             // 
             fromImageToolStripMenuItem.Name = "fromImageToolStripMenuItem";
             fromImageToolStripMenuItem.Size = new System.Drawing.Size(138, 22);
-            fromImageToolStripMenuItem.Text = "From Image";
+            fromImageToolStripMenuItem.Text = "From Image...";
             fromImageToolStripMenuItem.Click += OnClickGeneratePalette;
             // 
             // FramesListView
@@ -564,8 +564,8 @@
             allDirectionsAddToolStripMenuItem.AutoToolTip = true;
             allDirectionsAddToolStripMenuItem.Name = "allDirectionsAddToolStripMenuItem";
             allDirectionsAddToolStripMenuItem.Size = new System.Drawing.Size(412, 22);
-            allDirectionsAddToolStripMenuItem.Text = "All directions add";
-            allDirectionsAddToolStripMenuItem.ToolTipText = "Select 5 GIFs to add, one per direction, or select an action's images named ..._{direction}_{frame} (as Extract Images writes them) to replace its frames";
+            allDirectionsAddToolStripMenuItem.Text = "All Directions Add...";
+            allDirectionsAddToolStripMenuItem.ToolTipText = "Select 5 GIFs to add, one per direction, or select an action's images named ..._{direction}_{frame} (as Export Images writes them) to replace its frames";
             allDirectionsAddToolStripMenuItem.Click += AllDirectionsAddToolStripMenuItem_Click;
             // 
             // allDirectionsAddWithCanvasToolStripMenuItem
@@ -573,7 +573,7 @@
             allDirectionsAddWithCanvasToolStripMenuItem.AutoToolTip = true;
             allDirectionsAddWithCanvasToolStripMenuItem.Name = "allDirectionsAddWithCanvasToolStripMenuItem";
             allDirectionsAddWithCanvasToolStripMenuItem.Size = new System.Drawing.Size(412, 22);
-            allDirectionsAddWithCanvasToolStripMenuItem.Text = "All directions add with Canvas";
+            allDirectionsAddWithCanvasToolStripMenuItem.Text = "All Directions Add with Canvas...";
             allDirectionsAddWithCanvasToolStripMenuItem.ToolTipText = "Select 5 Gifs to add ,one by one, in a diferent direction (with canvas reduction algorithm)";
             allDirectionsAddWithCanvasToolStripMenuItem.Click += AllDirectionsAddWithCanvasToolStripMenuItem_Click;
             // 
@@ -581,7 +581,7 @@
             // 
             addDirectionsAddWithCanvasUniqueImageToolStripMenuItem.Name = "addDirectionsAddWithCanvasUniqueImageToolStripMenuItem";
             addDirectionsAddWithCanvasUniqueImageToolStripMenuItem.Size = new System.Drawing.Size(412, 22);
-            addDirectionsAddWithCanvasUniqueImageToolStripMenuItem.Text = "All directions add with Canvas ( CV5 Gif Style )";
+            addDirectionsAddWithCanvasUniqueImageToolStripMenuItem.Text = "All Directions Add with Canvas ( CV5 Gif Style )...";
             addDirectionsAddWithCanvasUniqueImageToolStripMenuItem.Click += AddDirectionsAddWithCanvasUniqueImageToolStripMenuItem_Click;
             // 
             // allDirectionsAddWithCanvasKRframeEditorColorCorrectorToolStripMenuItem
@@ -589,7 +589,7 @@
             allDirectionsAddWithCanvasKRframeEditorColorCorrectorToolStripMenuItem.AutoToolTip = true;
             allDirectionsAddWithCanvasKRframeEditorColorCorrectorToolStripMenuItem.Name = "allDirectionsAddWithCanvasKRframeEditorColorCorrectorToolStripMenuItem";
             allDirectionsAddWithCanvasKRframeEditorColorCorrectorToolStripMenuItem.Size = new System.Drawing.Size(412, 22);
-            allDirectionsAddWithCanvasKRframeEditorColorCorrectorToolStripMenuItem.Text = "All directions add with Canvas ( KRframeViewer Color Corrector)";
+            allDirectionsAddWithCanvasKRframeEditorColorCorrectorToolStripMenuItem.Text = "All Directions Add with Canvas ( KRframeViewer Color Corrector)...";
             allDirectionsAddWithCanvasKRframeEditorColorCorrectorToolStripMenuItem.ToolTipText = "Add image removing all green colors";
             allDirectionsAddWithCanvasKRframeEditorColorCorrectorToolStripMenuItem.Click += AllDirectionsAddWithCanvasKRFrameEditorColorCorrectorToolStripMenuItem_Click;
             // 
@@ -598,7 +598,7 @@
             addToolStripMenuItem1.AutoToolTip = true;
             addToolStripMenuItem1.Name = "addToolStripMenuItem1";
             addToolStripMenuItem1.Size = new System.Drawing.Size(412, 22);
-            addToolStripMenuItem1.Text = "Add";
+            addToolStripMenuItem1.Text = "Add...";
             addToolStripMenuItem1.ToolTipText = "Add image";
             addToolStripMenuItem1.Click += OnClickAdd;
             // 
@@ -607,7 +607,7 @@
             addWithCanvasToolStripMenuItem.AutoToolTip = true;
             addWithCanvasToolStripMenuItem.Name = "addWithCanvasToolStripMenuItem";
             addWithCanvasToolStripMenuItem.Size = new System.Drawing.Size(412, 22);
-            addWithCanvasToolStripMenuItem.Text = "Add with Canvas";
+            addWithCanvasToolStripMenuItem.Text = "Add with Canvas...";
             addWithCanvasToolStripMenuItem.ToolTipText = "Add image with canvas reduction algorithm";
             addWithCanvasToolStripMenuItem.Click += AddWithCanvasToolStripMenuItem_Click;
             // 
@@ -615,7 +615,7 @@
             // 
             replaceToolStripMenuItem.Name = "replaceToolStripMenuItem";
             replaceToolStripMenuItem.Size = new System.Drawing.Size(412, 22);
-            replaceToolStripMenuItem.Text = "Replace";
+            replaceToolStripMenuItem.Text = "Replace...";
             replaceToolStripMenuItem.Click += OnClickReplace;
             // 
             // removeToolStripMenuItem1
@@ -1666,7 +1666,7 @@
             // 
             ExportAllToVDToolStripMenuItem.Name = "ExportAllToVDToolStripMenuItem";
             ExportAllToVDToolStripMenuItem.Size = new System.Drawing.Size(186, 22);
-            ExportAllToVDToolStripMenuItem.Text = "Export All Valid To VD";
+            ExportAllToVDToolStripMenuItem.Text = "Export All Valid to VD...";
             ExportAllToVDToolStripMenuItem.Click += OnClickExportAllToVD;
             // 
             // AnimationTimer

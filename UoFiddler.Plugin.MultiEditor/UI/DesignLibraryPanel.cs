@@ -389,12 +389,12 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             UoaDesign design = Selected;
             int count = _list.SelectedIndices.Count;
             _open.Enabled = design != null;
-            _open.Text = count > 1 ? $"Open {count} in tabs" : "Open in a new tab";
+            _open.Text = count > 1 ? $"Open {count} in Tabs" : "Open in a New Tab";
 
             // Placing is a paste under the cursor: one design at a time.
             _place.Enabled = count == 1;
             _saveBlueprints.Enabled = design != null;
-            _saveBlueprints.Text = count > 1 ? $"Save {count} as blueprints..." : "Save as blueprint...";
+            _saveBlueprints.Text = count > 1 ? $"Save {count} as Blueprints..." : "Save as Blueprint...";
             if (design == null)
             {
                 SetPreview(null);

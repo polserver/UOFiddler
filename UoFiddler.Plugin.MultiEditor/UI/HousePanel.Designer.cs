@@ -218,7 +218,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _saveTheme.Name = "_saveTheme";
             _saveTheme.Size = new System.Drawing.Size(38, 25);
             _saveTheme.TabIndex = 2;
-            _saveTheme.Text = "Save";
+            _saveTheme.Text = "Save...";
             _saveTheme.AutoEllipsis = true;
             _saveTheme.UseVisualStyleBackColor = true;
             _toolTip.SetToolTip(_saveTheme, "Saves the styles of this house as a theme of your own.");
@@ -878,7 +878,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _saveDraft.Name = "_saveDraft";
             _saveDraft.Size = new System.Drawing.Size(76, 25);
             _saveDraft.TabIndex = 63;
-            _saveDraft.Text = "Save draft";
+            _saveDraft.Text = "Save Draft...";
             _saveDraft.AutoEllipsis = true;
             _saveDraft.UseVisualStyleBackColor = true;
             _saveDraft.Click += SaveDraft_Click;
@@ -889,7 +889,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _openDraft.Name = "_openDraft";
             _openDraft.Size = new System.Drawing.Size(76, 25);
             _openDraft.TabIndex = 64;
-            _openDraft.Text = "Open draft";
+            _openDraft.Text = "Open Draft...";
             _openDraft.AutoEllipsis = true;
             _openDraft.UseVisualStyleBackColor = true;
             _openDraft.Click += OpenDraft_Click;
@@ -901,7 +901,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _blueprint.Name = "_blueprint";
             _blueprint.Size = new System.Drawing.Size(82, 25);
             _blueprint.TabIndex = 65;
-            _blueprint.Text = "As blueprint";
+            _blueprint.Text = "As Blueprint...";
             _blueprint.AutoEllipsis = true;
             _blueprint.UseVisualStyleBackColor = true;
             _blueprint.Click += Blueprint_Click;

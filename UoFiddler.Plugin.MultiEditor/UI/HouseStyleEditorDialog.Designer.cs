@@ -115,7 +115,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _reset.Name = "_reset";
             _reset.Size = new System.Drawing.Size(132, 25);
             _reset.TabIndex = 4;
-            _reset.Text = "Back to shipped";
+            _reset.Text = "Back to Shipped";
             _reset.UseVisualStyleBackColor = true;
             _toolTip.SetToolTip(_reset, "Drops your changes to this style: it is again as the shipped style file has it.");
             _reset.Click += Reset_Click;
@@ -247,7 +247,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _fromBrowser.Name = "_fromBrowser";
             _fromBrowser.Size = new System.Drawing.Size(94, 25);
             _fromBrowser.TabIndex = 17;
-            _fromBrowser.Text = "Drawn tile";
+            _fromBrowser.Text = "Drawn Tile";
             _fromBrowser.UseVisualStyleBackColor = true;
             _toolTip.SetToolTip(_fromBrowser, "Takes the tile chosen in the tile browser.");
             _fromBrowser.Click += FromBrowser_Click;
@@ -259,7 +259,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _setPiece.Name = "_setPiece";
             _setPiece.Size = new System.Drawing.Size(118, 25);
             _setPiece.TabIndex = 18;
-            _setPiece.Text = "Set piece";
+            _setPiece.Text = "Set Piece";
             _setPiece.UseVisualStyleBackColor = true;
             _toolTip.SetToolTip(_setPiece, "Gives the role this tile: a new piece, or another tile for one the style has.");
             _setPiece.Click += SetPiece_Click;
@@ -271,7 +271,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _removePiece.Name = "_removePiece";
             _removePiece.Size = new System.Drawing.Size(158, 25);
             _removePiece.TabIndex = 19;
-            _removePiece.Text = "Remove piece";
+            _removePiece.Text = "Remove Piece";
             _removePiece.UseVisualStyleBackColor = true;
             _removePiece.Click += RemovePiece_Click;
             //

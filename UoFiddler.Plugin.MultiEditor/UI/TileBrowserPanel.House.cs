@@ -40,7 +40,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         private HouseStyle _houseStyle;
         private HousePartKind _houseKind = HousePartKind.Wall;
         private bool _foundationPicked;
-        private const string _swapText = "Swap selection to this style";
+        private const string _swapText = "Swap Selection to This Style";
         private bool _patternsShown;
         private FloorPattern _pattern;
         private TileBrowserGrid _housePieces;
@@ -219,7 +219,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 _familyButton.DropDownItems.Add(item);
             }
 
-            Add("All families", null);
+            Add("All Families", null);
             if (_houseStyles == null)
             {
                 return;
@@ -496,7 +496,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _housePieces.SetItems(_pattern != null ? _pattern.Pieces().Select(id => (int)id).ToList() : new List<int>());
             _housePiecesLabel.Text = _pattern != null ? $"Pieces of {_pattern.Name}" : "Pieces";
             _houseHint.Text = "Drag an area: corners, sides and fill are laid as in the pattern, repeated to fit.";
-            _swapButton.Text = "Delete this pattern";
+            _swapButton.Text = "Remove This Pattern";
             _swapButton.Enabled = _pattern != null && !_pattern.BuiltIn;
             _houseVersion = _filterVersion;
             UpdateStatus();

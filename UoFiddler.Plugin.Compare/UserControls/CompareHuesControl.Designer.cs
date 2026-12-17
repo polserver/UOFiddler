@@ -104,7 +104,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             applyHue1ToHue2ToolStripMenuItem.Name = "applyHue1ToHue2ToolStripMenuItem";
             applyHue1ToHue2ToolStripMenuItem.Size = new System.Drawing.Size(164, 22);
-            applyHue1ToHue2ToolStripMenuItem.Text = "Apply Hue to left";
+            applyHue1ToHue2ToolStripMenuItem.Text = "Apply Hue to Left";
             applyHue1ToHue2ToolStripMenuItem.Click += OnClickApplyHue1to2;
             // 
             // pictureBox2

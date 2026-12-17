@@ -1340,7 +1340,7 @@ namespace UoFiddler.Controls.UserControls
                 ToolStripItemCollection items = layerFilterToolStripDropDownButton.DropDownItems;
                 items.Clear();
 
-                ToolStripMenuItem all = new ToolStripMenuItem("All layers");
+                ToolStripMenuItem all = new ToolStripMenuItem("All Layers");
                 all.Click += (_, _) => ClearLayerFilter();
                 items.Add(all);
                 items.Add(new ToolStripSeparator());

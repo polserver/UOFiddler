@@ -87,7 +87,7 @@ namespace UoFiddler.Controls.Forms
             this.button1.Name = "button1";
             this.button1.Size = new System.Drawing.Size(100, 27);
             this.button1.TabIndex = 3;
-            this.button1.Text = "Choose Color";
+            this.button1.Text = "Choose Color...";
             this.button1.UseVisualStyleBackColor = true;
             this.button1.Click += new System.EventHandler(this.OnClickColor);
             // 

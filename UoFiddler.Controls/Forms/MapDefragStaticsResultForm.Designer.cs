@@ -66,7 +66,7 @@ namespace UoFiddler.Controls.Forms
             this.buttonVerify.Name = "buttonVerify";
             this.buttonVerify.Size = new System.Drawing.Size(110, 27);
             this.buttonVerify.TabIndex = 1;
-            this.buttonVerify.Text = "Verify output";
+            this.buttonVerify.Text = "Verify Output";
             this.buttonVerify.UseVisualStyleBackColor = true;
             this.buttonVerify.Click += new System.EventHandler(this.OnClickVerify);
             //
@@ -77,7 +77,7 @@ namespace UoFiddler.Controls.Forms
             this.buttonSave.Name = "buttonSave";
             this.buttonSave.Size = new System.Drawing.Size(110, 27);
             this.buttonSave.TabIndex = 2;
-            this.buttonSave.Text = "Save report...";
+            this.buttonSave.Text = "Save Report...";
             this.buttonSave.UseVisualStyleBackColor = true;
             this.buttonSave.Click += new System.EventHandler(this.OnClickSave);
             //
@@ -99,7 +99,7 @@ namespace UoFiddler.Controls.Forms
             this.buttonOpenFolder.Name = "buttonOpenFolder";
             this.buttonOpenFolder.Size = new System.Drawing.Size(130, 27);
             this.buttonOpenFolder.TabIndex = 4;
-            this.buttonOpenFolder.Text = "Open output folder";
+            this.buttonOpenFolder.Text = "Open Output Folder";
             this.buttonOpenFolder.UseVisualStyleBackColor = true;
             this.buttonOpenFolder.Click += new System.EventHandler(this.OnClickOpenFolder);
             //

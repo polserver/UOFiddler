@@ -70,7 +70,7 @@ namespace UoFiddler.Tests
         /// <summary>
         /// The menu items the solution's plugins add to the Plugins drop-down.
         /// </summary>
-        private static readonly string[] _pluginMenuItems = { "PluginTest", "In-game preview settings...", "Mass Import" };
+        private static readonly string[] _pluginMenuItems = { "PluginTest", "In-Game Preview Settings...", "Mass Import" };
 
         private static string AppOutputDirectory
         {

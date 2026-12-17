@@ -191,7 +191,7 @@ namespace UoFiddler.Plugin.MultiEditor
 
         private void OnItemsContextMenu(ContextMenuStrip strip)
         {
-            var item = new ToolStripMenuItem { Text = "MultiEditor: Draw with this item" };
+            var item = new ToolStripMenuItem { Text = "MultiEditor: Draw with This Item" };
             item.Click += (_, _) =>
             {
                 int selected = _items.SelectedGraphicId;
@@ -205,7 +205,7 @@ namespace UoFiddler.Plugin.MultiEditor
 
         private void OnMapContextMenu(ContextMenuStrip strip, Func<(Map Map, System.Drawing.Point Location)> clickedAt)
         {
-            var item = new ToolStripMenuItem { Text = "MultiEditor: Extract area here..." };
+            var item = new ToolStripMenuItem { Text = "MultiEditor: Extract Area Here..." };
             item.Click += (_, _) =>
             {
                 MultiEditorControl editor = EnsureEditor();

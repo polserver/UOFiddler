@@ -18,7 +18,7 @@ using UoFiddler.Plugin.MapPreview.UI;
 
 namespace UoFiddler.Plugin.MapPreview
 {
-    /// <summary>Adds "In-game preview here..." to the map tab's context menu.</summary>
+    /// <summary>Adds "In-Game Preview Here" to the map tab's context menu.</summary>
     public class MapPreviewPluginBase : PluginBase
     {
         public override string Author { get; } = "UOFiddler";
@@ -83,7 +83,7 @@ namespace UoFiddler.Plugin.MapPreview
 
         public override void ModifyPluginToolStrip(ToolStripDropDownButton toolStrip)
         {
-            var settings = new ToolStripMenuItem { Text = "In-game preview settings..." };
+            var settings = new ToolStripMenuItem { Text = "In-Game Preview Settings..." };
             settings.Click += (_, _) => MapPreviewForm.EditSettings(toolStrip.Owner?.FindForm(), _previewSettings);
             toolStrip.DropDownItems.Add(settings);
         }
@@ -97,7 +97,7 @@ namespace UoFiddler.Plugin.MapPreview
 
         private void OnMapContextMenu(ContextMenuStrip strip, Func<(Map Map, Point Location)> clickedAt)
         {
-            var preview = new ToolStripMenuItem { Text = "In-game preview here" };
+            var preview = new ToolStripMenuItem { Text = "In-Game Preview Here" };
             preview.Click += (_, _) =>
             {
                 (Map map, Point location) = clickedAt();

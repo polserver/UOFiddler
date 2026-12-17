@@ -73,7 +73,7 @@ namespace UoFiddler.Plugin.MassImport.Forms
             this.button2.Name = "button2";
             this.button2.Size = new System.Drawing.Size(88, 27);
             this.button2.TabIndex = 1;
-            this.button2.Text = "Load XML";
+            this.button2.Text = "Load XML...";
             this.button2.UseVisualStyleBackColor = true;
             this.button2.Click += new System.EventHandler(this.LoadXMLOnClick);
             // 

@@ -2067,7 +2067,7 @@ namespace UoFiddler.Controls.Forms
 
                 if (animType == AnimationEditStore.ActionVdType)
                 {
-                    MessageBox.Show("This .vd holds a single action. Use Import.. > Action from .vd on an action instead.",
+                    MessageBox.Show("This .vd holds a single action. Use Import > Action from .vd on an action instead.",
                         "Import", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
@@ -2301,7 +2301,7 @@ namespace UoFiddler.Controls.Forms
 
                 if (animType != AnimationEditStore.ActionVdType)
                 {
-                    MessageBox.Show("This .vd holds a whole body. Use Import.. > Body from .vd on the body instead.",
+                    MessageBox.Show("This .vd holds a whole body. Use Import > Body from .vd on the body instead.",
                         "Import", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
@@ -2643,7 +2643,7 @@ namespace UoFiddler.Controls.Forms
             AfterSelectTreeView(null, null);
         }
 
-        // Matches the names Extract Images writes: anim{file}_{body}_{action}_{direction}_{frame}
+        // Matches the names Export Images writes: anim{file}_{body}_{action}_{direction}_{frame}
         private static readonly System.Text.RegularExpressions.Regex _directionFrameName =
             new System.Text.RegularExpressions.Regex(@"_(\d+)_(\d+)$");
 
@@ -2677,7 +2677,7 @@ namespace UoFiddler.Controls.Forms
             {
                 string list = string.Join(Environment.NewLine, invalid.Take(10)) + (invalid.Count > 10 ? $"{Environment.NewLine}..." : string.Empty);
                 MessageBox.Show($"Image names must end in _{{direction}}_{{frame}} (direction 0-4), once per direction and frame, " +
-                    $"as Extract Images writes them. Not usable:{Environment.NewLine}{list}", "All Directions Add",
+                    $"as Export Images writes them. Not usable:{Environment.NewLine}{list}", "All Directions Add",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return false;
             }

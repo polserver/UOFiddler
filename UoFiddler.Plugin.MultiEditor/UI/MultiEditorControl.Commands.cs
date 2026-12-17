@@ -64,21 +64,21 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             Func<bool> hasDoc = () => Session != null;
             Func<bool> hasSelection = () => Session != null && Session.Selection.Count > 0;
 
-            _new = Command("File", "New multi...", NewDocumentPrompt, Keys.Control | Keys.N, glyph: Glyphs.New);
-            _open = Command("File", "Open from client...", OpenFromClient, Keys.Control | Keys.O, glyph: Glyphs.Open);
-            _import = Command("File", "Import files...", ImportFile, Keys.Control | Keys.I);
-            _importFolder = Command("File", "Import from folder...", ImportFolder, Keys.Control | Keys.Shift | Keys.I);
-            _openDesign = Command("File", "Open design file...", OpenDesignFile, Keys.Control | Keys.Shift | Keys.O);
-            _saveDesign = Command("File", "Save design file", () => SaveDesignFile(saveAs: false), Keys.Control | Keys.Shift | Keys.S, hasDoc);
-            _saveDesignAs = Command("File", "Save design file as...", () => SaveDesignFile(saveAs: true), can: hasDoc);
-            _saveClient = Command("File", "Save to client...", SaveToClient, Keys.Control | Keys.S, hasDoc, glyph: Glyphs.Save);
-            _export = Command("File", "Export file...", ExportFile, Keys.Control | Keys.E, hasDoc);
-            _saveBlueprint = Command("File", "Save as blueprint...", SaveBlueprint, can: hasDoc);
-            _savePattern = Command("File", "Save selection as floor pattern...", SaveFloorPattern, can: hasSelection);
-            _resize = Command("File", "Resize multi...", ResizePrompt, can: hasDoc);
+            _new = Command("File", "New Multi...", NewDocumentPrompt, Keys.Control | Keys.N, glyph: Glyphs.New);
+            _open = Command("File", "Open from Client...", OpenFromClient, Keys.Control | Keys.O, glyph: Glyphs.Open);
+            _import = Command("File", "Import Files...", ImportFile, Keys.Control | Keys.I);
+            _importFolder = Command("File", "Import from Folder...", ImportFolder, Keys.Control | Keys.Shift | Keys.I);
+            _openDesign = Command("File", "Open Design File...", OpenDesignFile, Keys.Control | Keys.Shift | Keys.O);
+            _saveDesign = Command("File", "Save Design File", () => SaveDesignFile(saveAs: false), Keys.Control | Keys.Shift | Keys.S, hasDoc);
+            _saveDesignAs = Command("File", "Save Design File As...", () => SaveDesignFile(saveAs: true), can: hasDoc);
+            _saveClient = Command("File", "Save to Client...", SaveToClient, Keys.Control | Keys.S, hasDoc, glyph: Glyphs.Save);
+            _export = Command("File", "Export File...", ExportFile, Keys.Control | Keys.E, hasDoc);
+            _saveBlueprint = Command("File", "Save as Blueprint...", SaveBlueprint, can: hasDoc);
+            _savePattern = Command("File", "Save Selection as Floor Pattern...", SaveFloorPattern, can: hasSelection);
+            _resize = Command("File", "Resize Multi...", ResizePrompt, can: hasDoc);
             _settingsCommand = Command("File", "Settings...", ShowSettings);
-            _close = Command("File", "Close design", () => CloseDocument(_active), Keys.Control | Keys.W, hasDoc);
-            _closeAll = Command("File", "Close all designs", CloseAllDocuments, Keys.Control | Keys.Shift | Keys.W, hasDoc);
+            _close = Command("File", "Close Design", () => CloseDocument(_active), Keys.Control | Keys.W, hasDoc);
+            _closeAll = Command("File", "Close All Designs", CloseAllDocuments, Keys.Control | Keys.Shift | Keys.W, hasDoc);
 
             _undo = Command("Edit", "Undo", () => Session.Undo(), Keys.Control | Keys.Z,
                 () => Session != null && Session.CanUndo, glyph: Glyphs.Undo);
@@ -89,50 +89,50 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             Func<bool> hasWing = () => Session != null && Session.ShapingRoof && Session.WingTool.HasSelectedWing;
             _copy = Command("Edit", "Copy", CopySelectionOrWing, Keys.Control | Keys.C, () => hasWing() || hasSelection(), glyph: Glyphs.Copy);
             _paste = Command("Edit", "Paste", PasteTilesOrWing, Keys.Control | Keys.V, hasDoc, glyph: Glyphs.Paste);
-            _duplicate = Command("Edit", "Duplicate selection", DuplicateSelectionOrWing, Keys.Control | Keys.D, () => hasWing() || hasSelection());
-            _repeat = Command("Edit", "Repeat selection...", RepeatSelectionPrompt, Keys.Control | Keys.Shift | Keys.D, hasSelection);
-            _delete = Command("Edit", "Delete selection", DeleteSelectionOrWing, Keys.Delete,
+            _duplicate = Command("Edit", "Duplicate Selection", DuplicateSelectionOrWing, Keys.Control | Keys.D, () => hasWing() || hasSelection());
+            _repeat = Command("Edit", "Repeat Selection...", RepeatSelectionPrompt, Keys.Control | Keys.Shift | Keys.D, hasSelection);
+            _delete = Command("Edit", "Delete Selection", DeleteSelectionOrWing, Keys.Delete,
                 () => Session != null && (Session.ShapingRoof ? Session.WingTool.HasSelectedWing : Session.Selection.Count > 0), glyph: Glyphs.Delete);
 
-            _selectAll = Command("Select", "Select all", () => Session.SelectAll(), Keys.Control | Keys.A, hasDoc);
-            _invert = Command("Select", "Invert selection", () => Session.InvertSelection(), Keys.Control | Keys.Shift | Keys.A, hasDoc);
-            _selectConnected = Command("Select", "Grow to connected tiles of the same id", () => Session.SelectConnected(), Keys.Control | Keys.G, hasSelection);
-            _selectSameId = Command("Select", "Select all tiles with the same id", SelectSameId, Keys.Control | Keys.Shift | Keys.G, hasSelection);
-            _replaceId = Command("Select", "Replace tile id...", ReplaceIdPrompt, Keys.Control | Keys.H, hasDoc);
+            _selectAll = Command("Select", "Select All", () => Session.SelectAll(), Keys.Control | Keys.A, hasDoc);
+            _invert = Command("Select", "Invert Selection", () => Session.InvertSelection(), Keys.Control | Keys.Shift | Keys.A, hasDoc);
+            _selectConnected = Command("Select", "Grow to Connected Tiles of the Same Id", () => Session.SelectConnected(), Keys.Control | Keys.G, hasSelection);
+            _selectSameId = Command("Select", "Select All Tiles with the Same Id", SelectSameId, Keys.Control | Keys.Shift | Keys.G, hasSelection);
+            _replaceId = Command("Select", "Replace Tile Id...", ReplaceIdPrompt, Keys.Control | Keys.H, hasDoc);
 
-            _rotateLeft = Command("Arrange", "Rotate left", () => Transform(GroupTransformKind.RotateLeft), Keys.Oemcomma, hasDoc);
-            _rotateRight = Command("Arrange", "Rotate right", () => Transform(GroupTransformKind.RotateRight), Keys.OemPeriod, hasDoc);
+            _rotateLeft = Command("Arrange", "Rotate Left", () => Transform(GroupTransformKind.RotateLeft), Keys.Oemcomma, hasDoc);
+            _rotateRight = Command("Arrange", "Rotate Right", () => Transform(GroupTransformKind.RotateRight), Keys.OemPeriod, hasDoc);
             _mirrorX = Command("Arrange", "Mirror X", () => Transform(GroupTransformKind.MirrorX), can: hasDoc);
             _mirrorY = Command("Arrange", "Mirror Y", () => Transform(GroupTransformKind.MirrorY), can: hasDoc);
-            _swapStyle = Command("Arrange", "Swap selection to the chosen house style", () => Session.SwapSelectionToHouseStyle(),
+            _swapStyle = Command("Arrange", "Swap Selection to the Chosen House Style", () => Session.SwapSelectionToHouseStyle(),
                 Keys.Control | Keys.R, () => Session != null && Session.Selection.Count > 0 && Session.HouseStyle != null);
-            _zUp = Command("Arrange", "Raise selection (Z +1)", () => Session.ShiftSelectionZ(1), Keys.OemCloseBrackets, hasSelection, alt: Keys.Shift | Keys.Up);
-            _zDown = Command("Arrange", "Lower selection (Z -1)", () => Session.ShiftSelectionZ(-1), Keys.OemOpenBrackets, hasSelection, alt: Keys.Shift | Keys.Down);
-            _hide = Command("Arrange", "Hide selection", () => Session.HideSelection(), Keys.H, hasSelection);
-            _showHidden = Command("Arrange", "Show hidden tiles", () => Session.ShowHiddenTiles(), Keys.Shift | Keys.H, hasDoc);
+            _zUp = Command("Arrange", "Raise Selection (Z +1)", () => Session.ShiftSelectionZ(1), Keys.OemCloseBrackets, hasSelection, alt: Keys.Shift | Keys.Up);
+            _zDown = Command("Arrange", "Lower Selection (Z -1)", () => Session.ShiftSelectionZ(-1), Keys.OemOpenBrackets, hasSelection, alt: Keys.Shift | Keys.Down);
+            _hide = Command("Arrange", "Hide Selection", () => Session.HideSelection(), Keys.H, hasSelection);
+            _showHidden = Command("Arrange", "Show Hidden Tiles", () => Session.ShowHiddenTiles(), Keys.Shift | Keys.H, hasDoc);
 
-            _newLayer = Command("Layers", "New layer", () => Session.AddLayer(), Keys.Control | Keys.Shift | Keys.N, hasDoc);
-            _moveToLayer = Command("Layers", "Move selection to the active layer", () => Session.MoveSelectionToLayer(Session.ActiveLayer),
+            _newLayer = Command("Layers", "New Layer", () => Session.AddLayer(), Keys.Control | Keys.Shift | Keys.N, hasDoc);
+            _moveToLayer = Command("Layers", "Move Selection to the Active Layer", () => Session.MoveSelectionToLayer(Session.ActiveLayer),
                 Keys.Control | Keys.Shift | Keys.M, hasSelection);
-            _selectLayer = Command("Layers", "Select tiles on the active layer", () => Session.SelectLayer(Session.ActiveLayer), can: hasDoc);
+            _selectLayer = Command("Layers", "Select Tiles on the Active Layer", () => Session.SelectLayer(Session.ActiveLayer), can: hasDoc);
 
-            _workPlane = Command("View", "Work plane", () => Session.ShowWorkPlane = !Session.ShowWorkPlane,
+            _workPlane = Command("View", "Work Plane", () => Session.ShowWorkPlane = !Session.ShowWorkPlane,
                 Keys.F, hasDoc, () => Session?.ShowWorkPlane == true);
             _grid = Command("View", "Grid", () => Session.ShowGrid = !Session.ShowGrid, Keys.G, hasDoc, () => Session?.ShowGrid == true, Glyphs.Grid);
-            _hideWalls = Command("View", "Hide walls", () => Session.HideWalls = !Session.HideWalls, Keys.W, hasDoc, () => Session?.HideWalls == true);
-            _walkable = Command("View", "Mark walkable tiles", () => Session.ShowWalkables = !Session.ShowWalkables, can: hasDoc, isChecked: () => Session?.ShowWalkables == true);
-            _doubleSurface = Command("View", "Mark double surfaces", () => Session.ShowDoubleSurface = !Session.ShowDoubleSurface, can: hasDoc, isChecked: () => Session?.ShowDoubleSurface == true);
-            _hideAbove = Command("View", "Hide floors above the active one", () => Session.HideAboveLevel = !Session.HideAboveLevel, can: hasDoc, isChecked: () => Session?.HideAboveLevel == true);
-            _levelUp = Command("View", "Floor up", () => Session.StepLevel(1), Keys.PageUp, hasDoc);
-            _levelDown = Command("View", "Floor down", () => Session.StepLevel(-1), Keys.PageDown, hasDoc);
-            _planeUp = Command("View", "Work plane up 1", () => Session.MoveWorkPlane(1), Keys.Control | Keys.PageUp, hasDoc);
-            _planeDown = Command("View", "Work plane down 1", () => Session.MoveWorkPlane(-1), Keys.Control | Keys.PageDown, hasDoc);
-            _allFloors = Command("View", "All floors", () => Session.LevelIndex = 0, Keys.Control | Keys.Home, hasDoc, () => Session?.LevelIndex == 0);
-            _showBrowser = Command("View", "Tile browser sidebar", () => ToggleSidebar(browser: true), Keys.F9, isChecked: () => _browserShown);
-            _showInspector = Command("View", "Floors and selection sidebar", () => ToggleSidebar(browser: false), Keys.F10, isChecked: () => _inspectorShown);
-            _preview = Command("View", "Preview as in the client", () => Session.PreviewMode = !Session.PreviewMode,
+            _hideWalls = Command("View", "Hide Walls", () => Session.HideWalls = !Session.HideWalls, Keys.W, hasDoc, () => Session?.HideWalls == true);
+            _walkable = Command("View", "Mark Walkable Tiles", () => Session.ShowWalkables = !Session.ShowWalkables, can: hasDoc, isChecked: () => Session?.ShowWalkables == true);
+            _doubleSurface = Command("View", "Mark Double Surfaces", () => Session.ShowDoubleSurface = !Session.ShowDoubleSurface, can: hasDoc, isChecked: () => Session?.ShowDoubleSurface == true);
+            _hideAbove = Command("View", "Hide Floors Above the Active One", () => Session.HideAboveLevel = !Session.HideAboveLevel, can: hasDoc, isChecked: () => Session?.HideAboveLevel == true);
+            _levelUp = Command("View", "Floor Up", () => Session.StepLevel(1), Keys.PageUp, hasDoc);
+            _levelDown = Command("View", "Floor Down", () => Session.StepLevel(-1), Keys.PageDown, hasDoc);
+            _planeUp = Command("View", "Work Plane Up 1", () => Session.MoveWorkPlane(1), Keys.Control | Keys.PageUp, hasDoc);
+            _planeDown = Command("View", "Work Plane Down 1", () => Session.MoveWorkPlane(-1), Keys.Control | Keys.PageDown, hasDoc);
+            _allFloors = Command("View", "All Floors", () => Session.LevelIndex = 0, Keys.Control | Keys.Home, hasDoc, () => Session?.LevelIndex == 0);
+            _showBrowser = Command("View", "Tile Browser Sidebar", () => ToggleSidebar(browser: true), Keys.F9, isChecked: () => _browserShown);
+            _showInspector = Command("View", "Floors and Selection Sidebar", () => ToggleSidebar(browser: false), Keys.F10, isChecked: () => _inspectorShown);
+            _preview = Command("View", "Preview as in the Client", () => Session.PreviewMode = !Session.PreviewMode,
                 Keys.F5, hasDoc, () => Session?.PreviewMode == true);
-            _planView = Command("View", "Plan view (top-down)", TogglePlanView, Keys.V, hasDoc, () => Session?.PlanMode == true);
+            _planView = Command("View", "Plan View (Top-Down)", TogglePlanView, Keys.V, hasDoc, () => Session?.PlanMode == true);
             foreach (PreviewTerrain terrain in Enum.GetValues<PreviewTerrain>())
             {
                 string name = terrain == PreviewTerrain.None ? "No ground" : terrain.ToString();
@@ -140,13 +140,13 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                     isChecked: () => Session?.PreviewTerrain == terrain));
             }
 
-            _moveReference = Command("View", "Move reference...", MoveReferencePrompt, can: () => Session?.Reference != null);
-            _fit = Command("View", "Fit to window", () => _canvas.FitToView(), Keys.Home, hasDoc, glyph: Glyphs.Fit);
-            _center = Command("View", "Center design", () => _canvas.CenterView(), Keys.Shift | Keys.Home, hasDoc, glyph: Glyphs.Center);
-            _zoomIn = Command("View", "Zoom in", () => _canvas.ZoomStep(1), Keys.Add, glyph: Glyphs.ZoomIn, alt: Keys.Shift | Keys.Oemplus);
-            _zoomOut = Command("View", "Zoom out", () => _canvas.ZoomStep(-1), Keys.Subtract, glyph: Glyphs.ZoomOut, alt: Keys.OemMinus);
+            _moveReference = Command("View", "Move Reference...", MoveReferencePrompt, can: () => Session?.Reference != null);
+            _fit = Command("View", "Fit to Window", () => _canvas.FitToView(), Keys.Home, hasDoc, glyph: Glyphs.Fit);
+            _center = Command("View", "Center Design", () => _canvas.CenterView(), Keys.Shift | Keys.Home, hasDoc, glyph: Glyphs.Center);
+            _zoomIn = Command("View", "Zoom In", () => _canvas.ZoomStep(1), Keys.Add, glyph: Glyphs.ZoomIn, alt: Keys.Shift | Keys.Oemplus);
+            _zoomOut = Command("View", "Zoom Out", () => _canvas.ZoomStep(-1), Keys.Subtract, glyph: Glyphs.ZoomOut, alt: Keys.OemMinus);
             _zoomReset = Command("View", "Zoom 100%", () => _canvas.SetZoom(1f), Keys.Control | Keys.D0, glyph: Glyphs.ActualSize, alt: Keys.Control | Keys.NumPad0);
-            _performanceInfo = Command("View", "Performance info", TogglePerformanceInfo, Keys.F12, isChecked: () => _performanceShown);
+            _performanceInfo = Command("View", "Performance Info", TogglePerformanceInfo, Keys.F12, isChecked: () => _performanceShown);
 
             AddTool(ToolKind.Select, "Select", Keys.S, Glyphs.Select);
             AddTool(ToolKind.Lasso, "Lasso", Keys.Q, Glyphs.Lasso);
@@ -166,7 +166,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             AddTool(ToolKind.House, "House", Keys.D7, Glyphs.Foundation);
             AddTool(ToolKind.FloorPattern, "Floor pattern", Keys.None, Glyphs.Floor);
 
-            _cyclePlacement = Command("Tools", "Next placement mode", CyclePlacement, Keys.M, hasDoc);
+            _cyclePlacement = Command("Tools", "Next Placement Mode", CyclePlacement, Keys.M, hasDoc);
             foreach ((PlacementMode mode, string text, string tip) in new[]
                      {
                          (PlacementMode.Stack, "On top", "On top of the tile under the cursor"),
@@ -187,11 +187,11 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 _brushCommands.Add(Command("Tools", $"Brush {size}x{size}", () => Session.BrushSize = size, Keys.Control | key,
                     hasDoc, () => Session?.BrushSize == size));
             }
-            _escape = Command("Tools", "Cancel tool, then clear selection", Escape, Keys.Escape, hasDoc);
-            _placeRoof = Command("Tools", "Place the roof or house being shaped", () => Session.DraftInFocus?.Commit(), Keys.Enter,
+            _escape = Command("Tools", "Cancel Tool, Then Clear Selection", Escape, Keys.Escape, hasDoc);
+            _placeRoof = Command("Tools", "Place the Roof or House Being Shaped", () => Session.DraftInFocus?.Commit(), Keys.Enter,
                 () => Session?.DraftInFocus != null);
-            _shortcuts = Command("Help", "Keyboard shortcuts", ShowShortcuts, Keys.F1, glyph: Glyphs.Help);
-            _drawWithSelected = Command("Tools", "Draw with this tile", DrawWithSelected, can: () => (_menuTile ?? Session?.SelectedTile) != null);
+            _shortcuts = Command("Help", "Keyboard Shortcuts", ShowShortcuts, Keys.F1, glyph: Glyphs.Help);
+            _drawWithSelected = Command("Tools", "Draw with This Tile", DrawWithSelected, can: () => (_menuTile ?? Session?.SelectedTile) != null);
         }
 
         private void AddTool(ToolKind kind, string text, Keys key, string glyph)
@@ -434,7 +434,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _canvasMenuTitle = new ToolStripMenuItem { Enabled = false };
             _canvasMenu.Items.Add(_canvasMenuTitle);
             _canvasMenu.Items.Add(_commands.MenuItem(_drawWithSelected));
-            var brushMenu = new ToolStripMenuItem("Brush size");
+            var brushMenu = new ToolStripMenuItem("Brush Size");
             AddCommands(brushMenu.DropDownItems, _brushCommands.ToArray());
             _canvasMenu.Items.Add(brushMenu);
             AddCommands(_canvasMenu.Items,
@@ -478,7 +478,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
                     _previewMenu.Items.Add(new ToolStripSeparator());
                     ToolStripMenuItem leave = _commands.MenuItem(_preview);
-                    leave.Text = "Leave preview";
+                    leave.Text = "Leave Preview";
                     _previewMenu.Items.Add(leave);
                     _previewMenu.Items.Add(_commands.MenuItem(_fit));
                 }
@@ -494,7 +494,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 session.SetSelection(new[] { hover }, add: false);
             }
 
-            // "Draw with this tile" means the tile under the cursor, also inside a larger selection.
+            // "Draw with This Tile" means the tile under the cursor, also inside a larger selection.
             _menuTile = hover;
 
             MultiTile single = session.SelectedTile;

@@ -434,7 +434,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             copyEntryToolStripMenuItem.Name = "copyEntryToolStripMenuItem";
             copyEntryToolStripMenuItem.Size = new System.Drawing.Size(166, 22);
-            copyEntryToolStripMenuItem.Text = "Copy Entry to left";
+            copyEntryToolStripMenuItem.Text = "Copy Entry to Left";
             copyEntryToolStripMenuItem.Click += OnClickCopySelected;
             // 
             // buttonCopyAddedOnly

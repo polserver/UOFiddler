@@ -18,6 +18,7 @@ using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.Forms
@@ -308,7 +309,7 @@ namespace UoFiddler.Controls.Forms
                 bit.Save(fileName, imageFormat);
             }
 
-            FileSavedDialog.Show(FindForm(), fileName, "Item image saved successfully.");
+            FileSavedDialog.Show(FindForm(), fileName, SaveFeedback.OneFile);
         }
 
         private void OnSizeChange(object sender, EventArgs e)

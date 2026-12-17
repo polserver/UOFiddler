@@ -162,7 +162,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             button4.Name = "button4";
             button4.Size = new System.Drawing.Size(23, 25);
             button4.TabIndex = 5;
-            button4.Text = "..";
+            button4.Text = "...";
             button4.UseVisualStyleBackColor = true;
             button4.Click += OnClickDirFile2;
             //
@@ -176,7 +176,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             button3.Name = "button3";
             button3.Size = new System.Drawing.Size(23, 25);
             button3.TabIndex = 4;
-            button3.Text = "..";
+            button3.Text = "...";
             button3.UseVisualStyleBackColor = true;
             button3.Click += OnClickDirFile1;
             //

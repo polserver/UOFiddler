@@ -17,6 +17,7 @@ using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using Ultima;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using Ultima.Uop;
 
@@ -368,7 +369,7 @@ namespace UoFiddler.Plugin.UopPacker.UserControls
 
             if (succeeded)
             {
-                FileSavedDialog.Show(FindForm(), outUopPath, "UOP file saved successfully.", "Conversion complete");
+                FileSavedDialog.Show(FindForm(), outUopPath, SaveFeedback.OneFile, "Conversion complete");
             }
         }
 

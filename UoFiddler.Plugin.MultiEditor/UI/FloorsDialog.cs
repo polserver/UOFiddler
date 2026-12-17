@@ -29,7 +29,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             InitializeComponent();
 
-            buttonDetected.Text = $"Detected first floor (Z {session.FirstFloorZ})";
+            buttonDetected.Text = $"Detected First Floor (Z {session.FirstFloorZ})";
             Fill(session.LevelDefinitions);
         }
 

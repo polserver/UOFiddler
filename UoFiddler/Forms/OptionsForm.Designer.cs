@@ -577,7 +577,7 @@ namespace UoFiddler.Forms
             RestoreDefaultsButton.Name = "RestoreDefaultsButton";
             RestoreDefaultsButton.Size = new System.Drawing.Size(117, 27);
             RestoreDefaultsButton.TabIndex = 5;
-            RestoreDefaultsButton.Text = "Restore defaults";
+            RestoreDefaultsButton.Text = "Restore Defaults";
             RestoreDefaultsButton.UseVisualStyleBackColor = true;
             RestoreDefaultsButton.Click += RestoreDefaultsButton_Click;
             // 

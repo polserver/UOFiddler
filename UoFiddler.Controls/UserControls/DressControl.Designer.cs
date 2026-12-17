@@ -437,7 +437,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             huToolStripMenuItem.Name = "huToolStripMenuItem";
             huToolStripMenuItem.Size = new System.Drawing.Size(134, 22);
-            huToolStripMenuItem.Text = "Hue";
+            huToolStripMenuItem.Text = "Hue...";
             huToolStripMenuItem.Click += OnClickHue;
             // 
             // hueToolStripMenuItem
@@ -656,14 +656,14 @@ namespace UoFiddler.Controls.UserControls
             // 
             asAnimatedGifToolStripMenuItem.Name = "asAnimatedGifToolStripMenuItem";
             asAnimatedGifToolStripMenuItem.Size = new System.Drawing.Size(227, 22);
-            asAnimatedGifToolStripMenuItem.Text = "As animated Gif (looping)";
+            asAnimatedGifToolStripMenuItem.Text = "As Animated Gif (Looping)";
             asAnimatedGifToolStripMenuItem.Click += OnClickExtractAnimGifLooping;
             // 
             // asAnimatedGifnoLoopingToolStripMenuItem
             // 
             asAnimatedGifnoLoopingToolStripMenuItem.Name = "asAnimatedGifnoLoopingToolStripMenuItem";
             asAnimatedGifnoLoopingToolStripMenuItem.Size = new System.Drawing.Size(227, 22);
-            asAnimatedGifnoLoopingToolStripMenuItem.Text = "As animated Gif (no looping)";
+            asAnimatedGifnoLoopingToolStripMenuItem.Text = "As Animated Gif (No Looping)";
             asAnimatedGifnoLoopingToolStripMenuItem.Click += OnClickExtractAnimGifNoLooping;
             // 
             // TextBox
