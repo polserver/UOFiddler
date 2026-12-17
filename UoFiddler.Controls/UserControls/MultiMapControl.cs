@@ -19,31 +19,41 @@ using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
-using UoFiddler.Controls.Forms;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class MultiMapControl : UserControl
+    public partial class MultiMapControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly ProfileSettings _settings;
         private readonly AppEvents _events;
+        private readonly UiMemory _uiMemory;
+        private readonly TabStatusLine _status;
+
+        private const string ExportFormatKey = "Facets";
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => false;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
 
-        public MultiMapControl(UltimaClient client, ProfileSettings settings, AppEvents events)
+        public MultiMapControl(UltimaClient client, ProfileSettings settings, AppEvents events, UiMemory uiMemory)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(uiMemory);
 
             _client = client;
             _settings = settings;
             _events = events;
+            _uiMemory = uiMemory;
             InitializeComponent();
             _reload = new DeferredReload(this, Reload);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -55,6 +65,24 @@ namespace UoFiddler.Controls.UserControls
             facet03ToolStripMenuItem.Tag = 3;
             facet04ToolStripMenuItem.Tag = 4;
             facet05ToolStripMenuItem.Tag = 5;
+
+            _status = new TabStatusLine(statusStrip1, MessageLabel);
+            Commands = new TabCommandTable(() => false);
+            Commands.Add(StandardCommands.Export, () => ExportMultiMapImage(Utils.GetImageFormatFor(_uiMemory.GetExportFormat(ExportFormatKey))),
+                HasImage, toolStripDropDownButton3);
+            UpdateImageStatus();
+        }
+
+        private bool HasImage()
+        {
+            return pictureBox.Image != null;
+        }
+
+        private void UpdateImageStatus()
+        {
+            Image image = pictureBox.Image;
+            sizeToolStripStatusLabel.Text = image == null ? string.Empty : $"Size: {image.Width} x {image.Height}";
+            mapToolStripStatusLabel.Text = image == null ? string.Empty : $"Map: {CheckedToString()}";
         }
 
         private bool _moving;
@@ -238,14 +266,29 @@ namespace UoFiddler.Controls.UserControls
             ExportMultiMapImage(ImageFormat.Png);
         }
 
+        private void OnExportDropDownOpening(object sender, EventArgs e)
+        {
+            bool hasImage = HasImage();
+            asBmpToolStripMenuItem1.Enabled = hasImage;
+            asTiffToolStripMenuItem1.Enabled = hasImage;
+            asPngToolStripMenuItem.Enabled = hasImage;
+            asPngToolStripMenuItem1.Enabled = hasImage;
+        }
+
         private void ExportMultiMapImage(ImageFormat imageFormat)
         {
+            if (!HasImage())
+            {
+                return;
+            }
+
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string fileName = Path.Combine(_settings.OutputPath, $"{CheckedToString()}.{fileExtension}");
 
             pictureBox.Image.Save(fileName, imageFormat);
 
-            FileSavedDialog.Show(FindForm(), fileName, $"{CheckedToString()} saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
+            _uiMemory.SetExportFormat(ExportFormatKey, fileExtension);
         }
 
         private string CheckedToString()
@@ -307,14 +350,22 @@ namespace UoFiddler.Controls.UserControls
 
                 strip.Checked = true;
 
-                pictureBox.Image = (int)strip.Tag == -1
-                    ? Client.MultiMaps.GetMultiMap()
-                    : Client.MultiMaps.GetFacetImage((int)strip.Tag);
-
-                if (pictureBox.Image != null)
+                try
                 {
-                    DisplayScrollBars();
-                    SetScrollBarValues();
+                    pictureBox.Image = (int)strip.Tag == -1
+                        ? Client.MultiMaps.GetMultiMap()
+                        : Client.MultiMaps.GetFacetImage((int)strip.Tag);
+
+                    if (pictureBox.Image != null)
+                    {
+                        DisplayScrollBars();
+                        SetScrollBarValues();
+                    }
+                }
+                finally
+                {
+                    _status.ClearMessage();
+                    UpdateImageStatus();
                 }
             }
         }
@@ -353,7 +404,7 @@ namespace UoFiddler.Controls.UserControls
                             }
                         }
 
-                        FileSavedDialog.Show(FindForm(), fileName, "MultiMap saved successfully.");
+                        SaveFeedback.Saved(FindForm(), fileName);
                     }
                 }
                 catch (FileNotFoundException)
@@ -385,7 +436,7 @@ namespace UoFiddler.Controls.UserControls
                             MultiMapCodec.SaveFacetImage(fileName, image);
                         }
 
-                        FileSavedDialog.Show(FindForm(), fileName, "Facet saved successfully.");
+                        SaveFeedback.Saved(FindForm(), fileName);
                     }
                 }
                 catch (FileNotFoundException)
@@ -409,14 +460,27 @@ namespace UoFiddler.Controls.UserControls
             }
 
             multiMapToolStripMenuItem.Checked = true;
-            pictureBox.Image = Client.MultiMaps.GetMultiMap();
-            if (pictureBox.Image != null)
+            try
             {
-                DisplayScrollBars();
-                SetScrollBarValues();
+                pictureBox.Image = Client.MultiMaps.GetMultiMap();
+                if (pictureBox.Image != null)
+                {
+                    DisplayScrollBars();
+                    SetScrollBarValues();
+                }
+            }
+            finally
+            {
+                _status.ClearMessage();
+                UpdateImageStatus();
             }
             _events.FilePathChanged += OnFilePathChangeEvent;
             _loaded = true;
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void OnPaint(object sender, PaintEventArgs e)
