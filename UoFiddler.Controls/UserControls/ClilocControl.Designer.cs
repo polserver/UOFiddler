@@ -47,23 +47,28 @@ namespace UoFiddler.Controls.UserControls
             toolStripSeparator3 = new System.Windows.Forms.ToolStripSeparator();
             addEntryToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             deleteEntryToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            statusStrip1 = new System.Windows.Forms.StatusStrip();
+            NumberLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            EntriesLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            MessageLabel = new System.Windows.Forms.ToolStripStatusLabel();
             toolStrip1 = new System.Windows.Forms.ToolStrip();
             LangComboBox = new System.Windows.Forms.ToolStripComboBox();
             toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
+            NumberToolStripLabel = new System.Windows.Forms.ToolStripLabel();
             GotoEntry = new System.Windows.Forms.ToolStripTextBox();
-            GotoButton = new System.Windows.Forms.ToolStripButton();
+            TextToolStripLabel = new System.Windows.Forms.ToolStripLabel();
             FindEntry = new System.Windows.Forms.ToolStripTextBox();
             FindButton = new System.Windows.Forms.ToolStripButton();
             RegexToolStripButton = new System.Windows.Forms.ToolStripButton();
             toolStripSeparator2 = new System.Windows.Forms.ToolStripSeparator();
-            toolStripButton1 = new System.Windows.Forms.ToolStripButton();
-            toolStripSeparator5 = new System.Windows.Forms.ToolStripSeparator();
-            ClilocExportButton = new System.Windows.Forms.ToolStripButton();
             toolStripDropDownButton1 = new System.Windows.Forms.ToolStripDropDownButton();
+            exportToCsvToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             cSVToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             tileDataToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            toolStripButton1 = new System.Windows.Forms.ToolStripButton();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             contextMenuStrip1.SuspendLayout();
+            statusStrip1.SuspendLayout();
             toolStrip1.SuspendLayout();
             SuspendLayout();
             // 
@@ -82,10 +87,11 @@ namespace UoFiddler.Controls.UserControls
             dataGridView1.RowHeadersVisible = false;
             dataGridView1.RowHeadersWidth = 30;
             dataGridView1.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
-            dataGridView1.Size = new System.Drawing.Size(902, 417);
+            dataGridView1.Size = new System.Drawing.Size(902, 395);
             dataGridView1.TabIndex = 1;
             dataGridView1.CellContentDoubleClick += OnCell_dbClick;
             dataGridView1.ColumnHeaderMouseClick += OnHeaderClicked;
+            dataGridView1.SelectionChanged += OnSelectionChanged;
             // 
             // contextMenuStrip1
             // 
@@ -116,19 +122,53 @@ namespace UoFiddler.Controls.UserControls
             // 
             addEntryToolStripMenuItem.Name = "addEntryToolStripMenuItem";
             addEntryToolStripMenuItem.Size = new System.Drawing.Size(185, 22);
-            addEntryToolStripMenuItem.Text = "Add Entry";
+            addEntryToolStripMenuItem.Text = "Add Entry...";
             addEntryToolStripMenuItem.Click += OnClick_AddEntry;
             // 
             // deleteEntryToolStripMenuItem
             // 
             deleteEntryToolStripMenuItem.Name = "deleteEntryToolStripMenuItem";
             deleteEntryToolStripMenuItem.Size = new System.Drawing.Size(185, 22);
-            deleteEntryToolStripMenuItem.Text = "Delete Entry";
+            deleteEntryToolStripMenuItem.Text = "Remove";
             deleteEntryToolStripMenuItem.Click += OnClick_DeleteEntry;
+            // 
+            // statusStrip1
+            // 
+            statusStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { NumberLabel, EntriesLabel, MessageLabel });
+            statusStrip1.Location = new System.Drawing.Point(0, 420);
+            statusStrip1.Name = "statusStrip1";
+            statusStrip1.Padding = new System.Windows.Forms.Padding(1, 0, 16, 0);
+            statusStrip1.Size = new System.Drawing.Size(902, 22);
+            statusStrip1.SizingGrip = false;
+            statusStrip1.TabIndex = 3;
+            statusStrip1.Text = "statusStrip1";
+            // 
+            // NumberLabel
+            // 
+            NumberLabel.AutoSize = false;
+            NumberLabel.Name = "NumberLabel";
+            NumberLabel.Size = new System.Drawing.Size(130, 17);
+            NumberLabel.Text = "Number:";
+            NumberLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // EntriesLabel
+            // 
+            EntriesLabel.AutoSize = false;
+            EntriesLabel.Name = "EntriesLabel";
+            EntriesLabel.Size = new System.Drawing.Size(130, 17);
+            EntriesLabel.Text = "Entries: 0";
+            EntriesLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // MessageLabel
+            // 
+            MessageLabel.Name = "MessageLabel";
+            MessageLabel.Size = new System.Drawing.Size(623, 17);
+            MessageLabel.Spring = true;
+            MessageLabel.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
             // 
             // toolStrip1
             // 
-            toolStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { LangComboBox, toolStripSeparator1, GotoEntry, GotoButton, FindEntry, FindButton, RegexToolStripButton, toolStripSeparator2, toolStripButton1, toolStripSeparator5, ClilocExportButton, toolStripDropDownButton1 });
+            toolStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { LangComboBox, toolStripSeparator1, NumberToolStripLabel, GotoEntry, TextToolStripLabel, FindEntry, FindButton, RegexToolStripButton, toolStripSeparator2, toolStripDropDownButton1, toolStripButton1 });
             toolStrip1.Location = new System.Drawing.Point(0, 0);
             toolStrip1.Name = "toolStrip1";
             toolStrip1.RenderMode = System.Windows.Forms.ToolStripRenderMode.System;
@@ -148,31 +188,32 @@ namespace UoFiddler.Controls.UserControls
             toolStripSeparator1.Name = "toolStripSeparator1";
             toolStripSeparator1.Size = new System.Drawing.Size(6, 25);
             // 
+            // NumberToolStripLabel
+            // 
+            NumberToolStripLabel.Name = "NumberToolStripLabel";
+            NumberToolStripLabel.Size = new System.Drawing.Size(54, 22);
+            NumberToolStripLabel.Text = "Number:";
+            // 
             // GotoEntry
             // 
             GotoEntry.MaxLength = 10;
             GotoEntry.Name = "GotoEntry";
             GotoEntry.Size = new System.Drawing.Size(116, 25);
-            GotoEntry.Text = "Enter Number";
-            GotoEntry.Enter += GotoEntry_Enter;
+            GotoEntry.ToolTipText = "Go to number";
             GotoEntry.KeyDown += GotoEntry_KeyDown;
             // 
-            // GotoButton
+            // TextToolStripLabel
             // 
-            GotoButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            GotoButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            GotoButton.Name = "GotoButton";
-            GotoButton.Size = new System.Drawing.Size(37, 22);
-            GotoButton.Text = "Goto";
-            GotoButton.Click += GotoNr;
+            TextToolStripLabel.Name = "TextToolStripLabel";
+            TextToolStripLabel.Size = new System.Drawing.Size(33, 22);
+            TextToolStripLabel.Text = "Text:";
             // 
             // FindEntry
             // 
             FindEntry.AcceptsTab = true;
             FindEntry.Name = "FindEntry";
             FindEntry.Size = new System.Drawing.Size(163, 25);
-            FindEntry.Text = "Enter Text";
-            FindEntry.Enter += FindEntry_Enter;
+            FindEntry.ToolTipText = "Find by text";
             FindEntry.KeyDown += FindEntry_KeyDown;
             // 
             // FindButton
@@ -180,8 +221,8 @@ namespace UoFiddler.Controls.UserControls
             FindButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
             FindButton.ImageTransparentColor = System.Drawing.Color.Magenta;
             FindButton.Name = "FindButton";
-            FindButton.Size = new System.Drawing.Size(34, 22);
-            FindButton.Text = "Find";
+            FindButton.Size = new System.Drawing.Size(59, 22);
+            FindButton.Text = "Find next";
             FindButton.Click += FindEntryClick;
             // 
             // RegexToolStripButton
@@ -198,59 +239,55 @@ namespace UoFiddler.Controls.UserControls
             toolStripSeparator2.Name = "toolStripSeparator2";
             toolStripSeparator2.Size = new System.Drawing.Size(6, 25);
             // 
-            // toolStripButton1
-            // 
-            toolStripButton1.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            toolStripButton1.ImageTransparentColor = System.Drawing.Color.Magenta;
-            toolStripButton1.Name = "toolStripButton1";
-            toolStripButton1.Size = new System.Drawing.Size(35, 22);
-            toolStripButton1.Text = "Save";
-            toolStripButton1.Click += OnClickSave;
-            // 
-            // toolStripSeparator5
-            // 
-            toolStripSeparator5.Name = "toolStripSeparator5";
-            toolStripSeparator5.Size = new System.Drawing.Size(6, 25);
-            // 
-            // ClilocExportButton
-            // 
-            ClilocExportButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            ClilocExportButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            ClilocExportButton.Name = "ClilocExportButton";
-            ClilocExportButton.Size = new System.Drawing.Size(45, 22);
-            ClilocExportButton.Text = "Export";
-            ClilocExportButton.Click += OnClickExportCSV;
-            // 
             // toolStripDropDownButton1
             // 
             toolStripDropDownButton1.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            toolStripDropDownButton1.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { cSVToolStripMenuItem, tileDataToolStripMenuItem });
+            toolStripDropDownButton1.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { exportToCsvToolStripMenuItem, cSVToolStripMenuItem, tileDataToolStripMenuItem });
             toolStripDropDownButton1.ImageTransparentColor = System.Drawing.Color.Magenta;
             toolStripDropDownButton1.Name = "toolStripDropDownButton1";
-            toolStripDropDownButton1.Size = new System.Drawing.Size(56, 22);
-            toolStripDropDownButton1.Text = "Import";
+            toolStripDropDownButton1.Size = new System.Drawing.Size(45, 22);
+            toolStripDropDownButton1.Text = "Misc";
+            // 
+            // exportToCsvToolStripMenuItem
+            // 
+            exportToCsvToolStripMenuItem.Name = "exportToCsvToolStripMenuItem";
+            exportToCsvToolStripMenuItem.Size = new System.Drawing.Size(190, 22);
+            exportToCsvToolStripMenuItem.Text = "Export to CSV";
+            exportToCsvToolStripMenuItem.Click += OnClickExportCSV;
             // 
             // cSVToolStripMenuItem
             // 
             cSVToolStripMenuItem.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
             cSVToolStripMenuItem.Name = "cSVToolStripMenuItem";
-            cSVToolStripMenuItem.Size = new System.Drawing.Size(116, 22);
-            cSVToolStripMenuItem.Text = "CSV";
+            cSVToolStripMenuItem.Size = new System.Drawing.Size(190, 22);
+            cSVToolStripMenuItem.Text = "Import from CSV...";
             cSVToolStripMenuItem.Click += OnClickImportCSV;
             // 
             // tileDataToolStripMenuItem
             // 
             tileDataToolStripMenuItem.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
             tileDataToolStripMenuItem.Name = "tileDataToolStripMenuItem";
-            tileDataToolStripMenuItem.Size = new System.Drawing.Size(116, 22);
-            tileDataToolStripMenuItem.Text = "TileData";
+            tileDataToolStripMenuItem.Size = new System.Drawing.Size(190, 22);
+            tileDataToolStripMenuItem.Text = "Import from TileData...";
             tileDataToolStripMenuItem.Click += TileDataToolStripMenuItem_Click;
+            // 
+            // toolStripButton1
+            // 
+            toolStripButton1.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
+            toolStripButton1.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            toolStripButton1.ImageTransparentColor = System.Drawing.Color.Magenta;
+            toolStripButton1.Name = "toolStripButton1";
+            toolStripButton1.Size = new System.Drawing.Size(35, 22);
+            toolStripButton1.Text = "Save";
+            toolStripButton1.ToolTipText = "Save";
+            toolStripButton1.Click += OnClickSave;
             // 
             // ClilocControl
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             Controls.Add(dataGridView1);
+            Controls.Add(statusStrip1);
             Controls.Add(toolStrip1);
             DoubleBuffered = true;
             Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
@@ -259,6 +296,8 @@ namespace UoFiddler.Controls.UserControls
             Load += OnLoad;
             ((System.ComponentModel.ISupportInitialize)dataGridView1).EndInit();
             contextMenuStrip1.ResumeLayout(false);
+            statusStrip1.ResumeLayout(false);
+            statusStrip1.PerformLayout();
             toolStrip1.ResumeLayout(false);
             toolStrip1.PerformLayout();
             ResumeLayout(false);
@@ -269,18 +308,23 @@ namespace UoFiddler.Controls.UserControls
         #endregion
 
         private System.Windows.Forms.ToolStripMenuItem addEntryToolStripMenuItem;
-        private System.Windows.Forms.ToolStripButton ClilocExportButton;
         private System.Windows.Forms.ContextMenuStrip contextMenuStrip1;
         private System.Windows.Forms.ToolStripMenuItem copyCliLocNumberToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem copyCliLocTextToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem cSVToolStripMenuItem;
         private System.Windows.Forms.DataGridView dataGridView1;
         private System.Windows.Forms.ToolStripMenuItem deleteEntryToolStripMenuItem;
+        private System.Windows.Forms.ToolStripStatusLabel EntriesLabel;
+        private System.Windows.Forms.ToolStripMenuItem exportToCsvToolStripMenuItem;
         private System.Windows.Forms.ToolStripButton FindButton;
         private System.Windows.Forms.ToolStripTextBox FindEntry;
-        private System.Windows.Forms.ToolStripButton GotoButton;
         private System.Windows.Forms.ToolStripTextBox GotoEntry;
         private System.Windows.Forms.ToolStripComboBox LangComboBox;
+        private System.Windows.Forms.ToolStripStatusLabel MessageLabel;
+        private System.Windows.Forms.ToolStripLabel NumberToolStripLabel;
+        private System.Windows.Forms.ToolStripStatusLabel NumberLabel;
+        private System.Windows.Forms.StatusStrip statusStrip1;
+        private System.Windows.Forms.ToolStripLabel TextToolStripLabel;
         private System.Windows.Forms.ToolStripMenuItem tileDataToolStripMenuItem;
         private System.Windows.Forms.ToolStrip toolStrip1;
         private System.Windows.Forms.ToolStripButton toolStripButton1;
@@ -288,7 +332,6 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator1;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator2;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator3;
-        private System.Windows.Forms.ToolStripSeparator toolStripSeparator5;
         private System.Windows.Forms.ToolStripButton RegexToolStripButton;
     }
 }
