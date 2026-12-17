@@ -20,6 +20,7 @@ using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.UserControls.TileView;
 using UoFiddler.Plugin.Compare.Classes;
@@ -402,7 +403,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             string fileName = Path.Combine(_settings.OutputPath, $"Landtile(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.bmp");
             bmp.Save(fileName, ImageFormat.Bmp);
 
-            FileSavedDialog.Show(FindForm(), fileName, "Landtile saved successfully.");
+            FileSavedDialog.Show(FindForm(), fileName, SaveFeedback.OneFile);
         }
 
         private void ExportAsTiff(object sender, EventArgs e)
@@ -422,7 +423,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             string fileName = Path.Combine(_settings.OutputPath, $"Landtile(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.tiff");
             bmp.Save(fileName, ImageFormat.Tiff);
-            FileSavedDialog.Show(FindForm(), fileName, "Landtile saved successfully.");
+            FileSavedDialog.Show(FindForm(), fileName, SaveFeedback.OneFile);
         }
 
         private void ExportAsJpg(object sender, EventArgs e)
@@ -442,7 +443,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             string fileName = Path.Combine(_settings.OutputPath, $"Landtile(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.jpg");
             bmp.Save(fileName, ImageFormat.Jpeg);
-            FileSavedDialog.Show(FindForm(), fileName, "Landtile saved successfully.");
+            FileSavedDialog.Show(FindForm(), fileName, SaveFeedback.OneFile);
         }
 
         private void ExportAsPng(object sender, EventArgs e)
@@ -462,7 +463,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             string fileName = Path.Combine(_settings.OutputPath, $"Landtile(Sec) {UoFiddler.Controls.Classes.Utils.FormatExportId(i, _appSettings)}.png");
             bmp.Save(fileName, ImageFormat.Png);
-            FileSavedDialog.Show(FindForm(), fileName, "Landtile saved successfully.");
+            FileSavedDialog.Show(FindForm(), fileName, SaveFeedback.OneFile);
         }
 
         private void BrowseOnClick(object sender, EventArgs e)

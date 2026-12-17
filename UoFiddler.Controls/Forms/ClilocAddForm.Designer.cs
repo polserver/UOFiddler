@@ -93,7 +93,7 @@ namespace UoFiddler.Controls.Forms
             NextFree_Button.Name = "NextFree_Button";
             NextFree_Button.Size = new System.Drawing.Size(74, 25);
             NextFree_Button.TabIndex = 1;
-            NextFree_Button.Text = "Next free";
+            NextFree_Button.Text = "Next Free";
             NextFree_Button.UseVisualStyleBackColor = true;
             NextFree_Button.Click += OnClickNextFree;
             // 

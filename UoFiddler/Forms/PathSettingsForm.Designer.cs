@@ -79,7 +79,7 @@ namespace UoFiddler.Forms
             this.tsBtnReloadPaths.ImageTransparentColor = System.Drawing.Color.Magenta;
             this.tsBtnReloadPaths.Name = "tsBtnReloadPaths";
             this.tsBtnReloadPaths.Size = new System.Drawing.Size(79, 22);
-            this.tsBtnReloadPaths.Text = "Reload paths";
+            this.tsBtnReloadPaths.Text = "Reload Paths";
             this.tsBtnReloadPaths.Click += new System.EventHandler(this.ReloadPath);
             // 
             // tsBtnSetPathManual
@@ -88,7 +88,7 @@ namespace UoFiddler.Forms
             this.tsBtnSetPathManual.ImageTransparentColor = System.Drawing.Color.Magenta;
             this.tsBtnSetPathManual.Name = "tsBtnSetPathManual";
             this.tsBtnSetPathManual.Size = new System.Drawing.Size(97, 22);
-            this.tsBtnSetPathManual.Text = "Set path manual";
+            this.tsBtnSetPathManual.Text = "Set Path Manual";
             this.tsBtnSetPathManual.Click += new System.EventHandler(this.OnClickManual);
             // 
             // tsTbRootPath

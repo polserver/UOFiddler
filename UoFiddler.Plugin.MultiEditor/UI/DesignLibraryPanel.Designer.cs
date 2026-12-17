@@ -159,7 +159,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _open.Name = "_open";
             _open.Size = new System.Drawing.Size(130, 26);
             _open.TabIndex = 0;
-            _open.Text = "Open in a new tab";
+            _open.Text = "Open in a New Tab";
             _open.UseVisualStyleBackColor = true;
             _open.Click += Open_Click;
             // 
@@ -170,7 +170,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _place.Name = "_place";
             _place.Size = new System.Drawing.Size(130, 26);
             _place.TabIndex = 1;
-            _place.Text = "Place in this multi";
+            _place.Text = "Place in This Multi";
             _place.UseVisualStyleBackColor = true;
             _place.Click += Place_Click;
             // 
@@ -181,7 +181,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _saveBlueprints.Name = "_saveBlueprints";
             _saveBlueprints.Size = new System.Drawing.Size(150, 26);
             _saveBlueprints.TabIndex = 2;
-            _saveBlueprints.Text = "Save as blueprints...";
+            _saveBlueprints.Text = "Save as Blueprints...";
             _saveBlueprints.UseVisualStyleBackColor = true;
             _saveBlueprints.Click += SaveBlueprints_Click;
             // 

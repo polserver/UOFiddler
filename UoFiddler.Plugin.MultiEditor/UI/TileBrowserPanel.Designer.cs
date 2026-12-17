@@ -247,21 +247,21 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             // 
             _newFavoritePageItem.Name = "_newFavoritePageItem";
             _newFavoritePageItem.Size = new System.Drawing.Size(216, 22);
-            _newFavoritePageItem.Text = "New page...";
+            _newFavoritePageItem.Text = "New Page...";
             _newFavoritePageItem.Click += NewFavoritePageItem_Click;
             // 
             // _renamePageItem
             // 
             _renamePageItem.Name = "_renamePageItem";
             _renamePageItem.Size = new System.Drawing.Size(216, 22);
-            _renamePageItem.Text = "Rename page...";
+            _renamePageItem.Text = "Rename Page...";
             _renamePageItem.Click += RenamePageItem_Click;
             // 
             // _deletePageItem
             // 
             _deletePageItem.Name = "_deletePageItem";
             _deletePageItem.Size = new System.Drawing.Size(216, 22);
-            _deletePageItem.Text = "Delete page";
+            _deletePageItem.Text = "Remove Page";
             _deletePageItem.Click += DeletePageItem_Click;
             // 
             // _favoritePageMenuSeparator
@@ -273,7 +273,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             // 
             _importUoheItem.Name = "_importUoheItem";
             _importUoheItem.Size = new System.Drawing.Size(216, 22);
-            _importUoheItem.Text = "Import UOHE bookmarks...";
+            _importUoheItem.Text = "Import UOHE Bookmarks...";
             _importUoheItem.Click += ImportUoheItem_Click;
             // 
             // _recentPage
@@ -333,7 +333,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _swapButton.Name = "_swapButton";
             _swapButton.Size = new System.Drawing.Size(192, 26);
             _swapButton.TabIndex = 3;
-            _swapButton.Text = "Swap selection to this style";
+            _swapButton.Text = "Swap Selection to This Style";
             _toolTip.SetToolTip(_swapButton, "Changes the selected pieces of this kind to the matching pieces of the chosen style (Ctrl+R)");
             _swapButton.Click += SwapButton_Click;
             // 

@@ -277,7 +277,7 @@ namespace UoFiddler.Controls.Forms
             // gradientMenuItem
             //
             gradientMenuItem.Name = "gradientMenuItem";
-            gradientMenuItem.Text = "Gradient between the ends";
+            gradientMenuItem.Text = "Gradient Between the Ends";
             gradientMenuItem.Click += OnClickGradient;
             //
             // reverseMenuItem
@@ -289,34 +289,34 @@ namespace UoFiddler.Controls.Forms
             // rampMenuItem
             //
             rampMenuItem.Name = "rampMenuItem";
-            rampMenuItem.Text = "Build hue from this color";
+            rampMenuItem.Text = "Build Hue from This Color";
             rampMenuItem.Click += OnClickRampFromCell;
             //
             // copyMenuItem
             //
             copyMenuItem.Name = "copyMenuItem";
             copyMenuItem.ShortcutKeyDisplayString = "Ctrl+C";
-            copyMenuItem.Text = "Copy colors";
+            copyMenuItem.Text = "Copy Colors";
             copyMenuItem.Click += OnClickCopy;
             //
             // pasteMenuItem
             //
             pasteMenuItem.Name = "pasteMenuItem";
             pasteMenuItem.ShortcutKeyDisplayString = "Ctrl+V";
-            pasteMenuItem.Text = "Paste colors";
+            pasteMenuItem.Text = "Paste Colors";
             pasteMenuItem.Click += OnClickPaste;
             //
             // editAsTextMenuItem
             //
             editAsTextMenuItem.Name = "editAsTextMenuItem";
-            editAsTextMenuItem.Text = "Edit as text...";
+            editAsTextMenuItem.Text = "Edit as Text...";
             editAsTextMenuItem.Click += OnClickEditAsText;
             //
             // selectAllMenuItem
             //
             selectAllMenuItem.Name = "selectAllMenuItem";
             selectAllMenuItem.ShortcutKeyDisplayString = "Ctrl+A";
-            selectAllMenuItem.Text = "Select all";
+            selectAllMenuItem.Text = "Select All";
             selectAllMenuItem.Click += OnClickSelectAll;
             //
             // hintLabel
@@ -568,7 +568,7 @@ namespace UoFiddler.Controls.Forms
             rampApplyButton.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             rampApplyButton.Name = "rampApplyButton";
             rampApplyButton.Size = new System.Drawing.Size(78, 25);
-            rampApplyButton.Text = "Build hue";
+            rampApplyButton.Text = "Build Hue";
             toolTip.SetToolTip(rampApplyButton, "Replace the range with shades of the base color. Each cell gets the shade it has in a full 32-cell hue.");
             rampApplyButton.Click += OnClickRamp;
             //
@@ -738,7 +738,7 @@ namespace UoFiddler.Controls.Forms
             //
             editAsTextButton.Name = "editAsTextButton";
             editAsTextButton.Size = new System.Drawing.Size(100, 25);
-            editAsTextButton.Text = "Edit as text...";
+            editAsTextButton.Text = "Edit as Text...";
             toolTip.SetToolTip(editAsTextButton, "Type or paste all 32 colors at once");
             editAsTextButton.Click += OnClickEditAsText;
             //

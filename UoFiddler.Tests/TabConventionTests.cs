@@ -166,6 +166,19 @@ namespace UoFiddler.Tests
         }
 
         [Test]
+        public async Task Rule_5_rejects_dots_on_a_submenu_parent()
+        {
+            IReadOnlyList<string> lines = CheckWith(tab =>
+            {
+                tab.ExportAllItem.DropDownItems.Add(new ToolStripMenuItem("As Bmp"));
+                tab.ExportAllItem.Text = "Export All...";
+            });
+
+            await AssertOneLine(lines, "Rule 5:");
+            await Assert.That(lines[0]).Contains("submenu parent");
+        }
+
+        [Test]
         [Arguments("Export All...")]
         [Arguments("Select in Items")]
         [Arguments("Select in TileData")]

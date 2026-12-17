@@ -102,7 +102,7 @@ namespace UoFiddler.Controls.Forms
             checkAllButton.Name = "checkAllButton";
             checkAllButton.Size = new System.Drawing.Size(80, 27);
             checkAllButton.TabIndex = 2;
-            checkAllButton.Text = "Check all";
+            checkAllButton.Text = "Check All";
             checkAllButton.UseVisualStyleBackColor = true;
             checkAllButton.Click += OnCheckAll;
             //
@@ -113,7 +113,7 @@ namespace UoFiddler.Controls.Forms
             uncheckAllButton.Name = "uncheckAllButton";
             uncheckAllButton.Size = new System.Drawing.Size(80, 27);
             uncheckAllButton.TabIndex = 3;
-            uncheckAllButton.Text = "Uncheck all";
+            uncheckAllButton.Text = "Uncheck All";
             uncheckAllButton.UseVisualStyleBackColor = true;
             uncheckAllButton.Click += OnUncheckAll;
             //
@@ -124,7 +124,7 @@ namespace UoFiddler.Controls.Forms
             uncheckRemovesButton.Name = "uncheckRemovesButton";
             uncheckRemovesButton.Size = new System.Drawing.Size(125, 27);
             uncheckRemovesButton.TabIndex = 4;
-            uncheckRemovesButton.Text = "Uncheck removes";
+            uncheckRemovesButton.Text = "Uncheck Removes";
             uncheckRemovesButton.UseVisualStyleBackColor = true;
             uncheckRemovesButton.Click += OnUncheckRemoves;
             //

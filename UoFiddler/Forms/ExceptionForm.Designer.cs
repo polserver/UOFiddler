@@ -78,7 +78,7 @@ namespace UoFiddler.Forms
             ReportButton.Name = "ReportButton";
             ReportButton.Size = new System.Drawing.Size(130, 25);
             ReportButton.TabIndex = 3;
-            ReportButton.Text = "Report on GitHub...";
+            ReportButton.Text = "Report on GitHub";
             ReportButton.UseVisualStyleBackColor = true;
             ReportButton.Click += OnClickReport;
             // 

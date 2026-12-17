@@ -1650,18 +1650,18 @@ namespace UoFiddler.Controls.UserControls
         {
             textBoxMeanFrom.Enabled = false;
             textBoxMeanTo.Enabled = false;
-            buttonRangeToRangeAverage.Text = "Selected tiles to selection average";
-            buttonRangeToIndividualAverage.Text = "Selected tiles to individual average";
-            buttonCurrentToRangeAverage.Text = "Current tile to selection average";
+            buttonRangeToRangeAverage.Text = "Selected Tiles to Selection Average";
+            buttonRangeToIndividualAverage.Text = "Selected Tiles to Individual Average";
+            buttonCurrentToRangeAverage.Text = "Current Tile to Selection Average";
         }
 
         private void OnCheckedChangeUseRange(object sender, EventArgs e)
         {
             textBoxMeanFrom.Enabled = true;
             textBoxMeanTo.Enabled = true;
-            buttonRangeToRangeAverage.Text = "Range tiles to range average";
-            buttonRangeToIndividualAverage.Text = "Range tiles to individual average";
-            buttonCurrentToRangeAverage.Text = "Current tile to range average";
+            buttonRangeToRangeAverage.Text = "Range Tiles to Range Average";
+            buttonRangeToIndividualAverage.Text = "Range Tiles to Individual Average";
+            buttonCurrentToRangeAverage.Text = "Current Tile to Range Average";
         }
 
         private void OnClickSelectAllLand(object sender, EventArgs e)
@@ -1700,7 +1700,7 @@ namespace UoFiddler.Controls.UserControls
             var landUnique = new HashSet<ushort>();
             var itemUnique = new HashSet<ushort>();
 
-            using var progress = new ProgressBarForm("Algorithm benchmark", "Iterating tiles…");
+            using var progress = new ProgressBarForm("Algorithm benchmark", "Iterating tiles...");
             progress.Show(FindForm());
 
             for (int i = 0; i < landCount; ++i)

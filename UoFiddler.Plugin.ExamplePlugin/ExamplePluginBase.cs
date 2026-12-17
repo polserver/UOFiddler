@@ -143,7 +143,7 @@ namespace UoFiddler.Plugin.ExamplePlugin
 
             ToolStripMenuItem exportItemDescItem = new ToolStripMenuItem
             {
-                Text = "Export selected to itemdesc.cfg"
+                Text = "Export Selected to itemdesc.cfg"
             };
             exportItemDescItem.Click += ExportToItemDescClicked;
             strip.Items.Add(exportItemDescItem);
@@ -152,7 +152,7 @@ namespace UoFiddler.Plugin.ExamplePlugin
 
             ToolStripMenuItem exportOffsetItem = new ToolStripMenuItem
             {
-                Text = "Export all items to offset.cfg"
+                Text = "Export All Items to offset.cfg"
             };
             exportOffsetItem.Click += ExportToOffsetClicked;
             strip.Items.Add(exportOffsetItem);

@@ -85,7 +85,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             buttonAdd.Name = "buttonAdd";
             buttonAdd.Size = new System.Drawing.Size(164, 26);
             buttonAdd.TabIndex = 2;
-            buttonAdd.Text = "Add a level above";
+            buttonAdd.Text = "Add a Level Above";
             buttonAdd.UseVisualStyleBackColor = true;
             buttonAdd.Click += ButtonAdd_Click;
             //
@@ -95,7 +95,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             buttonRemove.Name = "buttonRemove";
             buttonRemove.Size = new System.Drawing.Size(164, 26);
             buttonRemove.TabIndex = 3;
-            buttonRemove.Text = "Remove the selected level";
+            buttonRemove.Text = "Remove the Selected Level";
             buttonRemove.UseVisualStyleBackColor = true;
             buttonRemove.Click += ButtonRemove_Click;
             //
@@ -115,7 +115,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             buttonGround.Name = "buttonGround";
             buttonGround.Size = new System.Drawing.Size(164, 26);
             buttonGround.TabIndex = 5;
-            buttonGround.Text = "From the ground (Z 0)";
+            buttonGround.Text = "From the Ground (Z 0)";
             buttonGround.UseVisualStyleBackColor = true;
             buttonGround.Click += ButtonGround_Click;
             //
@@ -125,7 +125,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             buttonFoundation.Name = "buttonFoundation";
             buttonFoundation.Size = new System.Drawing.Size(164, 26);
             buttonFoundation.TabIndex = 6;
-            buttonFoundation.Text = "On a foundation (Z 7)";
+            buttonFoundation.Text = "On a Foundation (Z 7)";
             buttonFoundation.UseVisualStyleBackColor = true;
             buttonFoundation.Click += ButtonFoundation_Click;
             //
@@ -135,7 +135,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             buttonDetected.Name = "buttonDetected";
             buttonDetected.Size = new System.Drawing.Size(164, 26);
             buttonDetected.TabIndex = 7;
-            buttonDetected.Text = "Detected first floor";
+            buttonDetected.Text = "Detected First Floor";
             buttonDetected.UseVisualStyleBackColor = true;
             buttonDetected.Click += ButtonDetected_Click;
             //
@@ -145,7 +145,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             buttonFitted.Name = "buttonFitted";
             buttonFitted.Size = new System.Drawing.Size(164, 26);
             buttonFitted.TabIndex = 8;
-            buttonFitted.Text = "Fit to this design's roof";
+            buttonFitted.Text = "Fit to This Design's Roof";
             buttonFitted.UseVisualStyleBackColor = true;
             buttonFitted.Click += ButtonFitted_Click;
             //

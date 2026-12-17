@@ -232,7 +232,7 @@ namespace UoFiddler.Controls.UserControls
             RegexToolStripButton.ImageTransparentColor = System.Drawing.Color.Magenta;
             RegexToolStripButton.Name = "RegexToolStripButton";
             RegexToolStripButton.Size = new System.Drawing.Size(129, 22);
-            RegexToolStripButton.Text = "Use regular expression";
+            RegexToolStripButton.Text = "Use Regular Expression";
             // 
             // toolStripSeparator2
             // 

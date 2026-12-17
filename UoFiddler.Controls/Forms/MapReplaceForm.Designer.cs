@@ -510,7 +510,7 @@ namespace UoFiddler.Controls.Forms
             this.buttonSourceFitRegion.Name = "buttonSourceFitRegion";
             this.buttonSourceFitRegion.Size = new System.Drawing.Size(84, 26);
             this.buttonSourceFitRegion.TabIndex = 1;
-            this.buttonSourceFitRegion.Text = "Fit region";
+            this.buttonSourceFitRegion.Text = "Fit Region";
             this.buttonSourceFitRegion.UseVisualStyleBackColor = true;
             this.buttonSourceFitRegion.Click += new System.EventHandler(this.OnClickSourceFitRegion);
             //
@@ -521,7 +521,7 @@ namespace UoFiddler.Controls.Forms
             this.buttonSourceWholeMap.Name = "buttonSourceWholeMap";
             this.buttonSourceWholeMap.Size = new System.Drawing.Size(84, 26);
             this.buttonSourceWholeMap.TabIndex = 2;
-            this.buttonSourceWholeMap.Text = "Whole map";
+            this.buttonSourceWholeMap.Text = "Whole Map";
             this.buttonSourceWholeMap.UseVisualStyleBackColor = true;
             this.buttonSourceWholeMap.Click += new System.EventHandler(this.OnClickSourceWholeMap);
             //
@@ -573,7 +573,7 @@ namespace UoFiddler.Controls.Forms
             this.buttonTargetFitRegion.Name = "buttonTargetFitRegion";
             this.buttonTargetFitRegion.Size = new System.Drawing.Size(84, 26);
             this.buttonTargetFitRegion.TabIndex = 1;
-            this.buttonTargetFitRegion.Text = "Fit region";
+            this.buttonTargetFitRegion.Text = "Fit Region";
             this.buttonTargetFitRegion.UseVisualStyleBackColor = true;
             this.buttonTargetFitRegion.Click += new System.EventHandler(this.OnClickTargetFitRegion);
             //
@@ -584,7 +584,7 @@ namespace UoFiddler.Controls.Forms
             this.buttonTargetWholeMap.Name = "buttonTargetWholeMap";
             this.buttonTargetWholeMap.Size = new System.Drawing.Size(84, 26);
             this.buttonTargetWholeMap.TabIndex = 2;
-            this.buttonTargetWholeMap.Text = "Whole map";
+            this.buttonTargetWholeMap.Text = "Whole Map";
             this.buttonTargetWholeMap.UseVisualStyleBackColor = true;
             this.buttonTargetWholeMap.Click += new System.EventHandler(this.OnClickTargetWholeMap);
             //

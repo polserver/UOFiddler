@@ -387,7 +387,7 @@ namespace UoFiddler.Controls.UserControls
             replaceStartingFromToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { ReplaceStartingFromText });
             replaceStartingFromToolStripMenuItem.Name = "replaceStartingFromToolStripMenuItem";
             replaceStartingFromToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            replaceStartingFromToolStripMenuItem.Text = "Replace Starting From...";
+            replaceStartingFromToolStripMenuItem.Text = "Replace Starting From";
             // 
             // ReplaceStartingFromText
             // 
@@ -407,7 +407,7 @@ namespace UoFiddler.Controls.UserControls
             insertAtToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { InsertText });
             insertAtToolStripMenuItem.Name = "insertAtToolStripMenuItem";
             insertAtToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            insertAtToolStripMenuItem.Text = "Insert At...";
+            insertAtToolStripMenuItem.Text = "Insert At";
             // 
             // InsertText
             // 
@@ -547,7 +547,7 @@ namespace UoFiddler.Controls.UserControls
             ExportAllToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { asBmpToolStripMenuItem, asTiffToolStripMenuItem, asJpgToolStripMenuItem, asPngToolStripMenuItem });
             ExportAllToolStripMenuItem.Name = "ExportAllToolStripMenuItem";
             ExportAllToolStripMenuItem.Size = new System.Drawing.Size(209, 22);
-            ExportAllToolStripMenuItem.Text = "Export All...";
+            ExportAllToolStripMenuItem.Text = "Export All";
             //
             // packedSheetSeparator
             //
@@ -598,28 +598,28 @@ namespace UoFiddler.Controls.UserControls
             // 
             asBmpToolStripMenuItem.Name = "asBmpToolStripMenuItem";
             asBmpToolStripMenuItem.Size = new System.Drawing.Size(115, 22);
-            asBmpToolStripMenuItem.Text = "As Bmp";
+            asBmpToolStripMenuItem.Text = "As Bmp...";
             asBmpToolStripMenuItem.Click += OnClick_SaveAllBmp;
             // 
             // asTiffToolStripMenuItem
             // 
             asTiffToolStripMenuItem.Name = "asTiffToolStripMenuItem";
             asTiffToolStripMenuItem.Size = new System.Drawing.Size(115, 22);
-            asTiffToolStripMenuItem.Text = "As Tiff";
+            asTiffToolStripMenuItem.Text = "As Tiff...";
             asTiffToolStripMenuItem.Click += OnClick_SaveAllTiff;
             // 
             // asJpgToolStripMenuItem
             // 
             asJpgToolStripMenuItem.Name = "asJpgToolStripMenuItem";
             asJpgToolStripMenuItem.Size = new System.Drawing.Size(115, 22);
-            asJpgToolStripMenuItem.Text = "As Jpg";
+            asJpgToolStripMenuItem.Text = "As Jpg...";
             asJpgToolStripMenuItem.Click += OnClick_SaveAllJpg;
             // 
             // asPngToolStripMenuItem
             // 
             asPngToolStripMenuItem.Name = "asPngToolStripMenuItem";
             asPngToolStripMenuItem.Size = new System.Drawing.Size(115, 22);
-            asPngToolStripMenuItem.Text = "As Png";
+            asPngToolStripMenuItem.Text = "As Png...";
             asPngToolStripMenuItem.Click += OnClick_SaveAllPng;
             // 
             // collapsibleSplitter1

@@ -111,7 +111,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             extractAsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { tiffToolStripMenuItem, bmpToolStripMenuItem, jpgToolStripMenuItem, pngToolStripMenuItem });
             extractAsToolStripMenuItem.Name = "extractAsToolStripMenuItem";
             extractAsToolStripMenuItem.Size = new System.Drawing.Size(172, 22);
-            extractAsToolStripMenuItem.Text = "Export Image..";
+            extractAsToolStripMenuItem.Text = "Export Image";
             // 
             // tiffToolStripMenuItem
             // 
@@ -145,7 +145,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             copyGump2To1ToolStripMenuItem.Name = "copyGump2To1ToolStripMenuItem";
             copyGump2To1ToolStripMenuItem.Size = new System.Drawing.Size(172, 22);
-            copyGump2To1ToolStripMenuItem.Text = "Copy Gump to left";
+            copyGump2To1ToolStripMenuItem.Text = "Copy Gump to Left";
             copyGump2To1ToolStripMenuItem.Click += OnClickCopy;
             //
             // pixelDiffBar

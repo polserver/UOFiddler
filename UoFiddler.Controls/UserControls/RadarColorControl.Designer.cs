@@ -276,7 +276,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             changeBackgroundColorToolStripMenuItem.Name = "changeBackgroundColorToolStripMenuItem";
             changeBackgroundColorToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            changeBackgroundColorToolStripMenuItem.Text = "Change background color";
+            changeBackgroundColorToolStripMenuItem.Text = "Change Background Color...";
             changeBackgroundColorToolStripMenuItem.Click += ChangeBackgroundColorToolStripMenuItem_Click;
             // 
             // pictureBoxColor
@@ -752,7 +752,7 @@ namespace UoFiddler.Controls.UserControls
             buttonCurrentToRangeAverage.Name = "buttonCurrentToRangeAverage";
             buttonCurrentToRangeAverage.Size = new System.Drawing.Size(232, 26);
             buttonCurrentToRangeAverage.TabIndex = 5;
-            buttonCurrentToRangeAverage.Text = "Current tile to selection average";
+            buttonCurrentToRangeAverage.Text = "Current Tile to Selection Average";
             buttonCurrentToRangeAverage.UseVisualStyleBackColor = true;
             buttonCurrentToRangeAverage.Click += OnClickCurrentToRangeAverage;
             // 
@@ -762,7 +762,7 @@ namespace UoFiddler.Controls.UserControls
             buttonRangeToIndividualAverage.Name = "buttonRangeToIndividualAverage";
             buttonRangeToIndividualAverage.Size = new System.Drawing.Size(232, 26);
             buttonRangeToIndividualAverage.TabIndex = 6;
-            buttonRangeToIndividualAverage.Text = "Selected tiles to individual average";
+            buttonRangeToIndividualAverage.Text = "Selected Tiles to Individual Average";
             buttonRangeToIndividualAverage.UseVisualStyleBackColor = true;
             buttonRangeToIndividualAverage.Click += OnClickRangeToIndividualAverage;
             // 
@@ -772,7 +772,7 @@ namespace UoFiddler.Controls.UserControls
             buttonRangeToRangeAverage.Name = "buttonRangeToRangeAverage";
             buttonRangeToRangeAverage.Size = new System.Drawing.Size(232, 26);
             buttonRangeToRangeAverage.TabIndex = 7;
-            buttonRangeToRangeAverage.Text = "Selected tiles to selection average";
+            buttonRangeToRangeAverage.Text = "Selected Tiles to Selection Average";
             buttonRangeToRangeAverage.UseVisualStyleBackColor = true;
             buttonRangeToRangeAverage.Click += OnClickRangeToRangeAverage;
             // 

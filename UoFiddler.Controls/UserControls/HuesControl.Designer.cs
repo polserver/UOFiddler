@@ -83,7 +83,7 @@ namespace UoFiddler.Controls.UserControls
             replaceToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { ReplaceText });
             replaceToolStripMenuItem.Name = "replaceToolStripMenuItem";
             replaceToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
-            replaceToolStripMenuItem.Text = "Replace...";
+            replaceToolStripMenuItem.Text = "Replace";
             // 
             // ReplaceText
             // 

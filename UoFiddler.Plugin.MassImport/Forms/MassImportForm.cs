@@ -19,6 +19,7 @@ using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Plugin.MassImport.Imports;
 
@@ -144,7 +145,7 @@ namespace UoFiddler.Plugin.MassImport.Forms
             dom.AppendChild(sr);
             dom.Save(fileName);
 
-            FileSavedDialog.Show(FindForm(), fileName, "Default xml saved successfully.");
+            FileSavedDialog.Show(FindForm(), fileName, SaveFeedback.OneFile);
         }
 
         private readonly List<ImportEntry> _importList;

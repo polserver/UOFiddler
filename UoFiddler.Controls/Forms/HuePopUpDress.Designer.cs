@@ -89,7 +89,7 @@ namespace UoFiddler.Controls.Forms
             this.HueOnlyGray.ImageTransparentColor = System.Drawing.Color.Magenta;
             this.HueOnlyGray.Name = "HueOnlyGray";
             this.HueOnlyGray.Size = new System.Drawing.Size(86, 22);
-            this.HueOnlyGray.Text = "Hue only Gray";
+            this.HueOnlyGray.Text = "Hue Only Gray";
             // 
             // HuePopUpDress
             // 

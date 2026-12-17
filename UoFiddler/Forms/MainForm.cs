@@ -508,7 +508,7 @@ namespace UoFiddler.Forms
 
             ToolStripMenuItem item = new ToolStripMenuItem
             {
-                Text = "Manage.."
+                Text = "Manage..."
             };
             item.Click += OnClickToolManage;
 

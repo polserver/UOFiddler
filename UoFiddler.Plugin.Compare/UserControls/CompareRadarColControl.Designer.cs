@@ -313,7 +313,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             copyEntry2To1ToolStripMenuItem.Name = "copyEntry2To1ToolStripMenuItem";
             copyEntry2To1ToolStripMenuItem.Size = new System.Drawing.Size(166, 22);
-            copyEntry2To1ToolStripMenuItem.Text = "Copy Entry to left";
+            copyEntry2To1ToolStripMenuItem.Text = "Copy Entry to Left";
             copyEntry2To1ToolStripMenuItem.Click += OnClickCopySelected;
             // 
             // tabPageItem

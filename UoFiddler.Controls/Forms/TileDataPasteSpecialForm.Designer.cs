@@ -299,7 +299,7 @@ namespace UoFiddler.Controls.Forms
             uncheckAllButton.Name = "uncheckAllButton";
             uncheckAllButton.Size = new System.Drawing.Size(89, 23);
             uncheckAllButton.TabIndex = 2;
-            uncheckAllButton.Text = "Uncheck all";
+            uncheckAllButton.Text = "Uncheck All";
             uncheckAllButton.UseVisualStyleBackColor = true;
             uncheckAllButton.Click += OnClickUncheckAll;
             //
@@ -309,7 +309,7 @@ namespace UoFiddler.Controls.Forms
             checkAllButton.Name = "checkAllButton";
             checkAllButton.Size = new System.Drawing.Size(89, 23);
             checkAllButton.TabIndex = 3;
-            checkAllButton.Text = "Check all";
+            checkAllButton.Text = "Check All";
             checkAllButton.UseVisualStyleBackColor = true;
             checkAllButton.Click += OnClickCheckAll;
             //

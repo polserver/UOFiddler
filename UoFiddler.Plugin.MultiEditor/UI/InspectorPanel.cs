@@ -270,7 +270,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _selectionMenu ??= new ContextMenuStrip();
             _selectionMenu.Items.Clear();
             _selectionMenu.Items.Add("Unselect", null, (_, _) => UnselectRows());
-            _selectionMenu.Items.Add("Keep only these", null, (_, _) => KeepRows(SelectedRowTiles()));
+            _selectionMenu.Items.Add("Keep Only These", null, (_, _) => KeepRows(SelectedRowTiles()));
             _selectionMenu.Show(_selectionList, e.Location);
         }
 
@@ -791,7 +791,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 SelectActiveRow();
                 _hideAbove.Checked = _session.HideAboveLevel;
                 _firstFloor.Value = _session.FirstFloorZ;
-                _editFloors.Text = _session.CustomLevels ? "Edit floors... *" : "Edit floors...";
+                _editFloors.Text = _session.CustomLevels ? "Edit Floors... *" : "Edit Floors...";
                 _hideWalls.Checked = _session.HideWalls;
 
                 MultiEditorComponentList list = _session.CompList;
@@ -811,7 +811,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 _limitLabel.Text = limit.HasValue ? limit.Value.ToString() : "all";
 
                 int hidden = list.HiddenCount;
-                _showHidden.Text = $"Show hidden tiles ({hidden})";
+                _showHidden.Text = $"Show Hidden Tiles ({hidden})";
                 _showHidden.Enabled = hidden > 0;
             }
             finally

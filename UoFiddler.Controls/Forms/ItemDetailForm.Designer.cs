@@ -117,7 +117,7 @@ namespace UoFiddler.Controls.Forms
             this.asPngToolStripMenuItem});
             this.extractImageToolStripMenuItem.Name = "extractImageToolStripMenuItem";
             this.extractImageToolStripMenuItem.Size = new System.Drawing.Size(150, 22);
-            this.extractImageToolStripMenuItem.Text = "Export Image..";
+            this.extractImageToolStripMenuItem.Text = "Export Image";
             // 
             // asBmpToolStripMenuItem
             // 
@@ -151,7 +151,7 @@ namespace UoFiddler.Controls.Forms
             // 
             this.setHueToolStripMenuItem.Name = "setHueToolStripMenuItem";
             this.setHueToolStripMenuItem.Size = new System.Drawing.Size(150, 22);
-            this.setHueToolStripMenuItem.Text = "Set Hue";
+            this.setHueToolStripMenuItem.Text = "Set Hue...";
             this.setHueToolStripMenuItem.Click += new System.EventHandler(this.OnClick_Hue);
             // 
             // animateToolStripMenuItem

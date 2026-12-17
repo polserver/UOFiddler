@@ -74,7 +74,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             nextFree.Name = "nextFree";
             nextFree.Size = new System.Drawing.Size(74, 24);
             nextFree.TabIndex = 2;
-            nextFree.Text = "Next free";
+            nextFree.Text = "Next Free";
             nextFree.UseVisualStyleBackColor = true;
             nextFree.Click += NextFree_Click;
             //
@@ -137,7 +137,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _ok.Name = "_ok";
             _ok.Size = new System.Drawing.Size(84, 26);
             _ok.TabIndex = 6;
-            _ok.Text = "Save here";
+            _ok.Text = "Save Here";
             _ok.UseVisualStyleBackColor = true;
             _ok.Click += Ok_Click;
             //

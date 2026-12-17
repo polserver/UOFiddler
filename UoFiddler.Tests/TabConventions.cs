@@ -163,6 +163,10 @@ namespace UoFiddler.Tests
             foreach (ToolStripItem item in items.Where(IsCommandText))
             {
                 AddWording(Describe(item), item.Text, lines);
+                if (item is ToolStripDropDownItem { HasDropDownItems: true } && item.Text != null && item.Text.EndsWith("...", StringComparison.Ordinal))
+                {
+                    lines.Add($"Rule 5: wording of {Describe(item)}: '...' on a submenu parent (dots only when choosing the item opens a dialog)");
+                }
             }
 
             foreach (Button button in buttons)

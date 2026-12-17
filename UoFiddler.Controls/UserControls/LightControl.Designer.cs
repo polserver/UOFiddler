@@ -185,7 +185,7 @@ namespace UoFiddler.Controls.UserControls
             insertAtToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { InsertText });
             insertAtToolStripMenuItem.Name = "insertAtToolStripMenuItem";
             insertAtToolStripMenuItem.Size = new System.Drawing.Size(150, 22);
-            insertAtToolStripMenuItem.Text = "Insert At...";
+            insertAtToolStripMenuItem.Text = "Insert At";
             // 
             // InsertText
             // 

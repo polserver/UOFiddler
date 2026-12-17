@@ -97,7 +97,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             this.setOffsetsToolStripMenuItem.Name = "setOffsetsToolStripMenuItem";
             this.setOffsetsToolStripMenuItem.Size = new System.Drawing.Size(164, 22);
-            this.setOffsetsToolStripMenuItem.Text = "Set Offsets";
+            this.setOffsetsToolStripMenuItem.Text = "Set Offsets...";
             this.setOffsetsToolStripMenuItem.Click += new System.EventHandler(this.OnClickSetOffsets);
             // 
             // exportCharacterToolStripMenuItem

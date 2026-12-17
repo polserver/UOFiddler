@@ -113,7 +113,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             extractAsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { tiffToolStripMenuItem, bmpToolStripMenuItem, jpgToolStripMenuItem, pngToolStripMenuItem });
             extractAsToolStripMenuItem.Name = "extractAsToolStripMenuItem";
             extractAsToolStripMenuItem.Size = new System.Drawing.Size(163, 22);
-            extractAsToolStripMenuItem.Text = "Export Image..";
+            extractAsToolStripMenuItem.Text = "Export Image";
             // 
             // tiffToolStripMenuItem
             // 
@@ -147,7 +147,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // 
             copyItem2To1ToolStripMenuItem.Name = "copyItem2To1ToolStripMenuItem";
             copyItem2To1ToolStripMenuItem.Size = new System.Drawing.Size(163, 22);
-            copyItem2To1ToolStripMenuItem.Text = "Copy Item to left";
+            copyItem2To1ToolStripMenuItem.Text = "Copy Item to Left";
             copyItem2To1ToolStripMenuItem.Click += OnClickCopy;
             // 
             // buttonCopySelected

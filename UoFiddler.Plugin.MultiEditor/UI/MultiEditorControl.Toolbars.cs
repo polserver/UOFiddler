@@ -27,7 +27,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             ToolStrip strip = _mainStrip;
 
             Menu(_fileMenu, _new, _open, _openDesign, _import, _importFolder, null, _saveDesign, _saveDesignAs, _saveClient, _export, _saveBlueprint, _savePattern, null, _resize, _settingsCommand, null, _close, _closeAll);
-            _undoHistory = new ToolStripMenuItem("Undo back to");
+            _undoHistory = new ToolStripMenuItem("Undo Back to");
             _editMenu.DropDownOpening += (_, _) => FillUndoHistory(_undoHistory);
             Menu(_editMenu, _undo, _redo);
             _editMenu.DropDownItems.Add(_undoHistory);
@@ -37,7 +37,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             Menu(_selectMenu, _selectAll, _invert, _selectConnected, _selectSameId, null, _replaceId);
             ToolStripDropDownButton view = Menu(_viewMenu, _preview, _planView, null, _workPlane, _grid, _hideWalls, _hideAbove, _walkable, _doubleSurface, null,
                 _allFloors, _levelUp, _levelDown, _planeUp, _planeDown, null, _showBrowser, _showInspector, null, _fit, _center, _zoomIn, _zoomOut, _zoomReset, null, _moveReference, null, _performanceInfo);
-            var terrainMenu = new ToolStripMenuItem("Preview ground");
+            var terrainMenu = new ToolStripMenuItem("Preview Ground");
             foreach (EditorCommand terrain in _terrainCommands)
             {
                 ToolStripMenuItem item = _commands.MenuItem(terrain);
@@ -47,7 +47,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             view.DropDownItems.Insert(1, terrainMenu);
 
-            var reference = new ToolStripMenuItem("Reference underlay");
+            var reference = new ToolStripMenuItem("Reference Underlay");
             reference.DropDownItems.Add(new ToolStripMenuItem("None"));
             view.DropDownItems.Insert(view.DropDownItems.Count - 1, reference);
             view.DropDownOpening += (_, _) => FillReferenceMenu(reference);
@@ -122,7 +122,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
             else if (steps.Count == 0)
             {
-                menu.DropDownItems.Add(new ToolStripMenuItem("Nothing to undo") { Enabled = false });
+                menu.DropDownItems.Add(new ToolStripMenuItem("Nothing to Undo") { Enabled = false });
             }
 
             for (int i = 0; i < steps.Count; ++i)

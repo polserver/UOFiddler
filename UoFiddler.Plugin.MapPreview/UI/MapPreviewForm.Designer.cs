@@ -141,7 +141,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
             _stretchButton.CheckState = System.Windows.Forms.CheckState.Checked;
             _stretchButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
             _stretchButton.Name = "_stretchButton";
-            _stretchButton.Text = "Stretched land";
+            _stretchButton.Text = "Stretched Land";
             _stretchButton.ToolTipText = "Draw sloped land with its texmap stretched over the corner heights";
             //
             // _lightingButton
@@ -168,7 +168,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
             _roofsButton.CheckOnClick = true;
             _roofsButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
             _roofsButton.Name = "_roofsButton";
-            _roofsButton.Text = "Hide roofs";
+            _roofsButton.Text = "Hide Roofs";
             //
             // _maxZLabel
             //
@@ -187,7 +187,7 @@ namespace UoFiddler.Plugin.MapPreview.UI
             _cutLandButton.CheckOnClick = true;
             _cutLandButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
             _cutLandButton.Name = "_cutLandButton";
-            _cutLandButton.Text = "Cut land";
+            _cutLandButton.Text = "Cut Land";
             _cutLandButton.ToolTipText = "Max Z hides land too, to show statics under the terrain (the client never cuts land)";
             //
             // _fitButton
