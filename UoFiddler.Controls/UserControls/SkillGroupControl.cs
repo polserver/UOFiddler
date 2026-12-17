@@ -18,7 +18,7 @@ using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
-using UoFiddler.Controls.Forms;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
@@ -27,7 +27,7 @@ namespace UoFiddler.Controls.UserControls
     /// Edits skillgrp.mul as a tree: groups at the root (Misc first and fixed), every skill under exactly one group.
     /// Skills come from the file and skills.idx; they can be moved between groups but not removed.
     /// </summary>
-    public partial class SkillGroupControl : UserControl
+    public partial class SkillGroupControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
@@ -39,6 +39,13 @@ namespace UoFiddler.Controls.UserControls
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
+
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         public SkillGroupControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings,
             FileChangeTracker changes, AppEvents events)
@@ -58,6 +65,63 @@ namespace UoFiddler.Controls.UserControls
             _reload = new DeferredReload(this, Reload);
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+
+            _status = new TabStatusLine(statusStrip1, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(saveToolStripButton, _changes, FileChangeTracker.SkillGroups);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(IsEntryListFocused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => _loaded, saveToolStripButton);
+            Commands.Add(StandardCommands.Remove, () => OnClickRemove(this, EventArgs.Empty), HasEditableGroupSelected, removeToolStripMenuItem, removeToolStripButton);
+            Commands.Add(StandardCommands.Rename, () => OnClickRename(this, EventArgs.Empty), HasEditableGroupSelected, renameToolStripMenuItem, renameToolStripButton);
+            UpdateCommandItems();
+            AddClientCopiesReminder();
+        }
+
+        private bool _isEditingLabel;
+
+        /// <summary>
+        /// The tree has the focus and no group name is being edited: the edit box keeps Enter, Esc, Delete and F2.
+        /// </summary>
+        private bool IsEntryListFocused()
+        {
+            return treeView1.Focused && !_isEditingLabel;
+        }
+
+        /// <summary>
+        /// A group other than Misc is selected: the only kind of node that can be renamed or removed.
+        /// </summary>
+        private bool HasEditableGroupSelected()
+        {
+            TreeNode node = treeView1.SelectedNode;
+            return node != null && !IsSkill(node) && !IsMisc(node);
+        }
+
+        private void UpdateCommandItems()
+        {
+            bool editable = HasEditableGroupSelected();
+            removeToolStripMenuItem.Enabled = editable;
+            renameToolStripMenuItem.Enabled = editable;
+            removeToolStripButton.Enabled = editable;
+            renameToolStripButton.Enabled = editable;
+        }
+
+        private void OnAfterSelect(object sender, TreeViewEventArgs e)
+        {
+            _status.ClearMessage();
+            UpdateCommandItems();
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private void BeginLabelEdit(TreeNode node)
+        {
+            treeView1.LabelEdit = true;
+            _isEditingLabel = true;
+            node.BeginEdit();
         }
 
         private bool _loaded;
@@ -86,6 +150,8 @@ namespace UoFiddler.Controls.UserControls
             using (new WaitCursorScope(this))
             {
                 _changes.SetLoaded(FileChangeTracker.SkillGroups, true);
+                _isEditingLabel = false;
+                treeView1.LabelEdit = false;
 
                 var groupNodes = new List<TreeNode>();
                 foreach (SkillGroup group in Client.SkillGroups.List)
@@ -118,6 +184,8 @@ namespace UoFiddler.Controls.UserControls
                 treeView1.EndUpdate();
 
                 UpdateStatus();
+                _status.ClearMessage();
+                UpdateCommandItems();
 
                 if (!_loaded)
                 {
@@ -183,33 +251,59 @@ namespace UoFiddler.Controls.UserControls
             int groups = treeView1.Nodes.Count;
             int entries = treeView1.Nodes.Cast<TreeNode>().Sum(group => group.Nodes.Count);
 
-            var lines = new List<string>
-            {
-                $"{groups} groups including Misc (client limit {SkillGroupStore.ClientGroupLimit}). " +
-                $"{entries} skills, {Client.Skills.SkillEntries.Count} in skills.idx; the client reads the first {SkillGroupStore.ClientSkillLimit}.",
-            };
+            StatusLabel.Text = $"{groups} groups (limit {SkillGroupStore.ClientGroupLimit}), " +
+                $"{entries} skills, {Client.Skills.SkillEntries.Count} in skills.idx, client reads {SkillGroupStore.ClientSkillLimit}";
 
-            bool warn = false;
+            var warnings = new List<string>();
             if (groups > SkillGroupStore.ClientGroupLimit)
             {
-                lines.Add($"More than {SkillGroupStore.ClientGroupLimit} groups: the client can't load this file safely.");
-                warn = true;
+                warnings.Add($"More than {SkillGroupStore.ClientGroupLimit} groups: the client can't load this file safely.");
             }
 
             if (_invalidGroupCount > 0)
             {
-                lines.Add($"{_invalidGroupCount} skills pointed at a missing group and are shown under Misc.");
-                warn = true;
+                warnings.Add($"{_invalidGroupCount} skills had a missing group, shown under Misc.");
             }
 
-            lines.Add(@"After replacing skillgrp.mul, delete the copies the client keeps in its Desktop\<account>\<shard>\<character> and Desktop\common folders.");
+            WarningLabel.Text = string.Join(" ", warnings);
+            WarningLabel.ForeColor = _appSettings.DarkMode ? Color.OrangeRed : Color.Red;
+            WarningLabel.Visible = warnings.Count > 0;
+        }
 
-            StatusLabel.Text = string.Join(Environment.NewLine, lines);
-            StatusLabel.ForeColor = warn ? (_appSettings.DarkMode ? Color.OrangeRed : Color.Red) : SystemColors.ControlText;
+        private const string ClientCopiesReminder =
+            @"After replacing skillgrp.mul, delete the copies the client keeps in its Desktop\<account>\<shard>\<character> and Desktop\common folders.";
+
+        /// <summary>
+        /// Adds the reminder after the table has written the key text into the Save tooltip.
+        /// </summary>
+        private void AddClientCopiesReminder()
+        {
+            saveToolStripButton.ToolTipText = $"{saveToolStripButton.ToolTipText}. {ClientCopiesReminder}";
+            StatusLabel.ToolTipText = ClientCopiesReminder;
+            WarningLabel.ToolTipText = ClientCopiesReminder;
+        }
+
+        /// <summary>
+        /// Commits a name being typed. False when the name was rejected and the edit is still open.
+        /// </summary>
+        private bool CommitOpenEdit()
+        {
+            if (_isEditingLabel)
+            {
+                treeView1.SelectedNode?.EndEdit(false);
+            }
+
+            return !_isEditingLabel;
         }
 
         private void OnClickSave(object sender, EventArgs e)
         {
+            // Keep the name being typed; a rejected name keeps the edit open and nothing is saved
+            if (!CommitOpenEdit())
+            {
+                return;
+            }
+
             int entryCount = Math.Max(Client.SkillGroups.SkillList.Count,
                 treeView1.Nodes.Cast<TreeNode>().SelectMany(group => group.Nodes.Cast<TreeNode>()).Select(skill => (int)skill.Tag + 1).DefaultIfEmpty(0).Max());
 
@@ -232,7 +326,8 @@ namespace UoFiddler.Controls.UserControls
             _changes.SetChanged(FileChangeTracker.SkillGroups, false);
             UpdateStatus();
 
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "SkillGrp saved successfully.");
+            // skillgrp.mul
+            SaveFeedback.Saved(this, _settings.OutputPath, 1);
         }
 
         private void OnNodeMouseClick(object sender, TreeNodeMouseClickEventArgs e)
@@ -299,14 +394,16 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnOpeningContext(object sender, System.ComponentModel.CancelEventArgs e)
         {
-            TreeNode node = treeView1.SelectedNode;
-            bool editableGroup = node != null && !IsSkill(node) && !IsMisc(node);
-            removeToolStripMenuItem.Enabled = editableGroup;
-            renameToolStripMenuItem.Enabled = editableGroup;
+            UpdateCommandItems();
         }
 
         private void OnClickAdd(object sender, EventArgs e)
         {
+            if (!CommitOpenEdit())
+            {
+                return;
+            }
+
             if (treeView1.Nodes.Count >= SkillGroupStore.ClientGroupLimit)
             {
                 MessageBox.Show($"The client supports at most {SkillGroupStore.ClientGroupLimit} groups, Misc included.",
@@ -319,17 +416,22 @@ namespace UoFiddler.Controls.UserControls
             treeView1.SelectedNode = group;
             MarkChanged();
 
-            treeView1.LabelEdit = true;
-            group.BeginEdit();
+            BeginLabelEdit(group);
         }
 
         private void OnClickRemove(object sender, EventArgs e)
         {
-            TreeNode group = treeView1.SelectedNode;
-            if (group == null || IsSkill(group) || IsMisc(group))
+            if (!CommitOpenEdit())
             {
                 return;
             }
+
+            if (!HasEditableGroupSelected())
+            {
+                return;
+            }
+
+            TreeNode group = treeView1.SelectedNode;
 
             // Its skills go back to Misc; skills are never dropped from the file
             TreeNode misc = treeView1.Nodes[0];
@@ -346,19 +448,20 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickRename(object sender, EventArgs e)
         {
-            TreeNode group = treeView1.SelectedNode;
-            if (group == null || IsSkill(group) || IsMisc(group))
+            // The name already being edited is the one Rename would start
+            bool wasEditing = _isEditingLabel;
+            if (!CommitOpenEdit() || wasEditing || !HasEditableGroupSelected())
             {
                 return;
             }
 
-            treeView1.LabelEdit = true;
-            group.BeginEdit();
+            BeginLabelEdit(treeView1.SelectedNode);
         }
 
         private void AfterLabelEdit(object sender, NodeLabelEditEventArgs e)
         {
             treeView1.LabelEdit = false;
+            _isEditingLabel = false;
 
             if (e.Label == null)
             {
@@ -385,8 +488,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 e.CancelEdit = true;
                 MessageBox.Show(error, "Skill Groups", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                treeView1.LabelEdit = true;
-                e.Node.BeginEdit();
+                BeginLabelEdit(e.Node);
                 return;
             }
 
