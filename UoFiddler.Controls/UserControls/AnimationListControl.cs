@@ -26,13 +26,14 @@ using System.Xml;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 using UoFiddler.Controls.UserControls.TileView;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class AnimationListControl : UserControl
+    public partial class AnimationListControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly AppPaths _paths;
@@ -42,11 +43,20 @@ namespace UoFiddler.Controls.UserControls
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
         private readonly UiMemory _uiMemory;
+        private readonly TabStatusLine _status;
+
+        // The UiMemory key of the last image format exported on this tab.
+        private const string ExportFormatKey = "Animations";
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
+
+        public TabCommandTable Commands { get; }
+
+        // Saving happens in the animation edit form, not on this tab.
+        public bool SavesFiles => false;
 
         public AnimationListControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
             FileChangeTracker changes, AppEvents events, UiMemory uiMemory)
@@ -79,6 +89,32 @@ namespace UoFiddler.Controls.UserControls
             };
 
             _reload = new DeferredReload(this, Reload);
+
+            _status = new TabStatusLine(statusStrip1, MessageLabel);
+
+            Commands = new TabCommandTable(IsEntryListFocused);
+            Commands.Add(StandardCommands.FindName, FocusSearchBox, null, searchToolStripTextBox);
+            Commands.Add(StandardCommands.FindNext, () => FindBody(true), HasSearchText, findNextToolStripButton);
+            Commands.Add(StandardCommands.FindPrevious, () => FindBody(false), HasSearchText);
+            Commands.Add(StandardCommands.Export, () => ExtractImage(Utils.GetImageFormatFor(_uiMemory.GetExportFormat(ExportFormatKey))),
+                HasImageToExport, extractImageToolStripMenuItem);
+            Commands.Add(StandardCommands.Remove, () => OnClickRemove(this, EventArgs.Empty), () => TreeViewMobs.Focused && CanRemove(),
+                removeToolStripMenuItem);
+            Commands.Add(StandardCommands.PrimaryAction, ShowAnimationPage, () => listView.Focused);
+        }
+
+        /// <summary>
+        /// The tree (not while a label is edited) or the thumbnail list has the focus.
+        /// </summary>
+        private bool IsEntryListFocused()
+        {
+            return (TreeViewMobs.Focused && TreeViewMobs.SelectedNode?.IsEditing != true) || listView.Focused;
+        }
+
+        // Keys are routed here rather than set as menu ShortcutKeys, so text boxes keep their own keys.
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
 
         public string[][] GetActionNames { get; } = {
@@ -220,6 +256,7 @@ namespace UoFiddler.Controls.UserControls
             MainPictureBox.Reset();
             AnimateCheckBox.Checked = false;
             ShowFrameBoundsCheckBox.Checked = false;
+            _status.ClearMessage();
 
             OnLoad(this, EventArgs.Empty);
         }
@@ -354,6 +391,7 @@ namespace UoFiddler.Controls.UserControls
             set
             {
                 _currentSelect = value;
+                _status.ClearMessage();
                 SetPicture();
             }
         }
@@ -401,8 +439,8 @@ namespace UoFiddler.Controls.UserControls
                 _defHue = hue;
             }
 
-            BaseGraphicLabel.Text = $"BaseGraphic: {body} (0x{body:X})";
-            GraphicLabel.Text = $"Graphic: {_currentSelect} (0x{_currentSelect:X})";
+            BaseGraphicLabel.Text = $"BaseGraphic: {TabStatusLine.FormatId(body)}";
+            GraphicLabel.Text = $"Graphic: {TabStatusLine.FormatId(_currentSelect)}";
             HueLabel.Text = $"Hue: {hue + 1} (0x{hue + 1:X})";
 
             LoadListViewFrames();
@@ -777,35 +815,144 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private void SearchToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
+        private void SearchToolStripTextBox_TextChanged(object sender, EventArgs e)
         {
-            string text = searchToolStripTextBox.Text;
-            if (string.IsNullOrWhiteSpace(text))
+            FindFirstBody();
+        }
+
+        private void SearchToolStripTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            // Enter searches again from the top, as every key in the box did.
+            if (e.KeyCode != Keys.Enter)
             {
                 return;
             }
 
-            // A numeric value (decimal or 0x hex) searches by body id; anything else is a
-            // case-insensitive substring match against the displayed body name.
-            bool byId = Utils.ConvertStringToInt(text, out int id, 0, AnimationStore.MaxAnimationValue);
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            FindFirstBody();
+        }
 
+        private void FindNextToolStripButton_Click(object sender, EventArgs e)
+        {
+            FindBody(true);
+        }
+
+        private void FocusSearchBox()
+        {
+            searchToolStripTextBox.Focus();
+            searchToolStripTextBox.SelectAll();
+        }
+
+        private bool HasSearchText()
+        {
+            return !string.IsNullOrWhiteSpace(searchToolStripTextBox.Text);
+        }
+
+        /// <summary>
+        /// The body nodes of both roots, in tree order: what the name box searches.
+        /// </summary>
+        private List<TreeNode> GetBodyNodes()
+        {
+            var nodes = new List<TreeNode>();
             foreach (TreeNode root in TreeViewMobs.Nodes)
             {
-                foreach (TreeNode node in root.Nodes)
-                {
-                    bool match = byId
-                        ? ((int[])node.Tag)[0] == id
-                        : node.Text.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0;
-                    if (!match)
-                    {
-                        continue;
-                    }
+                nodes.AddRange(root.Nodes.Cast<TreeNode>());
+            }
 
-                    TreeViewMobs.SelectedNode = node;
-                    node.EnsureVisible();
+            return nodes;
+        }
+
+        /// <summary>
+        /// A predicate for the name box text: a numeric value (decimal or 0x hex) matches the body id;
+        /// anything else is a case-insensitive substring match against the displayed body name.
+        /// </summary>
+        private Func<TreeNode, bool> GetSearchMatch()
+        {
+            string text = searchToolStripTextBox.Text;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return null;
+            }
+
+            if (Utils.ConvertStringToInt(text, out int id, 0, AnimationStore.MaxAnimationValue))
+            {
+                return node => ((int[])node.Tag)[0] == id;
+            }
+
+            return node => node.Text.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// Selects the first body from the top that matches the name box.
+        /// </summary>
+        private void FindFirstBody()
+        {
+            Func<TreeNode, bool> match = GetSearchMatch();
+            if (match == null)
+            {
+                return;
+            }
+
+            List<TreeNode> nodes = GetBodyNodes();
+            for (int i = 0; i < nodes.Count; ++i)
+            {
+                if (match(nodes[i]))
+                {
+                    SelectBodyNode(nodes[i]);
                     return;
                 }
             }
+        }
+
+        /// <summary>
+        /// F3 / Shift+F3 and the Find next button: the next or previous body after the selected one that
+        /// matches the name box; stops at the end of the tree.
+        /// </summary>
+        private void FindBody(bool forward)
+        {
+            Func<TreeNode, bool> match = GetSearchMatch();
+            if (match == null)
+            {
+                return;
+            }
+
+            List<TreeNode> nodes = GetBodyNodes();
+            TreeNode selected = TreeViewMobs.SelectedNode;
+            if (selected?.Tag is int && selected.Parent?.Tag is int[])
+            {
+                selected = selected.Parent;
+            }
+
+            int current = selected == null ? -1 : nodes.IndexOf(selected);
+            if (forward)
+            {
+                for (int i = current + 1; i < nodes.Count; ++i)
+                {
+                    if (match(nodes[i]))
+                    {
+                        SelectBodyNode(nodes[i]);
+                        return;
+                    }
+                }
+            }
+            else
+            {
+                for (int i = (current < 0 ? nodes.Count : current) - 1; i >= 0; --i)
+                {
+                    if (match(nodes[i]))
+                    {
+                        SelectBodyNode(nodes[i]);
+                        return;
+                    }
+                }
+            }
+        }
+
+        private void SelectBodyNode(TreeNode node)
+        {
+            TreeViewMobs.SelectedNode = node;
+            node.EnsureVisible();
         }
 
         private void LoadListView()
@@ -837,6 +984,11 @@ namespace UoFiddler.Controls.UserControls
         }
 
         private void ListView_DoubleClick(object sender, MouseEventArgs e)
+        {
+            ShowAnimationPage();
+        }
+
+        private void ShowAnimationPage()
         {
             tabControl1.SelectTab(tabPage1);
         }
@@ -1018,6 +1170,14 @@ namespace UoFiddler.Controls.UserControls
             LoadListView();
         }
 
+        /// <summary>
+        /// A body or action node is selected (a root cannot be removed).
+        /// </summary>
+        private bool CanRemove()
+        {
+            return TreeViewMobs.SelectedNode?.Parent != null;
+        }
+
         private void OnClickRemove(object sender, EventArgs e)
         {
             TreeNode node = TreeViewMobs.SelectedNode;
@@ -1136,8 +1296,7 @@ namespace UoFiddler.Controls.UserControls
                 dom.Save(fileName);
             }
 
-            MessageBox.Show("XML saved", "Rewrite", MessageBoxButtons.OK, MessageBoxIcon.Information,
-                MessageBoxDefaultButton.Button1);
+            SaveFeedback.Saved(FindForm(), fileName);
         }
 
         /// <summary>
@@ -1177,25 +1336,47 @@ namespace UoFiddler.Controls.UserControls
 
         private void Extract_Image_ClickBmp(object sender, EventArgs e)
         {
-            ExtractImage(ImageFormat.Bmp);
+            RememberFormat(ExtractImage(ImageFormat.Bmp), ImageFormat.Bmp);
         }
 
         private void Extract_Image_ClickTiff(object sender, EventArgs e)
         {
-            ExtractImage(ImageFormat.Tiff);
+            RememberFormat(ExtractImage(ImageFormat.Tiff), ImageFormat.Tiff);
         }
 
         private void Extract_Image_ClickJpg(object sender, EventArgs e)
         {
-            ExtractImage(ImageFormat.Jpeg);
+            RememberFormat(ExtractImage(ImageFormat.Jpeg), ImageFormat.Jpeg);
         }
 
         private void Extract_Image_ClickPng(object sender, EventArgs e)
         {
-            ExtractImage(ImageFormat.Png);
+            RememberFormat(ExtractImage(ImageFormat.Png), ImageFormat.Png);
         }
 
-        private void ExtractImage(ImageFormat imageFormat)
+        /// <summary>
+        /// After a successful export, makes its format the one Ctrl+E uses.
+        /// </summary>
+        private void RememberFormat(bool exported, ImageFormat imageFormat)
+        {
+            if (exported)
+            {
+                _uiMemory.SetExportFormat(ExportFormatKey, Utils.GetFileExtensionFor(imageFormat));
+            }
+        }
+
+        /// <summary>
+        /// The preview shows a frame that Export Image can save.
+        /// </summary>
+        private bool HasImageToExport()
+        {
+            return MainPictureBox.CurrentFrame?.Bitmap != null;
+        }
+
+        /// <summary>
+        /// Saves the frame the preview shows; false when there is none.
+        /// </summary>
+        private bool ExtractImage(ImageFormat imageFormat)
         {
             string what = "Mob";
             if (_displayType == 1)
@@ -1210,7 +1391,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (sourceBitmap == null)
             {
-                return;
+                return false;
             }
 
             using (Bitmap newBitmap = new Bitmap(sourceBitmap.Width, sourceBitmap.Height))
@@ -1225,31 +1406,34 @@ namespace UoFiddler.Controls.UserControls
                 newBitmap.Save(fileName, imageFormat);
             }
 
-            MessageBox.Show($"{what} saved to {fileName}", "Saved", MessageBoxButtons.OK, MessageBoxIcon.Information,
-                MessageBoxDefaultButton.Button1);
+            SaveFeedback.Exported(_status, fileName);
+            return true;
         }
 
         private void OnClickExtractAnimBmp(object sender, EventArgs e)
         {
-            ExportAnimationFrames(ImageFormat.Bmp);
+            RememberFormat(ExportAnimationFrames(ImageFormat.Bmp), ImageFormat.Bmp);
         }
 
         private void OnClickExtractAnimTiff(object sender, EventArgs e)
         {
-            ExportAnimationFrames(ImageFormat.Tiff);
+            RememberFormat(ExportAnimationFrames(ImageFormat.Tiff), ImageFormat.Tiff);
         }
 
         private void OnClickExtractAnimJpg(object sender, EventArgs e)
         {
-            ExportAnimationFrames(ImageFormat.Jpeg);
+            RememberFormat(ExportAnimationFrames(ImageFormat.Jpeg), ImageFormat.Jpeg);
         }
 
         private void OnClickExtractAnimPng(object sender, EventArgs e)
         {
-            ExportAnimationFrames(ImageFormat.Png);
+            RememberFormat(ExportAnimationFrames(ImageFormat.Png), ImageFormat.Png);
         }
 
-        private void ExportAnimationFrames(ImageFormat imageFormat)
+        /// <summary>
+        /// Saves every frame of the preview as its own file; false when nothing was written.
+        /// </summary>
+        private bool ExportAnimationFrames(ImageFormat imageFormat)
         {
             string what = "Mob";
             if (_displayType == 1)
@@ -1263,7 +1447,7 @@ namespace UoFiddler.Controls.UserControls
             var frames = MainPictureBox.Frames;
             if (frames == null || frames.Count == 0)
             {
-                return;
+                return false;
             }
 
             // Aligned: every frame on one canvas, anchored at its center like the Gif export
@@ -1271,12 +1455,13 @@ namespace UoFiddler.Controls.UserControls
             var (drawCenter, canvasSize) = align ? frames.GetAnimationDetails() : (Point.Empty, Size.Empty);
             if (align && (canvasSize.Width <= 0 || canvasSize.Height <= 0))
             {
-                return;
+                return false;
             }
 
             // Bmp and Jpg have no alpha
             bool transparent = align && (imageFormat.Equals(ImageFormat.Png) || imageFormat.Equals(ImageFormat.Tiff));
 
+            int written = 0;
             for (int i = 0; i < frames.Count; ++i)
             {
                 var frame = frames[i];
@@ -1297,37 +1482,47 @@ namespace UoFiddler.Controls.UserControls
 
                     newBitmap.Save($"{fileName}-{i}.{fileExtension}", imageFormat);
                 }
+
+                ++written;
             }
 
-            string aligned = align ? $", aligned on a {canvasSize.Width}x{canvasSize.Height} canvas," : string.Empty;
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, $"Files with following format {fileName}-X.{fileExtension}{aligned} saved successfully.");
+            if (written == 0)
+            {
+                return false;
+            }
+
+            SaveFeedback.Saved(FindForm(), _settings.OutputPath, written);
+            return true;
         }
 
         private void OnClickExportFrameBmp(object sender, EventArgs e)
         {
-            ExportSingleFrame(ImageFormat.Bmp);
+            RememberFormat(ExportSingleFrame(ImageFormat.Bmp), ImageFormat.Bmp);
         }
 
         private void OnClickExportFrameTiff(object sender, EventArgs e)
         {
-            ExportSingleFrame(ImageFormat.Tiff);
+            RememberFormat(ExportSingleFrame(ImageFormat.Tiff), ImageFormat.Tiff);
         }
 
         private void OnClickExportFrameJpg(object sender, EventArgs e)
         {
-            ExportSingleFrame(ImageFormat.Jpeg);
+            RememberFormat(ExportSingleFrame(ImageFormat.Jpeg), ImageFormat.Jpeg);
         }
 
         private void OnClickExportFramePng(object sender, EventArgs e)
         {
-            ExportSingleFrame(ImageFormat.Png);
+            RememberFormat(ExportSingleFrame(ImageFormat.Png), ImageFormat.Png);
         }
 
-        private void ExportSingleFrame(ImageFormat imageFormat)
+        /// <summary>
+        /// Saves the frame selected in the frame list; false when none is selected.
+        /// </summary>
+        private bool ExportSingleFrame(ImageFormat imageFormat)
         {
             if (listView1.SelectedItems.Count < 1)
             {
-                return;
+                return false;
             }
 
             string what = "Mob";
@@ -1340,6 +1535,7 @@ namespace UoFiddler.Controls.UserControls
             string fileName = Path.Combine(_settings.OutputPath, $"{what} {Utils.FormatExportId(_currentSelect, _appSettings)}");
 
             Bitmap bit = MainPictureBox.Frames[(int)listView1.SelectedItems[0].Tag].Bitmap;
+            string path = $"{fileName}-{(int)listView1.SelectedItems[0].Tag}.{fileExtension}";
             using (Bitmap newBitmap = new Bitmap(bit.Width, bit.Height))
             {
                 using (Graphics newGraph = Graphics.FromImage(newBitmap))
@@ -1349,35 +1545,41 @@ namespace UoFiddler.Controls.UserControls
                     newGraph.Save();
                 }
 
-                newBitmap.Save($"{fileName}-{(int)listView1.SelectedItems[0].Tag}.{fileExtension}", imageFormat);
+                newBitmap.Save(path, imageFormat);
             }
+
+            SaveFeedback.Exported(_status, path);
+            return true;
         }
 
         private async void OnClickExportAllThumbnailsBmp(object sender, EventArgs e)
         {
-            await ExportAllThumbnails(ImageFormat.Bmp);
+            RememberFormat(await ExportAllThumbnails(ImageFormat.Bmp), ImageFormat.Bmp);
         }
 
         private async void OnClickExportAllThumbnailsTiff(object sender, EventArgs e)
         {
-            await ExportAllThumbnails(ImageFormat.Tiff);
+            RememberFormat(await ExportAllThumbnails(ImageFormat.Tiff), ImageFormat.Tiff);
         }
 
         private async void OnClickExportAllThumbnailsJpg(object sender, EventArgs e)
         {
-            await ExportAllThumbnails(ImageFormat.Jpeg);
+            RememberFormat(await ExportAllThumbnails(ImageFormat.Jpeg), ImageFormat.Jpeg);
         }
 
         private async void OnClickExportAllThumbnailsPng(object sender, EventArgs e)
         {
-            await ExportAllThumbnails(ImageFormat.Png);
+            RememberFormat(await ExportAllThumbnails(ImageFormat.Png), ImageFormat.Png);
         }
 
-        private async Task ExportAllThumbnails(ImageFormat imageFormat)
+        /// <summary>
+        /// Saves the first frame of every body in the thumbnail list; false when nothing was written.
+        /// </summary>
+        private async Task<bool> ExportAllThumbnails(ImageFormat imageFormat)
         {
             if (_listViewGraphics.Count == 0)
             {
-                return;
+                return false;
             }
 
             string thumbnailPath = Path.Combine(_paths.AppDataPath, "thumbnails");
@@ -1398,6 +1600,8 @@ namespace UoFiddler.Controls.UserControls
                 actions[i] = Math.Max(0, ((int[])_listViewNodes[i].Tag)[2]);
             }
 
+            // Counted on the export's worker thread; read after it finished.
+            int written = 0;
             bool done = await _exportRunner.RunAsync(this, $"Export to {fileExtension}", count, i =>
             {
                 int graphic = graphics[i];
@@ -1421,6 +1625,7 @@ namespace UoFiddler.Controls.UserControls
                         bit.Save(fileName, imageFormat);
                     }
 
+                    ++written;
                     return;
                 }
 
@@ -1435,12 +1640,17 @@ namespace UoFiddler.Controls.UserControls
 
                     newBitmap.Save(fileName, imageFormat);
                 }
+
+                ++written;
             });
 
-            if (done)
+            if (!done || written == 0)
             {
-                FileSavedDialog.Show(FindForm(), thumbnailPath, "All thumbnails saved successfully.");
+                return false;
             }
+
+            SaveFeedback.Saved(FindForm(), thumbnailPath, written);
+            return true;
         }
 
         private void ExportAnimatedGif(bool looping)
@@ -1453,7 +1663,7 @@ namespace UoFiddler.Controls.UserControls
             var outputFile = Path.Combine(_settings.OutputPath, $"{(_displayType == 1 ? "Equipment" : "Mob")} {_currentSelect}.gif");
             MainPictureBox.Frames.ToGif(outputFile, looping: looping, delay: 150, showFrameBounds: MainPictureBox.ShowFrameBounds);
 
-            FileSavedDialog.Show(FindForm(), outputFile, "InGame Anim saved successfully.");
+            SaveFeedback.Exported(_status, outputFile);
         }
 
         private void OnClickExtractAnimGifLooping(object sender, EventArgs e)
@@ -1552,7 +1762,7 @@ namespace UoFiddler.Controls.UserControls
             string outDir = folderDialog.SelectedPath;
             int body = _currentSelect;
 
-            var saved = new List<string>();
+            int written = 0;
             try
             {
                 using (new WaitCursorScope(this))
@@ -1563,11 +1773,7 @@ namespace UoFiddler.Controls.UserControls
 
                     foreach (int action in actions)
                     {
-                        string baseName = PackAnimation(outDir, body, action, optionsForm);
-                        if (baseName != null)
-                        {
-                            saved.Add(baseName);
-                        }
+                        written += PackAnimation(outDir, body, action, optionsForm);
                     }
                 }
             }
@@ -1577,17 +1783,13 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (saved.Count == 0)
+            if (written == 0)
             {
                 MessageBox.Show("No frames found to pack.", "Pack Frames", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            string files = optionsForm.FramesXmlFormat ? ".xml and _frames folder" : ".png, .json and _guide.png";
-            string message = saved.Count == 1
-                ? $"Packed {Path.GetFileName(saved[0])} ({files}) saved successfully."
-                : $"{saved.Count} packed actions anim_{body}_<action> ({files}) saved successfully.";
-            FileSavedDialog.Show(FindForm(), outDir, message);
+            SaveFeedback.Saved(FindForm(), outDir, written);
         }
 
         /// <summary>
@@ -1597,8 +1799,8 @@ namespace UoFiddler.Controls.UserControls
         /// as its own image in <c>anim_{body}_{action}_frames</c>, listed in <c>anim_{body}_{action}.xml</c>.
         /// Frames and centers are resized by the chosen frame size.
         /// </summary>
-        /// <returns>The output path without extension, or null if the action has no frames.</returns>
-        private string PackAnimation(string outDir, int body, int action, PackOptionsForm options)
+        /// <returns>The number of files written, 0 if the action has no frames.</returns>
+        private int PackAnimation(string outDir, int body, int action, PackOptionsForm options)
         {
             var layout = new SpriteSheetLayout(options.MaxWidth, options.Spacing);
             var entries = new List<PackedFrameEntry>();
@@ -1672,16 +1874,17 @@ namespace UoFiddler.Controls.UserControls
                 {
                     if (xmlFrames.Count == 0)
                     {
-                        return null;
+                        return 0;
                     }
 
+                    // The XML file and one image per frame
                     FramesXml.Write(baseName + ".xml", xmlFrames);
-                    return baseName;
+                    return xmlFrames.Count + 1;
                 }
 
                 if (entries.Count == 0)
                 {
-                    return null;
+                    return 0;
                 }
 
                 string imageFile = baseName + ".png";
@@ -1703,12 +1906,15 @@ namespace UoFiddler.Controls.UserControls
                     SpriteSheetPacker.SaveGuide(baseName + "_guide.png", sheet, rects, anchors);
                 }
 
+                // The sheet, its Json and its guide
+                int files = 3;
                 if (options.OneRowPerDirection)
                 {
                     File.WriteAllText(baseName + "_rows.txt", rows.ToString());
+                    ++files;
                 }
 
-                return baseName;
+                return files;
             }
             finally
             {
@@ -1720,7 +1926,7 @@ namespace UoFiddler.Controls.UserControls
         }
 
         private const string SaveAnimationsHint =
-            "Save with Settings > Animation Edit > Misc > Save; this tab shows the new frames after the files are reloaded.";
+            "Save with Misc > Animation Edit > Misc > Save; this tab shows the new frames after the files are reloaded.";
 
         private static readonly Regex _packedAnimationFileName = new Regex(@"^anim_(\d+)_(\d+)$", RegexOptions.CultureInvariant);
 

@@ -45,6 +45,21 @@ namespace UoFiddler.Controls.UserControls
             searchToolStrip = new System.Windows.Forms.ToolStrip();
             searchToolStripLabel = new System.Windows.Forms.ToolStripLabel();
             searchToolStripTextBox = new System.Windows.Forms.ToolStripTextBox();
+            findNextToolStripButton = new System.Windows.Forms.ToolStripButton();
+            toolStripSeparator2 = new System.Windows.Forms.ToolStripSeparator();
+            SettingsButton = new System.Windows.Forms.ToolStripDropDownButton();
+            sortAlphaToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            hueToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            miscToolStripDropDownButton = new System.Windows.Forms.ToolStripDropDownButton();
+            exportAllThumbnailsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            asBmpToolStripMenuItem3 = new System.Windows.Forms.ToolStripMenuItem();
+            asTiffToolStripMenuItem3 = new System.Windows.Forms.ToolStripMenuItem();
+            asJpgToolStripMenuItem3 = new System.Windows.Forms.ToolStripMenuItem();
+            asPngToolStripMenuItem3 = new System.Windows.Forms.ToolStripMenuItem();
+            toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
+            rewriteXmlToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            tryToFindNewGraphicsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            animationEditToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             contextMenuStrip2 = new System.Windows.Forms.ContextMenuStrip(components);
             removeToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             tabControl1 = new System.Windows.Forms.TabControl();
@@ -86,23 +101,11 @@ namespace UoFiddler.Controls.UserControls
             FacingBar = new System.Windows.Forms.TrackBar();
             tabPage2 = new System.Windows.Forms.TabPage();
             listView = new UoFiddler.Controls.UserControls.TileView.TileViewControl();
-            contextMenuStrip4 = new System.Windows.Forms.ContextMenuStrip(components);
-            exportAllThumbnailsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            asBmpToolStripMenuItem3 = new System.Windows.Forms.ToolStripMenuItem();
-            asTiffToolStripMenuItem3 = new System.Windows.Forms.ToolStripMenuItem();
-            asJpgToolStripMenuItem3 = new System.Windows.Forms.ToolStripMenuItem();
-            asPngToolStripMenuItem3 = new System.Windows.Forms.ToolStripMenuItem();
             statusStrip1 = new System.Windows.Forms.StatusStrip();
-            SettingsButton = new System.Windows.Forms.ToolStripDropDownButton();
-            sortAlphaToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            hueToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
-            rewriteXmlToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            tryToFindNewGraphicsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            animationEditToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             GraphicLabel = new System.Windows.Forms.ToolStripStatusLabel();
             BaseGraphicLabel = new System.Windows.Forms.ToolStripStatusLabel();
             HueLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            MessageLabel = new System.Windows.Forms.ToolStripStatusLabel();
             ((System.ComponentModel.ISupportInitialize)splitContainer1).BeginInit();
             splitContainer1.Panel1.SuspendLayout();
             searchToolStrip.SuspendLayout();
@@ -122,29 +125,24 @@ namespace UoFiddler.Controls.UserControls
             groupBoxSettings.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)FacingBar).BeginInit();
             tabPage2.SuspendLayout();
-            contextMenuStrip4.SuspendLayout();
             statusStrip1.SuspendLayout();
             SuspendLayout();
             // 
             // splitContainer1
             // 
             splitContainer1.Dock = System.Windows.Forms.DockStyle.Fill;
-            splitContainer1.Location = new System.Drawing.Point(0, 0);
+            splitContainer1.Location = new System.Drawing.Point(0, 25);
             splitContainer1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             splitContainer1.Name = "splitContainer1";
             // 
             // splitContainer1.Panel1
             // 
-            // TreeViewMobs is added first (Dock=Fill) and the search ToolStrip last (Dock=Top) so the
-            // strip docks above the tree and the tree fills the remaining area.
             splitContainer1.Panel1.Controls.Add(TreeViewMobs);
-            splitContainer1.Panel1.Controls.Add(searchToolStrip);
             //
             // splitContainer1.Panel2
             // 
             splitContainer1.Panel2.Controls.Add(tabControl1);
-            splitContainer1.Panel2.Controls.Add(statusStrip1);
-            splitContainer1.Size = new System.Drawing.Size(740, 400);
+            splitContainer1.Size = new System.Drawing.Size(740, 353);
             splitContainer1.SplitterDistance = 239;
             splitContainer1.SplitterWidth = 5;
             splitContainer1.TabIndex = 1;
@@ -159,7 +157,7 @@ namespace UoFiddler.Controls.UserControls
             TreeViewMobs.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TreeViewMobs.Name = "TreeViewMobs";
             TreeViewMobs.ShowNodeToolTips = true;
-            TreeViewMobs.Size = new System.Drawing.Size(239, 400);
+            TreeViewMobs.Size = new System.Drawing.Size(239, 353);
             TreeViewMobs.TabIndex = 0;
             TreeViewMobs.AfterSelect += TreeViewMobs_AfterSelect;
             TreeViewMobs.BeforeExpand += TreeViewMobs_BeforeExpand;
@@ -168,25 +166,135 @@ namespace UoFiddler.Controls.UserControls
             // searchToolStrip
             //
             searchToolStrip.GripStyle = System.Windows.Forms.ToolStripGripStyle.Hidden;
-            searchToolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { searchToolStripLabel, searchToolStripTextBox });
+            searchToolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { searchToolStripLabel, searchToolStripTextBox, findNextToolStripButton, toolStripSeparator2, SettingsButton, miscToolStripDropDownButton });
             searchToolStrip.Location = new System.Drawing.Point(0, 0);
             searchToolStrip.Name = "searchToolStrip";
-            searchToolStrip.Size = new System.Drawing.Size(239, 25);
-            searchToolStrip.TabIndex = 1;
+            searchToolStrip.Size = new System.Drawing.Size(740, 25);
+            searchToolStrip.TabIndex = 2;
             //
             // searchToolStripLabel
             //
             searchToolStripLabel.Name = "searchToolStripLabel";
-            searchToolStripLabel.Size = new System.Drawing.Size(45, 22);
-            searchToolStripLabel.Text = "Search:";
+            searchToolStripLabel.Size = new System.Drawing.Size(42, 22);
+            searchToolStripLabel.Text = "Name:";
             //
             // searchToolStripTextBox
             //
             searchToolStripTextBox.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             searchToolStripTextBox.Name = "searchToolStripTextBox";
             searchToolStripTextBox.Size = new System.Drawing.Size(150, 25);
-            searchToolStripTextBox.ToolTipText = "Find a body by id (e.g. 0x190 or 400) or by name";
-            searchToolStripTextBox.KeyUp += SearchToolStripTextBox_KeyUp;
+            searchToolStripTextBox.ToolTipText = "Find a body by name or by id (e.g. 0x190 or 400)";
+            searchToolStripTextBox.KeyDown += SearchToolStripTextBox_KeyDown;
+            searchToolStripTextBox.TextChanged += SearchToolStripTextBox_TextChanged;
+            // 
+            // findNextToolStripButton
+            // 
+            findNextToolStripButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            findNextToolStripButton.Name = "findNextToolStripButton";
+            findNextToolStripButton.Size = new System.Drawing.Size(60, 22);
+            findNextToolStripButton.Text = "Find next";
+            findNextToolStripButton.ToolTipText = "Find next";
+            findNextToolStripButton.Click += FindNextToolStripButton_Click;
+            // 
+            // toolStripSeparator2
+            // 
+            toolStripSeparator2.Name = "toolStripSeparator2";
+            toolStripSeparator2.Size = new System.Drawing.Size(6, 25);
+            // 
+            // SettingsButton
+            // 
+            SettingsButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            SettingsButton.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { sortAlphaToolStripMenuItem, hueToolStripMenuItem });
+            SettingsButton.ImageTransparentColor = System.Drawing.Color.Magenta;
+            SettingsButton.Name = "SettingsButton";
+            SettingsButton.Size = new System.Drawing.Size(62, 22);
+            SettingsButton.Text = "Settings";
+            // 
+            // sortAlphaToolStripMenuItem
+            // 
+            sortAlphaToolStripMenuItem.CheckOnClick = true;
+            sortAlphaToolStripMenuItem.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            sortAlphaToolStripMenuItem.Name = "sortAlphaToolStripMenuItem";
+            sortAlphaToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
+            sortAlphaToolStripMenuItem.Text = "Sort Alphabetically";
+            sortAlphaToolStripMenuItem.Click += OnClick_Sort;
+            // 
+            // hueToolStripMenuItem
+            // 
+            hueToolStripMenuItem.Name = "hueToolStripMenuItem";
+            hueToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
+            hueToolStripMenuItem.Text = "Hue...";
+            hueToolStripMenuItem.Click += OnClick_Hue;
+            // 
+            // miscToolStripDropDownButton
+            // 
+            miscToolStripDropDownButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            miscToolStripDropDownButton.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { exportAllThumbnailsToolStripMenuItem, toolStripSeparator1, rewriteXmlToolStripMenuItem, tryToFindNewGraphicsToolStripMenuItem, animationEditToolStripMenuItem });
+            miscToolStripDropDownButton.ImageTransparentColor = System.Drawing.Color.Magenta;
+            miscToolStripDropDownButton.Name = "miscToolStripDropDownButton";
+            miscToolStripDropDownButton.Size = new System.Drawing.Size(45, 22);
+            miscToolStripDropDownButton.Text = "Misc";
+            //
+            // exportAllThumbnailsToolStripMenuItem
+            //
+            exportAllThumbnailsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { asBmpToolStripMenuItem3, asTiffToolStripMenuItem3, asJpgToolStripMenuItem3, asPngToolStripMenuItem3 });
+            exportAllThumbnailsToolStripMenuItem.Name = "exportAllThumbnailsToolStripMenuItem";
+            exportAllThumbnailsToolStripMenuItem.Size = new System.Drawing.Size(179, 22);
+            exportAllThumbnailsToolStripMenuItem.Text = "Export All Thumbnails";
+            //
+            // asBmpToolStripMenuItem3
+            //
+            asBmpToolStripMenuItem3.Name = "asBmpToolStripMenuItem3";
+            asBmpToolStripMenuItem3.Size = new System.Drawing.Size(115, 22);
+            asBmpToolStripMenuItem3.Text = "As Bmp";
+            asBmpToolStripMenuItem3.Click += OnClickExportAllThumbnailsBmp;
+            //
+            // asTiffToolStripMenuItem3
+            //
+            asTiffToolStripMenuItem3.Name = "asTiffToolStripMenuItem3";
+            asTiffToolStripMenuItem3.Size = new System.Drawing.Size(115, 22);
+            asTiffToolStripMenuItem3.Text = "As Tiff";
+            asTiffToolStripMenuItem3.Click += OnClickExportAllThumbnailsTiff;
+            //
+            // asJpgToolStripMenuItem3
+            //
+            asJpgToolStripMenuItem3.Name = "asJpgToolStripMenuItem3";
+            asJpgToolStripMenuItem3.Size = new System.Drawing.Size(115, 22);
+            asJpgToolStripMenuItem3.Text = "As Jpg";
+            asJpgToolStripMenuItem3.Click += OnClickExportAllThumbnailsJpg;
+            //
+            // asPngToolStripMenuItem3
+            //
+            asPngToolStripMenuItem3.Name = "asPngToolStripMenuItem3";
+            asPngToolStripMenuItem3.Size = new System.Drawing.Size(115, 22);
+            asPngToolStripMenuItem3.Text = "As Png";
+            asPngToolStripMenuItem3.Click += OnClickExportAllThumbnailsPng;
+            // 
+            // toolStripSeparator1
+            // 
+            toolStripSeparator1.Name = "toolStripSeparator1";
+            toolStripSeparator1.Size = new System.Drawing.Size(198, 6);
+            // 
+            // rewriteXmlToolStripMenuItem
+            // 
+            rewriteXmlToolStripMenuItem.Name = "rewriteXmlToolStripMenuItem";
+            rewriteXmlToolStripMenuItem.Size = new System.Drawing.Size(201, 22);
+            rewriteXmlToolStripMenuItem.Text = "Rewrite XML";
+            rewriteXmlToolStripMenuItem.Click += RewriteXml;
+            // 
+            // tryToFindNewGraphicsToolStripMenuItem
+            // 
+            tryToFindNewGraphicsToolStripMenuItem.Name = "tryToFindNewGraphicsToolStripMenuItem";
+            tryToFindNewGraphicsToolStripMenuItem.Size = new System.Drawing.Size(201, 22);
+            tryToFindNewGraphicsToolStripMenuItem.Text = "Try to Find New Graphics";
+            tryToFindNewGraphicsToolStripMenuItem.Click += OnClickFindNewEntries;
+            // 
+            // animationEditToolStripMenuItem
+            // 
+            animationEditToolStripMenuItem.Name = "animationEditToolStripMenuItem";
+            animationEditToolStripMenuItem.Size = new System.Drawing.Size(201, 22);
+            animationEditToolStripMenuItem.Text = "Animation Edit";
+            animationEditToolStripMenuItem.Click += OnClickAnimationEdit;
             //
             // contextMenuStrip2
             // 
@@ -210,7 +318,7 @@ namespace UoFiddler.Controls.UserControls
             tabControl1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             tabControl1.Name = "tabControl1";
             tabControl1.SelectedIndex = 0;
-            tabControl1.Size = new System.Drawing.Size(496, 378);
+            tabControl1.Size = new System.Drawing.Size(496, 353);
             tabControl1.TabIndex = 1;
             // 
             // tabPage1
@@ -220,7 +328,7 @@ namespace UoFiddler.Controls.UserControls
             tabPage1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             tabPage1.Name = "tabPage1";
             tabPage1.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            tabPage1.Size = new System.Drawing.Size(488, 350);
+            tabPage1.Size = new System.Drawing.Size(488, 325);
             tabPage1.TabIndex = 0;
             tabPage1.Text = "Animation";
             tabPage1.UseVisualStyleBackColor = true;
@@ -237,7 +345,7 @@ namespace UoFiddler.Controls.UserControls
             tableLayoutPanel1.Name = "tableLayoutPanel1";
             tableLayoutPanel1.RowCount = 1;
             tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            tableLayoutPanel1.Size = new System.Drawing.Size(480, 344);
+            tableLayoutPanel1.Size = new System.Drawing.Size(480, 319);
             tableLayoutPanel1.TabIndex = 3;
             // 
             // splitContainer2
@@ -258,8 +366,8 @@ namespace UoFiddler.Controls.UserControls
             // 
             splitContainer2.Panel2.Controls.Add(listView1);
             splitContainer2.Panel2MinSize = 150;
-            splitContainer2.Size = new System.Drawing.Size(314, 338);
-            splitContainer2.SplitterDistance = 184;
+            splitContainer2.Size = new System.Drawing.Size(314, 313);
+            splitContainer2.SplitterDistance = 159;
             splitContainer2.TabIndex = 3;
             // 
             // MainPictureBox
@@ -272,7 +380,7 @@ namespace UoFiddler.Controls.UserControls
             MainPictureBox.Location = new System.Drawing.Point(0, 0);
             MainPictureBox.Name = "MainPictureBox";
             MainPictureBox.ShowFrameBounds = false;
-            MainPictureBox.Size = new System.Drawing.Size(314, 184);
+            MainPictureBox.Size = new System.Drawing.Size(314, 159);
             MainPictureBox.TabIndex = 1;
             MainPictureBox.TabStop = false;
             // 
@@ -287,7 +395,7 @@ namespace UoFiddler.Controls.UserControls
             extractImageToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { asBMpToolStripMenuItem, asTiffToolStripMenuItem, asJpgToolStripMenuItem, asPngToolStripMenuItem2 });
             extractImageToolStripMenuItem.Name = "extractImageToolStripMenuItem";
             extractImageToolStripMenuItem.Size = new System.Drawing.Size(173, 22);
-            extractImageToolStripMenuItem.Text = "Export Image..";
+            extractImageToolStripMenuItem.Text = "Export Image";
             // 
             // asBMpToolStripMenuItem
             // 
@@ -322,7 +430,7 @@ namespace UoFiddler.Controls.UserControls
             extractAnimationToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { asBmpToolStripMenuItem1, asTiffToolStripMenuItem1, asJpgToolStripMenuItem1, asPngToolStripMenuItem1, asAnimatedGifToolStripMenuItem, asAnimatedGifnoLoopingToolStripMenuItem, alignFramesSeparator, alignFramesToolStripMenuItem, packFramesSeparator, packFramesToolStripMenuItem });
             extractAnimationToolStripMenuItem.Name = "extractAnimationToolStripMenuItem";
             extractAnimationToolStripMenuItem.Size = new System.Drawing.Size(173, 22);
-            extractAnimationToolStripMenuItem.Text = "Export Animation..";
+            extractAnimationToolStripMenuItem.Text = "Export Animation";
             // 
             // asBmpToolStripMenuItem1
             // 
@@ -356,14 +464,14 @@ namespace UoFiddler.Controls.UserControls
             // 
             asAnimatedGifToolStripMenuItem.Name = "asAnimatedGifToolStripMenuItem";
             asAnimatedGifToolStripMenuItem.Size = new System.Drawing.Size(227, 22);
-            asAnimatedGifToolStripMenuItem.Text = "As animated Gif (looping)";
+            asAnimatedGifToolStripMenuItem.Text = "As Animated Gif (Looping)";
             asAnimatedGifToolStripMenuItem.Click += OnClickExtractAnimGifLooping;
             // 
             // asAnimatedGifnoLoopingToolStripMenuItem
             // 
             asAnimatedGifnoLoopingToolStripMenuItem.Name = "asAnimatedGifnoLoopingToolStripMenuItem";
             asAnimatedGifnoLoopingToolStripMenuItem.Size = new System.Drawing.Size(227, 22);
-            asAnimatedGifnoLoopingToolStripMenuItem.Text = "As animated Gif (no looping)";
+            asAnimatedGifnoLoopingToolStripMenuItem.Text = "As Animated Gif (No Looping)";
             asAnimatedGifnoLoopingToolStripMenuItem.Click += OnClickExtractAnimGifNoLooping;
             //
             // alignFramesSeparator
@@ -388,7 +496,7 @@ namespace UoFiddler.Controls.UserControls
             //
             packFramesToolStripMenuItem.Name = "packFramesToolStripMenuItem";
             packFramesToolStripMenuItem.Size = new System.Drawing.Size(227, 22);
-            packFramesToolStripMenuItem.Text = "Pack Frames to Sheet (Png + Json)..";
+            packFramesToolStripMenuItem.Text = "Pack Frames to Sheet (Png + Json)...";
             packFramesToolStripMenuItem.ToolTipText = "Pack the frames of the chosen directions into one sprite sheet with a Json file holding each frame's position and center.";
             packFramesToolStripMenuItem.Click += OnClickPackFrames;
             //
@@ -397,13 +505,13 @@ namespace UoFiddler.Controls.UserControls
             importAnimationToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { unpackFramesToolStripMenuItem, bulkUnpackFramesToolStripMenuItem });
             importAnimationToolStripMenuItem.Name = "importAnimationToolStripMenuItem";
             importAnimationToolStripMenuItem.Size = new System.Drawing.Size(173, 22);
-            importAnimationToolStripMenuItem.Text = "Import Animation..";
+            importAnimationToolStripMenuItem.Text = "Import Animation";
             //
             // unpackFramesToolStripMenuItem
             //
             unpackFramesToolStripMenuItem.Name = "unpackFramesToolStripMenuItem";
             unpackFramesToolStripMenuItem.Size = new System.Drawing.Size(227, 22);
-            unpackFramesToolStripMenuItem.Text = "Unpack Frames from Sheet..";
+            unpackFramesToolStripMenuItem.Text = "Unpack Frames from Sheet...";
             unpackFramesToolStripMenuItem.ToolTipText = "Import a packed sheet (Json + Png) into the selected action.";
             unpackFramesToolStripMenuItem.Click += OnClickUnpackFrames;
             //
@@ -411,7 +519,7 @@ namespace UoFiddler.Controls.UserControls
             //
             bulkUnpackFramesToolStripMenuItem.Name = "bulkUnpackFramesToolStripMenuItem";
             bulkUnpackFramesToolStripMenuItem.Size = new System.Drawing.Size(227, 22);
-            bulkUnpackFramesToolStripMenuItem.Text = "Bulk Unpack Frames from Folder..";
+            bulkUnpackFramesToolStripMenuItem.Text = "Bulk Unpack Frames from Folder...";
             bulkUnpackFramesToolStripMenuItem.ToolTipText = "Import every packed sheet anim_<body>_<action>.json of the selected body from a folder.";
             bulkUnpackFramesToolStripMenuItem.Click += OnClickBulkUnpackFrames;
             // 
@@ -444,7 +552,7 @@ namespace UoFiddler.Controls.UserControls
             exportFrameToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { asBmpToolStripMenuItem2, asTiffToolStripMenuItem2, asJpgToolStripMenuItem2, asPngToolStripMenuItem });
             exportFrameToolStripMenuItem.Name = "exportFrameToolStripMenuItem";
             exportFrameToolStripMenuItem.Size = new System.Drawing.Size(150, 22);
-            exportFrameToolStripMenuItem.Text = "Export Frame..";
+            exportFrameToolStripMenuItem.Text = "Export Frame";
             // 
             // asBmpToolStripMenuItem2
             // 
@@ -481,7 +589,7 @@ namespace UoFiddler.Controls.UserControls
             groupBoxSettings.Controls.Add(AnimateCheckBox);
             groupBoxSettings.Controls.Add(FacingBar);
             groupBoxSettings.Dock = System.Windows.Forms.DockStyle.Bottom;
-            groupBoxSettings.Location = new System.Drawing.Point(323, 218);
+            groupBoxSettings.Location = new System.Drawing.Point(323, 193);
             groupBoxSettings.Name = "groupBoxSettings";
             groupBoxSettings.Size = new System.Drawing.Size(154, 123);
             groupBoxSettings.TabIndex = 4;
@@ -538,7 +646,7 @@ namespace UoFiddler.Controls.UserControls
             tabPage2.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             tabPage2.Name = "tabPage2";
             tabPage2.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            tabPage2.Size = new System.Drawing.Size(488, 350);
+            tabPage2.Size = new System.Drawing.Size(488, 325);
             tabPage2.TabIndex = 1;
             tabPage2.Text = "Thumbnail List";
             tabPage2.UseVisualStyleBackColor = true;
@@ -547,7 +655,6 @@ namespace UoFiddler.Controls.UserControls
             //
             listView.AutoScroll = true;
             listView.AutoScrollMinSize = new System.Drawing.Size(0, 116);
-            listView.ContextMenuStrip = contextMenuStrip4;
             listView.Dock = System.Windows.Forms.DockStyle.Fill;
             listView.FocusIndex = -1;
             listView.Font = new System.Drawing.Font("Segoe UI", 9F);
@@ -555,7 +662,7 @@ namespace UoFiddler.Controls.UserControls
             listView.Margin = new System.Windows.Forms.Padding(0);
             listView.MultiSelect = false;
             listView.Name = "listView";
-            listView.Size = new System.Drawing.Size(480, 344);
+            listView.Size = new System.Drawing.Size(480, 319);
             listView.TabIndex = 0;
             listView.TileBackgroundColor = System.Drawing.SystemColors.Window;
             listView.TileBorderColor = System.Drawing.Color.Gray;
@@ -570,109 +677,17 @@ namespace UoFiddler.Controls.UserControls
             listView.DrawItem += ListViewDrawItem;
             listView.MouseDoubleClick += ListView_DoubleClick;
             //
-            // contextMenuStrip4
-            //
-            contextMenuStrip4.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { exportAllThumbnailsToolStripMenuItem });
-            contextMenuStrip4.Name = "contextMenuStrip4";
-            contextMenuStrip4.Size = new System.Drawing.Size(180, 26);
-            //
-            // exportAllThumbnailsToolStripMenuItem
-            //
-            exportAllThumbnailsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { asBmpToolStripMenuItem3, asTiffToolStripMenuItem3, asJpgToolStripMenuItem3, asPngToolStripMenuItem3 });
-            exportAllThumbnailsToolStripMenuItem.Name = "exportAllThumbnailsToolStripMenuItem";
-            exportAllThumbnailsToolStripMenuItem.Size = new System.Drawing.Size(179, 22);
-            exportAllThumbnailsToolStripMenuItem.Text = "Export All Thumbnails..";
-            //
-            // asBmpToolStripMenuItem3
-            //
-            asBmpToolStripMenuItem3.Name = "asBmpToolStripMenuItem3";
-            asBmpToolStripMenuItem3.Size = new System.Drawing.Size(115, 22);
-            asBmpToolStripMenuItem3.Text = "As Bmp";
-            asBmpToolStripMenuItem3.Click += OnClickExportAllThumbnailsBmp;
-            //
-            // asTiffToolStripMenuItem3
-            //
-            asTiffToolStripMenuItem3.Name = "asTiffToolStripMenuItem3";
-            asTiffToolStripMenuItem3.Size = new System.Drawing.Size(115, 22);
-            asTiffToolStripMenuItem3.Text = "As Tiff";
-            asTiffToolStripMenuItem3.Click += OnClickExportAllThumbnailsTiff;
-            //
-            // asJpgToolStripMenuItem3
-            //
-            asJpgToolStripMenuItem3.Name = "asJpgToolStripMenuItem3";
-            asJpgToolStripMenuItem3.Size = new System.Drawing.Size(115, 22);
-            asJpgToolStripMenuItem3.Text = "As Jpg";
-            asJpgToolStripMenuItem3.Click += OnClickExportAllThumbnailsJpg;
-            //
-            // asPngToolStripMenuItem3
-            //
-            asPngToolStripMenuItem3.Name = "asPngToolStripMenuItem3";
-            asPngToolStripMenuItem3.Size = new System.Drawing.Size(115, 22);
-            asPngToolStripMenuItem3.Text = "As Png";
-            asPngToolStripMenuItem3.Click += OnClickExportAllThumbnailsPng;
-            //
             // statusStrip1
             // 
-            statusStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { SettingsButton, GraphicLabel, BaseGraphicLabel, HueLabel });
+            statusStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { GraphicLabel, BaseGraphicLabel, HueLabel, MessageLabel });
             statusStrip1.Location = new System.Drawing.Point(0, 378);
             statusStrip1.Name = "statusStrip1";
             statusStrip1.Padding = new System.Windows.Forms.Padding(1, 0, 16, 0);
             statusStrip1.RightToLeft = System.Windows.Forms.RightToLeft.No;
-            statusStrip1.Size = new System.Drawing.Size(496, 22);
+            statusStrip1.Size = new System.Drawing.Size(740, 22);
             statusStrip1.SizingGrip = false;
             statusStrip1.TabIndex = 0;
             statusStrip1.Text = "statusStrip1";
-            // 
-            // SettingsButton
-            // 
-            SettingsButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            SettingsButton.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { sortAlphaToolStripMenuItem, hueToolStripMenuItem, toolStripSeparator1, rewriteXmlToolStripMenuItem, tryToFindNewGraphicsToolStripMenuItem, animationEditToolStripMenuItem });
-            SettingsButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            SettingsButton.Name = "SettingsButton";
-            SettingsButton.Size = new System.Drawing.Size(62, 20);
-            SettingsButton.Text = "Settings";
-            // 
-            // sortAlphaToolStripMenuItem
-            // 
-            sortAlphaToolStripMenuItem.CheckOnClick = true;
-            sortAlphaToolStripMenuItem.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            sortAlphaToolStripMenuItem.Name = "sortAlphaToolStripMenuItem";
-            sortAlphaToolStripMenuItem.Size = new System.Drawing.Size(201, 22);
-            sortAlphaToolStripMenuItem.Text = "Sort alphabetically";
-            sortAlphaToolStripMenuItem.Click += OnClick_Sort;
-            // 
-            // hueToolStripMenuItem
-            // 
-            hueToolStripMenuItem.Name = "hueToolStripMenuItem";
-            hueToolStripMenuItem.Size = new System.Drawing.Size(201, 22);
-            hueToolStripMenuItem.Text = "Hue";
-            hueToolStripMenuItem.Click += OnClick_Hue;
-            // 
-            // toolStripSeparator1
-            // 
-            toolStripSeparator1.Name = "toolStripSeparator1";
-            toolStripSeparator1.Size = new System.Drawing.Size(198, 6);
-            // 
-            // rewriteXmlToolStripMenuItem
-            // 
-            rewriteXmlToolStripMenuItem.Name = "rewriteXmlToolStripMenuItem";
-            rewriteXmlToolStripMenuItem.Size = new System.Drawing.Size(201, 22);
-            rewriteXmlToolStripMenuItem.Text = "Rewrite xml";
-            rewriteXmlToolStripMenuItem.Click += RewriteXml;
-            // 
-            // tryToFindNewGraphicsToolStripMenuItem
-            // 
-            tryToFindNewGraphicsToolStripMenuItem.Name = "tryToFindNewGraphicsToolStripMenuItem";
-            tryToFindNewGraphicsToolStripMenuItem.Size = new System.Drawing.Size(201, 22);
-            tryToFindNewGraphicsToolStripMenuItem.Text = "Try to find new Graphics";
-            tryToFindNewGraphicsToolStripMenuItem.Click += OnClickFindNewEntries;
-            // 
-            // animationEditToolStripMenuItem
-            // 
-            animationEditToolStripMenuItem.Name = "animationEditToolStripMenuItem";
-            animationEditToolStripMenuItem.Size = new System.Drawing.Size(201, 22);
-            animationEditToolStripMenuItem.Text = "Animation Edit";
-            animationEditToolStripMenuItem.Click += OnClickAnimationEdit;
             // 
             // GraphicLabel
             // 
@@ -702,22 +717,27 @@ namespace UoFiddler.Controls.UserControls
             HueLabel.Text = "Hue:";
             HueLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
+            // MessageLabel
+            // 
+            MessageLabel.Name = "MessageLabel";
+            MessageLabel.Size = new System.Drawing.Size(562, 17);
+            MessageLabel.Spring = true;
+            MessageLabel.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            // 
             // AnimationListControl
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             Controls.Add(splitContainer1);
+            Controls.Add(statusStrip1);
+            Controls.Add(searchToolStrip);
             DoubleBuffered = true;
             Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             Name = "AnimationListControl";
             Size = new System.Drawing.Size(740, 400);
             Load += OnLoad;
             splitContainer1.Panel1.ResumeLayout(false);
-            splitContainer1.Panel1.PerformLayout();
-            searchToolStrip.ResumeLayout(false);
-            searchToolStrip.PerformLayout();
             splitContainer1.Panel2.ResumeLayout(false);
-            splitContainer1.Panel2.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)splitContainer1).EndInit();
             splitContainer1.ResumeLayout(false);
             contextMenuStrip2.ResumeLayout(false);
@@ -735,10 +755,12 @@ namespace UoFiddler.Controls.UserControls
             groupBoxSettings.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)FacingBar).EndInit();
             tabPage2.ResumeLayout(false);
-            contextMenuStrip4.ResumeLayout(false);
             statusStrip1.ResumeLayout(false);
             statusStrip1.PerformLayout();
+            searchToolStrip.ResumeLayout(false);
+            searchToolStrip.PerformLayout();
             ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion
@@ -763,7 +785,6 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ContextMenuStrip contextMenuStrip1;
         private System.Windows.Forms.ContextMenuStrip contextMenuStrip2;
         private System.Windows.Forms.ContextMenuStrip contextMenuStrip3;
-        private System.Windows.Forms.ContextMenuStrip contextMenuStrip4;
         private System.Windows.Forms.ToolStripMenuItem exportAllThumbnailsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exportFrameToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem extractAnimationToolStripMenuItem;
@@ -782,6 +803,10 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ToolStrip searchToolStrip;
         private System.Windows.Forms.ToolStripLabel searchToolStripLabel;
         private System.Windows.Forms.ToolStripTextBox searchToolStripTextBox;
+        private System.Windows.Forms.ToolStripButton findNextToolStripButton;
+        private System.Windows.Forms.ToolStripSeparator toolStripSeparator2;
+        private System.Windows.Forms.ToolStripDropDownButton miscToolStripDropDownButton;
+        private System.Windows.Forms.ToolStripStatusLabel MessageLabel;
         private System.Windows.Forms.ToolStripMenuItem tryToFindNewGraphicsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem asAnimatedGifToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem asAnimatedGifnoLoopingToolStripMenuItem;
