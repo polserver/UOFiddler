@@ -16,12 +16,12 @@ using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
-using UoFiddler.Controls.Forms;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class SkillsControl : UserControl
+    public partial class SkillsControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly ProfileSettings _settings;
@@ -32,6 +32,13 @@ namespace UoFiddler.Controls.UserControls
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
+
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         public SkillsControl(UltimaClient client, ProfileSettings settings, FileChangeTracker changes, AppEvents events)
         {
@@ -47,6 +54,46 @@ namespace UoFiddler.Controls.UserControls
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             dataGridView1.CellValidating += OnCellValidating;
+
+            _status = new TabStatusLine(statusStrip1, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(saveToolStripButton, _changes, FileChangeTracker.Skills);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(IsEntryListFocused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => _loaded, saveToolStripButton);
+            Commands.Add(StandardCommands.Remove, () => OnClickDelete(this, EventArgs.Empty), HasSelectedEntry, deleteToolStripMenuItem, removeToolStripButton);
+        }
+
+        /// <summary>
+        /// The grid has the focus and no cell is being edited: the edit box keeps Delete.
+        /// </summary>
+        private bool IsEntryListFocused()
+        {
+            return dataGridView1.Focused && !dataGridView1.IsCurrentCellInEditMode;
+        }
+
+        private bool HasSelectedEntry()
+        {
+            return dataGridView1.SelectedRows.Count > 0;
+        }
+
+        private void UpdateStatusLabels()
+        {
+            IndexLabel.Text = dataGridView1.SelectedRows.Count > 0 && dataGridView1.SelectedRows[0].DataBoundItem is SkillInfo skill
+                ? $"Index: {skill.Index}"
+                : "Index:";
+            SkillsLabel.Text = $"Skills: {Client.Skills.SkillEntries.Count}";
+        }
+
+        private void OnSelectionChanged(object sender, EventArgs e)
+        {
+            _status.ClearMessage();
+            UpdateStatusLabels();
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void OnCellValidating(object sender, DataGridViewCellValidatingEventArgs e)
@@ -96,6 +143,8 @@ namespace UoFiddler.Controls.UserControls
                 _source.DataSource = Client.Skills.SkillEntries;
                 dataGridView1.DataSource = _source;
                 dataGridView1.Invalidate();
+                _status.ClearMessage();
+                UpdateStatusLabels();
 
                 if (dataGridView1.Columns.Count > 0)
                 {
@@ -125,6 +174,7 @@ namespace UoFiddler.Controls.UserControls
         private void Source_ListChanged(object sender, System.ComponentModel.ListChangedEventArgs e)
         {
             _changes.SetChanged(FileChangeTracker.Skills, true);
+            UpdateStatusLabels();
         }
 
         private void OnFilePathChangeEvent()
@@ -134,12 +184,18 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            dataGridView1.CancelEdit();
+            // Keep a typed cell value; a value that fails validation stops the save
+            if (dataGridView1.IsCurrentCellInEditMode && !dataGridView1.EndEdit())
+            {
+                return;
+            }
+
             string path = _settings.OutputPath;
             Client.Skills.Save(path);
             _changes.SetChanged(FileChangeTracker.Skills, false);
 
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Skills saved successfully.");
+            // skills.idx and skills.mul
+            SaveFeedback.Saved(this, path, 2);
         }
 
         private void OnClickAdd(object sender, EventArgs e)
@@ -149,6 +205,7 @@ namespace UoFiddler.Controls.UserControls
             _source.Add(skill);
             _source.MoveLast();
             dataGridView1.Invalidate();
+            UpdateStatusLabels();
         }
 
         private void OnClickDelete(object sender, EventArgs e)
@@ -168,6 +225,7 @@ namespace UoFiddler.Controls.UserControls
             }
             _source.RemoveCurrent();
             dataGridView1.Invalidate();
+            UpdateStatusLabels();
         }
     }
 }
