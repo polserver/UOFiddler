@@ -37,6 +37,7 @@ namespace UoFiddler.Controls.Forms
         private void InitializeComponent()
         {
             this.components = new System.ComponentModel.Container();
+            this.panelOptions = new System.Windows.Forms.Panel();
             this.groupBoxSource = new System.Windows.Forms.GroupBox();
             this.labelFolder = new System.Windows.Forms.Label();
             this.textBoxFolder = new System.Windows.Forms.TextBox();
@@ -70,14 +71,25 @@ namespace UoFiddler.Controls.Forms
             this.numericUpDownZ = new System.Windows.Forms.NumericUpDown();
             this.checkBoxZClamp = new System.Windows.Forms.CheckBox();
             this.labelZRange = new System.Windows.Forms.Label();
-            this.groupBoxPreview = new System.Windows.Forms.GroupBox();
+            this.textBoxPreview = new System.Windows.Forms.TextBox();
+            this.tableLayoutPreview = new System.Windows.Forms.TableLayoutPanel();
+            this.panelSourceHeader = new System.Windows.Forms.Panel();
             this.labelSourcePreview = new System.Windows.Forms.Label();
+            this.buttonSourceFitRegion = new System.Windows.Forms.Button();
+            this.buttonSourceWholeMap = new System.Windows.Forms.Button();
             this.previewSource = new UoFiddler.Controls.UserControls.MapRegionPreview();
+            this.labelSourceHover = new System.Windows.Forms.Label();
+            this.panelTargetHeader = new System.Windows.Forms.Panel();
             this.labelTargetPreview = new System.Windows.Forms.Label();
+            this.buttonTargetFitRegion = new System.Windows.Forms.Button();
+            this.buttonTargetWholeMap = new System.Windows.Forms.Button();
             this.previewTarget = new UoFiddler.Controls.UserControls.MapRegionPreview();
+            this.labelTargetHover = new System.Windows.Forms.Label();
+            this.panelPreviewOptions = new System.Windows.Forms.Panel();
             this.checkBoxPreviewStatics = new System.Windows.Forms.CheckBox();
             this.checkBoxPreviewOverlay = new System.Windows.Forms.CheckBox();
-            this.textBoxPreview = new System.Windows.Forms.TextBox();
+            this.labelHint = new System.Windows.Forms.Label();
+            this.panelBottom = new System.Windows.Forms.Panel();
             this.progressBar1 = new System.Windows.Forms.ProgressBar();
             this.labelStatus = new System.Windows.Forms.Label();
             this.buttonCopy = new System.Windows.Forms.Button();
@@ -85,23 +97,41 @@ namespace UoFiddler.Controls.Forms
             this.buttonClose = new System.Windows.Forms.Button();
             this.worker = new System.ComponentModel.BackgroundWorker();
             this.components.Add(this.worker);
+            this.panelOptions.SuspendLayout();
+            this.groupBoxSource.SuspendLayout();
+            this.groupBoxWhat.SuspendLayout();
+            this.groupBoxFrom.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.numericUpDownX1)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.numericUpDownY1)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.numericUpDownX2)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.numericUpDownY2)).BeginInit();
+            this.groupBoxTo.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.numericUpDownToX1)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.numericUpDownToY1)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.numericUpDownZ)).BeginInit();
-            this.groupBoxSource.SuspendLayout();
-            this.groupBoxWhat.SuspendLayout();
-            this.groupBoxFrom.SuspendLayout();
-            this.groupBoxTo.SuspendLayout();
-            this.groupBoxPreview.SuspendLayout();
+            this.tableLayoutPreview.SuspendLayout();
+            this.panelSourceHeader.SuspendLayout();
+            this.panelTargetHeader.SuspendLayout();
+            this.panelPreviewOptions.SuspendLayout();
+            this.panelBottom.SuspendLayout();
             this.SuspendLayout();
+            //
+            // panelOptions
+            //
+            this.panelOptions.AutoScroll = true;
+            this.panelOptions.Controls.Add(this.groupBoxSource);
+            this.panelOptions.Controls.Add(this.groupBoxWhat);
+            this.panelOptions.Controls.Add(this.groupBoxFrom);
+            this.panelOptions.Controls.Add(this.groupBoxTo);
+            this.panelOptions.Controls.Add(this.textBoxPreview);
+            this.panelOptions.Dock = System.Windows.Forms.DockStyle.Left;
+            this.panelOptions.Location = new System.Drawing.Point(0, 0);
+            this.panelOptions.Name = "panelOptions";
+            this.panelOptions.Size = new System.Drawing.Size(340, 656);
+            this.panelOptions.TabIndex = 0;
             //
             // groupBoxSource
             //
-            this.groupBoxSource.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
             this.groupBoxSource.Controls.Add(this.labelFolder);
             this.groupBoxSource.Controls.Add(this.textBoxFolder);
             this.groupBoxSource.Controls.Add(this.buttonBrowse);
@@ -109,33 +139,33 @@ namespace UoFiddler.Controls.Forms
             this.groupBoxSource.Controls.Add(this.comboBoxMapID);
             this.groupBoxSource.Controls.Add(this.labelDetected);
             this.groupBoxSource.Controls.Add(this.labelSizeWarning);
-            this.groupBoxSource.Location = new System.Drawing.Point(12, 12);
+            this.groupBoxSource.Location = new System.Drawing.Point(10, 8);
             this.groupBoxSource.Name = "groupBoxSource";
-            this.groupBoxSource.Size = new System.Drawing.Size(1440, 122);
+            this.groupBoxSource.Size = new System.Drawing.Size(310, 162);
             this.groupBoxSource.TabIndex = 0;
             this.groupBoxSource.TabStop = false;
             this.groupBoxSource.Text = "Copy from";
             //
             // labelFolder
             //
-            this.labelFolder.Location = new System.Drawing.Point(12, 26);
+            this.labelFolder.Location = new System.Drawing.Point(10, 26);
             this.labelFolder.Name = "labelFolder";
-            this.labelFolder.Size = new System.Drawing.Size(60, 17);
+            this.labelFolder.Size = new System.Drawing.Size(46, 17);
             this.labelFolder.TabIndex = 0;
             this.labelFolder.Text = "Folder:";
             //
             // textBoxFolder
             //
-            this.textBoxFolder.Location = new System.Drawing.Point(76, 23);
+            this.textBoxFolder.Location = new System.Drawing.Point(60, 23);
             this.textBoxFolder.Name = "textBoxFolder";
-            this.textBoxFolder.Size = new System.Drawing.Size(320, 23);
+            this.textBoxFolder.Size = new System.Drawing.Size(158, 23);
             this.textBoxFolder.TabIndex = 1;
             //
             // buttonBrowse
             //
-            this.buttonBrowse.Location = new System.Drawing.Point(404, 22);
+            this.buttonBrowse.Location = new System.Drawing.Point(224, 22);
             this.buttonBrowse.Name = "buttonBrowse";
-            this.buttonBrowse.Size = new System.Drawing.Size(80, 25);
+            this.buttonBrowse.Size = new System.Drawing.Size(76, 25);
             this.buttonBrowse.TabIndex = 2;
             this.buttonBrowse.Text = "Browse...";
             this.buttonBrowse.UseVisualStyleBackColor = true;
@@ -143,57 +173,56 @@ namespace UoFiddler.Controls.Forms
             //
             // labelMap
             //
-            this.labelMap.Location = new System.Drawing.Point(12, 58);
+            this.labelMap.Location = new System.Drawing.Point(10, 58);
             this.labelMap.Name = "labelMap";
-            this.labelMap.Size = new System.Drawing.Size(60, 17);
+            this.labelMap.Size = new System.Drawing.Size(46, 17);
             this.labelMap.TabIndex = 3;
             this.labelMap.Text = "Map:";
             //
             // comboBoxMapID
             //
             this.comboBoxMapID.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.comboBoxMapID.Location = new System.Drawing.Point(76, 55);
+            this.comboBoxMapID.Location = new System.Drawing.Point(60, 55);
             this.comboBoxMapID.Name = "comboBoxMapID";
-            this.comboBoxMapID.Size = new System.Drawing.Size(220, 23);
+            this.comboBoxMapID.Size = new System.Drawing.Size(240, 23);
             this.comboBoxMapID.TabIndex = 4;
             this.comboBoxMapID.SelectedIndexChanged += new System.EventHandler(this.OnSourceMapChanged);
             //
             // labelDetected
             //
             this.labelDetected.AutoEllipsis = true;
-            this.labelDetected.Location = new System.Drawing.Point(304, 58);
+            this.labelDetected.Location = new System.Drawing.Point(10, 86);
             this.labelDetected.Name = "labelDetected";
-            this.labelDetected.Size = new System.Drawing.Size(180, 17);
+            this.labelDetected.Size = new System.Drawing.Size(290, 17);
             this.labelDetected.TabIndex = 5;
             //
             // labelSizeWarning
             //
-            this.labelSizeWarning.Location = new System.Drawing.Point(12, 80);
+            this.labelSizeWarning.Location = new System.Drawing.Point(10, 106);
             this.labelSizeWarning.Name = "labelSizeWarning";
-            this.labelSizeWarning.Size = new System.Drawing.Size(472, 36);
+            this.labelSizeWarning.Size = new System.Drawing.Size(290, 50);
             this.labelSizeWarning.TabIndex = 6;
             //
             // groupBoxWhat
             //
-            this.groupBoxWhat.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
             this.groupBoxWhat.Controls.Add(this.checkBoxMap);
             this.groupBoxWhat.Controls.Add(this.labelMapFormat);
             this.groupBoxWhat.Controls.Add(this.comboBoxMapFormat);
             this.groupBoxWhat.Controls.Add(this.checkBoxStatics);
             this.groupBoxWhat.Controls.Add(this.RemoveDupl);
             this.groupBoxWhat.Controls.Add(this.checkBoxDuplicatesHue);
-            this.groupBoxWhat.Location = new System.Drawing.Point(12, 140);
+            this.groupBoxWhat.Location = new System.Drawing.Point(10, 176);
             this.groupBoxWhat.Name = "groupBoxWhat";
-            this.groupBoxWhat.Size = new System.Drawing.Size(1440, 86);
+            this.groupBoxWhat.Size = new System.Drawing.Size(310, 130);
             this.groupBoxWhat.TabIndex = 1;
             this.groupBoxWhat.TabStop = false;
             this.groupBoxWhat.Text = "Copy";
             //
             // checkBoxMap
             //
-            this.checkBoxMap.Location = new System.Drawing.Point(16, 22);
+            this.checkBoxMap.Location = new System.Drawing.Point(12, 22);
             this.checkBoxMap.Name = "checkBoxMap";
-            this.checkBoxMap.Size = new System.Drawing.Size(110, 21);
+            this.checkBoxMap.Size = new System.Drawing.Size(70, 21);
             this.checkBoxMap.TabIndex = 0;
             this.checkBoxMap.Text = "Map";
             this.checkBoxMap.UseVisualStyleBackColor = true;
@@ -201,7 +230,7 @@ namespace UoFiddler.Controls.Forms
             //
             // labelMapFormat
             //
-            this.labelMapFormat.Location = new System.Drawing.Point(140, 25);
+            this.labelMapFormat.Location = new System.Drawing.Point(88, 25);
             this.labelMapFormat.Name = "labelMapFormat";
             this.labelMapFormat.Size = new System.Drawing.Size(80, 17);
             this.labelMapFormat.TabIndex = 1;
@@ -210,16 +239,16 @@ namespace UoFiddler.Controls.Forms
             // comboBoxMapFormat
             //
             this.comboBoxMapFormat.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.comboBoxMapFormat.Location = new System.Drawing.Point(224, 21);
+            this.comboBoxMapFormat.Location = new System.Drawing.Point(30, 47);
             this.comboBoxMapFormat.Name = "comboBoxMapFormat";
-            this.comboBoxMapFormat.Size = new System.Drawing.Size(256, 23);
+            this.comboBoxMapFormat.Size = new System.Drawing.Size(270, 23);
             this.comboBoxMapFormat.TabIndex = 2;
             //
             // checkBoxStatics
             //
-            this.checkBoxStatics.Location = new System.Drawing.Point(16, 52);
+            this.checkBoxStatics.Location = new System.Drawing.Point(12, 78);
             this.checkBoxStatics.Name = "checkBoxStatics";
-            this.checkBoxStatics.Size = new System.Drawing.Size(110, 21);
+            this.checkBoxStatics.Size = new System.Drawing.Size(70, 21);
             this.checkBoxStatics.TabIndex = 3;
             this.checkBoxStatics.Text = "Statics";
             this.checkBoxStatics.UseVisualStyleBackColor = true;
@@ -227,9 +256,9 @@ namespace UoFiddler.Controls.Forms
             //
             // RemoveDupl
             //
-            this.RemoveDupl.Location = new System.Drawing.Point(140, 52);
+            this.RemoveDupl.Location = new System.Drawing.Point(88, 78);
             this.RemoveDupl.Name = "RemoveDupl";
-            this.RemoveDupl.Size = new System.Drawing.Size(150, 21);
+            this.RemoveDupl.Size = new System.Drawing.Size(212, 21);
             this.RemoveDupl.TabIndex = 4;
             this.RemoveDupl.Text = "remove duplicates";
             this.RemoveDupl.UseVisualStyleBackColor = true;
@@ -237,16 +266,15 @@ namespace UoFiddler.Controls.Forms
             //
             // checkBoxDuplicatesHue
             //
-            this.checkBoxDuplicatesHue.Location = new System.Drawing.Point(296, 52);
+            this.checkBoxDuplicatesHue.Location = new System.Drawing.Point(106, 101);
             this.checkBoxDuplicatesHue.Name = "checkBoxDuplicatesHue";
-            this.checkBoxDuplicatesHue.Size = new System.Drawing.Size(184, 21);
+            this.checkBoxDuplicatesHue.Size = new System.Drawing.Size(194, 21);
             this.checkBoxDuplicatesHue.TabIndex = 5;
             this.checkBoxDuplicatesHue.Text = "comparing hue too (legacy)";
             this.checkBoxDuplicatesHue.UseVisualStyleBackColor = true;
             //
             // groupBoxFrom
             //
-            this.groupBoxFrom.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
             this.groupBoxFrom.Controls.Add(this.label1);
             this.groupBoxFrom.Controls.Add(this.numericUpDownX1);
             this.groupBoxFrom.Controls.Add(this.label2);
@@ -255,16 +283,16 @@ namespace UoFiddler.Controls.Forms
             this.groupBoxFrom.Controls.Add(this.numericUpDownX2);
             this.groupBoxFrom.Controls.Add(this.label4);
             this.groupBoxFrom.Controls.Add(this.numericUpDownY2);
-            this.groupBoxFrom.Location = new System.Drawing.Point(12, 232);
+            this.groupBoxFrom.Location = new System.Drawing.Point(10, 312);
             this.groupBoxFrom.Name = "groupBoxFrom";
-            this.groupBoxFrom.Size = new System.Drawing.Size(1440, 60);
+            this.groupBoxFrom.Size = new System.Drawing.Size(310, 86);
             this.groupBoxFrom.TabIndex = 2;
             this.groupBoxFrom.TabStop = false;
             this.groupBoxFrom.Text = "From region, in source map tiles";
             //
             // label1
             //
-            this.label1.Location = new System.Drawing.Point(16, 26);
+            this.label1.Location = new System.Drawing.Point(12, 26);
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(24, 17);
             this.label1.TabIndex = 0;
@@ -273,7 +301,7 @@ namespace UoFiddler.Controls.Forms
             // numericUpDownX1
             //
             this.numericUpDownX1.Increment = new decimal(new int[] { 8, 0, 0, 0 });
-            this.numericUpDownX1.Location = new System.Drawing.Point(44, 23);
+            this.numericUpDownX1.Location = new System.Drawing.Point(40, 23);
             this.numericUpDownX1.Name = "numericUpDownX1";
             this.numericUpDownX1.Size = new System.Drawing.Size(70, 23);
             this.numericUpDownX1.TabIndex = 1;
@@ -298,7 +326,7 @@ namespace UoFiddler.Controls.Forms
             //
             // label3
             //
-            this.label3.Location = new System.Drawing.Point(248, 26);
+            this.label3.Location = new System.Drawing.Point(12, 55);
             this.label3.Name = "label3";
             this.label3.Size = new System.Drawing.Size(24, 17);
             this.label3.TabIndex = 4;
@@ -307,7 +335,7 @@ namespace UoFiddler.Controls.Forms
             // numericUpDownX2
             //
             this.numericUpDownX2.Increment = new decimal(new int[] { 8, 0, 0, 0 });
-            this.numericUpDownX2.Location = new System.Drawing.Point(276, 23);
+            this.numericUpDownX2.Location = new System.Drawing.Point(40, 52);
             this.numericUpDownX2.Name = "numericUpDownX2";
             this.numericUpDownX2.Size = new System.Drawing.Size(70, 23);
             this.numericUpDownX2.TabIndex = 5;
@@ -315,7 +343,7 @@ namespace UoFiddler.Controls.Forms
             //
             // label4
             //
-            this.label4.Location = new System.Drawing.Point(356, 26);
+            this.label4.Location = new System.Drawing.Point(124, 55);
             this.label4.Name = "label4";
             this.label4.Size = new System.Drawing.Size(24, 17);
             this.label4.TabIndex = 6;
@@ -324,7 +352,7 @@ namespace UoFiddler.Controls.Forms
             // numericUpDownY2
             //
             this.numericUpDownY2.Increment = new decimal(new int[] { 8, 0, 0, 0 });
-            this.numericUpDownY2.Location = new System.Drawing.Point(384, 23);
+            this.numericUpDownY2.Location = new System.Drawing.Point(152, 52);
             this.numericUpDownY2.Name = "numericUpDownY2";
             this.numericUpDownY2.Size = new System.Drawing.Size(70, 23);
             this.numericUpDownY2.TabIndex = 7;
@@ -332,7 +360,6 @@ namespace UoFiddler.Controls.Forms
             //
             // groupBoxTo
             //
-            this.groupBoxTo.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
             this.groupBoxTo.Controls.Add(this.label6);
             this.groupBoxTo.Controls.Add(this.numericUpDownToX1);
             this.groupBoxTo.Controls.Add(this.label7);
@@ -341,16 +368,16 @@ namespace UoFiddler.Controls.Forms
             this.groupBoxTo.Controls.Add(this.numericUpDownZ);
             this.groupBoxTo.Controls.Add(this.checkBoxZClamp);
             this.groupBoxTo.Controls.Add(this.labelZRange);
-            this.groupBoxTo.Location = new System.Drawing.Point(12, 298);
+            this.groupBoxTo.Location = new System.Drawing.Point(10, 404);
             this.groupBoxTo.Name = "groupBoxTo";
-            this.groupBoxTo.Size = new System.Drawing.Size(1440, 60);
+            this.groupBoxTo.Size = new System.Drawing.Size(310, 160);
             this.groupBoxTo.TabIndex = 3;
             this.groupBoxTo.TabStop = false;
             this.groupBoxTo.Text = "To position, in this map\'s tiles";
             //
             // label6
             //
-            this.label6.Location = new System.Drawing.Point(16, 26);
+            this.label6.Location = new System.Drawing.Point(12, 26);
             this.label6.Name = "label6";
             this.label6.Size = new System.Drawing.Size(24, 17);
             this.label6.TabIndex = 0;
@@ -359,7 +386,7 @@ namespace UoFiddler.Controls.Forms
             // numericUpDownToX1
             //
             this.numericUpDownToX1.Increment = new decimal(new int[] { 8, 0, 0, 0 });
-            this.numericUpDownToX1.Location = new System.Drawing.Point(44, 23);
+            this.numericUpDownToX1.Location = new System.Drawing.Point(40, 23);
             this.numericUpDownToX1.Name = "numericUpDownToX1";
             this.numericUpDownToX1.Size = new System.Drawing.Size(70, 23);
             this.numericUpDownToX1.TabIndex = 1;
@@ -384,15 +411,15 @@ namespace UoFiddler.Controls.Forms
             //
             // labelZAdjust
             //
-            this.labelZAdjust.Location = new System.Drawing.Point(248, 26);
+            this.labelZAdjust.Location = new System.Drawing.Point(12, 55);
             this.labelZAdjust.Name = "labelZAdjust";
-            this.labelZAdjust.Size = new System.Drawing.Size(64, 17);
+            this.labelZAdjust.Size = new System.Drawing.Size(60, 17);
             this.labelZAdjust.TabIndex = 4;
             this.labelZAdjust.Text = "Z adjust";
             //
             // numericUpDownZ
             //
-            this.numericUpDownZ.Location = new System.Drawing.Point(316, 23);
+            this.numericUpDownZ.Location = new System.Drawing.Point(76, 52);
             this.numericUpDownZ.Maximum = new decimal(new int[] { 255, 0, 0, 0 });
             this.numericUpDownZ.Minimum = new decimal(new int[] { 255, 0, 0, -2147483648 });
             this.numericUpDownZ.Name = "numericUpDownZ";
@@ -402,9 +429,9 @@ namespace UoFiddler.Controls.Forms
             //
             // checkBoxZClamp
             //
-            this.checkBoxZClamp.Location = new System.Drawing.Point(396, 24);
+            this.checkBoxZClamp.Location = new System.Drawing.Point(12, 80);
             this.checkBoxZClamp.Name = "checkBoxZClamp";
-            this.checkBoxZClamp.Size = new System.Drawing.Size(206, 21);
+            this.checkBoxZClamp.Size = new System.Drawing.Size(288, 21);
             this.checkBoxZClamp.TabIndex = 6;
             this.checkBoxZClamp.Text = "hold what passes the limit";
             this.checkBoxZClamp.UseVisualStyleBackColor = true;
@@ -412,143 +439,278 @@ namespace UoFiddler.Controls.Forms
             //
             // labelZRange
             //
-            this.labelZRange.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
-            this.labelZRange.AutoEllipsis = true;
-            this.labelZRange.Location = new System.Drawing.Point(612, 26);
+            this.labelZRange.Location = new System.Drawing.Point(12, 106);
             this.labelZRange.Name = "labelZRange";
-            this.labelZRange.Size = new System.Drawing.Size(812, 17);
+            this.labelZRange.Size = new System.Drawing.Size(288, 48);
             this.labelZRange.TabIndex = 7;
             //
-            // groupBoxPreview
+            // textBoxPreview
             //
-            this.groupBoxPreview.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
-            this.groupBoxPreview.Controls.Add(this.labelSourcePreview);
-            this.groupBoxPreview.Controls.Add(this.previewSource);
-            this.groupBoxPreview.Controls.Add(this.labelTargetPreview);
-            this.groupBoxPreview.Controls.Add(this.previewTarget);
-            this.groupBoxPreview.Controls.Add(this.checkBoxPreviewStatics);
-            this.groupBoxPreview.Controls.Add(this.checkBoxPreviewOverlay);
-            this.groupBoxPreview.Controls.Add(this.textBoxPreview);
-            this.groupBoxPreview.Location = new System.Drawing.Point(12, 364);
-            this.groupBoxPreview.Name = "groupBoxPreview";
-            this.groupBoxPreview.Size = new System.Drawing.Size(1440, 512);
-            this.groupBoxPreview.TabIndex = 4;
-            this.groupBoxPreview.TabStop = false;
-            this.groupBoxPreview.Text = "What will be copied";
+            this.textBoxPreview.BackColor = System.Drawing.SystemColors.Control;
+            this.textBoxPreview.BorderStyle = System.Windows.Forms.BorderStyle.None;
+            this.textBoxPreview.Location = new System.Drawing.Point(14, 572);
+            this.textBoxPreview.Multiline = true;
+            this.textBoxPreview.Name = "textBoxPreview";
+            this.textBoxPreview.ReadOnly = true;
+            this.textBoxPreview.ScrollBars = System.Windows.Forms.ScrollBars.None;
+            this.textBoxPreview.Size = new System.Drawing.Size(306, 56);
+            this.textBoxPreview.TabIndex = 4;
+            this.textBoxPreview.TabStop = false;
+            //
+            // tableLayoutPreview
+            //
+            this.tableLayoutPreview.ColumnCount = 2;
+            this.tableLayoutPreview.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50F));
+            this.tableLayoutPreview.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50F));
+            this.tableLayoutPreview.Controls.Add(this.panelSourceHeader, 0, 0);
+            this.tableLayoutPreview.Controls.Add(this.previewSource, 0, 1);
+            this.tableLayoutPreview.Controls.Add(this.labelSourceHover, 0, 2);
+            this.tableLayoutPreview.Controls.Add(this.panelTargetHeader, 1, 0);
+            this.tableLayoutPreview.Controls.Add(this.previewTarget, 1, 1);
+            this.tableLayoutPreview.Controls.Add(this.labelTargetHover, 1, 2);
+            this.tableLayoutPreview.Controls.Add(this.panelPreviewOptions, 0, 3);
+            this.tableLayoutPreview.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.tableLayoutPreview.Location = new System.Drawing.Point(340, 0);
+            this.tableLayoutPreview.Name = "tableLayoutPreview";
+            this.tableLayoutPreview.Padding = new System.Windows.Forms.Padding(6, 8, 12, 4);
+            this.tableLayoutPreview.RowCount = 4;
+            this.tableLayoutPreview.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
+            this.tableLayoutPreview.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.tableLayoutPreview.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 22F));
+            this.tableLayoutPreview.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 52F));
+            this.tableLayoutPreview.Size = new System.Drawing.Size(940, 656);
+            this.tableLayoutPreview.TabIndex = 1;
+            //
+            // panelSourceHeader
+            //
+            this.panelSourceHeader.Controls.Add(this.labelSourcePreview);
+            this.panelSourceHeader.Controls.Add(this.buttonSourceFitRegion);
+            this.panelSourceHeader.Controls.Add(this.buttonSourceWholeMap);
+            this.panelSourceHeader.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.panelSourceHeader.Location = new System.Drawing.Point(9, 8);
+            this.panelSourceHeader.Margin = new System.Windows.Forms.Padding(3, 0, 3, 0);
+            this.panelSourceHeader.Name = "panelSourceHeader";
+            this.panelSourceHeader.Size = new System.Drawing.Size(455, 32);
+            this.panelSourceHeader.TabIndex = 0;
             //
             // labelSourcePreview
             //
-            this.labelSourcePreview.Location = new System.Drawing.Point(16, 20);
+            this.labelSourcePreview.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
+            this.labelSourcePreview.AutoEllipsis = true;
+            this.labelSourcePreview.Location = new System.Drawing.Point(0, 9);
             this.labelSourcePreview.Name = "labelSourcePreview";
-            this.labelSourcePreview.Size = new System.Drawing.Size(696, 17);
+            this.labelSourcePreview.Size = new System.Drawing.Size(275, 17);
             this.labelSourcePreview.TabIndex = 0;
             this.labelSourcePreview.Text = "From - drag to choose the region";
+            //
+            // buttonSourceFitRegion
+            //
+            this.buttonSourceFitRegion.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.buttonSourceFitRegion.Location = new System.Drawing.Point(281, 3);
+            this.buttonSourceFitRegion.Name = "buttonSourceFitRegion";
+            this.buttonSourceFitRegion.Size = new System.Drawing.Size(84, 26);
+            this.buttonSourceFitRegion.TabIndex = 1;
+            this.buttonSourceFitRegion.Text = "Fit region";
+            this.buttonSourceFitRegion.UseVisualStyleBackColor = true;
+            this.buttonSourceFitRegion.Click += new System.EventHandler(this.OnClickSourceFitRegion);
+            //
+            // buttonSourceWholeMap
+            //
+            this.buttonSourceWholeMap.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.buttonSourceWholeMap.Location = new System.Drawing.Point(371, 3);
+            this.buttonSourceWholeMap.Name = "buttonSourceWholeMap";
+            this.buttonSourceWholeMap.Size = new System.Drawing.Size(84, 26);
+            this.buttonSourceWholeMap.TabIndex = 2;
+            this.buttonSourceWholeMap.Text = "Whole map";
+            this.buttonSourceWholeMap.UseVisualStyleBackColor = true;
+            this.buttonSourceWholeMap.Click += new System.EventHandler(this.OnClickSourceWholeMap);
             //
             // previewSource
             //
             this.previewSource.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.previewSource.Location = new System.Drawing.Point(16, 40);
+            this.previewSource.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.previewSource.Location = new System.Drawing.Point(9, 43);
             this.previewSource.Name = "previewSource";
-            this.previewSource.Size = new System.Drawing.Size(696, 400);
+            this.previewSource.Size = new System.Drawing.Size(455, 532);
             this.previewSource.TabIndex = 1;
+            //
+            // labelSourceHover
+            //
+            this.labelSourceHover.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.labelSourceHover.Location = new System.Drawing.Point(9, 578);
+            this.labelSourceHover.Margin = new System.Windows.Forms.Padding(3, 0, 3, 0);
+            this.labelSourceHover.Name = "labelSourceHover";
+            this.labelSourceHover.Size = new System.Drawing.Size(455, 22);
+            this.labelSourceHover.TabIndex = 2;
+            this.labelSourceHover.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            //
+            // panelTargetHeader
+            //
+            this.panelTargetHeader.Controls.Add(this.labelTargetPreview);
+            this.panelTargetHeader.Controls.Add(this.buttonTargetFitRegion);
+            this.panelTargetHeader.Controls.Add(this.buttonTargetWholeMap);
+            this.panelTargetHeader.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.panelTargetHeader.Location = new System.Drawing.Point(470, 8);
+            this.panelTargetHeader.Margin = new System.Windows.Forms.Padding(3, 0, 3, 0);
+            this.panelTargetHeader.Name = "panelTargetHeader";
+            this.panelTargetHeader.Size = new System.Drawing.Size(455, 32);
+            this.panelTargetHeader.TabIndex = 3;
             //
             // labelTargetPreview
             //
-            this.labelTargetPreview.Location = new System.Drawing.Point(728, 20);
+            this.labelTargetPreview.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
+            this.labelTargetPreview.AutoEllipsis = true;
+            this.labelTargetPreview.Location = new System.Drawing.Point(0, 9);
             this.labelTargetPreview.Name = "labelTargetPreview";
-            this.labelTargetPreview.Size = new System.Drawing.Size(696, 17);
-            this.labelTargetPreview.TabIndex = 2;
+            this.labelTargetPreview.Size = new System.Drawing.Size(275, 17);
+            this.labelTargetPreview.TabIndex = 0;
             this.labelTargetPreview.Text = "To - drag to place it";
+            //
+            // buttonTargetFitRegion
+            //
+            this.buttonTargetFitRegion.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.buttonTargetFitRegion.Location = new System.Drawing.Point(281, 3);
+            this.buttonTargetFitRegion.Name = "buttonTargetFitRegion";
+            this.buttonTargetFitRegion.Size = new System.Drawing.Size(84, 26);
+            this.buttonTargetFitRegion.TabIndex = 1;
+            this.buttonTargetFitRegion.Text = "Fit region";
+            this.buttonTargetFitRegion.UseVisualStyleBackColor = true;
+            this.buttonTargetFitRegion.Click += new System.EventHandler(this.OnClickTargetFitRegion);
+            //
+            // buttonTargetWholeMap
+            //
+            this.buttonTargetWholeMap.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.buttonTargetWholeMap.Location = new System.Drawing.Point(371, 3);
+            this.buttonTargetWholeMap.Name = "buttonTargetWholeMap";
+            this.buttonTargetWholeMap.Size = new System.Drawing.Size(84, 26);
+            this.buttonTargetWholeMap.TabIndex = 2;
+            this.buttonTargetWholeMap.Text = "Whole map";
+            this.buttonTargetWholeMap.UseVisualStyleBackColor = true;
+            this.buttonTargetWholeMap.Click += new System.EventHandler(this.OnClickTargetWholeMap);
             //
             // previewTarget
             //
             this.previewTarget.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.previewTarget.Location = new System.Drawing.Point(728, 40);
+            this.previewTarget.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.previewTarget.Location = new System.Drawing.Point(470, 43);
             this.previewTarget.Name = "previewTarget";
-            this.previewTarget.Size = new System.Drawing.Size(696, 400);
-            this.previewTarget.TabIndex = 3;
+            this.previewTarget.Size = new System.Drawing.Size(455, 532);
+            this.previewTarget.TabIndex = 4;
+            //
+            // labelTargetHover
+            //
+            this.labelTargetHover.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.labelTargetHover.Location = new System.Drawing.Point(470, 578);
+            this.labelTargetHover.Margin = new System.Windows.Forms.Padding(3, 0, 3, 0);
+            this.labelTargetHover.Name = "labelTargetHover";
+            this.labelTargetHover.Size = new System.Drawing.Size(455, 22);
+            this.labelTargetHover.TabIndex = 5;
+            this.labelTargetHover.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            //
+            // panelPreviewOptions
+            //
+            this.tableLayoutPreview.SetColumnSpan(this.panelPreviewOptions, 2);
+            this.panelPreviewOptions.Controls.Add(this.checkBoxPreviewStatics);
+            this.panelPreviewOptions.Controls.Add(this.checkBoxPreviewOverlay);
+            this.panelPreviewOptions.Controls.Add(this.labelHint);
+            this.panelPreviewOptions.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.panelPreviewOptions.Location = new System.Drawing.Point(9, 600);
+            this.panelPreviewOptions.Margin = new System.Windows.Forms.Padding(3, 0, 3, 0);
+            this.panelPreviewOptions.Name = "panelPreviewOptions";
+            this.panelPreviewOptions.Size = new System.Drawing.Size(916, 52);
+            this.panelPreviewOptions.TabIndex = 6;
             //
             // checkBoxPreviewStatics
             //
-            this.checkBoxPreviewStatics.Location = new System.Drawing.Point(16, 448);
+            this.checkBoxPreviewStatics.Location = new System.Drawing.Point(0, 4);
             this.checkBoxPreviewStatics.Name = "checkBoxPreviewStatics";
             this.checkBoxPreviewStatics.Size = new System.Drawing.Size(120, 21);
-            this.checkBoxPreviewStatics.TabIndex = 4;
+            this.checkBoxPreviewStatics.TabIndex = 0;
             this.checkBoxPreviewStatics.Text = "Show statics";
             this.checkBoxPreviewStatics.UseVisualStyleBackColor = true;
             this.checkBoxPreviewStatics.CheckedChanged += new System.EventHandler(this.OnPreviewOptionChanged);
             //
             // checkBoxPreviewOverlay
             //
-            this.checkBoxPreviewOverlay.Location = new System.Drawing.Point(144, 448);
+            this.checkBoxPreviewOverlay.Location = new System.Drawing.Point(128, 4);
             this.checkBoxPreviewOverlay.Name = "checkBoxPreviewOverlay";
             this.checkBoxPreviewOverlay.Size = new System.Drawing.Size(230, 21);
-            this.checkBoxPreviewOverlay.TabIndex = 5;
+            this.checkBoxPreviewOverlay.TabIndex = 1;
             this.checkBoxPreviewOverlay.Text = "Show the piece in place";
             this.checkBoxPreviewOverlay.UseVisualStyleBackColor = true;
             this.checkBoxPreviewOverlay.CheckedChanged += new System.EventHandler(this.OnPreviewOptionChanged);
             //
-            // textBoxPreview
+            // labelHint
             //
-            this.textBoxPreview.BackColor = System.Drawing.SystemColors.Control;
-            this.textBoxPreview.BorderStyle = System.Windows.Forms.BorderStyle.None;
-            this.textBoxPreview.Location = new System.Drawing.Point(728, 444);
-            this.textBoxPreview.Multiline = true;
-            this.textBoxPreview.Name = "textBoxPreview";
-            this.textBoxPreview.ReadOnly = true;
-            this.textBoxPreview.ScrollBars = System.Windows.Forms.ScrollBars.None;
-            this.textBoxPreview.Size = new System.Drawing.Size(696, 56);
-            this.textBoxPreview.TabIndex = 6;
-            this.textBoxPreview.TabStop = false;
+            this.labelHint.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
+            this.labelHint.AutoEllipsis = true;
+            this.labelHint.Location = new System.Drawing.Point(2, 30);
+            this.labelHint.Name = "labelHint";
+            this.labelHint.Size = new System.Drawing.Size(912, 17);
+            this.labelHint.TabIndex = 2;
+            this.labelHint.Text = "left drag: draw, move or resize the region  -  right or middle drag: pan  -  wheel: zoom  -  double click: fit";
+            //
+            // panelBottom
+            //
+            this.panelBottom.Controls.Add(this.progressBar1);
+            this.panelBottom.Controls.Add(this.labelStatus);
+            this.panelBottom.Controls.Add(this.buttonCopy);
+            this.panelBottom.Controls.Add(this.buttonCancel);
+            this.panelBottom.Controls.Add(this.buttonClose);
+            this.panelBottom.Dock = System.Windows.Forms.DockStyle.Bottom;
+            this.panelBottom.Location = new System.Drawing.Point(0, 656);
+            this.panelBottom.Name = "panelBottom";
+            this.panelBottom.Size = new System.Drawing.Size(1280, 64);
+            this.panelBottom.TabIndex = 2;
             //
             // progressBar1
             //
-            this.progressBar1.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
-            this.progressBar1.Location = new System.Drawing.Point(12, 884);
+            this.progressBar1.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
+            this.progressBar1.Location = new System.Drawing.Point(12, 10);
             this.progressBar1.Name = "progressBar1";
-            this.progressBar1.Size = new System.Drawing.Size(1440, 18);
-            this.progressBar1.TabIndex = 5;
+            this.progressBar1.Size = new System.Drawing.Size(996, 18);
+            this.progressBar1.TabIndex = 0;
             //
             // labelStatus
             //
-            this.labelStatus.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
+            this.labelStatus.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
             this.labelStatus.AutoEllipsis = true;
-            this.labelStatus.Location = new System.Drawing.Point(12, 907);
+            this.labelStatus.Location = new System.Drawing.Point(12, 34);
             this.labelStatus.Name = "labelStatus";
-            this.labelStatus.Size = new System.Drawing.Size(1440, 17);
-            this.labelStatus.TabIndex = 6;
+            this.labelStatus.Size = new System.Drawing.Size(996, 17);
+            this.labelStatus.TabIndex = 1;
             //
             // buttonCopy
             //
-            this.buttonCopy.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-            this.buttonCopy.Location = new System.Drawing.Point(1204, 932);
+            this.buttonCopy.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.buttonCopy.Location = new System.Drawing.Point(1020, 18);
             this.buttonCopy.Name = "buttonCopy";
             this.buttonCopy.Size = new System.Drawing.Size(80, 28);
-            this.buttonCopy.TabIndex = 7;
+            this.buttonCopy.TabIndex = 2;
             this.buttonCopy.Text = "Copy";
             this.buttonCopy.UseVisualStyleBackColor = true;
             this.buttonCopy.Click += new System.EventHandler(this.OnClickCopy);
             //
             // buttonCancel
             //
-            this.buttonCancel.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
+            this.buttonCancel.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.buttonCancel.Enabled = false;
-            this.buttonCancel.Location = new System.Drawing.Point(1292, 932);
+            this.buttonCancel.Location = new System.Drawing.Point(1108, 18);
             this.buttonCancel.Name = "buttonCancel";
             this.buttonCancel.Size = new System.Drawing.Size(72, 28);
-            this.buttonCancel.TabIndex = 8;
+            this.buttonCancel.TabIndex = 3;
             this.buttonCancel.Text = "Cancel";
             this.buttonCancel.UseVisualStyleBackColor = true;
             this.buttonCancel.Click += new System.EventHandler(this.OnClickCancel);
             //
             // buttonClose
             //
-            this.buttonClose.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
+            this.buttonClose.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.buttonClose.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.buttonClose.Location = new System.Drawing.Point(1380, 932);
+            this.buttonClose.Location = new System.Drawing.Point(1188, 18);
             this.buttonClose.Name = "buttonClose";
             this.buttonClose.Size = new System.Drawing.Size(80, 28);
-            this.buttonClose.TabIndex = 9;
+            this.buttonClose.TabIndex = 4;
             this.buttonClose.Text = "Close";
             this.buttonClose.UseVisualStyleBackColor = true;
             this.buttonClose.Click += new System.EventHandler(this.OnClickClose);
@@ -564,39 +726,37 @@ namespace UoFiddler.Controls.Forms
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.buttonClose;
-            this.ClientSize = new System.Drawing.Size(1464, 972);
-            this.Controls.Add(this.groupBoxSource);
-            this.Controls.Add(this.groupBoxWhat);
-            this.Controls.Add(this.groupBoxFrom);
-            this.Controls.Add(this.groupBoxTo);
-            this.Controls.Add(this.groupBoxPreview);
-            this.Controls.Add(this.progressBar1);
-            this.Controls.Add(this.labelStatus);
-            this.Controls.Add(this.buttonCopy);
-            this.Controls.Add(this.buttonCancel);
-            this.Controls.Add(this.buttonClose);
+            this.ClientSize = new System.Drawing.Size(1280, 720);
+            this.Controls.Add(this.tableLayoutPreview);
+            this.Controls.Add(this.panelOptions);
+            this.Controls.Add(this.panelBottom);
             this.DoubleBuffered = true;
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.Sizable;
             this.MinimizeBox = false;
-            this.MinimumSize = new System.Drawing.Size(900, 760);
+            this.MinimumSize = new System.Drawing.Size(960, 600);
             this.Name = "MapReplaceForm";
             this.ShowInTaskbar = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
             this.Text = "Map and Statics Copy";
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownX1)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownY1)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownX2)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownY2)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownToX1)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownToY1)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownZ)).EndInit();
+            this.panelOptions.ResumeLayout(false);
+            this.panelOptions.PerformLayout();
             this.groupBoxSource.ResumeLayout(false);
             this.groupBoxSource.PerformLayout();
             this.groupBoxWhat.ResumeLayout(false);
             this.groupBoxFrom.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownX1)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownY1)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownX2)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownY2)).EndInit();
             this.groupBoxTo.ResumeLayout(false);
-            this.groupBoxPreview.ResumeLayout(false);
-            this.groupBoxPreview.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownToX1)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownToY1)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownZ)).EndInit();
+            this.tableLayoutPreview.ResumeLayout(false);
+            this.panelSourceHeader.ResumeLayout(false);
+            this.panelTargetHeader.ResumeLayout(false);
+            this.panelPreviewOptions.ResumeLayout(false);
+            this.panelBottom.ResumeLayout(false);
             this.ResumeLayout(false);
 
         }
@@ -604,6 +764,19 @@ namespace UoFiddler.Controls.Forms
         #endregion
 
         private System.ComponentModel.BackgroundWorker worker;
+        private System.Windows.Forms.Panel panelOptions;
+        private System.Windows.Forms.Panel panelBottom;
+        private System.Windows.Forms.TableLayoutPanel tableLayoutPreview;
+        private System.Windows.Forms.Panel panelSourceHeader;
+        private System.Windows.Forms.Panel panelTargetHeader;
+        private System.Windows.Forms.Panel panelPreviewOptions;
+        private System.Windows.Forms.Button buttonSourceFitRegion;
+        private System.Windows.Forms.Button buttonSourceWholeMap;
+        private System.Windows.Forms.Button buttonTargetFitRegion;
+        private System.Windows.Forms.Button buttonTargetWholeMap;
+        private System.Windows.Forms.Label labelSourceHover;
+        private System.Windows.Forms.Label labelTargetHover;
+        private System.Windows.Forms.Label labelHint;
         private System.Windows.Forms.Button buttonBrowse;
         private System.Windows.Forms.Button buttonCancel;
         private System.Windows.Forms.Button buttonClose;
@@ -619,7 +792,6 @@ namespace UoFiddler.Controls.Forms
         private System.Windows.Forms.NumericUpDown numericUpDownZ;
         private System.Windows.Forms.CheckBox checkBoxZClamp;
         private System.Windows.Forms.Label labelZRange;
-        private System.Windows.Forms.GroupBox groupBoxPreview;
         private System.Windows.Forms.GroupBox groupBoxSource;
         private System.Windows.Forms.GroupBox groupBoxTo;
         private System.Windows.Forms.GroupBox groupBoxWhat;
