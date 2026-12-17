@@ -42,15 +42,13 @@ namespace UoFiddler.Controls.UserControls
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(SpeechControl));
             toolStrip1 = new System.Windows.Forms.ToolStrip();
+            IDToolStripLabel = new System.Windows.Forms.ToolStripLabel();
             IDEntry = new System.Windows.Forms.ToolStripTextBox();
-            IDButton = new System.Windows.Forms.ToolStripButton();
-            IDNextButton = new System.Windows.Forms.ToolStripButton();
-            toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
+            KeywordToolStripLabel = new System.Windows.Forms.ToolStripLabel();
             KeyWordEntry = new System.Windows.Forms.ToolStripTextBox();
-            KeyWordButton = new System.Windows.Forms.ToolStripButton();
-            KeyWordNextButton = new System.Windows.Forms.ToolStripButton();
+            FindNextButton = new System.Windows.Forms.ToolStripButton();
+            toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
             toolStripButton1 = new System.Windows.Forms.ToolStripButton();
-            toolStripSeparator3 = new System.Windows.Forms.ToolStripSeparator();
             dataGridView1 = new System.Windows.Forms.DataGridView();
             contextMenuStrip1 = new System.Windows.Forms.ContextMenuStrip(components);
             addEntryToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -58,16 +56,20 @@ namespace UoFiddler.Controls.UserControls
             toolStripDropDownButton1 = new System.Windows.Forms.ToolStripDropDownButton();
             toolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem2 = new System.Windows.Forms.ToolStripMenuItem();
-            toolStripSeparator2 = new System.Windows.Forms.ToolStripSeparator();
+            statusStrip1 = new System.Windows.Forms.StatusStrip();
+            IDLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            EntriesLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            MessageLabel = new System.Windows.Forms.ToolStripStatusLabel();
             toolStrip1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             contextMenuStrip1.SuspendLayout();
+            statusStrip1.SuspendLayout();
             SuspendLayout();
             // 
             // toolStrip1
             // 
             toolStrip1.GripStyle = System.Windows.Forms.ToolStripGripStyle.Hidden;
-            toolStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { IDEntry, IDButton, IDNextButton, toolStripSeparator1, KeyWordEntry, KeyWordButton, KeyWordNextButton, toolStripButton1, toolStripSeparator3, toolStripSeparator2, toolStripDropDownButton1 });
+            toolStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { IDToolStripLabel, IDEntry, KeywordToolStripLabel, KeyWordEntry, FindNextButton, toolStripSeparator1, toolStripDropDownButton1, toolStripButton1 });
             toolStrip1.Location = new System.Drawing.Point(0, 0);
             toolStrip1.Name = "toolStrip1";
             toolStrip1.RenderMode = System.Windows.Forms.ToolStripRenderMode.System;
@@ -75,61 +77,46 @@ namespace UoFiddler.Controls.UserControls
             toolStrip1.TabIndex = 3;
             toolStrip1.Text = "toolStrip1";
             // 
+            // IDToolStripLabel
+            // 
+            IDToolStripLabel.Name = "IDToolStripLabel";
+            IDToolStripLabel.Size = new System.Drawing.Size(21, 22);
+            IDToolStripLabel.Text = "ID:";
+            // 
             // IDEntry
             // 
             IDEntry.MaxLength = 10;
             IDEntry.Name = "IDEntry";
             IDEntry.Size = new System.Drawing.Size(116, 25);
-            IDEntry.Text = "Find ID...";
-            IDEntry.Enter += IDEntry_Enter;
+            IDEntry.ToolTipText = "Go to ID";
+            IDEntry.KeyDown += IDEntry_KeyDown;
             // 
-            // IDButton
+            // KeywordToolStripLabel
             // 
-            IDButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            IDButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            IDButton.Name = "IDButton";
-            IDButton.Size = new System.Drawing.Size(34, 22);
-            IDButton.Text = "Find";
-            IDButton.Click += OnClickFindID;
-            // 
-            // IDNextButton
-            // 
-            IDNextButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            IDNextButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            IDNextButton.Name = "IDNextButton";
-            IDNextButton.Size = new System.Drawing.Size(62, 22);
-            IDNextButton.Text = "Find Next";
-            IDNextButton.Click += OnClickNextID;
-            // 
-            // toolStripSeparator1
-            // 
-            toolStripSeparator1.Name = "toolStripSeparator1";
-            toolStripSeparator1.Size = new System.Drawing.Size(6, 25);
+            KeywordToolStripLabel.Name = "KeywordToolStripLabel";
+            KeywordToolStripLabel.Size = new System.Drawing.Size(52, 22);
+            KeywordToolStripLabel.Text = "Keyword:";
             // 
             // KeyWordEntry
             // 
             KeyWordEntry.Name = "KeyWordEntry";
             KeyWordEntry.Size = new System.Drawing.Size(116, 25);
-            KeyWordEntry.Text = "KeyWord...";
-            KeyWordEntry.Enter += KeyWordEntry_Enter;
+            KeyWordEntry.ToolTipText = "Find by keyword";
+            KeyWordEntry.KeyDown += KeyWordEntry_KeyDown;
             // 
-            // KeyWordButton
+            // FindNextButton
             // 
-            KeyWordButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            KeyWordButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            KeyWordButton.Name = "KeyWordButton";
-            KeyWordButton.Size = new System.Drawing.Size(34, 22);
-            KeyWordButton.Text = "Find";
-            KeyWordButton.Click += OnClickFindKeyWord;
+            FindNextButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            FindNextButton.ImageTransparentColor = System.Drawing.Color.Magenta;
+            FindNextButton.Name = "FindNextButton";
+            FindNextButton.Size = new System.Drawing.Size(59, 22);
+            FindNextButton.Text = "Find next";
+            FindNextButton.Click += OnClickFindNext;
             // 
-            // KeyWordNextButton
+            // toolStripSeparator1
             // 
-            KeyWordNextButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            KeyWordNextButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            KeyWordNextButton.Name = "KeyWordNextButton";
-            KeyWordNextButton.Size = new System.Drawing.Size(62, 22);
-            KeyWordNextButton.Text = "Find Next";
-            KeyWordNextButton.Click += OnClickNextKeyWord;
+            toolStripSeparator1.Name = "toolStripSeparator1";
+            toolStripSeparator1.Size = new System.Drawing.Size(6, 25);
             // 
             // toolStripButton1
             // 
@@ -139,13 +126,8 @@ namespace UoFiddler.Controls.UserControls
             toolStripButton1.Name = "toolStripButton1";
             toolStripButton1.Size = new System.Drawing.Size(35, 22);
             toolStripButton1.Text = "Save";
+            toolStripButton1.ToolTipText = "Save";
             toolStripButton1.Click += OnClickSave;
-            // 
-            // toolStripSeparator3
-            // 
-            toolStripSeparator3.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
-            toolStripSeparator3.Name = "toolStripSeparator3";
-            toolStripSeparator3.Size = new System.Drawing.Size(6, 25);
             // 
             // dataGridView1
             // 
@@ -158,10 +140,11 @@ namespace UoFiddler.Controls.UserControls
             dataGridView1.MultiSelect = false;
             dataGridView1.Name = "dataGridView1";
             dataGridView1.RowHeadersVisible = false;
-            dataGridView1.Size = new System.Drawing.Size(736, 355);
+            dataGridView1.Size = new System.Drawing.Size(736, 333);
             dataGridView1.TabIndex = 4;
             dataGridView1.CellValueChanged += OnCellValueChanged;
             dataGridView1.ColumnHeaderMouseClick += OnHeaderClick;
+            dataGridView1.SelectionChanged += OnSelectionChanged;
             // 
             // contextMenuStrip1
             // 
@@ -180,7 +163,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             deleteEntryToolStripMenuItem.Name = "deleteEntryToolStripMenuItem";
             deleteEntryToolStripMenuItem.Size = new System.Drawing.Size(137, 22);
-            deleteEntryToolStripMenuItem.Text = "Delete Entry";
+            deleteEntryToolStripMenuItem.Text = "Remove";
             deleteEntryToolStripMenuItem.Click += OnDeleteEntry;
             // 
             // toolStripDropDownButton1
@@ -197,7 +180,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             toolStripMenuItem1.Name = "toolStripMenuItem1";
             toolStripMenuItem1.Size = new System.Drawing.Size(163, 22);
-            toolStripMenuItem1.Text = "Import from CSV";
+            toolStripMenuItem1.Text = "Import from CSV...";
             toolStripMenuItem1.Click += OnClickImport;
             // 
             // toolStripMenuItem2
@@ -207,16 +190,46 @@ namespace UoFiddler.Controls.UserControls
             toolStripMenuItem2.Text = "Export to CSV";
             toolStripMenuItem2.Click += OnClickExport;
             // 
-            // toolStripSeparator2
+            // statusStrip1
             // 
-            toolStripSeparator2.Name = "toolStripSeparator2";
-            toolStripSeparator2.Size = new System.Drawing.Size(6, 25);
+            statusStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { IDLabel, EntriesLabel, MessageLabel });
+            statusStrip1.Location = new System.Drawing.Point(0, 358);
+            statusStrip1.Name = "statusStrip1";
+            statusStrip1.Padding = new System.Windows.Forms.Padding(1, 0, 16, 0);
+            statusStrip1.Size = new System.Drawing.Size(736, 22);
+            statusStrip1.SizingGrip = false;
+            statusStrip1.TabIndex = 5;
+            statusStrip1.Text = "statusStrip1";
+            // 
+            // IDLabel
+            // 
+            IDLabel.AutoSize = false;
+            IDLabel.Name = "IDLabel";
+            IDLabel.Size = new System.Drawing.Size(130, 17);
+            IDLabel.Text = "ID:";
+            IDLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // EntriesLabel
+            // 
+            EntriesLabel.AutoSize = false;
+            EntriesLabel.Name = "EntriesLabel";
+            EntriesLabel.Size = new System.Drawing.Size(130, 17);
+            EntriesLabel.Text = "Entries: 0";
+            EntriesLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // MessageLabel
+            // 
+            MessageLabel.Name = "MessageLabel";
+            MessageLabel.Size = new System.Drawing.Size(459, 17);
+            MessageLabel.Spring = true;
+            MessageLabel.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
             // 
             // SpeechControl
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             Controls.Add(dataGridView1);
+            Controls.Add(statusStrip1);
             Controls.Add(toolStrip1);
             DoubleBuffered = true;
             Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
@@ -227,6 +240,8 @@ namespace UoFiddler.Controls.UserControls
             toolStrip1.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).EndInit();
             contextMenuStrip1.ResumeLayout(false);
+            statusStrip1.ResumeLayout(false);
+            statusStrip1.PerformLayout();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -237,17 +252,18 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ContextMenuStrip contextMenuStrip1;
         private System.Windows.Forms.DataGridView dataGridView1;
         private System.Windows.Forms.ToolStripMenuItem deleteEntryToolStripMenuItem;
-        private System.Windows.Forms.ToolStripButton IDButton;
+        private System.Windows.Forms.ToolStripStatusLabel EntriesLabel;
+        private System.Windows.Forms.ToolStripButton FindNextButton;
+        private System.Windows.Forms.ToolStripStatusLabel IDLabel;
         private System.Windows.Forms.ToolStripTextBox IDEntry;
-        private System.Windows.Forms.ToolStripButton IDNextButton;
-        private System.Windows.Forms.ToolStripButton KeyWordButton;
+        private System.Windows.Forms.ToolStripLabel IDToolStripLabel;
         private System.Windows.Forms.ToolStripTextBox KeyWordEntry;
-        private System.Windows.Forms.ToolStripButton KeyWordNextButton;
+        private System.Windows.Forms.ToolStripLabel KeywordToolStripLabel;
+        private System.Windows.Forms.ToolStripStatusLabel MessageLabel;
+        private System.Windows.Forms.StatusStrip statusStrip1;
         private System.Windows.Forms.ToolStrip toolStrip1;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator1;
         private System.Windows.Forms.ToolStripButton toolStripButton1;
-        private System.Windows.Forms.ToolStripSeparator toolStripSeparator3;
-        private System.Windows.Forms.ToolStripSeparator toolStripSeparator2;
         private System.Windows.Forms.ToolStripDropDownButton toolStripDropDownButton1;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem1;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem2;
