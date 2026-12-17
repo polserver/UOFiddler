@@ -108,6 +108,7 @@ namespace UoFiddler.Forms
             tsPluginsSeparator = new System.Windows.Forms.ToolStripSeparator();
             toolStripDropDownButtonHelp = new System.Windows.Forms.ToolStripDropDownButton();
             toolStripMenuItemHelp = new System.Windows.Forms.ToolStripMenuItem();
+            keyboardShortcutsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
             toolStripMenuItemAbout = new System.Windows.Forms.ToolStripMenuItem();
             toolStripSeparator2 = new System.Windows.Forms.ToolStripSeparator();
@@ -549,7 +550,6 @@ namespace UoFiddler.Forms
             reloadFilesMenuItem.Name = "reloadFilesMenuItem";
             reloadFilesMenuItem.Size = new System.Drawing.Size(212, 22);
             reloadFilesMenuItem.Text = "Reload Files";
-            reloadFilesMenuItem.ShortcutKeys = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.R;
             reloadFilesMenuItem.Click += ReloadFiles;
             // 
             // toolStripDropDownButtonView
@@ -834,7 +834,7 @@ namespace UoFiddler.Forms
             // toolStripDropDownButtonHelp
             // 
             toolStripDropDownButtonHelp.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            toolStripDropDownButtonHelp.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { toolStripMenuItemHelp, toolStripSeparator1, toolStripMenuItemAbout });
+            toolStripDropDownButtonHelp.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { toolStripMenuItemHelp, keyboardShortcutsMenuItem, toolStripSeparator1, toolStripMenuItemAbout });
             toolStripDropDownButtonHelp.ImageTransparentColor = System.Drawing.Color.Magenta;
             toolStripDropDownButtonHelp.Name = "toolStripDropDownButtonHelp";
             toolStripDropDownButtonHelp.Size = new System.Drawing.Size(45, 22);
@@ -848,6 +848,13 @@ namespace UoFiddler.Forms
             toolStripMenuItemHelp.Text = "Help";
             toolStripMenuItemHelp.ShortcutKeys = System.Windows.Forms.Keys.F1;
             toolStripMenuItemHelp.Click += ToolStripMenuItemHelp_Click;
+            // 
+            // keyboardShortcutsMenuItem
+            // 
+            keyboardShortcutsMenuItem.Name = "keyboardShortcutsMenuItem";
+            keyboardShortcutsMenuItem.Size = new System.Drawing.Size(107, 22);
+            keyboardShortcutsMenuItem.Text = "Keyboard Shortcuts";
+            keyboardShortcutsMenuItem.Click += KeyboardShortcutsMenuItem_Click;
             // 
             // toolStripSeparator1
             // 
@@ -987,6 +994,7 @@ namespace UoFiddler.Forms
         private System.Windows.Forms.ToolStripMenuItem ToggleViewTileGroups;
         private System.Windows.Forms.ToolStripDropDownButton toolStripDropDownButtonHelp;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItemHelp;
+        private System.Windows.Forms.ToolStripMenuItem keyboardShortcutsMenuItem;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator1;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItemAbout;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator3;

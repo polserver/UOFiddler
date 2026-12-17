@@ -35,6 +35,7 @@ using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;
+using UoFiddler.Controls.UserControls;
 using UoFiddler.Forms;
 
 namespace UoFiddler.Tests
@@ -454,8 +455,10 @@ namespace UoFiddler.Tests
 
                     if (!_closeRequested)
                     {
-                        UndockAndRedock(form, tabPanel, tabs.Items);
+                        UndockAndRedock(form, tabPanel, tabs.Items, where => CheckItemsFindKeys(tabs.Items, where));
                         ToggleView(form, tabPanel);
+                        CheckTabKeys(form, tabPanel, tabs, scope.ServiceProvider.GetRequiredService<AppEvents>(),
+                            scope.ServiceProvider.GetRequiredService<FileChangeTracker>());
                         CheckPluginMenu(form);
                         NavigatorJumps(scope.ServiceProvider.GetRequiredService<TabNavigator>(), tabPanel, tabs, client);
                     }
@@ -826,7 +829,7 @@ namespace UoFiddler.Tests
                 }
             }
 
-            private void UndockAndRedock(MainForm form, TabControl tabPanel, Control items)
+            private void UndockAndRedock(MainForm form, TabControl tabPanel, Control items, Action<string> whileUndocked = null)
             {
                 SetStep("undock Items");
                 TabPage itemsPage = (TabPage)items.Parent;
@@ -868,6 +871,8 @@ namespace UoFiddler.Tests
                         Fail("the Items page stayed in the tab panel while undocked");
                     }
 
+                    whileUndocked?.Invoke("undocked");
+
                     SetStep("redock Items");
                     undocked.Close();
                     Pump(300);
@@ -905,6 +910,267 @@ namespace UoFiddler.Tests
                     {
                         SaveScreenshots(form, "error-undock");
                     }
+                }
+            }
+
+            /// <summary>
+            /// Sends <paramref name="keyData"/> to <paramref name="focused"/> the way a key press reaches it: through
+            /// <c>ProcessCmdKey</c>, which walks up the parent chain (tab control, then <see cref="MainForm"/> and its
+            /// menu shortcuts). <c>PreProcessMessage</c> would read Ctrl and Shift from the real keyboard state, which a
+            /// test cannot set, so the key data is passed explicitly with a <c>WM_KEYDOWN</c> message.
+            /// </summary>
+            private static bool SendKey(Control focused, Keys keyData)
+            {
+                const int WM_KEYDOWN = 0x0100;
+                Message msg = Message.Create(focused.Handle, WM_KEYDOWN, (IntPtr)(int)(keyData & Keys.KeyCode), IntPtr.Zero);
+                MethodInfo method = typeof(Control).GetMethod("ProcessCmdKey", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                object[] arguments = { msg, keyData };
+                return (bool)method.Invoke(focused, arguments)!;
+            }
+
+            private static T Find<T>(Control root, string name) where T : Control
+            {
+                return new[] { root }.Concat(Descendants(root)).OfType<T>().FirstOrDefault(c => c.Name == name);
+            }
+
+            private static ToolStripTextBox FindStripTextBox(Control root, string name)
+            {
+                return new[] { root }.Concat(Descendants(root)).OfType<ToolStrip>()
+                    .SelectMany(strip => strip.Items.Find(name, true)).OfType<ToolStripTextBox>().FirstOrDefault();
+            }
+
+            /// <summary>
+            /// The Items tab with its tile view focused: Ctrl+F puts focus in the Name box, Ctrl+G in the Index box.
+            /// </summary>
+            private void CheckItemsFindKeys(ItemsControl items, string where)
+            {
+                string step = $"keys: Items Ctrl+F / Ctrl+G ({where})";
+                SetStep(step);
+                try
+                {
+                    Control tileView = Find<Control>(items, "ItemsTileView");
+                    ToolStripTextBox nameBox = FindStripTextBox(items, "searchByNameToolStripTextBox");
+                    ToolStripTextBox indexBox = FindStripTextBox(items, "searchByIdToolStripTextBox");
+                    if (tileView == null || nameBox == null || indexBox == null)
+                    {
+                        Fail($"{step}: tile view, Name box or Index box not found");
+                        return;
+                    }
+
+                    foreach ((Keys key, ToolStripTextBox box, string label) in new[]
+                    {
+                        (Keys.Control | Keys.F, nameBox, "Name"), (Keys.Control | Keys.G, indexBox, "Index")
+                    })
+                    {
+                        tileView.Focus();
+                        Pump(100);
+                        if (!tileView.Focused)
+                        {
+                            Fail($"{step}: the tile view could not be focused");
+                            return;
+                        }
+
+                        bool handled = SendKey(tileView, key);
+                        Pump(100);
+                        if (!handled || !box.TextBox.Focused)
+                        {
+                            Fail($"{step}: {key} handled {handled}, {label} box focused {box.TextBox.Focused}");
+                        }
+                    }
+
+                    _notes.Add($"{step}: done");
+                }
+                catch (Exception ex)
+                {
+                    RecordError(step, ex);
+                }
+            }
+
+            /// <summary>
+            /// Key precedence: Delete in a text box of the Items tab changes nothing; with the Multi Editor canvas
+            /// focused, Ctrl+2 does not switch the tab; Ctrl+R reloads nothing (Reload Files has no key).
+            /// </summary>
+            private void CheckTabKeys(MainForm form, TabControl tabPanel, MainFormTabs tabs, AppEvents events, FileChangeTracker changes)
+            {
+                tabPanel.SelectedTab = (TabPage)tabs.Items.Parent;
+                Pump(300);
+                CheckItemsFindKeys(tabs.Items, "docked");
+                CheckDeleteInTextBox(tabs.Items, changes);
+                CheckCtrlRInItems(tabs.Items, events);
+                CheckMultiEditorKeys(tabPanel, events);
+            }
+
+            private void CheckCtrlRInItems(ItemsControl items, AppEvents events)
+            {
+                SetStep("keys: Items Ctrl+R");
+                try
+                {
+                    Control tileView = Find<Control>(items, "ItemsTileView");
+                    tileView.Focus();
+                    Pump(100);
+                    int reloads = 0;
+                    FilePathChangeHandler count = () => reloads++;
+                    events.FilePathChanged += count;
+                    try
+                    {
+                        SendKey(tileView, Keys.Control | Keys.R);
+                        Pump(300);
+                    }
+                    finally
+                    {
+                        events.FilePathChanged -= count;
+                    }
+
+                    if (reloads != 0)
+                    {
+                        Fail($"keys: Ctrl+R on the Items tab reloaded the files ({reloads} notification(s))");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    RecordError("keys: Items Ctrl+R", ex);
+                }
+            }
+
+            private void CheckDeleteInTextBox(ItemsControl items, FileChangeTracker changes)
+            {
+                SetStep("keys: Items Delete in the Name box");
+                try
+                {
+                    ToolStripTextBox nameBox = FindStripTextBox(items, "searchByNameToolStripTextBox");
+                    if (nameBox == null)
+                    {
+                        Fail("keys: Items Name box not found");
+                        return;
+                    }
+
+                    int count = items.ItemList.Count;
+                    int selected = items.SelectedGraphicId;
+                    nameBox.Focus();
+                    nameBox.Text = "sword";
+                    Pump(100);
+                    if (!nameBox.TextBox.Focused)
+                    {
+                        Fail("keys: the Items Name box could not be focused");
+                        return;
+                    }
+
+                    // Typing moves the selection itself, after the search box's debounce: the baseline is taken after it.
+                    Pump(1500);
+                    selected = items.SelectedGraphicId;
+
+                    bool handled = SendKey(nameBox.TextBox, Keys.Delete);
+                    Pump(200);
+                    if (handled)
+                    {
+                        Fail("keys: the Items tab handled Delete while the Name box had the focus (it must fall through to the box)");
+                    }
+
+                    if (items.ItemList.Count != count || items.SelectedGraphicId != selected || changes.AnyChanged)
+                    {
+                        Fail($"keys: Delete in the Items Name box changed items {count} -> {items.ItemList.Count}, selection {selected} -> {items.SelectedGraphicId}, "
+                            + $"changed flags {string.Join(",", changes.ChangedKeys)}");
+                    }
+                    else
+                    {
+                        _notes.Add("keys: Delete in the Items Name box changed nothing");
+                    }
+
+                    nameBox.Text = string.Empty;
+                }
+                catch (Exception ex)
+                {
+                    RecordError("keys: Delete in text box", ex);
+                }
+            }
+
+            private void CheckMultiEditorKeys(TabControl tabPanel, AppEvents events)
+            {
+                SetStep("keys: Multi Editor Ctrl+R and Ctrl+2");
+                try
+                {
+                    TabPage page = tabPanel.TabPages.Cast<TabPage>().FirstOrDefault(p => p.Controls.Count == 1
+                        && p.Controls[0].GetType().Name == "MultiEditorControl");
+                    if (page == null)
+                    {
+                        Fail("keys: no Multi Editor tab");
+                        return;
+                    }
+
+                    tabPanel.SelectedTab = page;
+                    Pump(500);
+                    Control canvas = Find<Control>(page.Controls[0], "_canvas");
+                    if (canvas == null)
+                    {
+                        Fail("keys: Multi Editor canvas not found");
+                        return;
+                    }
+
+                    canvas.Focus();
+                    Pump(100);
+                    if (!canvas.Focused)
+                    {
+                        Fail("keys: the Multi Editor canvas could not be focused");
+                        return;
+                    }
+
+                    int reloads = 0;
+                    FilePathChangeHandler count = () => reloads++;
+                    events.FilePathChanged += count;
+                    try
+                    {
+                        int index = tabPanel.SelectedIndex;
+                        bool reload = SendKey(canvas, Keys.Control | Keys.R);
+                        Pump(300);
+                        bool switched = SendKey(canvas, Keys.Control | Keys.D2);
+                        Pump(300);
+
+                        if (reloads != 0)
+                        {
+                            Fail($"keys: Ctrl+R in the Multi Editor with no document reloaded the files ({reloads} notification(s), handled {reload})");
+                        }
+
+                        // With a document open (its own Ctrl+R needs a selection and a house style, so only the reload is checked).
+                        MethodInfo open = page.Controls[0].GetType().GetMethod("OpenMulti", BindingFlags.Instance | BindingFlags.Public);
+                        if (open == null)
+                        {
+                            Fail("keys: Multi Editor has no OpenMulti");
+                        }
+                        else
+                        {
+                            open.Invoke(page.Controls[0], new object[] { 0 });
+                            Pump(800);
+                            canvas.Focus();
+                            Pump(100);
+                            SendKey(canvas, Keys.Control | Keys.R);
+                            Pump(300);
+                            if (reloads != 0)
+                            {
+                                Fail($"keys: Ctrl+R in the Multi Editor with a document open reloaded the files ({reloads} notification(s))");
+                            }
+                            else
+                            {
+                                _notes.Add("keys: Ctrl+R in the Multi Editor reloads nothing, with and without a document");
+                            }
+                        }
+
+                        if (tabPanel.SelectedIndex != index)
+                        {
+                            Fail($"keys: Ctrl+2 in the Multi Editor switched the tab (index {index} -> {tabPanel.SelectedIndex}, handled {switched})");
+                        }
+                        else
+                        {
+                            _notes.Add("keys: Ctrl+2 in the Multi Editor canvas left the tab alone");
+                        }
+                    }
+                    finally
+                    {
+                        events.FilePathChanged -= count;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    RecordError("keys: Multi Editor", ex);
                 }
             }
 
