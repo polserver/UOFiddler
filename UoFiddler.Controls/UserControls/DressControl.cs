@@ -22,12 +22,13 @@ using AnimatedGif;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class DressControl : UserControl
+    public partial class DressControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly AppPaths _paths;
@@ -35,11 +36,21 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly UiMemory _uiMemory;
+        private readonly TabStatusLine _status;
+
+        // The UiMemory key of the last image format exported on this tab.
+        private const string ExportFormatKey = "Dress";
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
+
+        public TabCommandTable Commands { get; }
+
+        // The tab only exports images and a report; nothing in the client files changes.
+        public bool SavesFiles => false;
 
         private EquipTable _equipTable;
         private GumpTable _gumpTable;
@@ -55,7 +66,7 @@ namespace UoFiddler.Controls.UserControls
         private GumpTable GumpDefs => _gumpTable ??= GumpTable.Load(Client);
 
         public DressControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
-            FileChangeTracker changes, AppEvents events)
+            FileChangeTracker changes, AppEvents events, UiMemory uiMemory)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(paths);
@@ -63,6 +74,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(changes);
             ArgumentNullException.ThrowIfNull(events);
+            ArgumentNullException.ThrowIfNull(uiMemory);
 
             _client = client;
             _paths = paths;
@@ -70,6 +82,7 @@ namespace UoFiddler.Controls.UserControls
             _settings = settings;
             _changes = changes;
             _events = events;
+            _uiMemory = uiMemory;
             InitializeComponent();
             _reload = new DeferredReload(this, Reload);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -80,6 +93,19 @@ namespace UoFiddler.Controls.UserControls
             searchByNameToolStripTextBox.TextChanged += SearchByNameToolStripTextBox_TextChanged;
             layerFilterToolStripDropDownButton.DropDown.Closing += LayerFilterDropDown_Closing;
             Disposed += OnDisposed;
+
+            _status = new TabStatusLine(statusStrip1, MessageLabel);
+            Commands = new TabCommandTable(() => listViewItems.Focused || checkedListBoxWear.Focused);
+            Commands.Add(StandardCommands.FindName, FocusNameBox, null, searchByNameToolStripTextBox);
+            Commands.Add(StandardCommands.GoToIndex, FocusIndexBox, null, searchByIdToolStripTextBox);
+            Commands.Add(StandardCommands.FindNext, () => FindName(true), HasNameText, searchByNameToolStripButton);
+            Commands.Add(StandardCommands.FindPrevious, () => FindName(false), HasNameText);
+            Commands.Add(StandardCommands.Export, () => ExportImage(Utils.GetImageFormatFor(_uiMemory.GetExportFormat(ExportFormatKey))),
+                CanExportImage, extractImageToolStripMenuItem);
+            Commands.Add(StandardCommands.PrimaryAction, DressItem, () => listViewItems.Focused && GetSelectedObjType() >= 0);
+            Commands.AddCustom("ToggleLayer", "Show or hide layer", Keys.Space, TabCommandScope.EntryList,
+                () => ToggleLayerVisible(checkedListBoxWear.SelectedIndex),
+                () => checkedListBoxWear.Focused && checkedListBoxWear.SelectedIndex != -1);
         }
 
         // Every wearable with an animation, in objType order, and its row colour (Color.Empty =
@@ -171,6 +197,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnListItemSelectedIndexChanged(object sender, EventArgs e)
         {
+            _status.ClearMessage();
             int objType = GetSelectedObjType();
             if (objType >= 0)
             {
@@ -337,6 +364,8 @@ namespace UoFiddler.Controls.UserControls
                 }
                 _layerCheckAllowed = false;
                 checkedListBoxWear.EndUpdate();
+                _status.ClearMessage();
+                ClearFacts();
 
                 checkBoxHuman.Checked = true;
                 checkBoxElve.Checked = false;
@@ -909,6 +938,8 @@ namespace UoFiddler.Controls.UserControls
 
             pictureBoxDress.Invalidate();
 
+            ShowFacts(objType, Client.TileData.ItemTable[objType].Quality);
+
             TextBox.Clear();
             TextBox.AppendText(
                 $"Objtype: 0x{objType:X4}\nLayer: 0x{Client.TileData.ItemTable[objType].Quality:X2}\n");
@@ -1056,16 +1087,6 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private void CheckedListBox_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (e.KeyCode == Keys.Space)
-            {
-                ToggleLayerVisible(checkedListBoxWear.SelectedIndex);
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-            }
-        }
-
         private void CheckedListBox_ItemCheck(object sender, ItemCheckEventArgs e)
         {
             if (!_layerCheckAllowed)
@@ -1092,8 +1113,12 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
+            _status.ClearMessage();
+
             int layer = checkedListBoxWear.SelectedIndex;
             int objType = (int)_layers[layer];
+            ShowFacts(objType, layer);
+
             int ani = Client.TileData.ItemTable[objType].Animation;
             int gumpIdOrig = ani + 50000;
             int gumpId = gumpIdOrig;
@@ -1428,6 +1453,33 @@ namespace UoFiddler.Controls.UserControls
             }
 
             TextBox.Clear();
+            ClearFacts();
+        }
+
+        /// <summary>
+        /// Shows the item (none for objType 0) and layer the details above describe on the status line.
+        /// </summary>
+        private void ShowFacts(int objType, int layer)
+        {
+            if (objType > 0)
+            {
+                idToolStripStatusLabel.Text = $"ID: {TabStatusLine.FormatId(objType)}";
+                nameToolStripStatusLabel.Text = $"Name: {Client.TileData.ItemTable[objType].Name}";
+            }
+            else
+            {
+                idToolStripStatusLabel.Text = "ID:";
+                nameToolStripStatusLabel.Text = "Name:";
+            }
+
+            layerToolStripStatusLabel.Text = $"Layer: 0x{layer:X2}";
+        }
+
+        private void ClearFacts()
+        {
+            idToolStripStatusLabel.Text = "ID:";
+            nameToolStripStatusLabel.Text = "Name:";
+            layerToolStripStatusLabel.Text = "Layer:";
         }
 
         /// <summary>
@@ -1793,7 +1845,7 @@ namespace UoFiddler.Controls.UserControls
                 string fileName = Path.Combine(outputPath, $"Dress PD.{fileExtension}");
                 DressPic.Image.Save(fileName, imageFormat);
 
-                FileSavedDialog.Show(FindForm(), fileName, "Paperdoll saved successfully.");
+                SaveFeedback.Exported(_status, fileName);
             }
             else
             {
@@ -1808,8 +1860,23 @@ namespace UoFiddler.Controls.UserControls
                 }
 
 
-                FileSavedDialog.Show(FindForm(), fileName, "InGame saved successfully.");
+                SaveFeedback.Exported(_status, fileName);
             }
+
+            _uiMemory.SetExportFormat(ExportFormatKey, fileExtension);
+        }
+
+        /// <summary>
+        /// Whether there is an image to export: the paperdoll, or the in-game picture (its first frame when animated).
+        /// </summary>
+        private bool CanExportImage()
+        {
+            if (!_loaded || DressPic.Image == null)
+            {
+                return false;
+            }
+
+            return _showPd || !_animate || _animation is { Length: > 0 };
         }
 
         private void OnClickExtractAnimBmp(object sender, EventArgs e)
@@ -1839,12 +1906,14 @@ namespace UoFiddler.Controls.UserControls
             string path = _settings.OutputPath;
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
+            int saved = 0;
             for (int i = 0; i < _animation.Length; ++i)
             {
                 _animation[i].Save(Path.Combine(path, $"{fileName}-{i}.{fileExtension}"), imageFormat);
+                ++saved;
             }
 
-            FileSavedDialog.Show(FindForm(), path, "InGame Anim saved successfully.");
+            SaveFeedback.Saved(FindForm(), path, saved);
         }
 
         private void ExportAnimatedGif(bool looping)
@@ -1879,7 +1948,7 @@ namespace UoFiddler.Controls.UserControls
                 stream.WriteByte(0);
             }
 
-            FileSavedDialog.Show(FindForm(), outputFile, "InGame Anim saved successfully.");
+            SaveFeedback.Exported(_status, outputFile);
         }
         private void OnClickExtractAnimGifLooping(object sender, EventArgs e)
         {
@@ -2153,7 +2222,7 @@ namespace UoFiddler.Controls.UserControls
                 tex.WriteLine("</table> </body> </html>");
             }
 
-            FileSavedDialog.Show(FindForm(), fileName, "Report saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private void MountTextBoxOnKeyDown(object sender, KeyEventArgs e)
@@ -2255,46 +2324,43 @@ namespace UoFiddler.Controls.UserControls
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == (Keys.Control | Keys.F))
-            {
-                searchByNameToolStripTextBox.Focus();
-                searchByNameToolStripTextBox.SelectAll();
-                return true;
-            }
-
-            if (keyData == (Keys.Control | Keys.G))
-            {
-                searchByIdToolStripTextBox.Focus();
-                searchByIdToolStripTextBox.SelectAll();
-                return true;
-            }
-
-            if (keyData == Keys.F3 || keyData == (Keys.F3 | Keys.Shift))
-            {
-                if (searchByNameToolStripTextBox.TextBox.Focused)
-                {
-                    return false;
-                }
-
-                if (!string.IsNullOrEmpty(searchByNameToolStripTextBox.Text))
-                {
-                    SettleNameSearch();
-                    if (keyData == Keys.F3)
-                    {
-                        SearchName(searchByNameToolStripTextBox.Text, true);
-                    }
-                    else
-                    {
-                        SearchNamePrevious(searchByNameToolStripTextBox.Text);
-                    }
-                }
-                return true;
-            }
-
-            return base.ProcessCmdKey(ref msg, keyData);
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
 
-        private void SearchByIdToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
+        private void FocusNameBox()
+        {
+            searchByNameToolStripTextBox.Focus();
+            searchByNameToolStripTextBox.SelectAll();
+        }
+
+        private void FocusIndexBox()
+        {
+            searchByIdToolStripTextBox.Focus();
+            searchByIdToolStripTextBox.SelectAll();
+        }
+
+        private bool HasNameText()
+        {
+            return !string.IsNullOrEmpty(searchByNameToolStripTextBox.Text);
+        }
+
+        /// <summary>
+        /// Find next (or previous) from the selected row, after settling a pending name filter.
+        /// </summary>
+        private void FindName(bool next)
+        {
+            SettleNameSearch();
+            if (next)
+            {
+                SearchName(searchByNameToolStripTextBox.Text, true);
+            }
+            else
+            {
+                SearchNamePrevious(searchByNameToolStripTextBox.Text);
+            }
+        }
+
+        private void SearchByIdToolStripTextBox_TextChanged(object sender, EventArgs e)
         {
             if (!Utils.ConvertStringToInt(searchByIdToolStripTextBox.Text, out int objType))
             {
@@ -2318,20 +2384,6 @@ namespace UoFiddler.Controls.UserControls
 
         private void SearchByNameToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.F3)
-            {
-                SettleNameSearch();
-                if (e.Shift)
-                {
-                    SearchNamePrevious(searchByNameToolStripTextBox.Text);
-                }
-                else
-                {
-                    SearchName(searchByNameToolStripTextBox.Text, true);
-                }
-                return;
-            }
-
             // Typing is handled by TextChanged through the debouncer; Enter runs it at once
             if (e.KeyCode == Keys.Enter)
             {
@@ -2341,8 +2393,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void SearchByNameToolStripButton_Click(object sender, EventArgs e)
         {
-            SettleNameSearch();
-            SearchName(searchByNameToolStripTextBox.Text, true);
+            FindName(true);
         }
 
         private void TreeViewItems_DoubleClick(object sender, EventArgs e)
