@@ -20,12 +20,13 @@ using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class TileDataControl : UserControl
+    public partial class TileDataControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
@@ -33,11 +34,17 @@ namespace UoFiddler.Controls.UserControls
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
         private readonly TabNavigator _navigator;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         public TileDataControl(UltimaClient client, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
             AppEvents events,
@@ -76,6 +83,22 @@ namespace UoFiddler.Controls.UserControls
             VisibleChanged += OnVisibleChangedFlushTileDataChanged;
 
             _reload = new DeferredReload(this, Reload);
+
+            _status = new TabStatusLine(tileDataStatusStrip, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(saveToolStripButton, _changes, FileChangeTracker.TileData);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            // The entry list is whichever of the two lists has focus; the handlers act on that one.
+            Commands = new TabCommandTable(() => FocusedEntryList() != null);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => IsLoaded, saveToolStripButton);
+            Commands.Add(StandardCommands.FindName, () => FocusSearchBox(searchByNameToolStripTextBox), null, searchByNameToolStripTextBox);
+            Commands.Add(StandardCommands.GoToIndex, () => FocusSearchBox(searchByIdToolStripTextBox), null, searchByIdToolStripTextBox);
+            Commands.Add(StandardCommands.FindNext, () => FindNextName(true), HasNameSearchText, searchByNameToolStripButton);
+            Commands.Add(StandardCommands.FindPrevious, () => FindNextName(false), HasNameSearchText);
+            Commands.Add(StandardCommands.Copy, CopyFocusedEntry, () => CanCopy(FocusedEntryList()),
+                copyItemTileDataToolStripMenuItem, copyLandTileDataToolStripMenuItem);
+            Commands.Add(StandardCommands.Paste, PasteOntoFocusedList, () => HasSelection(FocusedEntryList()),
+                pasteSpecialItemToolStripMenuItem, pasteSpecialLandToolStripMenuItem);
         }
 
         private void InitLandTilesFlagsCheckBoxes()
@@ -141,7 +164,7 @@ namespace UoFiddler.Controls.UserControls
         private bool _suppressNameFilterEvent;
         private readonly InputDebouncer _nameSearchDebouncer;
 
-        // "Save directly on changes" writes every keystroke at once but tells the other tabs once typing pauses:
+        // "Apply Edits Immediately" writes every keystroke at once but tells the other tabs once typing pauses:
         // the id whose change event is waiting, or -1. Flushed when the selection changes, the tab is left or a
         // save is asked for; dropped when the client files are reloaded.
         private readonly InputDebouncer _tileDataChangedDebouncer;
@@ -617,63 +640,90 @@ namespace UoFiddler.Controls.UserControls
             return true;
         }
 
+        // Keys are routed here rather than set as menu ShortcutKeys: a shortcut on a ContextMenuStrip is
+        // processed for the whole form, which would swallow Ctrl+C/Ctrl+V in every text box on every tab.
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            // Copy/paste is handled here rather than as menu ShortcutKeys: a shortcut on
-            // a ContextMenuStrip is processed for the whole form, which would swallow
-            // Ctrl+C/Ctrl+V in every text box on every tab.
-            if (keyData == (Keys.Control | Keys.C))
-            {
-                if (listViewItem.Focused)
-                {
-                    OnClickCopyItemTileData(this, EventArgs.Empty);
-                    return true;
-                }
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
+        }
 
-                if (listViewLand.Focused)
-                {
-                    OnClickCopyLandTileData(this, EventArgs.Empty);
-                    return true;
-                }
-            }
-            else if (keyData == (Keys.Control | Keys.V))
+        /// <summary>
+        /// The Items or Land list while it has focus, otherwise null (focus is in the edit pane or the strip).
+        /// </summary>
+        private ListView FocusedEntryList()
+        {
+            if (listViewItem.Focused)
             {
-                if (listViewItem.Focused && _copiedItem != null)
-                {
-                    OnClickPasteSpecialItem(this, EventArgs.Empty);
-                    return true;
-                }
-
-                if (listViewLand.Focused && _copiedLand != null)
-                {
-                    OnClickPasteSpecialLand(this, EventArgs.Empty);
-                    return true;
-                }
+                return listViewItem;
             }
 
-            if (keyData == Keys.F3 || keyData == (Keys.F3 | Keys.Shift))
+            return listViewLand.Focused ? listViewLand : null;
+        }
+
+        private static bool HasSelection(ListView listView)
+        {
+            return listView != null && listView.SelectedIndices.Count > 0;
+        }
+
+        /// <summary>
+        /// Copy needs a selection; with several selected it copies the entry the edit pane shows.
+        /// </summary>
+        private static bool CanCopy(ListView listView)
+        {
+            return HasSelection(listView);
+        }
+
+        private void CopyFocusedEntry()
+        {
+            if (FocusedEntryList() == listViewLand)
             {
-                if (searchByNameToolStripTextBox.TextBox.Focused)
-                {
-                    return false;
-                }
-
-                if (!string.IsNullOrEmpty(searchByNameToolStripTextBox.Text))
-                {
-                    SettleNameSearch();
-                    if (keyData == Keys.F3)
-                    {
-                        SearchName(searchByNameToolStripTextBox.Text, true, tabcontrol.SelectedIndex != 0);
-                    }
-                    else
-                    {
-                        SearchNamePrevious(searchByNameToolStripTextBox.Text, tabcontrol.SelectedIndex != 0);
-                    }
-                }
-                return true;
+                OnClickCopyLandTileData(this, EventArgs.Empty);
             }
+            else
+            {
+                OnClickCopyItemTileData(this, EventArgs.Empty);
+            }
+        }
 
-            return base.ProcessCmdKey(ref msg, keyData);
+        private void PasteOntoFocusedList()
+        {
+            if (FocusedEntryList() == listViewLand)
+            {
+                OnClickPasteSpecialLand(this, EventArgs.Empty);
+            }
+            else
+            {
+                OnClickPasteSpecialItem(this, EventArgs.Empty);
+            }
+        }
+
+        private static void FocusSearchBox(ToolStripTextBox box)
+        {
+            box.Focus();
+            box.SelectAll();
+        }
+
+        private bool HasNameSearchText()
+        {
+            return !string.IsNullOrEmpty(searchByNameToolStripTextBox.Text);
+        }
+
+        /// <summary>
+        /// F3 / Shift+F3 and the Find next button: the next or previous entry of the showing list whose name
+        /// matches the name box.
+        /// </summary>
+        private void FindNextName(bool forward)
+        {
+            SettleNameSearch();
+            bool land = tabcontrol.SelectedIndex != 0;
+            if (forward)
+            {
+                SearchName(searchByNameToolStripTextBox.Text, true, land);
+            }
+            else
+            {
+                SearchNamePrevious(searchByNameToolStripTextBox.Text, land);
+            }
         }
 
         private bool SearchName(string name, bool next, bool land)
@@ -1100,6 +1150,9 @@ namespace UoFiddler.Controls.UserControls
             ResetItemView();
             ResetLandView();
 
+            _status.ClearMessage();
+            UpdateStatusLabels();
+
             IsLoaded = true;
         }
 
@@ -1214,25 +1267,54 @@ namespace UoFiddler.Controls.UserControls
         private void OnItemSelectedIndexChanged(object sender, EventArgs e)
         {
             FlushTileDataChanged();
+            _status.ClearMessage();
             QueueItemEditorRefresh();
         }
 
         private void OnLandSelectedIndexChanged(object sender, EventArgs e)
         {
             FlushTileDataChanged();
+            _status.ClearMessage();
             QueueLandEditorRefresh();
         }
 
         private void OnItemSelectionRangeChanged(object sender, ListViewVirtualItemsSelectionRangeChangedEventArgs e)
         {
             FlushTileDataChanged();
+            _status.ClearMessage();
             QueueItemEditorRefresh();
         }
 
         private void OnLandSelectionRangeChanged(object sender, ListViewVirtualItemsSelectionRangeChangedEventArgs e)
         {
             FlushTileDataChanged();
+            _status.ClearMessage();
             QueueLandEditorRefresh();
+        }
+
+        private void OnTabPageChanged(object sender, EventArgs e)
+        {
+            _status.ClearMessage();
+            UpdateStatusLabels();
+        }
+
+        /// <summary>
+        /// Index and name of the selected entry of the showing list (Items or Land).
+        /// </summary>
+        private void UpdateStatusLabels()
+        {
+            bool land = tabcontrol.SelectedIndex != 0;
+            int graphic = land ? GetSelectedLandGraphic() : GetSelectedItemGraphic();
+            if (graphic < 0)
+            {
+                IndexStatusLabel.Text = "Index:";
+                NameStatusLabel.Text = "Name:";
+                return;
+            }
+
+            string name = land ? Client.TileData.LandTable[graphic].Name : Client.TileData.ItemTable[graphic].Name;
+            IndexStatusLabel.Text = $"Index: {TabStatusLine.FormatId(graphic)}";
+            NameStatusLabel.Text = $"Name: {name}";
         }
 
         // SelectedIndexChanged fires once per row, so rubber-banding a few thousand
@@ -1279,6 +1361,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void RefreshItemEditor()
         {
+            UpdateStatusLabels();
             int[] selection = GetSelectedItemGraphics();
             UpdateMultiSelectInfoLabel(multiSelectItemInfoLabel, selection.Length);
 
@@ -1303,6 +1386,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void RefreshLandEditor()
         {
+            UpdateStatusLabels();
             int[] selection = GetSelectedLandGraphics();
             UpdateMultiSelectInfoLabel(multiSelectLandInfoLabel, selection.Length);
 
@@ -1330,7 +1414,7 @@ namespace UoFiddler.Controls.UserControls
             if (selectionCount > 1)
             {
                 label.Text =
-                    $"{selectionCount} entries selected - 'Save Changes' writes what you edit to all of them."
+                    $"{selectionCount} entries selected - 'Apply' writes what you edit to all of them."
                     + " Empty boxes and greyed flags are left unchanged.";
                 label.Visible = true;
             }
@@ -1594,16 +1678,17 @@ namespace UoFiddler.Controls.UserControls
             _changingIndex = false;
         }
 
-        private void OnClickSaveTiledata(object sender, EventArgs e)
+        // Writes the file only; field edits not yet applied stay in the edit pane.
+        private void OnClickSave(object sender, EventArgs e)
         {
             FlushTileDataChanged();
             string fileName = Path.Combine(_settings.OutputPath, "tiledata.mul");
             Client.TileData.SaveTileData(fileName);
             _changes.SetChanged(FileChangeTracker.TileData, false);
-            FileSavedDialog.Show(FindForm(), fileName, "TileData saved successfully.");
+            SaveFeedback.Saved(FindForm(), fileName);
         }
 
-        private void OnClickSaveChanges(object sender, EventArgs e)
+        private void OnClickApply(object sender, EventArgs e)
         {
             FlushTileDataChanged();
             if (tabcontrol.SelectedIndex == 0) // items
@@ -1689,12 +1774,13 @@ namespace UoFiddler.Controls.UserControls
                 MarkItemModified(index);
                 _changes.SetChanged(FileChangeTracker.TileData, true);
                 _events.RaiseTileDataChanged(this, index + 0x4000);
+                UpdateStatusLabels();
                 if (memorySaveWarningToolStripMenuItem.Checked)
                 {
                     MessageBox.Show(
                         string.Format(
-                            "Edits of 0x{0:X4} ({0}) saved to memory. Click 'Save Tiledata' to write to file.", index),
-                        "Saved", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
+                            "Edits of 0x{0:X4} ({0}) applied in memory. Click 'Save' to write to file.", index),
+                        "Applied", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
                 }
             }
             else // land
@@ -1730,12 +1816,13 @@ namespace UoFiddler.Controls.UserControls
                 _changes.SetChanged(FileChangeTracker.TileData, true);
                 _events.RaiseTileDataChanged(this, index);
                 MarkLandModified(index);
+                UpdateStatusLabels();
                 if (memorySaveWarningToolStripMenuItem.Checked)
                 {
                     MessageBox.Show(
                         string.Format(
-                            "Edits of 0x{0:X4} ({0}) saved to memory. Click 'Save Tiledata' to write to file.", index),
-                        "Saved", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
+                            "Edits of 0x{0:X4} ({0}) applied in memory. Click 'Save' to write to file.", index),
+                        "Applied", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
                 }
             }
         }
@@ -2002,16 +2089,16 @@ namespace UoFiddler.Controls.UserControls
             }
 
             MessageBox.Show(
-                $"Applied {what} to {count} entries in memory.\r\n\r\nClick 'Save Tiledata' to write to file.",
-                "Saved", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
+                $"Applied {what} to {count} entries in memory.\r\n\r\nClick 'Save' to write to file.",
+                "Applied", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
         }
 
         private void MiscToolStripDropDownButton_DropDownOpening(object sender, EventArgs e)
         {
             undoBulkApplyToolStripMenuItem.Enabled = _lastBulkUndo != null;
             undoBulkApplyToolStripMenuItem.Text = _lastBulkUndo == null
-                ? "Undo last bulk apply"
-                : $"Undo last bulk apply ({_lastBulkUndo.Count} entries)";
+                ? "Undo Last Bulk Apply"
+                : $"Undo Last Bulk Apply ({_lastBulkUndo.Count} entries)";
         }
 
         private void OnClickUndoBulkApply(object sender, EventArgs e)
@@ -2069,9 +2156,9 @@ namespace UoFiddler.Controls.UserControls
             _settings.TileDataDirectlySaveOnChange = saveDirectlyOnChangesToolStripMenuItem.Checked;
         }
 
-        // "Save directly on changes" writes on every keystroke, which has no sensible
+        // "Apply Edits Immediately" writes on every keystroke, which has no sensible
         // meaning across a multi-selection - half-typed values would land on every
-        // selected entry. Bulk edits go through Save Changes instead, so the
+        // selected entry. Bulk edits go through Apply instead, so the
         // per-keystroke path only runs while exactly one entry is selected.
         private bool DirectSaveItemEnabled =>
             saveDirectlyOnChangesToolStripMenuItem.Checked && listViewItem.SelectedIndices.Count == 1;
@@ -2146,6 +2233,7 @@ namespace UoFiddler.Controls.UserControls
             MarkItemModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
             QueueTileDataChanged(index + 0x4000);
+            UpdateStatusLabels();
         }
 
         private void OnTextChangedItemWeight(object sender, EventArgs e)
@@ -2493,6 +2581,7 @@ namespace UoFiddler.Controls.UserControls
             MarkLandModified(index);
             _changes.SetChanged(FileChangeTracker.TileData, true);
             QueueTileDataChanged(index);
+            UpdateStatusLabels();
         }
 
         private void OnTextChangedLandTexID(object sender, EventArgs e)
@@ -2624,7 +2713,7 @@ namespace UoFiddler.Controls.UserControls
             LandData land = Client.TileData.LandTable[index];
 
             // The list holds every TileFlag in enum order (index 0 is None and is not
-            // listed), the same mapping OnClickSaveChanges uses. It used to be a
+            // listed), the same mapping OnClickApply uses. It used to be a
             // hardcoded switch over five flags, which toggled the wrong bit for the
             // first five entries and did nothing at all past them.
             Array enumValues = Enum.GetValues(typeof(TileFlag));
@@ -2666,14 +2755,14 @@ namespace UoFiddler.Controls.UserControls
                 string fileName = Path.Combine(path, "ItemData.csv");
                 Client.TileData.ExportItemDataToCsv(fileName);
 
-                FileSavedDialog.Show(FindForm(), fileName, "ItemData saved successfully.");
+                SaveFeedback.Saved(FindForm(), fileName);
             }
             else
             {
                 string fileName = Path.Combine(path, "LandData.csv");
                 Client.TileData.ExportLandDataToCsv(fileName);
 
-                FileSavedDialog.Show(FindForm(), fileName, "LandData saved successfully.");
+                SaveFeedback.Saved(FindForm(), fileName);
             }
         }
         private void OnClickSelectItem(object sender, EventArgs e)
@@ -2702,7 +2791,7 @@ namespace UoFiddler.Controls.UserControls
             var found = _navigator.ShowLandTile(index);
             if (!found)
             {
-                MessageBox.Show("You need to load LandTiles tab first.", "Information");
+                MessageBox.Show("You need to load Land Tiles tab first.", "Information");
             }
         }
 
@@ -2894,22 +2983,22 @@ namespace UoFiddler.Controls.UserControls
         {
             int selectedCount = listViewLand.SelectedIndices.Count;
 
-            copyLandTileDataToolStripMenuItem.Enabled = selectedCount == 1;
-            pasteSpecialLandToolStripMenuItem.Enabled = _copiedLand != null && selectedCount > 0;
+            copyLandTileDataToolStripMenuItem.Enabled = CanCopy(listViewLand);
+            pasteSpecialLandToolStripMenuItem.Enabled = _copiedLand != null && HasSelection(listViewLand);
             pasteSpecialLandToolStripMenuItem.Text = selectedCount > 1
-                ? $"Paste special onto {selectedCount}..."
-                : "Paste special...";
+                ? $"Paste Special onto {selectedCount}..."
+                : "Paste Special...";
         }
 
         private void ItemsContextMenuStrip_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
             int selectedCount = listViewItem.SelectedIndices.Count;
 
-            copyItemTileDataToolStripMenuItem.Enabled = selectedCount == 1;
-            pasteSpecialItemToolStripMenuItem.Enabled = _copiedItem != null && selectedCount > 0;
+            copyItemTileDataToolStripMenuItem.Enabled = CanCopy(listViewItem);
+            pasteSpecialItemToolStripMenuItem.Enabled = _copiedItem != null && HasSelection(listViewItem);
             pasteSpecialItemToolStripMenuItem.Text = selectedCount > 1
-                ? $"Paste special onto {selectedCount}..."
-                : "Paste special...";
+                ? $"Paste Special onto {selectedCount}..."
+                : "Paste Special...";
 
             int graphic = GetSelectedItemGraphic();
             if (graphic <= 0)
@@ -3017,7 +3106,29 @@ namespace UoFiddler.Controls.UserControls
             MessageBox.Show(updated > 0 ? $"Updated {updated} land tile(s)." : "Nothing was updated.", "Set textures");
         }
 
-        private void SearchByIdToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
+        // Typing selects the entry with that id; keys that do not change the text (Ctrl+G, F3) leave the selection alone.
+        private void SearchByIdToolStripTextBox_TextChanged(object sender, EventArgs e)
+        {
+            SelectEntryByIndexText();
+        }
+
+        // Enter selects the entry again, as it did when every key-up searched.
+        private void SearchByIdToolStripTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode != Keys.Enter)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            SelectEntryByIndexText();
+        }
+
+        /// <summary>
+        /// Selects the entry whose id the index box holds in the showing list; an empty or unparsable box does nothing.
+        /// </summary>
+        private void SelectEntryByIndexText()
         {
             if (!Utils.ConvertStringToInt(searchByIdToolStripTextBox.Text, out int indexValue, 0, Client.Art.GetMaxItemId()))
             {
@@ -3043,23 +3154,9 @@ namespace UoFiddler.Controls.UserControls
 
         private void SearchByNameToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
         {
-            var landTilesSelected = tabcontrol.SelectedIndex != 0;
-
-            if (e.KeyCode == Keys.F3)
-            {
-                SettleNameSearch();
-                if (e.Shift)
-                {
-                    SearchNamePrevious(searchByNameToolStripTextBox.Text, landTilesSelected);
-                }
-                else
-                {
-                    SearchName(searchByNameToolStripTextBox.Text, true, landTilesSelected);
-                }
-                return;
-            }
-
-            // Typing is handled by TextChanged through the debouncer; Enter runs it at once
+            // F3 / Shift+F3 run through the command table.
+            // Typing is handled by TextChanged through the debouncer.
+            // Enter runs the pending search at once.
             if (e.KeyCode == Keys.Enter)
             {
                 _nameSearchDebouncer.Flush();
@@ -3068,10 +3165,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void SearchByNameToolStripButton_Click(object sender, EventArgs e)
         {
-            SettleNameSearch();
-            var landTilesSelected = tabcontrol.SelectedIndex != 0;
-
-            SearchName(searchByNameToolStripTextBox.Text, true, landTilesSelected);
+            FindNextName(true);
         }
 
         private void HelpToolStripButton_Click(object sender, EventArgs e)

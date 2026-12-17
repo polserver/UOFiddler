@@ -21,7 +21,7 @@ namespace UoFiddler.Controls.Forms
     /// Picks which parts of a copied tiledata entry get pasted onto the selected
     /// entries. Produces an <see cref="ItemDataEdit"/> / <see cref="LandDataEdit"/>,
     /// so the paste lands through the same apply path as a multi-selection
-    /// "Save Changes".
+    /// "Apply".
     /// </summary>
     public partial class TileDataPasteSpecialForm : Form
     {
