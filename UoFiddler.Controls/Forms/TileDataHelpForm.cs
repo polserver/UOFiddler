@@ -37,25 +37,25 @@ namespace UoFiddler.Controls.Forms
             AddHeader("Editing many entries");
             Add("Multi-select",
                 "Ctrl+click and Shift+click select several entries at once. The right hand pane keeps showing the entry "
-                + "you picked last, and 'Save Changes' writes to every selected entry.",
+                + "you picked last, and 'Apply' writes to every selected entry.",
                 "multi");
             Add("Empty boxes",
                 "With more than one entry selected, a box the entries disagree on comes up empty, and an empty box is "
-                + "left alone when you save - the entries keep their own values. Fill it in to give them all the same "
+                + "left alone when you apply - the entries keep their own values. Fill it in to give them all the same "
                 + "value. Because empty means 'leave alone', a name cannot be cleared across a multi-selection; select "
                 + "the entry on its own to do that.",
                 "multi");
             Add("Greyed flags",
                 "A flag that is set on some of the selected entries but not all shows greyed, and a greyed flag is left "
-                + "alone when you save. Clicking it cycles leave alone -> set on all -> clear on all. A flag they all "
+                + "alone when you apply. Clicking it cycles leave alone -> set on all -> clear on all. A flag they all "
                 + "already agree on just toggles.",
                 "multi");
             Add("Copy / Paste special",
-                "Right-click an entry and choose 'Copy tile data' to remember it, then select any number of entries and "
-                + "choose 'Paste special...' to pick which of the copied fields and flags to write onto them.",
+                "Right-click an entry and choose 'Copy Tile Data' to remember it, then select any number of entries and "
+                + "choose 'Paste Special...' to pick which of the copied fields and flags to write onto them.",
                 "multi");
             Add("Undo",
-                "Misc -> 'Undo last bulk apply' puts back the values the entries had before the last apply. Only the "
+                "Misc -> 'Undo Last Bulk Apply' puts back the values the entries had before the last apply. Only the "
                 + "most recent apply is kept, and it is forgotten when tiledata is reloaded.",
                 "multi");
 

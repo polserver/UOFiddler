@@ -58,7 +58,7 @@ namespace UoFiddler.Controls.Classes
 
     /// <summary>
     /// Applies sparse tiledata edits and describes them for confirmation prompts.
-    /// Shared by the TileData tab's multi-selection "Save Changes" and by
+    /// Shared by the TileData tab's multi-selection "Apply" and by
     /// "Paste special", so both routes behave identically.
     /// </summary>
     public static class TileDataBulkEdit
