@@ -14,6 +14,7 @@ using System.IO;
 using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
+using UoFiddler.Controls.Classes.TabCommands;
 
 namespace UoFiddler.Controls.Forms
 {
@@ -119,11 +120,12 @@ namespace UoFiddler.Controls.Forms
                 }
             }
 
+            string fileName = dialog.FileName;
             dialog.Dispose();
 
             _map.ResetCache();
 
-            MessageBox.Show("Done", "Melt Static", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
+            SaveFeedback.Saved(this, fileName);
 
             _refreshMap();
         }

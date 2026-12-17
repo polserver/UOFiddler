@@ -171,12 +171,11 @@ namespace UoFiddler.Controls.UserControls
             // 
             // MessageLabel
             // 
-            this.MessageLabel.AutoSize = false;
-            this.MessageLabel.Name = "MessageLabel";
-            this.MessageLabel.Size = new System.Drawing.Size(200, 28);
-            this.MessageLabel.Text = "";
             this.MessageLabel.ForeColor = System.Drawing.Color.Red;
-            this.MessageLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.MessageLabel.Name = "MessageLabel";
+            this.MessageLabel.Size = new System.Drawing.Size(199, 28);
+            this.MessageLabel.Spring = true;
+            this.MessageLabel.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
             // 
             // pictureBox
             // 
@@ -237,14 +236,14 @@ namespace UoFiddler.Controls.UserControls
             // 
             this.getMapInfoToolStripMenuItem.Name = "getMapInfoToolStripMenuItem";
             this.getMapInfoToolStripMenuItem.Size = new System.Drawing.Size(171, 22);
-            this.getMapInfoToolStripMenuItem.Text = "GetMapInfo";
+            this.getMapInfoToolStripMenuItem.Text = "Get Map Info";
             this.getMapInfoToolStripMenuItem.Click += new System.EventHandler(this.GetMapInfo);
             // 
             // insertMarkerToolStripMenuItem
             // 
             this.insertMarkerToolStripMenuItem.Name = "insertMarkerToolStripMenuItem";
             this.insertMarkerToolStripMenuItem.Size = new System.Drawing.Size(171, 22);
-            this.insertMarkerToolStripMenuItem.Text = "Insert Marker";
+            this.insertMarkerToolStripMenuItem.Text = "Insert Marker...";
             this.insertMarkerToolStripMenuItem.Click += new System.EventHandler(this.OnClickInsertMarker);
             // 
             // toolStripSeparator9
@@ -263,7 +262,7 @@ namespace UoFiddler.Controls.UserControls
             this.TextBoxGoto});
             this.gotoToolStripMenuItem.Name = "gotoToolStripMenuItem";
             this.gotoToolStripMenuItem.Size = new System.Drawing.Size(171, 22);
-            this.gotoToolStripMenuItem.Text = "Goto...";
+            this.gotoToolStripMenuItem.Text = "Goto";
             this.gotoToolStripMenuItem.DropDownClosed += new System.EventHandler(this.OnDropDownClosed);
             // 
             // TextBoxGoto
@@ -276,7 +275,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             this.sendClientToPosToolStripMenuItem.Name = "sendClientToPosToolStripMenuItem";
             this.sendClientToPosToolStripMenuItem.Size = new System.Drawing.Size(171, 22);
-            this.sendClientToPosToolStripMenuItem.Text = "Send Client To Pos";
+            this.sendClientToPosToolStripMenuItem.Text = "Send Client to Pos";
             this.sendClientToPosToolStripMenuItem.Click += new System.EventHandler(this.OnClickSendClientToPos);
             // 
             // toolStripSeparator2
@@ -340,7 +339,7 @@ namespace UoFiddler.Controls.UserControls
             this.asPngToolStripMenuItem});
             this.extractMapToolStripMenuItem.Name = "extractMapToolStripMenuItem";
             this.extractMapToolStripMenuItem.Size = new System.Drawing.Size(171, 22);
-            this.extractMapToolStripMenuItem.Text = "Extract Map..";
+            this.extractMapToolStripMenuItem.Text = "Export Map";
             this.extractMapToolStripMenuItem.DropDownClosed += new System.EventHandler(this.OnDropDownClosed);
             // 
             // asBmpToolStripMenuItem
@@ -640,14 +639,14 @@ namespace UoFiddler.Controls.UserControls
             // 
             this.importStaticsToolStripMenuItem.Name = "importStaticsToolStripMenuItem";
             this.importStaticsToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
-            this.importStaticsToolStripMenuItem.Text = "Freeze Statics.. (in Memory)";
+            this.importStaticsToolStripMenuItem.Text = "Freeze Statics (in Memory)...";
             this.importStaticsToolStripMenuItem.Click += new System.EventHandler(this.OnClickStaticImport);
             // 
             // meltStaticsToolStripMenuItem
             // 
             this.meltStaticsToolStripMenuItem.Name = "meltStaticsToolStripMenuItem";
             this.meltStaticsToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
-            this.meltStaticsToolStripMenuItem.Text = "Melt Statics.. (in Memory)";
+            this.meltStaticsToolStripMenuItem.Text = "Melt Statics (in Memory)...";
             this.meltStaticsToolStripMenuItem.ToolTipText = "Clears a block of statics from memory. Also generates an Export File of the items" +
     " removed.";
             this.meltStaticsToolStripMenuItem.Click += new System.EventHandler(this.OnClickMeltStatics);
@@ -656,7 +655,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             this.clearStaticsinMemoryToolStripMenuItem.Name = "clearStaticsinMemoryToolStripMenuItem";
             this.clearStaticsinMemoryToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
-            this.clearStaticsinMemoryToolStripMenuItem.Text = "Clear Statics..(in Memory)";
+            this.clearStaticsinMemoryToolStripMenuItem.Text = "Clear Statics (in Memory)...";
             this.clearStaticsinMemoryToolStripMenuItem.ToolTipText = "Clears a block of statics from memory. Unlike the Melt Statics, this does not cre" +
     "ate an export file of the static items removed.";
             this.clearStaticsinMemoryToolStripMenuItem.Click += new System.EventHandler(this.OnClickClearStatics);
@@ -665,7 +664,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             this.reportStaticsUnderMapToolStripMenuItem.Name = "reportStaticsUnderMapToolStripMenuItem";
             this.reportStaticsUnderMapToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
-            this.reportStaticsUnderMapToolStripMenuItem.Text = "Report Statics below Map (possible invisible)";
+            this.reportStaticsUnderMapToolStripMenuItem.Text = "Report Statics Below Map (Possibly Invisible)";
             this.reportStaticsUnderMapToolStripMenuItem.Click += new System.EventHandler(this.OnClickReportInvisStatics);
             // 
             // toolStripMenuItem1
@@ -715,7 +714,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             this.replaceTilesToolStripMenuItem.Name = "replaceTilesToolStripMenuItem";
             this.replaceTilesToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
-            this.replaceTilesToolStripMenuItem.Text = "Replace Tiles..";
+            this.replaceTilesToolStripMenuItem.Text = "Replace Tiles...";
             this.replaceTilesToolStripMenuItem.Click += new System.EventHandler(this.OnClickReplaceTiles);
             // 
             // collapsibleSplitter2
