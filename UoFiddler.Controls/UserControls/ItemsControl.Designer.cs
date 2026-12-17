@@ -79,17 +79,13 @@ namespace UoFiddler.Controls.UserControls
             insertAtToolStripMenuItem = new ToolStripMenuItem();
             InsertText = new ToolStripTextBox();
             removeToolStripMenuItem = new ToolStripMenuItem();
-            toolStripSeparator1 = new ToolStripSeparator();
-            saveToolStripMenuItem = new ToolStripMenuItem();
             StatusStrip = new StatusStrip();
-            NameLabel = new ToolStripStatusLabel();
             GraphicLabel = new ToolStripStatusLabel();
+            NameLabel = new ToolStripStatusLabel();
+            MessageLabel = new ToolStripStatusLabel();
+            ProgressBar = new ToolStripProgressBar();
             PreLoader = new System.ComponentModel.BackgroundWorker();
             ToolStrip = new ToolStrip();
-            saveToolStripButton = new ToolStripButton();
-            toolStripSeparator5 = new ToolStripSeparator();
-            ProgressBar = new ToolStripProgressBar();
-            PreloadItemsToolStripButton = new ToolStripButton();
             toolStripLabel1 = new ToolStripLabel();
             searchByIdToolStripTextBox = new ToolStripTextBox();
             toolStripLabel2 = new ToolStripLabel();
@@ -102,6 +98,9 @@ namespace UoFiddler.Controls.UserControls
             packedSheetSeparator = new ToolStripSeparator();
             exportItemsToSheetToolStripMenuItem = new ToolStripMenuItem();
             importItemsFromSheetToolStripMenuItem = new ToolStripMenuItem();
+            preloadSeparator = new ToolStripSeparator();
+            preloadItemsToolStripMenuItem = new ToolStripMenuItem();
+            saveToolStripButton = new ToolStripButton();
             asBmpToolStripMenuItem = new ToolStripMenuItem();
             asTiffToolStripMenuItem = new ToolStripMenuItem();
             asJpgToolStripMenuItem = new ToolStripMenuItem();
@@ -165,7 +164,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             changeBackgroundColorToolStripMenuItemDetail.Name = "changeBackgroundColorToolStripMenuItemDetail";
             changeBackgroundColorToolStripMenuItemDetail.Size = new System.Drawing.Size(212, 22);
-            changeBackgroundColorToolStripMenuItemDetail.Text = "Change background color";
+            changeBackgroundColorToolStripMenuItemDetail.Text = "Change Background Color...";
             changeBackgroundColorToolStripMenuItemDetail.Click += ChangeBackgroundColorToolStripMenuItemDetail_Click;
             // 
             // DetailTextBox
@@ -231,9 +230,9 @@ namespace UoFiddler.Controls.UserControls
             // 
             // TileViewContextMenuStrip
             // 
-            TileViewContextMenuStrip.Items.AddRange(new ToolStripItem[] { showFreeSlotsToolStripMenuItem, findNextFreeSlotToolStripMenuItem, ChangeBackgroundColorToolStripMenuItem, toolStripSeparator3, extractToolStripMenuItem, toolStripSeparator7, selectInTileDataTabToolStripMenuItem, selectInRadarColorTabToolStripMenuItem, selectInGumpsTabMaleToolStripMenuItem, selectInGumpsTabFemaleToolStripMenuItem, toolStripSeparator2, copyImageToolStripMenuItem, pasteImageToolStripMenuItem, clipboardToolStripSeparator, replaceToolStripMenuItem, replaceStartingFromToolStripMenuItem, replaceFromFolderToolStripMenuItem, insertAtToolStripMenuItem, removeToolStripMenuItem, toolStripSeparator1, saveToolStripMenuItem });
+            TileViewContextMenuStrip.Items.AddRange(new ToolStripItem[] { showFreeSlotsToolStripMenuItem, findNextFreeSlotToolStripMenuItem, ChangeBackgroundColorToolStripMenuItem, toolStripSeparator3, extractToolStripMenuItem, toolStripSeparator7, selectInTileDataTabToolStripMenuItem, selectInRadarColorTabToolStripMenuItem, selectInGumpsTabMaleToolStripMenuItem, selectInGumpsTabFemaleToolStripMenuItem, toolStripSeparator2, copyImageToolStripMenuItem, pasteImageToolStripMenuItem, clipboardToolStripSeparator, replaceToolStripMenuItem, replaceStartingFromToolStripMenuItem, replaceFromFolderToolStripMenuItem, insertAtToolStripMenuItem, removeToolStripMenuItem });
             TileViewContextMenuStrip.Name = "contextMenuStrip1";
-            TileViewContextMenuStrip.Size = new System.Drawing.Size(213, 314);
+            TileViewContextMenuStrip.Size = new System.Drawing.Size(213, 286);
             TileViewContextMenuStrip.Opening += TileViewContextMenuStrip_Opening;
             // 
             // showFreeSlotsToolStripMenuItem
@@ -255,7 +254,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             ChangeBackgroundColorToolStripMenuItem.Name = "ChangeBackgroundColorToolStripMenuItem";
             ChangeBackgroundColorToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            ChangeBackgroundColorToolStripMenuItem.Text = "Change background color";
+            ChangeBackgroundColorToolStripMenuItem.Text = "Change Background Color...";
             ChangeBackgroundColorToolStripMenuItem.Click += ChangeBackgroundColorToolStripMenuItem_Click;
             // 
             // toolStripSeparator3
@@ -268,7 +267,7 @@ namespace UoFiddler.Controls.UserControls
             extractToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { bmpToolStripMenuItem, tiffToolStripMenuItem, asJpgToolStripMenuItem1, asPngToolStripMenuItem1 });
             extractToolStripMenuItem.Name = "extractToolStripMenuItem";
             extractToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            extractToolStripMenuItem.Text = "Export Image..";
+            extractToolStripMenuItem.Text = "Export Image";
             // 
             // bmpToolStripMenuItem
             // 
@@ -307,14 +306,14 @@ namespace UoFiddler.Controls.UserControls
             // 
             selectInTileDataTabToolStripMenuItem.Name = "selectInTileDataTabToolStripMenuItem";
             selectInTileDataTabToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            selectInTileDataTabToolStripMenuItem.Text = "Select in TileData tab";
+            selectInTileDataTabToolStripMenuItem.Text = "Select in TileData";
             selectInTileDataTabToolStripMenuItem.Click += OnClickSelectTiledata;
             // 
             // selectInRadarColorTabToolStripMenuItem
             // 
             selectInRadarColorTabToolStripMenuItem.Name = "selectInRadarColorTabToolStripMenuItem";
             selectInRadarColorTabToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            selectInRadarColorTabToolStripMenuItem.Text = "Select in RadarColor tab";
+            selectInRadarColorTabToolStripMenuItem.Text = "Select in Radar Color";
             selectInRadarColorTabToolStripMenuItem.Click += OnClickSelectRadarCol;
             // 
             // selectInGumpsTabMaleToolStripMenuItem
@@ -341,7 +340,6 @@ namespace UoFiddler.Controls.UserControls
             // copyImageToolStripMenuItem
             // 
             copyImageToolStripMenuItem.Name = "copyImageToolStripMenuItem";
-            copyImageToolStripMenuItem.ShortcutKeyDisplayString = "Ctrl+C";
             copyImageToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
             copyImageToolStripMenuItem.Text = "Copy Image";
             copyImageToolStripMenuItem.Click += OnClickCopyImage;
@@ -349,7 +347,6 @@ namespace UoFiddler.Controls.UserControls
             // pasteImageToolStripMenuItem
             // 
             pasteImageToolStripMenuItem.Name = "pasteImageToolStripMenuItem";
-            pasteImageToolStripMenuItem.ShortcutKeyDisplayString = "Ctrl+V";
             pasteImageToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
             pasteImageToolStripMenuItem.Text = "Paste Image";
             pasteImageToolStripMenuItem.Click += OnClickPasteImage;
@@ -362,7 +359,6 @@ namespace UoFiddler.Controls.UserControls
             // copyImageToolStripMenuItemDetail
             // 
             copyImageToolStripMenuItemDetail.Name = "copyImageToolStripMenuItemDetail";
-            copyImageToolStripMenuItemDetail.ShortcutKeyDisplayString = "Ctrl+C";
             copyImageToolStripMenuItemDetail.Size = new System.Drawing.Size(212, 22);
             copyImageToolStripMenuItemDetail.Text = "Copy Image";
             copyImageToolStripMenuItemDetail.Click += OnClickCopyImage;
@@ -370,7 +366,6 @@ namespace UoFiddler.Controls.UserControls
             // pasteImageToolStripMenuItemDetail
             // 
             pasteImageToolStripMenuItemDetail.Name = "pasteImageToolStripMenuItemDetail";
-            pasteImageToolStripMenuItemDetail.ShortcutKeyDisplayString = "Ctrl+V";
             pasteImageToolStripMenuItemDetail.Size = new System.Drawing.Size(212, 22);
             pasteImageToolStripMenuItemDetail.Text = "Paste Image";
             pasteImageToolStripMenuItemDetail.Click += OnClickPasteImage;
@@ -392,7 +387,7 @@ namespace UoFiddler.Controls.UserControls
             replaceStartingFromToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { ReplaceStartingFromText });
             replaceStartingFromToolStripMenuItem.Name = "replaceStartingFromToolStripMenuItem";
             replaceStartingFromToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            replaceStartingFromToolStripMenuItem.Text = "Replace starting from..";
+            replaceStartingFromToolStripMenuItem.Text = "Replace Starting From...";
             // 
             // ReplaceStartingFromText
             // 
@@ -412,7 +407,7 @@ namespace UoFiddler.Controls.UserControls
             insertAtToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { InsertText });
             insertAtToolStripMenuItem.Name = "insertAtToolStripMenuItem";
             insertAtToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            insertAtToolStripMenuItem.Text = "Insert At..";
+            insertAtToolStripMenuItem.Text = "Insert At...";
             // 
             // InsertText
             // 
@@ -427,31 +422,27 @@ namespace UoFiddler.Controls.UserControls
             removeToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
             removeToolStripMenuItem.Text = "Remove";
             removeToolStripMenuItem.Click += OnClickRemove;
-            // 
-            // toolStripSeparator1
-            // 
-            toolStripSeparator1.Name = "toolStripSeparator1";
-            toolStripSeparator1.Size = new System.Drawing.Size(209, 6);
-            // 
-            // saveToolStripMenuItem
-            // 
-            saveToolStripMenuItem.Name = "saveToolStripMenuItem";
-            saveToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
-            saveToolStripMenuItem.Text = "Save";
-            saveToolStripMenuItem.Click += OnClickSave;
-            // 
+            //
             // StatusStrip
-            // 
-            StatusStrip.Items.AddRange(new ToolStripItem[] { NameLabel, GraphicLabel });
+            //
+            StatusStrip.Items.AddRange(new ToolStripItem[] { GraphicLabel, NameLabel, MessageLabel, ProgressBar });
             StatusStrip.Location = new System.Drawing.Point(0, 447);
             StatusStrip.Name = "StatusStrip";
             StatusStrip.Padding = new Padding(1, 0, 16, 0);
             StatusStrip.Size = new System.Drawing.Size(983, 22);
             StatusStrip.TabIndex = 5;
             StatusStrip.Text = "statusStrip";
-            // 
+            //
+            // GraphicLabel
+            //
+            GraphicLabel.AutoSize = false;
+            GraphicLabel.Name = "GraphicLabel";
+            GraphicLabel.Size = new System.Drawing.Size(150, 17);
+            GraphicLabel.Text = "Graphic:";
+            GraphicLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            //
             // NameLabel
-            // 
+            //
             NameLabel.AutoSize = false;
             NameLabel.BorderStyle = Border3DStyle.SunkenInner;
             NameLabel.DisplayStyle = ToolStripItemDisplayStyle.Text;
@@ -459,15 +450,20 @@ namespace UoFiddler.Controls.UserControls
             NameLabel.Size = new System.Drawing.Size(200, 17);
             NameLabel.Text = "Name:";
             NameLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            // 
-            // GraphicLabel
-            // 
-            GraphicLabel.AutoSize = false;
-            GraphicLabel.Name = "GraphicLabel";
-            GraphicLabel.Size = new System.Drawing.Size(150, 17);
-            GraphicLabel.Text = "Graphic:";
-            GraphicLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            // 
+            //
+            // MessageLabel
+            //
+            MessageLabel.Name = "MessageLabel";
+            MessageLabel.Size = new System.Drawing.Size(616, 17);
+            MessageLabel.Spring = true;
+            MessageLabel.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            //
+            // ProgressBar
+            //
+            ProgressBar.Name = "ProgressBar";
+            ProgressBar.Size = new System.Drawing.Size(117, 16);
+            ProgressBar.Visible = false;
+            //
             // PreLoader
             // 
             PreLoader.WorkerReportsProgress = true;
@@ -478,47 +474,13 @@ namespace UoFiddler.Controls.UserControls
             // ToolStrip
             // 
             ToolStrip.GripStyle = ToolStripGripStyle.Hidden;
-            ToolStrip.Items.AddRange(new ToolStripItem[] { saveToolStripButton, toolStripSeparator5, ProgressBar, PreloadItemsToolStripButton, toolStripLabel1, searchByIdToolStripTextBox, toolStripLabel2, searchByNameToolStripTextBox, searchByNameToolStripButton, filterByNameToolStripButton, toolStripSeparator4, MiscToolStripDropDownButton });
+            ToolStrip.Items.AddRange(new ToolStripItem[] { toolStripLabel1, searchByIdToolStripTextBox, toolStripLabel2, searchByNameToolStripTextBox, searchByNameToolStripButton, filterByNameToolStripButton, toolStripSeparator4, MiscToolStripDropDownButton, saveToolStripButton });
             ToolStrip.Location = new System.Drawing.Point(0, 0);
             ToolStrip.Name = "ToolStrip";
             ToolStrip.RenderMode = ToolStripRenderMode.System;
             ToolStrip.Size = new System.Drawing.Size(983, 28);
             ToolStrip.TabIndex = 7;
-            // 
-            // saveToolStripButton
-            // 
-            saveToolStripButton.Alignment = ToolStripItemAlignment.Right;
-            saveToolStripButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
-            saveToolStripButton.Image = (System.Drawing.Image)resources.GetObject("saveToolStripButton.Image");
-            saveToolStripButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            saveToolStripButton.Name = "saveToolStripButton";
-            saveToolStripButton.Size = new System.Drawing.Size(35, 25);
-            saveToolStripButton.Text = "Save";
-            saveToolStripButton.ToolTipText = "Save";
-            saveToolStripButton.Click += OnClickSave;
-            // 
-            // toolStripSeparator5
-            // 
-            toolStripSeparator5.Alignment = ToolStripItemAlignment.Right;
-            toolStripSeparator5.Name = "toolStripSeparator5";
-            toolStripSeparator5.Size = new System.Drawing.Size(6, 28);
-            // 
-            // ProgressBar
-            // 
-            ProgressBar.Alignment = ToolStripItemAlignment.Right;
-            ProgressBar.Name = "ProgressBar";
-            ProgressBar.Size = new System.Drawing.Size(117, 25);
-            // 
-            // PreloadItemsToolStripButton
-            // 
-            PreloadItemsToolStripButton.Alignment = ToolStripItemAlignment.Right;
-            PreloadItemsToolStripButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
-            PreloadItemsToolStripButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            PreloadItemsToolStripButton.Name = "PreloadItemsToolStripButton";
-            PreloadItemsToolStripButton.Size = new System.Drawing.Size(83, 25);
-            PreloadItemsToolStripButton.Text = "Preload Items";
-            PreloadItemsToolStripButton.Click += OnClickPreLoad;
-            // 
+            //
             // toolStripLabel1
             // 
             toolStripLabel1.Name = "toolStripLabel1";
@@ -529,6 +491,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             searchByIdToolStripTextBox.Name = "searchByIdToolStripTextBox";
             searchByIdToolStripTextBox.Size = new System.Drawing.Size(100, 28);
+            searchByIdToolStripTextBox.ToolTipText = "Go to index";
             searchByIdToolStripTextBox.KeyUp += SearchByIdToolStripTextBox_KeyUp;
             // 
             // toolStripLabel2
@@ -541,6 +504,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             searchByNameToolStripTextBox.Name = "searchByNameToolStripTextBox";
             searchByNameToolStripTextBox.Size = new System.Drawing.Size(100, 28);
+            searchByNameToolStripTextBox.ToolTipText = "Find by name";
             searchByNameToolStripTextBox.KeyUp += SearchByNameToolStripTextBox_KeyUp;
             // 
             // searchByNameToolStripButton
@@ -551,6 +515,7 @@ namespace UoFiddler.Controls.UserControls
             searchByNameToolStripButton.Name = "searchByNameToolStripButton";
             searchByNameToolStripButton.Size = new System.Drawing.Size(60, 25);
             searchByNameToolStripButton.Text = "Find next";
+            searchByNameToolStripButton.ToolTipText = "Find next";
             searchByNameToolStripButton.Click += SearchByNameToolStripButton_Click;
             //
             // filterByNameToolStripButton
@@ -571,7 +536,7 @@ namespace UoFiddler.Controls.UserControls
             // MiscToolStripDropDownButton
             // 
             MiscToolStripDropDownButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
-            MiscToolStripDropDownButton.DropDownItems.AddRange(new ToolStripItem[] { ExportAllToolStripMenuItem, packedSheetSeparator, exportItemsToSheetToolStripMenuItem, importItemsFromSheetToolStripMenuItem });
+            MiscToolStripDropDownButton.DropDownItems.AddRange(new ToolStripItem[] { ExportAllToolStripMenuItem, packedSheetSeparator, exportItemsToSheetToolStripMenuItem, importItemsFromSheetToolStripMenuItem, preloadSeparator, preloadItemsToolStripMenuItem });
             MiscToolStripDropDownButton.ImageTransparentColor = System.Drawing.Color.Magenta;
             MiscToolStripDropDownButton.Name = "MiscToolStripDropDownButton";
             MiscToolStripDropDownButton.Size = new System.Drawing.Size(45, 25);
@@ -581,8 +546,8 @@ namespace UoFiddler.Controls.UserControls
             // 
             ExportAllToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { asBmpToolStripMenuItem, asTiffToolStripMenuItem, asJpgToolStripMenuItem, asPngToolStripMenuItem });
             ExportAllToolStripMenuItem.Name = "ExportAllToolStripMenuItem";
-            ExportAllToolStripMenuItem.Size = new System.Drawing.Size(129, 22);
-            ExportAllToolStripMenuItem.Text = "Export all..";
+            ExportAllToolStripMenuItem.Size = new System.Drawing.Size(209, 22);
+            ExportAllToolStripMenuItem.Text = "Export All...";
             //
             // packedSheetSeparator
             //
@@ -593,7 +558,7 @@ namespace UoFiddler.Controls.UserControls
             //
             exportItemsToSheetToolStripMenuItem.Name = "exportItemsToSheetToolStripMenuItem";
             exportItemsToSheetToolStripMenuItem.Size = new System.Drawing.Size(209, 22);
-            exportItemsToSheetToolStripMenuItem.Text = "Export Range to Sheet..";
+            exportItemsToSheetToolStripMenuItem.Text = "Export Range to Sheet...";
             exportItemsToSheetToolStripMenuItem.ToolTipText = "Pack a range of items into one sprite sheet (Png) with a Json file holding each item's position.";
             exportItemsToSheetToolStripMenuItem.Click += OnClickExportItemsToSheet;
             //
@@ -601,10 +566,34 @@ namespace UoFiddler.Controls.UserControls
             //
             importItemsFromSheetToolStripMenuItem.Name = "importItemsFromSheetToolStripMenuItem";
             importItemsFromSheetToolStripMenuItem.Size = new System.Drawing.Size(209, 22);
-            importItemsFromSheetToolStripMenuItem.Text = "Import from Sheet..";
+            importItemsFromSheetToolStripMenuItem.Text = "Import from Sheet...";
             importItemsFromSheetToolStripMenuItem.ToolTipText = "Replace the items listed in a packed sheet's Json file with their images from the sheet.";
             importItemsFromSheetToolStripMenuItem.Click += OnClickImportItemsFromSheet;
-            // 
+            //
+            // preloadSeparator
+            //
+            preloadSeparator.Name = "preloadSeparator";
+            preloadSeparator.Size = new System.Drawing.Size(206, 6);
+            //
+            // preloadItemsToolStripMenuItem
+            //
+            preloadItemsToolStripMenuItem.Name = "preloadItemsToolStripMenuItem";
+            preloadItemsToolStripMenuItem.Size = new System.Drawing.Size(209, 22);
+            preloadItemsToolStripMenuItem.Text = "Preload Items";
+            preloadItemsToolStripMenuItem.Click += OnClickPreLoad;
+            //
+            // saveToolStripButton
+            //
+            saveToolStripButton.Alignment = ToolStripItemAlignment.Right;
+            saveToolStripButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            saveToolStripButton.Image = (System.Drawing.Image)resources.GetObject("saveToolStripButton.Image");
+            saveToolStripButton.ImageTransparentColor = System.Drawing.Color.Magenta;
+            saveToolStripButton.Name = "saveToolStripButton";
+            saveToolStripButton.Size = new System.Drawing.Size(35, 25);
+            saveToolStripButton.Text = "Save";
+            saveToolStripButton.ToolTipText = "Save";
+            saveToolStripButton.Click += OnClickSave;
+            //
             // asBmpToolStripMenuItem
             // 
             asBmpToolStripMenuItem.Name = "asBmpToolStripMenuItem";
@@ -714,7 +703,6 @@ namespace UoFiddler.Controls.UserControls
         private ToolStripMenuItem copyImageToolStripMenuItemDetail;
         private ToolStripMenuItem pasteImageToolStripMenuItemDetail;
         private ToolStripSeparator clipboardToolStripSeparatorDetail;
-        private ToolStripMenuItem saveToolStripMenuItem;
         private ToolStripMenuItem selectInRadarColorTabToolStripMenuItem;
         private ToolStripMenuItem selectInTileDataTabToolStripMenuItem;
         private ToolStripMenuItem showFreeSlotsToolStripMenuItem;
@@ -723,9 +711,9 @@ namespace UoFiddler.Controls.UserControls
         private StatusStrip StatusStrip;
         private ToolStripMenuItem tiffToolStripMenuItem;
         private ToolStrip ToolStrip;
-        private ToolStripButton PreloadItemsToolStripButton;
+        private ToolStripSeparator preloadSeparator;
+        private ToolStripMenuItem preloadItemsToolStripMenuItem;
         private ToolStripDropDownButton MiscToolStripDropDownButton;
-        private ToolStripSeparator toolStripSeparator1;
         private ToolStripSeparator toolStripSeparator2;
         private ToolStripSeparator toolStripSeparator3;
         private ContextMenuStrip DetailPictureBoxContextMenuStrip;
@@ -747,7 +735,7 @@ namespace UoFiddler.Controls.UserControls
         private ToolStripButton filterByNameToolStripButton;
         private ToolStripSeparator toolStripSeparator4;
         private ToolStripButton saveToolStripButton;
-        private ToolStripSeparator toolStripSeparator5;
         private ToolStripSeparator toolStripSeparator7;
+        private ToolStripStatusLabel MessageLabel;
     }
 }
