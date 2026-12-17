@@ -20,16 +20,18 @@ using Ultima;
 using Ultima.Helpers;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class VerdataControl : UserControl
+    public partial class VerdataControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly TabStatusLine _status;
 
         /// <summary>
         /// The client this control reads from.
@@ -50,10 +52,25 @@ namespace UoFiddler.Controls.UserControls
             _events = events;
             InitializeComponent();
             _reload = new DeferredReload(this, ReloadFromClient);
+            _status = new TabStatusLine(statusStrip, MessageLabel);
+            Commands = new TabCommandTable(() => false);
             Disposed += (_, _) => pictureBoxMulti.Image?.Dispose();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
         }
 
+        /// <summary>
+        /// The tab is a viewer and registers no commands.
+        /// </summary>
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => false;
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private string _customFile;
         private bool _loaded;
         private int _currentAnimBody = -1;
         private bool _suppressAnimEvents;
@@ -146,7 +163,7 @@ namespace UoFiddler.Controls.UserControls
         {
             // Client path changed — drop any custom file and go back to the default
             _customPatches = null;
-            labelCurrentFile.Text = string.Empty;
+            _customFile = null;
             Populate();
         }
 
@@ -167,8 +184,16 @@ namespace UoFiddler.Controls.UserControls
             panelMultiScroll.BackColor = _settings.PreviewBackgroundColor;
         }
 
+        private void UpdateStatus()
+        {
+            labelFileName.Text = _customFile == null ? string.Empty : $"File: {System.IO.Path.GetFileName(_customFile)}";
+            labelFileName.ToolTipText = _customFile ?? string.Empty;
+            labelEntries.Text = $"Entries: {ActivePatches.Length}";
+        }
+
         private void Populate()
         {
+            UpdateStatus();
             listBoxType.BeginUpdate();
             listBoxType.Items.Clear();
             listBoxPatches.Items.Clear();
@@ -709,11 +734,21 @@ namespace UoFiddler.Controls.UserControls
 
             if (dialog.ShowDialog() != DialogResult.OK)
             {
+                UpdateStatus();
                 return;
             }
 
-            _customPatches = LoadVerdataFromFile(dialog.FileName);
-            labelCurrentFile.Text = dialog.FileName;
+            try
+            {
+                _customPatches = LoadVerdataFromFile(dialog.FileName);
+                _customFile = dialog.FileName;
+            }
+            finally
+            {
+                // A failed load leaves the previous file in place; the strip shows what is really loaded.
+                UpdateStatus();
+            }
+
             Populate();
         }
 
