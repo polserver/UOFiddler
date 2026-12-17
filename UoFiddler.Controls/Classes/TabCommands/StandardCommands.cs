@@ -64,6 +64,12 @@ namespace UoFiddler.Controls.Classes.TabCommands
                 return string.Empty;
             }
 
+            // The plain "+" key of a keyboard layout is Shift with the OEM plus key.
+            if (key == (Keys.Shift | Keys.Oemplus))
+            {
+                return "+";
+            }
+
             StringBuilder text = new StringBuilder();
             if ((key & Keys.Control) != 0)
             {
@@ -85,6 +91,10 @@ namespace UoFiddler.Controls.Classes.TabCommands
             {
                 text.Append((char)('0' + (code - Keys.D0)));
             }
+            else if (code >= Keys.NumPad0 && code <= Keys.NumPad9)
+            {
+                text.Append("Num ").Append((char)('0' + (code - Keys.NumPad0)));
+            }
             else
             {
                 text.Append(code switch
@@ -92,6 +102,10 @@ namespace UoFiddler.Controls.Classes.TabCommands
                     Keys.Delete => "Del",
                     Keys.Escape => "Esc",
                     Keys.Enter => "Enter",
+                    Keys.Oemplus => "+",
+                    Keys.OemMinus => "-",
+                    Keys.Add => "Num +",
+                    Keys.Subtract => "Num -",
                     _ => code.ToString()
                 });
             }
