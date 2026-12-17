@@ -10,6 +10,8 @@
  ***************************************************************************/
 
 using System;
+using System.Collections.Generic;
+using System.Windows.Forms;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.UserControls;
 
@@ -71,8 +73,17 @@ namespace UoFiddler.Forms
             Verdata = verdata ?? throw new ArgumentNullException(nameof(verdata));
             TileGroups = tileGroups ?? throw new ArgumentNullException(nameof(tileGroups));
 
+            All = new Control[]
+            {
+                Multis, Animations, Items, LandTiles, Textures, Gumps, Sounds, Hues, Fonts, Cliloc, Map, Light, Speech,
+                Skills, AnimData, MultiMap, Dress, TileData, RadarColor, SkillGroups, Verdata, TileGroups
+            };
+
             navigator.Attach(Items, LandTiles, Gumps, TileData, RadarColor, Textures, AnimData);
         }
+
+        /// <summary>The 22 tab controls, tab 1 first.</summary>
+        public IReadOnlyList<Control> All { get; }
 
         /// <summary>Tab 1.</summary>
         public MultisControl Multis { get; }
