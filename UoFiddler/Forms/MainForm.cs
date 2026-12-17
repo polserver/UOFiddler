@@ -22,6 +22,7 @@ using Ultima.Helpers;
 using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Properties;
 using UoFiddler.Controls.Plugin;
 
@@ -61,6 +62,7 @@ namespace UoFiddler.Forms
         private ToolStripStatusLabel _statusLabel;
         private ToolStripProgressBar _statusProgress;
         private readonly Dictionary<TabPage, string> _tabTitles = new();
+        private KeyboardShortcutsForm _shortcutsForm;
 
         public MainForm(ILogger<MainForm> logger, UltimaClient client, MainFormTabs tabs, PluginManager plugins,
             IClientLocator clientLocator, AppSettings appSettings, ProfileSettings settings, FileChangeTracker changes,
@@ -1064,6 +1066,34 @@ namespace UoFiddler.Forms
             });
         }
 
+        private void KeyboardShortcutsMenuItem_Click(object sender, EventArgs e)
+        {
+            if (_shortcutsForm != null && !_shortcutsForm.IsDisposed)
+            {
+                _shortcutsForm.Activate();
+                return;
+            }
+
+            _shortcutsForm = new KeyboardShortcutsForm(KeyboardShortcutRows.Build(ShortcutTabs()));
+            _shortcutsForm.Show(this);
+        }
+
+        /// <summary>The built-in tabs that have command tables, with the titles their tab pages show.</summary>
+        private IEnumerable<(string Title, ITabCommands Tab)> ShortcutTabs()
+        {
+            // The order of MainFormTabs.All matches the designer page tags 1..22.
+            int tag = 1;
+            foreach (Control control in _tabs.All)
+            {
+                if (control is ITabCommands tab)
+                {
+                    yield return (KeyboardShortcutRows.StripUnsavedMarker(TabFromTag(tag).Text), tab);
+                }
+
+                tag++;
+            }
+        }
+
         private void ToolStripMenuItemAbout_Click(object sender, EventArgs e)
         {
             using (AboutBoxForm aboutBoxForm = new AboutBoxForm(_settings, _updateRunner))
@@ -1147,7 +1177,7 @@ namespace UoFiddler.Forms
                     : key is >= Keys.NumPad1 and <= Keys.NumPad9 ? key - Keys.NumPad1
                     : -1;
 
-                if (index >= 0 && index < TabPanel.TabCount)
+                if (index >= 0 && index < TabPanel.TabCount && !FocusIsInPluginTab())
                 {
                     TabPanel.SelectedIndex = index;
                     return true;
@@ -1155,6 +1185,29 @@ namespace UoFiddler.Forms
             }
 
             return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        /// <summary>
+        /// True when the focus is inside the selected tab page and that page does not hold a built-in tab: a plugin's
+        /// tab (the Multi Editor) keeps Ctrl+1..9 for itself. Relies on every built-in tab's content control being the
+        /// page's direct child and an <see cref="ITabCommands"/> (the smoke test enforces one content control per page);
+        /// an undocked tab never reaches <see cref="ProcessCmdKey"/> of this form.
+        /// </summary>
+        private bool FocusIsInPluginTab()
+        {
+            TabPage page = TabPanel.SelectedTab;
+            if (page == null || page.Controls.OfType<ITabCommands>().Any())
+            {
+                return false;
+            }
+
+            Control focused = this;
+            while (focused is ContainerControl container && container.ActiveControl != null)
+            {
+                focused = container.ActiveControl;
+            }
+
+            return !ReferenceEquals(focused, this) && page.Contains(focused);
         }
     }
 }

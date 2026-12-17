@@ -234,11 +234,23 @@ namespace UoFiddler.Tests
 
         [Test]
         [NotInParallel(TestAppData.StaticsKey)]
-        public async Task Every_tab_is_checked()
+        public async Task Every_tab_control_is_in_the_checked_list()
         {
-            int count = WithSessionTabs(tabs => tabs.All.Count());
+            (List<string> missing, List<string> duplicates) = WithSessionTabs(tabs =>
+            {
+                HashSet<Control> all = new HashSet<Control>(tabs.All);
+                List<string> notListed = typeof(MainFormTabs).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                    .Where(property => typeof(Control).IsAssignableFrom(property.PropertyType))
+                    .Where(property => !all.Contains((Control)property.GetValue(tabs)!))
+                    .Select(property => property.Name)
+                    .ToList();
+                List<string> twice = tabs.All.GroupBy(control => control).Where(group => group.Count() > 1)
+                    .Select(group => group.Key.GetType().Name).ToList();
+                return (notListed, twice);
+            });
 
-            await Assert.That(count).IsEqualTo(22);
+            await Assert.That(string.Join(", ", missing)).IsEmpty();
+            await Assert.That(string.Join(", ", duplicates)).IsEmpty();
         }
 
         private static async Task AssertOneLine(IReadOnlyList<string> lines, string rule)
@@ -267,7 +279,13 @@ namespace UoFiddler.Tests
         }
 
         /// <summary>Opens a session on an empty client, builds <see cref="MainForm"/> and reads its tabs.</summary>
-        private static T WithSessionTabs<T>(Func<MainFormTabs, T> read)
+        internal static T WithSessionTabs<T>(Func<MainFormTabs, T> read)
+        {
+            return WithSession((_, tabs) => read(tabs));
+        }
+
+        /// <summary>As <see cref="WithSessionTabs{T}"/>, with the constructed (not shown) main form too.</summary>
+        internal static T WithSession<T>(Func<MainForm, MainFormTabs, T> read)
         {
             using TestAppData appData = new TestAppData();
             AppPaths paths = new AppPaths(appData.Paths.AppDataPath, TestSession.AppOutputDirectory);
@@ -278,8 +296,8 @@ namespace UoFiddler.Tests
                 using ServiceProvider provider = TestSession.CreateProvider(paths, clientDirectory, new CollectingSink(), out _);
                 using IServiceScope scope = provider.CreateScope();
                 TestSession.Open(provider, scope);
-                scope.ServiceProvider.GetRequiredService<MainForm>();
-                return read(scope.ServiceProvider.GetRequiredService<MainFormTabs>());
+                MainForm form = scope.ServiceProvider.GetRequiredService<MainForm>();
+                return read(form, scope.ServiceProvider.GetRequiredService<MainFormTabs>());
             });
         }
 
