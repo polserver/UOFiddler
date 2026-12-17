@@ -17,6 +17,7 @@ using System.Xml;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 
 namespace UoFiddler.Controls.Forms
 {
@@ -72,14 +73,15 @@ namespace UoFiddler.Controls.Forms
                     string path = _settings.OutputPath;
 
                     richTextBox1.AppendText("Replacing map tiles...\r\n");
-                    ReplaceMap(path, _map.FileIndex, _map.Width, _map.Height);
+                    int filesWritten = ReplaceMap(path, _map.FileIndex, _map.Width, _map.Height);
 
                     richTextBox1.AppendText("Replacing static tiles...\r\n");
-                    ReplaceStatic(path, _map.FileIndex, _map.Width, _map.Height);
+                    filesWritten += ReplaceStatic(path, _map.FileIndex, _map.Width, _map.Height);
 
                     richTextBox1.AppendText("Done.");
 
-                    FileSavedDialog.Show(FindForm(), _settings.OutputPath, "Files saved successfully.");
+                    FileSavedDialog.Show(FindForm(), _settings.OutputPath,
+                        filesWritten == 1 ? SaveFeedback.OneFile : SaveFeedback.ManyFiles(filesWritten));
                 }
                 finally
                 {
@@ -193,29 +195,33 @@ namespace UoFiddler.Controls.Forms
             return true;
         }
 
-        private void ReplaceMap(string path, int map, int width, int height)
+        // Returns the number of files written: map{n}.mul, or none when the client has no such file.
+        private int ReplaceMap(string path, int map, int width, int height)
         {
             string mapPath = _client.Files.GetFilePath($"map{map}.mul");
             if (mapPath == null)
             {
-                return;
+                return 0;
             }
 
             MapTileReplacer.ReplaceMap(mapPath, path, map, width, height, _toReplace);
+            return 1;
         }
 
-        private void ReplaceStatic(string path, int map, int width, int height)
+        // Returns the number of files written: staidx{n}.mul and statics{n}.mul, or none when either is missing.
+        private int ReplaceStatic(string path, int map, int width, int height)
         {
             string indexPath = _client.Files.GetFilePath($"staidx{map}.mul");
             if (indexPath == null)
             {
-                return;
+                return 0;
             }
 
             string staticsPath = _client.Files.GetFilePath($"statics{map}.mul");
             int maxItemId = staticsPath == null ? 0 : _client.Art.GetMaxItemId();
 
             MapTileReplacer.ReplaceStatic(indexPath, staticsPath, path, map, width, height, _toReplace, maxItemId);
+            return staticsPath == null ? 0 : 2;
         }
     }
 

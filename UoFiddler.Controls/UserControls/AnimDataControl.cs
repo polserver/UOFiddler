@@ -18,6 +18,7 @@ using System.Windows.Forms;
 using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
@@ -696,7 +697,7 @@ namespace UoFiddler.Controls.UserControls
                 _changes.SetChanged(FileChangeTracker.AnimData, false);
             }
 
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, "File saved successfully.");
+            FileSavedDialog.Show(FindForm(), _settings.OutputPath, SaveFeedback.OneFile);
         }
 
         private void OnClickRemoveAnim(object sender, EventArgs e)

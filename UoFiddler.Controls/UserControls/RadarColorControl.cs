@@ -21,6 +21,7 @@ using Ultima;
 using Ultima.Helpers;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 using UoFiddler.Controls.UserControls.TileView;
@@ -918,7 +919,7 @@ namespace UoFiddler.Controls.UserControls
 
             _changes.SetChanged(FileChangeTracker.RadarColor, false);
 
-            FileSavedDialog.Show(FindForm(), fileName, "RadarCol saved successfully.");
+            FileSavedDialog.Show(FindForm(), fileName, SaveFeedback.OneFile);
         }
 
         private void SaveColor()
@@ -1370,7 +1371,7 @@ namespace UoFiddler.Controls.UserControls
             string fileName = Path.Combine(path, "RadarColor.csv");
             Client.RadarColors.ExportToCSV(fileName);
 
-            FileSavedDialog.Show(FindForm(), fileName, "RadarColor saved successfully.");
+            FileSavedDialog.Show(FindForm(), fileName, SaveFeedback.OneFile);
         }
 
         private void OnClickMeanColorAll(object sender, EventArgs e)

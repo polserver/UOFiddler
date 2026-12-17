@@ -9,6 +9,9 @@
  *
  ***************************************************************************/
 
+using System;
+using System.Collections.Generic;
+
 namespace UoFiddler.Controls.Classes
 {
     /// <summary>
@@ -36,6 +39,21 @@ namespace UoFiddler.Controls.Classes
         public string GetSpriteSheetFolder(string outputPath)
         {
             return string.IsNullOrEmpty(SpriteSheetFolder) ? outputPath : SpriteSheetFolder;
+        }
+
+        private readonly Dictionary<string, string> _exportFormats = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The image format last chosen for a tab's exports ("png", "bmp", ...), "png" until one has been chosen.
+        /// </summary>
+        public string GetExportFormat(string tabKey)
+        {
+            return _exportFormats.TryGetValue(tabKey, out string format) ? format : "png";
+        }
+
+        public void SetExportFormat(string tabKey, string format)
+        {
+            _exportFormats[tabKey] = format;
         }
     }
 }
