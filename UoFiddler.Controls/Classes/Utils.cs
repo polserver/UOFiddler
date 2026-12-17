@@ -243,5 +243,20 @@ namespace UoFiddler.Controls.Classes
 
             throw new ArgumentException($"Image format {imageFormat} is not supported", nameof(imageFormat));
         }
+
+        /// <summary>
+        /// The image format for an extension from <see cref="GetFileExtensionFor"/> (as kept by
+        /// <see cref="UiMemory.GetExportFormat"/>); Png for anything else.
+        /// </summary>
+        public static ImageFormat GetImageFormatFor(string extension)
+        {
+            return extension switch
+            {
+                "bmp" => ImageFormat.Bmp,
+                "tiff" => ImageFormat.Tiff,
+                "jpg" => ImageFormat.Jpeg,
+                _ => ImageFormat.Png
+            };
+        }
     }
 }

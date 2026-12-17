@@ -25,6 +25,7 @@ using Ultima;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 using UoFiddler.Controls.Plugin;
@@ -32,8 +33,11 @@ using UoFiddler.Controls.UserControls.TileView;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class ItemsControl : UserControl
+    public partial class ItemsControl : UserControl, ITabCommands
     {
+        // The key UiMemory remembers this tab's export format under.
+        private const string _exportFormatKey = "Items";
+
         private readonly UltimaClient _client;
         private readonly AppPaths _paths;
         private readonly AppSettings _appSettings;
@@ -48,11 +52,17 @@ namespace UoFiddler.Controls.UserControls
         private readonly TabNavigator _navigator;
         private readonly PluginMenus _pluginMenus;
         private readonly UiMemory _uiMemory;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
 
         /// <summary>
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         public ItemsControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
             FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus,
@@ -89,6 +99,26 @@ namespace UoFiddler.Controls.UserControls
             searchByNameToolStripTextBox.TextChanged += SearchByNameToolStripTextBox_TextChanged;
 
             _reload = new DeferredReload(this, Reload);
+
+            _status = new TabStatusLine(StatusStrip, MessageLabel, ProgressBar);
+            _saveButtonState = SaveButtonState.Bind(saveToolStripButton, _changes, FileChangeTracker.Art);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(() => ItemsTileView.Focused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => saveToolStripButton.Enabled, saveToolStripButton);
+            Commands.Add(StandardCommands.FindName, () => FocusSearchBox(searchByNameToolStripTextBox), null, searchByNameToolStripTextBox);
+            Commands.Add(StandardCommands.GoToIndex, () => FocusSearchBox(searchByIdToolStripTextBox), null, searchByIdToolStripTextBox);
+            Commands.Add(StandardCommands.FindNext, () => FindNextName(true), HasNameSearchText, searchByNameToolStripButton);
+            Commands.Add(StandardCommands.FindPrevious, () => FindNextName(false), HasNameSearchText);
+            Commands.Add(StandardCommands.Export, () => ExportSelected(Utils.GetImageFormatFor(_uiMemory.GetExportFormat(_exportFormatKey))),
+                HasValidSelection, extractToolStripMenuItem);
+            Commands.Add(StandardCommands.Remove, () => OnClickRemove(this, EventArgs.Empty), HasValidSelection, removeToolStripMenuItem);
+            // The detail picture's Copy/Paste items are left out: the picture never takes focus, so the keys cannot act there.
+            Commands.Add(StandardCommands.Copy, () => OnClickCopyImage(this, EventArgs.Empty),
+                () => SelectedGraphicId >= 0 && Client.Art.IsValidStatic(SelectedGraphicId), copyImageToolStripMenuItem);
+            Commands.Add(StandardCommands.Paste, () => OnClickPasteImage(this, EventArgs.Empty),
+                () => ItemsTileView.SelectedIndices.Count > 0 || SelectedGraphicId >= 0, pasteImageToolStripMenuItem);
+            Commands.Add(StandardCommands.PrimaryAction, OpenItemDetail, () => ItemsTileView.SelectedIndices.Count > 0);
         }
 
         private static readonly Regex _hexIndexRegex = new(@"0[xX][0-9a-fA-F]+", RegexOptions.Compiled);
@@ -111,6 +141,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 _selectedGraphicId = value < 0 ? 0 : value;
                 ItemsTileView.FocusIndex = _itemList.Count == 0 ? -1 : _itemList.IndexOf(_selectedGraphicId);
+
+                _status.ClearMessage();
 
                 UpdateToolStripLabels(_selectedGraphicId);
                 UpdateDetail(_selectedGraphicId);
@@ -933,8 +965,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
+            GraphicLabel.Text = $"Graphic: {TabStatusLine.FormatId(graphic)}";
             NameLabel.Text = !Client.Art.IsValidStatic(graphic) ? "Name: FREE" : $"Name: {Client.TileData.ItemTable[graphic].Name}";
-            GraphicLabel.Text = $"Graphic: 0x{graphic:X4} ({graphic})";
         }
 
         private async void OnClickSave(object sender, EventArgs e)
@@ -1046,8 +1078,9 @@ namespace UoFiddler.Controls.UserControls
         {
             ItemsTileView.FocusIndex = -1;
             _selectedGraphicId = -1;
-            NameLabel.Text = "Name:";
             GraphicLabel.Text = "Graphic:";
+            NameLabel.Text = "Name:";
+            _status.ClearMessage();
             DetailPictureBox.Image?.Dispose();
             DetailPictureBox.Image = null;
             DetailTextBox.Clear();
@@ -1133,39 +1166,59 @@ namespace UoFiddler.Controls.UserControls
 
         private void Extract_Image_ClickBmp(object sender, EventArgs e)
         {
-            ExportSelected(ImageFormat.Bmp);
+            ExportSelectedAs(ImageFormat.Bmp);
         }
 
         private void Extract_Image_ClickTiff(object sender, EventArgs e)
         {
-            ExportSelected(ImageFormat.Tiff);
+            ExportSelectedAs(ImageFormat.Tiff);
         }
 
         private void Extract_Image_ClickJpg(object sender, EventArgs e)
         {
-            ExportSelected(ImageFormat.Jpeg);
+            ExportSelectedAs(ImageFormat.Jpeg);
         }
 
         private void Extract_Image_ClickPng(object sender, EventArgs e)
         {
-            ExportSelected(ImageFormat.Png);
+            ExportSelectedAs(ImageFormat.Png);
         }
 
-        private void ExportSelected(ImageFormat imageFormat)
+        /// <summary>
+        /// A format menu item's export: remembers the format for Ctrl+E once the export succeeded.
+        /// </summary>
+        private void ExportSelectedAs(ImageFormat imageFormat)
+        {
+            if (ExportSelected(imageFormat))
+            {
+                _uiMemory.SetExportFormat(_exportFormatKey, Utils.GetFileExtensionFor(imageFormat));
+            }
+        }
+
+        /// <summary>
+        /// Exports the selected items; false when none of them is a valid item.
+        /// </summary>
+        private bool ExportSelected(ImageFormat imageFormat)
         {
             var ids = GetSelectedGraphicIds().Where(Client.Art.IsValidStatic).ToList();
             if (ids.Count == 0)
             {
-                return;
+                return false;
             }
 
             if (ids.Count == 1)
             {
                 ExportItemImage(ids[0], imageFormat);
-                return;
+                return true;
             }
 
             ExportMultipleItemImages(ids, imageFormat);
+            return true;
+        }
+
+        private bool HasValidSelection()
+        {
+            return GetSelectedGraphicIds().Exists(Client.Art.IsValidStatic);
         }
 
         private void ExportMultipleItemImages(List<int> ids, ImageFormat imageFormat)
@@ -1187,7 +1240,7 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            FileSavedDialog.Show(FindForm(), _settings.OutputPath, $"{ids.Count} items saved successfully.");
+            SaveFeedback.Saved(FindForm(), _settings.OutputPath, ids.Count);
         }
 
         private void ExportItemImage(int index, ImageFormat imageFormat)
@@ -1205,8 +1258,7 @@ namespace UoFiddler.Controls.UserControls
                 bit.Save(fileName, imageFormat);
             }
 
-            MessageBox.Show($"Item saved to {fileName}", "Saved", MessageBoxButtons.OK, MessageBoxIcon.Information,
-                MessageBoxDefaultButton.Button1);
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private void OnClickSelectTiledata(object sender, EventArgs e)
@@ -1234,25 +1286,39 @@ namespace UoFiddler.Controls.UserControls
 
         private async void OnClick_SaveAllBmp(object sender, EventArgs e)
         {
-            await ExportAllItemImages(ImageFormat.Bmp);
+            await ExportAllItemImagesAs(ImageFormat.Bmp);
         }
 
         private async void OnClick_SaveAllTiff(object sender, EventArgs e)
         {
-            await ExportAllItemImages(ImageFormat.Tiff);
+            await ExportAllItemImagesAs(ImageFormat.Tiff);
         }
 
         private async void OnClick_SaveAllJpg(object sender, EventArgs e)
         {
-            await ExportAllItemImages(ImageFormat.Jpeg);
+            await ExportAllItemImagesAs(ImageFormat.Jpeg);
         }
 
         private async void OnClick_SaveAllPng(object sender, EventArgs e)
         {
-            await ExportAllItemImages(ImageFormat.Png);
+            await ExportAllItemImagesAs(ImageFormat.Png);
         }
 
-        private async Task ExportAllItemImages(ImageFormat imageFormat)
+        /// <summary>
+        /// A format menu item's Export All: remembers the format for Ctrl+E once the export finished.
+        /// </summary>
+        private async Task ExportAllItemImagesAs(ImageFormat imageFormat)
+        {
+            if (await ExportAllItemImages(imageFormat))
+            {
+                _uiMemory.SetExportFormat(_exportFormatKey, Utils.GetFileExtensionFor(imageFormat));
+            }
+        }
+
+        /// <summary>
+        /// Exports every valid item to a chosen folder; false when cancelled.
+        /// </summary>
+        private async Task<bool> ExportAllItemImages(ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
 
@@ -1262,7 +1328,7 @@ namespace UoFiddler.Controls.UserControls
                 dialog.ShowNewFolderButton = true;
                 if (dialog.ShowDialog() != DialogResult.OK)
                 {
-                    return;
+                    return false;
                 }
 
                 // All items, not only the ones the name filter shows
@@ -1294,8 +1360,10 @@ namespace UoFiddler.Controls.UserControls
 
                 if (done)
                 {
-                    FileSavedDialog.Show(FindForm(), folder, "All items saved successfully.");
+                    SaveFeedback.Saved(FindForm(), folder, allIds.Count);
                 }
+
+                return done;
             }
         }
 
@@ -1594,11 +1662,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            ProgressBar.Minimum = 1;
-            ProgressBar.Maximum = _itemList.Count;
-            ProgressBar.Step = 1;
-            ProgressBar.Value = 1;
-            ProgressBar.Visible = true;
+            _status.ShowProgress(0, _itemList.Count);
 
             // Saves of the art are refused until the worker is done (see PreLoaderCompleted).
             _preloadRead = _saveCommand.BeginBackgroundRead(FileType.ArtLegacyMul);
@@ -1629,14 +1693,14 @@ namespace UoFiddler.Controls.UserControls
 
         private void PreLoaderProgressChanged(object sender, ProgressChangedEventArgs e)
         {
-            ProgressBar.Value = Math.Min(ProgressBar.Maximum, Math.Max(ProgressBar.Minimum, e.ProgressPercentage));
+            _status.ShowProgress(e.ProgressPercentage, ProgressBar.Maximum);
         }
 
         private void PreLoaderCompleted(object sender, RunWorkerCompletedEventArgs e)
         {
             _preloadRead?.Dispose();
             _preloadRead = null;
-            ProgressBar.Visible = false;
+            _status.HideProgress();
 
             if (e.Error != null)
             {
@@ -1775,6 +1839,14 @@ namespace UoFiddler.Controls.UserControls
 
         public void ItemsTileView_MouseDoubleClick(object sender, MouseEventArgs e)
         {
+            OpenItemDetail();
+        }
+
+        /// <summary>
+        /// Opens the item detail window for the first selected item (double-click and Enter).
+        /// </summary>
+        private void OpenItemDetail()
+        {
             if (ItemsTileView.SelectedIndices.Count == 0)
             {
                 return;
@@ -1856,11 +1928,11 @@ namespace UoFiddler.Controls.UserControls
             pasteImageToolStripMenuItem.Enabled = selectedCount > 0 && ImageClipboard.ContainsImage();
             pasteImageToolStripMenuItem.Text = selectedCount > 1 ? $"Paste Image into {selectedCount}" : "Paste Image";
             removeToolStripMenuItem.Text = selectedCount > 1 ? $"Remove {selectedCount}" : "Remove";
-            extractToolStripMenuItem.Text = selectedCount > 1 ? $"Export {selectedCount} Images..." : "Export Image..";
+            extractToolStripMenuItem.Text = selectedCount > 1 ? $"Export {selectedCount} Images" : "Export Image";
             replaceToolStripMenuItem.Text = selectedCount > 1 ? $"Replace {selectedCount}..." : "Replace...";
             selectInTileDataTabToolStripMenuItem.Text = selectedCount > 1
-                ? $"Select {selectedCount} in TileData tab"
-                : "Select in TileData tab";
+                ? $"Select {selectedCount} in TileData"
+                : "Select in TileData";
 
             if (SelectedGraphicId <= 0)
             {
@@ -2137,60 +2209,38 @@ namespace UoFiddler.Controls.UserControls
             SelectedGraphicId = indexValue;
         }
 
+        // Keys are routed here rather than set as menu ShortcutKeys: a shortcut on a ContextMenuStrip is
+        // processed for the whole form, which would swallow Ctrl+C/Ctrl+V in every text box on every tab.
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            // Copy/paste is handled here rather than as menu ShortcutKeys: a shortcut on a
-            // ContextMenuStrip is processed for the whole form, which would swallow Ctrl+C/Ctrl+V in
-            // every text box on every tab.
-            if (keyData == (Keys.Control | Keys.C) && ItemsTileView.Focused)
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private static void FocusSearchBox(ToolStripTextBox box)
+        {
+            box.Focus();
+            box.SelectAll();
+        }
+
+        private bool HasNameSearchText()
+        {
+            return !string.IsNullOrEmpty(searchByNameToolStripTextBox.Text);
+        }
+
+        /// <summary>
+        /// F3 / Shift+F3 and the Find next button: the next or previous item whose name matches the name box.
+        /// </summary>
+        private void FindNextName(bool forward)
+        {
+            SettleNameSearch();
+            if (forward)
             {
-                OnClickCopyImage(this, EventArgs.Empty);
-                return true;
+                SearchName(searchByNameToolStripTextBox.Text, true);
             }
-
-            if (keyData == (Keys.Control | Keys.V) && ItemsTileView.Focused)
+            else
             {
-                OnClickPasteImage(this, EventArgs.Empty);
-                return true;
+                SearchNamePrevious(searchByNameToolStripTextBox.Text);
             }
-
-            if (keyData == (Keys.Control | Keys.F))
-            {
-                searchByNameToolStripTextBox.Focus();
-                searchByNameToolStripTextBox.SelectAll();
-                return true;
-            }
-
-            if (keyData == (Keys.Control | Keys.G))
-            {
-                searchByIdToolStripTextBox.Focus();
-                searchByIdToolStripTextBox.SelectAll();
-                return true;
-            }
-
-            if (keyData == Keys.F3 || keyData == (Keys.F3 | Keys.Shift))
-            {
-                if (searchByNameToolStripTextBox.TextBox.Focused)
-                {
-                    return false;
-                }
-
-                if (!string.IsNullOrEmpty(searchByNameToolStripTextBox.Text))
-                {
-                    SettleNameSearch();
-                    if (keyData == Keys.F3)
-                    {
-                        SearchName(searchByNameToolStripTextBox.Text, true);
-                    }
-                    else
-                    {
-                        SearchNamePrevious(searchByNameToolStripTextBox.Text);
-                    }
-                }
-                return true;
-            }
-
-            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         private bool SearchNamePrevious(string name)
@@ -2230,21 +2280,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void SearchByNameToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.F3)
-            {
-                SettleNameSearch();
-                if (e.Shift)
-                {
-                    SearchNamePrevious(searchByNameToolStripTextBox.Text);
-                }
-                else
-                {
-                    SearchName(searchByNameToolStripTextBox.Text, true);
-                }
-                return;
-            }
-
-            // Typing is handled by TextChanged through the debouncer; Enter runs it at once
+            // F3 / Shift+F3 run through the command table; typing is handled by TextChanged through the debouncer; Enter runs it at once
             if (e.KeyCode == Keys.Enter)
             {
                 _nameSearchDebouncer.Flush();
@@ -2253,8 +2289,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void SearchByNameToolStripButton_Click(object sender, EventArgs e)
         {
-            SettleNameSearch();
-            SearchName(searchByNameToolStripTextBox.Text, true);
+            FindNextName(true);
         }
     }
 }
