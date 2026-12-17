@@ -31,7 +31,7 @@ using UoFiddler.Controls.Plugin;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class MapControl : UserControl
+    public partial class MapControl : UserControl, ITabCommands
     {
         public MapControl(UltimaClient client, IGameClientProcess gameClient, AppPaths paths, AppSettings appSettings,
             ProfileSettings settings, FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus,
@@ -74,6 +74,42 @@ namespace UoFiddler.Controls.UserControls
 
             _reload = new DeferredReload(this, Reload);
             _resizeSettle = new InputDebouncer(this, OnResizeSettled, _resizeSettleDelay);
+
+            _status = new TabStatusLine(statusStrip, MessageLabel);
+            Commands = new TabCommandTable(() => pictureBox.Focused);
+            Commands.Add(StandardCommands.GoToIndex, OpenGoto, () => _loaded && CurrentMap != null, gotoToolStripMenuItem);
+
+            _changes.Changed += OnFileChanged;
+        }
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => false;
+
+        private readonly TabStatusLine _status;
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        /// <summary>
+        /// Opens the map's context menu with its Goto box focused, as a right-click and a hover on Goto would.
+        /// </summary>
+        private void OpenGoto()
+        {
+            Point position = pictureBox.PointToClient(MousePosition);
+            if (!pictureBox.ClientRectangle.Contains(position))
+            {
+                position = new Point(pictureBox.ClientSize.Width / 2, pictureBox.ClientSize.Height / 2);
+            }
+
+            // The menu's Opening reads this point instead of the mouse.
+            _menuShownAt = position;
+            contextMenuStrip1.Show(pictureBox, position);
+            gotoToolStripMenuItem.ShowDropDown();
+            TextBoxGoto.Focus();
+            TextBoxGoto.SelectAll();
         }
 
         private void AddAltitudeIntensityMenuItems()
@@ -191,6 +227,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnDisposed(object sender, EventArgs e)
         {
+            _changes.Changed -= OnFileChanged;
             _loader?.Dispose();
             _loader = null;
             CancelExtract();
@@ -261,13 +298,9 @@ namespace UoFiddler.Controls.UserControls
                 _changes.SetLoaded(FileChangeTracker.Map, true);
                 _changes.SetLoaded(FileChangeTracker.RadarColor, true);
 
-                CurrentMap = Client.Maps.Felucca;
-                feluccaToolStripMenuItem.Checked = true;
-                trammelToolStripMenuItem.Checked = false;
-                ilshenarToolStripMenuItem.Checked = false;
-                malasToolStripMenuItem.Checked = false;
-                tokunoToolStripMenuItem.Checked = false;
-                PreloadMap.Visible = true;
+                // A reload stays on the map the user was on; the map objects are fetched again from the client.
+                SetCurrentMap(_currentMapId);
+                PreloadMap.Visible = !CurrentMap.IsCached(showStaticsToolStripMenuItem1.Checked);
                 ChangeMapNames();
                 ZoomLabel.Text = $"Zoom: {_zoom}";
                 SetScrollBarValues();
@@ -496,103 +529,92 @@ namespace UoFiddler.Controls.UserControls
         private void ChangeMap()
         {
             CancelLoader();
+            _status.ClearMessage();
             PreloadMap.Visible = !CurrentMap.IsCached(showStaticsToolStripMenuItem1.Checked);
             SetScrollBarValues();
             pictureBox.Invalidate();
         }
 
-        private void ResetCheckedMap()
+        /// <summary>
+        /// The client's map with the tab's map number, or null when there is none.
+        /// </summary>
+        private Map GetMap(int mapId)
         {
-            feluccaToolStripMenuItem.Checked = false;
-            trammelToolStripMenuItem.Checked = false;
-            malasToolStripMenuItem.Checked = false;
-            ilshenarToolStripMenuItem.Checked = false;
-            tokunoToolStripMenuItem.Checked = false;
-            terMurToolStripMenuItem.Checked = false;
+            return mapId switch
+            {
+                0 => Client.Maps.Felucca,
+                1 => Client.Maps.Trammel,
+                2 => Client.Maps.Ilshenar,
+                3 => Client.Maps.Malas,
+                4 => Client.Maps.Tokuno,
+                5 => Client.Maps.TerMur,
+                _ => null
+            };
+        }
+
+        /// <summary>
+        /// The one place that sets the shown map: the map object, its number and the selector's check marks.
+        /// Falls back to Felucca when the client has no map with that number.
+        /// </summary>
+        private void SetCurrentMap(int mapId)
+        {
+            Map map = GetMap(mapId);
+            if (map == null)
+            {
+                mapId = 0;
+                map = Client.Maps.Felucca;
+            }
+
+            _currentMapId = mapId;
+            CurrentMap = map;
+
+            feluccaToolStripMenuItem.Checked = mapId == 0;
+            trammelToolStripMenuItem.Checked = mapId == 1;
+            ilshenarToolStripMenuItem.Checked = mapId == 2;
+            malasToolStripMenuItem.Checked = mapId == 3;
+            tokunoToolStripMenuItem.Checked = mapId == 4;
+            terMurToolStripMenuItem.Checked = mapId == 5;
+        }
+
+        private void SelectMap(int mapId)
+        {
+            if (_currentMapId == mapId)
+            {
+                return;
+            }
+
+            SetCurrentMap(mapId);
+            ChangeMap();
         }
 
         private void ChangeMapFelucca(object sender, EventArgs e)
         {
-            if (feluccaToolStripMenuItem.Checked)
-            {
-                return;
-            }
-
-            ResetCheckedMap();
-            feluccaToolStripMenuItem.Checked = true;
-            CurrentMap = Client.Maps.Felucca;
-            _currentMapId = 0;
-            ChangeMap();
+            SelectMap(0);
         }
 
         private void ChangeMapTrammel(object sender, EventArgs e)
         {
-            if (trammelToolStripMenuItem.Checked)
-            {
-                return;
-            }
-
-            ResetCheckedMap();
-            trammelToolStripMenuItem.Checked = true;
-            CurrentMap = Client.Maps.Trammel;
-            _currentMapId = 1;
-            ChangeMap();
+            SelectMap(1);
         }
 
         private void ChangeMapIlshenar(object sender, EventArgs e)
         {
-            if (ilshenarToolStripMenuItem.Checked)
-            {
-                return;
-            }
-
-            ResetCheckedMap();
-            ilshenarToolStripMenuItem.Checked = true;
-            CurrentMap = Client.Maps.Ilshenar;
-            _currentMapId = 2;
-            ChangeMap();
+            SelectMap(2);
         }
 
         private void ChangeMapMalas(object sender, EventArgs e)
         {
-            if (malasToolStripMenuItem.Checked)
-            {
-                return;
-            }
-
-            ResetCheckedMap();
-            malasToolStripMenuItem.Checked = true;
-            CurrentMap = Client.Maps.Malas;
-            _currentMapId = 3;
-            ChangeMap();
+            SelectMap(3);
         }
 
         private void ChangeMapTokuno(object sender, EventArgs e)
         {
-            if (tokunoToolStripMenuItem.Checked)
-            {
-                return;
-            }
-
-            ResetCheckedMap();
-            tokunoToolStripMenuItem.Checked = true;
-            CurrentMap = Client.Maps.Tokuno;
-            _currentMapId = 4;
-            ChangeMap();
+            SelectMap(4);
         }
 
         private void ChangeMapTerMur(object sender, EventArgs e)
         {
-            if (terMurToolStripMenuItem.Checked)
-            {
-                return;
-            }
-
-            ResetCheckedMap();
-            terMurToolStripMenuItem.Checked = true;
-            CurrentMap = Client.Maps.TerMur;
-            _currentMapId = 5;
-            ChangeMap();
+            SelectMap(5);
         }
 
         private void OnMouseDown(object sender, MouseEventArgs e)
@@ -737,16 +759,15 @@ namespace UoFiddler.Controls.UserControls
             }
 
             GameClient.Calibrate();
-            if (!GameClient.FindLocation(ref x, ref y, ref z, ref mapClient))
+            // A map this tab does not know (a custom shard's) is no jump: the tab stays where it is.
+            if (!GameClient.FindLocation(ref x, ref y, ref z, ref mapClient) || GetMap(mapClient) == null)
             {
                 return;
             }
 
             if (_currentMapId != mapClient)
             {
-                ResetCheckedMap();
                 SwitchMap(mapClient);
-                _currentMapId = mapClient;
             }
             _clientX = x;
             _clientY = y;
@@ -762,33 +783,8 @@ namespace UoFiddler.Controls.UserControls
         private void SwitchMap(int mapId)
         {
             CancelLoader();
-            switch (mapId)
-            {
-                case 0:
-                    feluccaToolStripMenuItem.Checked = true;
-                    CurrentMap = Client.Maps.Felucca;
-                    break;
-                case 1:
-                    trammelToolStripMenuItem.Checked = true;
-                    CurrentMap = Client.Maps.Trammel;
-                    break;
-                case 2:
-                    ilshenarToolStripMenuItem.Checked = true;
-                    CurrentMap = Client.Maps.Ilshenar;
-                    break;
-                case 3:
-                    malasToolStripMenuItem.Checked = true;
-                    CurrentMap = Client.Maps.Malas;
-                    break;
-                case 4:
-                    tokunoToolStripMenuItem.Checked = true;
-                    CurrentMap = Client.Maps.Tokuno;
-                    break;
-                case 5:
-                    terMurToolStripMenuItem.Checked = true;
-                    CurrentMap = Client.Maps.TerMur;
-                    break;
-            }
+            _status.ClearMessage();
+            SetCurrentMap(mapId);
 
             PreloadMap.Visible = !CurrentMap.IsCached(showStaticsToolStripMenuItem1.Checked);
         }
@@ -819,7 +815,7 @@ namespace UoFiddler.Controls.UserControls
                     _clientY = y;
                     _clientZ = z;
                     _clientMap = mapClient;
-                    mapName = _settings.MapNames[mapClient];
+                    mapName = GetMap(mapClient) != null ? _settings.MapNames[mapClient] : "";
                 }
             }
 
@@ -832,9 +828,22 @@ namespace UoFiddler.Controls.UserControls
             new MapDetailsForm(Client, CurrentMap, _currentPoint).Show();
         }
 
+        // Where Ctrl+G showed the context menu; null when the menu belongs to the mouse.
+        private Point? _menuShownAt;
+
+        /// <summary>
+        /// The view point the context menu acts on: where Ctrl+G showed it, else the mouse.
+        /// </summary>
+        private Point GetContextViewPoint()
+        {
+            Point point = _menuShownAt ?? pictureBox.PointToClient(MousePosition);
+            _menuShownAt = null;
+            return point;
+        }
+
         private void OnOpenContext(object sender, CancelEventArgs e)  // Save for GetMapInfo
         {
-            _currentPoint = pictureBox.PointToClient(MousePosition);
+            _currentPoint = GetContextViewPoint();
             _currentPoint.X = (int)(_currentPoint.X / _zoom);
             _currentPoint.Y = (int)(_currentPoint.Y / _zoom);
             _currentPoint.X += Round(hScrollBar.Value);
@@ -983,6 +992,8 @@ namespace UoFiddler.Controls.UserControls
         {
             if (MessageLabel.Text != text)
             {
+                // Drops a "Saved to" link first, so the new text is no link.
+                _status.ClearMessage();
                 MessageLabel.Text = text;
             }
 
@@ -991,6 +1002,9 @@ namespace UoFiddler.Controls.UserControls
                 MessageLabel.ForeColor = color;
             }
         }
+
+        private const string _loadingMessage = "Loading map...";
+        private const string _missingFilesMessage = "One of map files is missing!";
 
         private void DrawMap(Graphics g, Rectangle view)
         {
@@ -1042,12 +1056,17 @@ namespace UoFiddler.Controls.UserControls
 
             if (!CurrentMap.Tiles.AllFilesExist())
             {
-                SetMessage("One of map files is missing!", _appSettings.DarkMode ? Color.OrangeRed : Color.Red);
+                SetMessage(_missingFilesMessage, _appSettings.DarkMode ? Color.OrangeRed : Color.Red);
             }
-            else
+            else if (Loader.HasPendingVisible)
             {
                 // Loading is not an error: plain text colour, not the warning red.
-                SetMessage(Loader.HasPendingVisible ? "Loading map..." : "", SystemColors.ControlText);
+                SetMessage(_loadingMessage, SystemColors.ControlText);
+            }
+            else if (MessageLabel.Text == _loadingMessage || MessageLabel.Text == _missingFilesMessage)
+            {
+                // A "Saved to" message stays until the map changes or another message replaces it.
+                SetMessage("", SystemColors.ControlText);
             }
 
             Bitmap toDraw;
@@ -1096,7 +1115,7 @@ namespace UoFiddler.Controls.UserControls
 
                 if (args.Length == 2 && int.TryParse(args[0], out int x) && int.TryParse(args[1], out int y))
                 {
-                    if (x >= 0 && y >= 0 && x <= CurrentMap.Width && x <= CurrentMap.Height)
+                    if (x >= 0 && y >= 0 && x < CurrentMap.Width && y < CurrentMap.Height)
                     {
                         contextMenuStrip1.Close();
                         hScrollBar.Value = (int)Math.Max(0, x - (pictureBox.Right / _zoom / 2));
@@ -1262,7 +1281,7 @@ namespace UoFiddler.Controls.UserControls
             }
             catch (Exception ex)
             {
-                MessageBox.Show(FindForm(), $"Extracting the map failed: {ex.Message}", "Extract Map",
+                MessageBox.Show(FindForm(), $"Exporting the map failed: {ex.Message}", "Export Map",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
@@ -1280,7 +1299,8 @@ namespace UoFiddler.Controls.UserControls
 
             if (!IsDisposed)
             {
-                FileSavedDialog.Show(FindForm(), fileName, "Map saved successfully.");
+                MessageLabel.ForeColor = SystemColors.ControlText;
+                SaveFeedback.Exported(_status, fileName);
             }
         }
 
@@ -1471,11 +1491,14 @@ namespace UoFiddler.Controls.UserControls
             }
 
             OverlayObject o = (OverlayObject)OverlayObjectTree.SelectedNode.Tag;
+            if (GetMap(o.DefMap) == null)
+            {
+                return;
+            }
+
             if (_currentMapId != o.DefMap)
             {
-                ResetCheckedMap();
                 SwitchMap(o.DefMap);
-                _currentMapId = o.DefMap;
             }
             SetScrollBarValues();
             hScrollBar.Value = (int)Math.Max(0, o.Loc.X - (pictureBox.Right / _zoom / 2));
@@ -1525,8 +1548,10 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickDefragStatics(object sender, EventArgs e)
         {
+            int mapId = _currentMapId;
             using (var form = new MapDefragStaticsForm(Client, CurrentMap, _settings.OutputPath, _appSettings, _settings))
             {
+                form.StaticsWritten += (_, _) => OnStaticsWritten(mapId);
                 form.ShowDialog(FindForm());
             }
         }
@@ -1563,7 +1588,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (await _facetWorkRunner.RunAsync(this, "Rewrite map", 1, _ => maps.RewriteMap(outputPath, mapId, width, height)))
             {
-                FileSavedDialog.Show(FindForm(), outputPath, SaveFeedback.OneFile); // map{n}.mul only
+                SaveFeedback.Saved(FindForm(), Path.Combine(outputPath, $"map{mapId}.mul"));
             }
         }
 
@@ -1571,10 +1596,11 @@ namespace UoFiddler.Controls.UserControls
         {
             Map map = CurrentMap;
             string outputPath = _settings.OutputPath;
+            string reportPath = null;
 
-            if (await _facetWorkRunner.RunAsync(this, "Report invisible statics", 1, _ => map.ReportInvisibleStatics(outputPath)))
+            if (await _facetWorkRunner.RunAsync(this, "Report invisible statics", 1, _ => reportPath = map.ReportInvisibleStatics(outputPath)))
             {
-                FileSavedDialog.Show(FindForm(), outputPath, "Report saved successfully.");
+                SaveFeedback.Saved(FindForm(), reportPath);
             }
         }
 
@@ -1582,10 +1608,11 @@ namespace UoFiddler.Controls.UserControls
         {
             Map map = CurrentMap;
             string outputPath = _settings.OutputPath;
+            string reportPath = null;
 
-            if (await _facetWorkRunner.RunAsync(this, "Report invalid map ids", 1, _ => map.ReportInvalidMapIDs(outputPath)))
+            if (await _facetWorkRunner.RunAsync(this, "Report invalid map ids", 1, _ => reportPath = map.ReportInvalidMapIDs(outputPath)))
             {
-                FileSavedDialog.Show(FindForm(), outputPath, "Report saved successfully.");
+                SaveFeedback.Saved(FindForm(), reportPath);
             }
         }
 
@@ -1656,6 +1683,7 @@ namespace UoFiddler.Controls.UserControls
 
             int blockY = 0;
             int blockX = 0;
+            int added = 0;
             while ((line = ip.ReadLine()) != null)
             {
                 if ((line = line.Trim()).Length == 0 || line.StartsWith("#") || line.StartsWith("//"))
@@ -1670,6 +1698,7 @@ namespace UoFiddler.Controls.UserControls
                         if (newTile.Id != 0xFFFF)
                         {
                             CurrentMap.Tiles.AddPendingStatic(blockX, blockY, newTile);
+                            ++added;
                             blockX = blockY = 0;
                         }
                         newTile = new StaticTile
@@ -1729,9 +1758,16 @@ namespace UoFiddler.Controls.UserControls
             if (newTile.Id != 0xFFFF)
             {
                 CurrentMap.Tiles.AddPendingStatic(blockX, blockY, newTile);
+                ++added;
             }
 
             ip.Close();
+
+            // The statics wait in memory until Defrag Statics writes them.
+            if (added > 0)
+            {
+                MarkStaticsChanged(_currentMapId);
+            }
 
             MessageBox.Show("Done", "Freeze Static", MessageBoxButtons.OK, MessageBoxIcon.Information,
                 MessageBoxDefaultButton.Button1);
@@ -1748,7 +1784,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showMeltStaticsForm = new MapMeltStaticsForm(RefreshMap, CurrentMap)
+            int mapId = _currentMapId;
+            _showMeltStaticsForm = new MapMeltStaticsForm(() => OnStaticsRemovedInMemory(mapId), CurrentMap)
             {
                 TopMost = true
             };
@@ -1764,11 +1801,53 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showClearStaticsForm = new MapClearStaticsForm(RefreshMap, CurrentMap)
+            int mapId = _currentMapId;
+            _showClearStaticsForm = new MapClearStaticsForm(() => OnStaticsRemovedInMemory(mapId), CurrentMap)
             {
                 TopMost = true
             };
             _showClearStaticsForm.Show();
+        }
+
+        /// <summary>
+        /// Melt and Clear Statics removed blocks in memory; they stay removed until Defrag Statics writes the statics.
+        /// </summary>
+        private void OnStaticsRemovedInMemory(int mapId)
+        {
+            MarkStaticsChanged(mapId);
+            RefreshMap();
+        }
+
+        // The numbers of the maps whose statics were changed in memory and not yet written by Defrag Statics.
+        // Numbers, not map objects: a reload may replace the objects.
+        private readonly HashSet<int> _unwrittenStatics = new HashSet<int>();
+
+        private void MarkStaticsChanged(int mapId)
+        {
+            _unwrittenStatics.Add(mapId);
+            _changes.SetChanged(FileChangeTracker.Map, true);
+        }
+
+        /// <summary>
+        /// Defrag Statics wrote every pending change of map <paramref name="mapId"/>; the marker goes once no map has
+        /// any left.
+        /// </summary>
+        private void OnStaticsWritten(int mapId)
+        {
+            _unwrittenStatics.Remove(mapId);
+            if (_unwrittenStatics.Count == 0)
+            {
+                _changes.SetChanged(FileChangeTracker.Map, false);
+            }
+        }
+
+        // Reload Files clears every marker and re-reads the maps.
+        private void OnFileChanged(object sender, FileChangedEventArgs e)
+        {
+            if (e.Key == FileChangeTracker.Map && !e.IsChanged)
+            {
+                _unwrittenStatics.Clear();
+            }
         }
 
         private MapReplaceTilesForm _showMapReplaceTilesForm;

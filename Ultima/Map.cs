@@ -996,7 +996,11 @@ namespace Ultima
             }
         }
 
-        public void ReportInvisibleStatics(string reportFile)
+        /// <summary>
+        /// Writes the statics hidden below the land into a CSV report in the folder <paramref name="reportFile"/>.
+        /// </summary>
+        /// <returns>The path of the written report.</returns>
+        public string ReportInvisibleStatics(string reportFile)
         {
             reportFile = Path.Combine(reportFile, $"staticReport-{_mapId}.csv");
             ItemData[] items = Store.TileData.ItemTable;
@@ -1019,9 +1023,16 @@ namespace Ultima
                     }
                 });
             }
+
+            return reportFile;
         }
 
-        public void ReportInvalidMapIDs(string reportFile)
+        /// <summary>
+        /// Writes the land and static ids the art does not hold into a CSV report in the folder
+        /// <paramref name="reportFile"/>.
+        /// </summary>
+        /// <returns>The path of the written report.</returns>
+        public string ReportInvalidMapIDs(string reportFile)
         {
             reportFile = Path.Combine(reportFile, $"ReportInvalidMapIDs-{_mapId}.csv");
             IArtStore art = Store.Art;
@@ -1063,6 +1074,8 @@ namespace Ultima
                     }
                 });
             }
+
+            return reportFile;
         }
 
         /// <summary>

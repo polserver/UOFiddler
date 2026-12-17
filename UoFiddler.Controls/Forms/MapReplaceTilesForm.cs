@@ -80,8 +80,7 @@ namespace UoFiddler.Controls.Forms
 
                     richTextBox1.AppendText("Done.");
 
-                    FileSavedDialog.Show(FindForm(), _settings.OutputPath,
-                        filesWritten == 1 ? SaveFeedback.OneFile : SaveFeedback.ManyFiles(filesWritten));
+                    SaveFeedback.Saved(FindForm(), _settings.OutputPath, filesWritten);
                 }
                 finally
                 {

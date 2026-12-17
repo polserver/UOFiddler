@@ -41,6 +41,11 @@ namespace UoFiddler.Controls.Forms
         private bool _lastRunUsedFilters;
         private bool _truncationAvailable;
 
+        /// <summary>
+        /// Raised on the UI thread when a defrag (not an analysis) has written its files.
+        /// </summary>
+        public event EventHandler StaticsWritten;
+
         public MapDefragStaticsForm(UltimaClient client, Map map, string outputPath, AppSettings appSettings,
             ProfileSettings settings)
         {
@@ -398,6 +403,11 @@ namespace UoFiddler.Controls.Forms
             labelStatus.Text = result.DryRun
                 ? "Analyzed. Nothing was written."
                 : $"Done. {result.TilesWritten:N0} statics written.";
+
+            if (!result.DryRun)
+            {
+                StaticsWritten?.Invoke(this, EventArgs.Empty);
+            }
 
             using (var form = new MapDefragStaticsResultForm(result, _lastRunUsedFilters, _settings))
             {
