@@ -40,17 +40,20 @@ namespace UoFiddler.Controls.Forms
         /// <summary>Guards the round trip between a drag on the panel and the spinners it writes to.</summary>
         private bool _syncingPreview;
 
-        public MapDiffInsertForm(UltimaClient client, Map currentMap, AppSettings appSettings, ProfileSettings settings, ILogger logger)
+        public MapDiffInsertForm(UltimaClient client, Map currentMap, AppSettings appSettings, ProfileSettings settings, ILogger logger,
+            ILogger<MapBlockLoader> loaderLogger)
         {
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(logger);
+            ArgumentNullException.ThrowIfNull(loaderLogger);
 
             _appSettings = appSettings;
             _settings = settings;
 
             _log = logger;
             InitializeComponent();
+            preview.LoaderLogger = loaderLogger;
             preview.BackColor = _settings.PreviewBackgroundColor;
             preview.DarkMode = _appSettings.DarkMode;
 

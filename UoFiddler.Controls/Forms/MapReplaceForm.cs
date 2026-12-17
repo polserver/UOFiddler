@@ -34,6 +34,7 @@ namespace UoFiddler.Controls.Forms
         private readonly UltimaClient _client;
         private readonly AppSettings _appSettings;
         private readonly ProfileSettings _settings;
+        private readonly UiMemory _uiMemory;
         private readonly ILogger _log;
         private readonly Map _workingMap;
 
@@ -41,6 +42,26 @@ namespace UoFiddler.Controls.Forms
         private MapSize _detectedSize;
         private bool _detectionKnown;
         private string _detectionEvidence;
+
+        /// <summary>
+        /// Holds detection back while the folder is being typed: it opens the folder's map files, and a
+        /// half-typed path is not worth that.
+        /// </summary>
+        private readonly System.Windows.Forms.Timer _detectDebounce =
+            new System.Windows.Forms.Timer { Interval = 300 };
+
+        /// <summary>The folder and entry the last detection ran for, so an unchanged pair is not measured again.</summary>
+        private string _detectedFolder;
+        private SupportedMap _detectedMap;
+
+        /// <summary>False until the constructor is done, so filling the controls does not detect on the way.</summary>
+        private bool _ready;
+
+        /// <summary>Set while detection itself switches the map entry, so the switch does not detect again.</summary>
+        private bool _autoPicking;
+
+        /// <summary>Set while code writes the folder box, so a browsed folder is detected at once.</summary>
+        private bool _settingFolder;
 
         /// <summary>Built on the browsed folder so the source panel renders that install, not this one.</summary>
         private Map _sourceMap;
@@ -63,19 +84,25 @@ namespace UoFiddler.Controls.Forms
         private ZSurveyRequest _zPending;
         private CancellationTokenSource _zCancellation;
 
-        public MapReplaceForm(UltimaClient client, Map currentMap, AppSettings appSettings, ProfileSettings settings, ILogger logger)
+        public MapReplaceForm(UltimaClient client, Map currentMap, AppSettings appSettings, ProfileSettings settings, UiMemory uiMemory,
+            ILogger logger, ILogger<MapBlockLoader> loaderLogger)
         {
             ArgumentNullException.ThrowIfNull(appSettings);
             ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(uiMemory);
             ArgumentNullException.ThrowIfNull(logger);
+            ArgumentNullException.ThrowIfNull(loaderLogger);
 
             _appSettings = appSettings;
             _settings = settings;
+            _uiMemory = uiMemory;
 
             _log = logger;
             InitializeComponent();
+            previewSource.LoaderLogger = loaderLogger;
             previewSource.BackColor = _settings.PreviewBackgroundColor;
             previewSource.DarkMode = _appSettings.DarkMode;
+            previewTarget.LoaderLogger = loaderLogger;
             previewTarget.BackColor = _settings.PreviewBackgroundColor;
             previewTarget.DarkMode = _appSettings.DarkMode;
 
@@ -113,26 +140,30 @@ namespace UoFiddler.Controls.Forms
             numericUpDownToX1.Maximum = Math.Max(0, _workingMap.Width - 1);
             numericUpDownToY1.Maximum = Math.Max(0, _workingMap.Height - 1);
 
+            textBoxFolder.Text = _uiMemory.MapCopyFolder ?? string.Empty;
             textBoxFolder.TextChanged += OnFolderChanged;
 
             checkBoxPreviewStatics.Checked = true;
             checkBoxPreviewOverlay.Checked = true;
 
             previewSource.Mode = MapPreviewMode.Rectangle;
+            previewSource.AllowAdjustSelection = true;
             previewSource.SelectionChanged += OnSourcePreviewChanged;
+            previewSource.HoverTileChanged += OnPreviewHoverTileChanged;
 
             previewTarget.Mode = MapPreviewMode.MoveFixedSize;
             previewTarget.Map = _workingMap;
             previewTarget.MapSize = new MapSize(_workingMap.Width, _workingMap.Height);
             previewTarget.SelectionChanged += OnTargetPreviewChanged;
+            previewTarget.HoverTileChanged += OnPreviewHoverTileChanged;
 
-            groupBoxPreview.SizeChanged += (sender, e) => LayoutPreviewPanels();
-            LayoutPreviewPanels();
-
+            _detectDebounce.Tick += OnDetectDebounceTick;
             _zDebounce.Tick += OnZDebounceTick;
             _zWorker.DoWork += OnZWorkerDoWork;
             _zWorker.RunWorkerCompleted += OnZWorkerCompleted;
 
+            // The one detection of the constructor: everything it reads is set by now.
+            _ready = true;
             OnSourceMapChanged(this, EventArgs.Empty);
             OnOptionChanged(this, EventArgs.Empty);
 
@@ -148,45 +179,6 @@ namespace UoFiddler.Controls.Forms
             FormLayout.FitToScreen(this);
         }
 
-        /// <summary>
-        /// The two panels split the group box between them. Anchors cannot express that - they would
-        /// grow one panel and leave the other - so the split is arithmetic, redone whenever the group
-        /// box resizes with the form.
-        /// </summary>
-        private void LayoutPreviewPanels()
-        {
-            const int margin = 16;
-            const int gap = 16;
-
-            int width = (groupBoxPreview.ClientSize.Width - (margin * 2) - gap) / 2;
-            // The checkbox row and the summary sit below the panels, and the group box needs a
-            // bottom margin of its own.
-            int height = groupBoxPreview.ClientSize.Height - previewSource.Top - 72;
-
-            if (width < 40 || height < 40)
-            {
-                return;
-            }
-
-            int right = margin + width + gap;
-
-            labelSourcePreview.Width = width;
-            labelTargetPreview.Left = right;
-            labelTargetPreview.Width = width;
-
-            previewSource.Size = new Size(width, height);
-            previewTarget.Location = new Point(right, previewTarget.Top);
-            previewTarget.Size = new Size(width, height);
-
-            int below = previewSource.Bottom + 8;
-
-            checkBoxPreviewStatics.Top = below;
-            checkBoxPreviewOverlay.Top = below;
-
-            textBoxPreview.Location = new Point(right, below - 4);
-            textBoxPreview.Width = width;
-        }
-
         private void OnClickBrowse(object sender, EventArgs e)
         {
             using (var dialog = new FolderBrowserDialog
@@ -198,14 +190,87 @@ namespace UoFiddler.Controls.Forms
             {
                 if (dialog.ShowDialog(this) == DialogResult.OK)
                 {
-                    textBoxFolder.Text = dialog.SelectedPath;
+                    _settingFolder = true;
+
+                    try
+                    {
+                        textBoxFolder.Text = dialog.SelectedPath;
+                    }
+                    finally
+                    {
+                        _settingFolder = false;
+                    }
                 }
             }
         }
 
         private void OnFolderChanged(object sender, EventArgs e)
         {
+            _detectDebounce.Stop();
+
+            if (_settingFolder)
+            {
+                Detect();
+
+                return;
+            }
+
+            _detectDebounce.Start();
+        }
+
+        private void OnDetectDebounceTick(object sender, EventArgs e)
+        {
+            _detectDebounce.Stop();
+
+            if (IsDisposed)
+            {
+                return;
+            }
+
             Detect();
+        }
+
+        /// <summary>Runs a detection the folder box is still holding back, so nothing acts on the old folder's answer.</summary>
+        private void FlushDetection()
+        {
+            if (!_detectDebounce.Enabled)
+            {
+                return;
+            }
+
+            _detectDebounce.Stop();
+            Detect();
+        }
+
+        private void OnPreviewHoverTileChanged(object sender, EventArgs e)
+        {
+            MapRegionPreview panel = (MapRegionPreview)sender;
+            Label label = ReferenceEquals(panel, previewSource) ? labelSourceHover : labelTargetHover;
+            Point? tile = panel.HoverTile;
+
+            label.Text = tile.HasValue
+                ? string.Format(CultureInfo.InvariantCulture, "tile {0}, {1}", tile.Value.X, tile.Value.Y)
+                : string.Empty;
+        }
+
+        private void OnClickSourceFitRegion(object sender, EventArgs e)
+        {
+            previewSource.FitSelection();
+        }
+
+        private void OnClickSourceWholeMap(object sender, EventArgs e)
+        {
+            previewSource.FitMap();
+        }
+
+        private void OnClickTargetFitRegion(object sender, EventArgs e)
+        {
+            previewTarget.FitSelection();
+        }
+
+        private void OnClickTargetWholeMap(object sender, EventArgs e)
+        {
+            previewTarget.FitMap();
         }
 
         /// <summary>
@@ -227,6 +292,12 @@ namespace UoFiddler.Controls.Forms
             SetMaximum(numericUpDownY1, map.Height - 1);
             SetMaximum(numericUpDownY2, map.Height - 1);
 
+            if (!_ready || _autoPicking)
+            {
+                return;
+            }
+
+            _detectDebounce.Stop();
             Detect();
         }
 
@@ -248,13 +319,22 @@ namespace UoFiddler.Controls.Forms
         private void Detect()
         {
             SupportedMap map = SelectedMap;
+            string folder = textBoxFolder.Text;
+
+            if (ReferenceEquals(map, _detectedMap) && string.Equals(folder, _detectedFolder, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _detectedFolder = folder;
+            _detectedMap = map;
 
             _detectionKnown = false;
             _detectionEvidence = null;
             labelDetected.Text = string.Empty;
             labelSizeWarning.Text = string.Empty;
 
-            if (map == null || !Directory.Exists(textBoxFolder.Text))
+            if (map == null || !Directory.Exists(folder))
             {
                 RebuildSourceMap(null);
                 UpdatePreview();
@@ -262,11 +342,30 @@ namespace UoFiddler.Controls.Forms
                 return;
             }
 
-            _detectionKnown = MapSizes.TryDetect(textBoxFolder.Text, map.Id, out _detectedSize, out _detectionEvidence);
+            _uiMemory.MapCopyFolder = folder;
+
+            _detectionKnown = MapSizes.TryDetect(folder, map.Id, out _detectedSize, out _detectionEvidence);
+
+            bool picked = false;
+
+            if (_detectionKnown && (_detectedSize.Width != map.Width || _detectedSize.Height != map.Height))
+            {
+                SupportedMap match = FindEntry(map.Id, _detectedSize);
+
+                if (match != null)
+                {
+                    SelectEntry(match);
+                    map = match;
+                    _detectedMap = match;
+                    picked = true;
+                }
+            }
 
             RebuildSourceMap(map);
 
-            labelDetected.Text = _detectionKnown ? $"folder holds {_detectedSize}" : "size not recognised";
+            labelDetected.Text = _detectionKnown
+                ? picked ? $"folder holds {_detectedSize}, entry picked to match" : $"folder holds {_detectedSize}"
+                : "size not recognised";
 
             if (_detectionKnown && _detectedSize.Width == map.Width && _detectedSize.Height == map.Height)
             {
@@ -282,6 +381,35 @@ namespace UoFiddler.Controls.Forms
             }
 
             UpdatePreview();
+        }
+
+        /// <summary>The entry of facet <paramref name="id"/> that has <paramref name="size"/>, if the list has one.</summary>
+        private SupportedMap FindEntry(int id, MapSize size)
+        {
+            foreach (object item in comboBoxMapID.Items)
+            {
+                if (item is SupportedMap entry && entry.Id == id && entry.Width == size.Width && entry.Height == size.Height)
+                {
+                    return entry;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Selects <paramref name="entry"/> without starting a second detection; the caller already has the answer.</summary>
+        private void SelectEntry(SupportedMap entry)
+        {
+            _autoPicking = true;
+
+            try
+            {
+                comboBoxMapID.SelectedItem = entry;
+            }
+            finally
+            {
+                _autoPicking = false;
+            }
         }
 
         private void OnOptionChanged(object sender, EventArgs e)
@@ -643,8 +771,8 @@ namespace UoFiddler.Controls.Forms
 
             var sb = new StringBuilder();
 
-            // Kept short: this sits on one line beside the spinners, and an ellipsis in the middle
-            // of the warning is worse than no warning at all.
+            // Kept short: the label wraps over a few lines in the options column, and a warning cut
+            // off at the bottom is worse than no warning at all.
             sb.Append(CultureInfo.InvariantCulture,
                 $"region z  land {Span(_zSurvey.Land, 0)}, statics {Span(_zSurvey.Statics, 0)}");
 
@@ -694,6 +822,8 @@ namespace UoFiddler.Controls.Forms
             {
                 return;
             }
+
+            FlushDetection();
 
             SupportedMap map = SelectedMap;
 
@@ -929,6 +1059,9 @@ namespace UoFiddler.Controls.Forms
         {
             _cancellation?.Dispose();
             _cancellation = null;
+
+            _detectDebounce.Stop();
+            _detectDebounce.Dispose();
 
             _zDebounce.Stop();
             _zDebounce.Dispose();

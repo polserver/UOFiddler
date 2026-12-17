@@ -24,6 +24,12 @@ namespace UoFiddler.Controls.Classes
         public string SpriteSheetFolder { get; set; }
 
         /// <summary>
+        /// Folder the Map and Statics Copy dialog last read a source map from, so reopening the dialog starts
+        /// there. Null until a folder has been chosen in it.
+        /// </summary>
+        public string MapCopyFolder { get; set; }
+
+        /// <summary>
         /// <see cref="SpriteSheetFolder"/>, or <paramref name="outputPath"/> (the profile's output path) until a
         /// sheet has been saved or opened.
         /// </summary>

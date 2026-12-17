@@ -34,7 +34,7 @@ namespace UoFiddler.Controls.UserControls
     {
         public MapControl(UltimaClient client, IGameClientProcess gameClient, AppPaths paths, AppSettings appSettings,
             ProfileSettings settings, FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus,
-            MapOverlayStore overlays, ILoggerFactory loggerFactory)
+            MapOverlayStore overlays, UiMemory uiMemory, ILoggerFactory loggerFactory)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(gameClient);
@@ -45,6 +45,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(events);
             ArgumentNullException.ThrowIfNull(pluginMenus);
             ArgumentNullException.ThrowIfNull(overlays);
+            ArgumentNullException.ThrowIfNull(uiMemory);
             ArgumentNullException.ThrowIfNull(loggerFactory);
 
             _client = client;
@@ -56,6 +57,7 @@ namespace UoFiddler.Controls.UserControls
             _events = events;
             _pluginMenus = pluginMenus;
             _overlays = overlays;
+            _uiMemory = uiMemory;
             _loggerFactory = loggerFactory;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -165,6 +167,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppEvents _events;
         private readonly PluginMenus _pluginMenus;
         private readonly MapOverlayStore _overlays;
+        private readonly UiMemory _uiMemory;
         private readonly ILoggerFactory _loggerFactory;
 
         // Renders the blocks the view misses off the UI thread; created on first use.
@@ -1594,7 +1597,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showForm = new MapReplaceForm(Client, CurrentMap, _appSettings, _settings, _loggerFactory.CreateLogger<MapReplaceForm>())
+            _showForm = new MapReplaceForm(Client, CurrentMap, _appSettings, _settings, _uiMemory,
+                _loggerFactory.CreateLogger<MapReplaceForm>(), _loggerFactory.CreateLogger<MapBlockLoader>())
             {
                 TopMost = true
             };
@@ -1610,7 +1614,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _showFormMapDiff = new MapDiffInsertForm(Client, CurrentMap, _appSettings, _settings, _loggerFactory.CreateLogger<MapDiffInsertForm>())
+            _showFormMapDiff = new MapDiffInsertForm(Client, CurrentMap, _appSettings, _settings,
+                _loggerFactory.CreateLogger<MapDiffInsertForm>(), _loggerFactory.CreateLogger<MapBlockLoader>())
             {
                 TopMost = true
             };
