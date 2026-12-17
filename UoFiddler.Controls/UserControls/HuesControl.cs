@@ -25,7 +25,7 @@ using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
 {
-    public partial class HuesControl : UserControl
+    public partial class HuesControl : UserControl, ITabCommands
     {
         private readonly UltimaClient _client;
         private readonly AppPaths _paths;
@@ -33,6 +33,8 @@ namespace UoFiddler.Controls.UserControls
         private readonly ProfileSettings _settings;
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
+        private readonly TabStatusLine _status;
+        private readonly IDisposable _saveButtonState;
 
         // The recent row of the hue editors this tab opens, kept while the session lasts.
         private readonly RecentColors _recentColors = new RecentColors();
@@ -41,6 +43,10 @@ namespace UoFiddler.Controls.UserControls
         /// The client this control reads from.
         /// </summary>
         public UltimaClient Client => _client;
+
+        public TabCommandTable Commands { get; }
+
+        public bool SavesFiles => true;
 
         public HuesControl(UltimaClient client, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
             FileChangeTracker changes, AppEvents events)
@@ -68,6 +74,19 @@ namespace UoFiddler.Controls.UserControls
 
             _nameSearchDebouncer = new InputDebouncer(this, OnNameSearchDebounced);
             HueNameToolStripTextBox.TextChanged += HueNameToolStripTextBox_TextChanged;
+
+            _status = new TabStatusLine(StatusStrip, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(SaveButton, _changes, FileChangeTracker.Hues);
+            Disposed += (_, _) => _saveButtonState.Dispose();
+
+            Commands = new TabCommandTable(() => !HuesTopMenuToolStrip.ContainsFocus);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), CanSave, SaveButton);
+            Commands.Add(StandardCommands.FindName, () => FocusSearchBox(HueNameToolStripTextBox), null, HueNameToolStripTextBox);
+            Commands.Add(StandardCommands.GoToIndex, () => FocusSearchBox(HueIndexToolStripTextBox), null, HueIndexToolStripTextBox);
+            Commands.Add(StandardCommands.FindNext, () => FindNextName(true), HasNameSearchText, SearchNameToolStripButton);
+            Commands.Add(StandardCommands.FindPrevious, () => FindNextName(false), HasNameSearchText);
+            Commands.Add(StandardCommands.Export, () => OnExport(this, EventArgs.Empty), HasEditableSelection, exportToolStripMenuItem);
+            Commands.Add(StandardCommands.PrimaryAction, OpenHueEditor, HasEditableSelection);
         }
 
         private const int _itemHeight = 20;
@@ -93,6 +112,7 @@ namespace UoFiddler.Controls.UserControls
             get => _selected;
             set
             {
+                int previous = _selected;
                 _selected = value;
                 if (IsAncestorSiteInDesignMode || FormsDesignerHelper.IsInDesignMode())
                 {
@@ -103,6 +123,13 @@ namespace UoFiddler.Controls.UserControls
                 {
                     return;
                 }
+
+                if (previous != value)
+                {
+                    _status.ClearMessage();
+                }
+
+                UpdateStatusLabels();
 
                 if (Client.Hues.List.Length > 0)
                 {
@@ -122,6 +149,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _selected = 0;
+            _status.ClearMessage();
             OnLoad(this, EventArgs.Empty);
         }
 
@@ -138,6 +166,8 @@ namespace UoFiddler.Controls.UserControls
             {
                 pictureBox.MouseDoubleClick -= OnMouseDoubleClick;
                 pictureBox.ContextMenuStrip = new ContextMenuStrip();
+                SaveButton.Visible = false;
+                MiscToolStripDropDownButton.Visible = false;
             }
 
             vScrollBar.Minimum = 0;
@@ -177,6 +207,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
+            UpdateStatusLabels();
             pictureBox.Invalidate();
         }
 
@@ -199,6 +230,7 @@ namespace UoFiddler.Controls.UserControls
             vScrollBar.Value = 0;
             vScrollBar.Maximum = _visibleRows.Length;
 
+            int previousSelected = _selected;
             if (_visibleRows.Length == 0)
             {
                 // Nothing matches the name filter: don't leave a hidden hue selected
@@ -209,8 +241,31 @@ namespace UoFiddler.Controls.UserControls
                 _selected = _visibleRows[0];
             }
 
+            if (_selected != previousSelected)
+            {
+                _status.ClearMessage();
+            }
+
+            UpdateStatusLabels();
             ScrollToHue(_selected);
             pictureBox.Invalidate();
+        }
+
+        /// <summary>
+        /// Shows the selected hue's index and name on the status line.
+        /// </summary>
+        private void UpdateStatusLabels()
+        {
+            if (_selected < 0 || _selected >= Client.Hues.List.Length)
+            {
+                IndexLabel.Text = "Index:";
+                NameLabel.Text = "Name:";
+                return;
+            }
+
+            Hue hue = Client.Hues.List[_selected];
+            IndexLabel.Text = "Index: " + TabStatusLine.FormatId(hue.Index + (IndexOffsetButton.Checked ? 1 : 0));
+            NameLabel.Text = "Name: " + hue.Name;
         }
 
         /// <summary>
@@ -398,11 +453,36 @@ namespace UoFiddler.Controls.UserControls
         private void OnMouseDoubleClick(object sender, MouseEventArgs e)
         {
             UpdateSelection();
+            OpenHueEditor();
+        }
 
+        private void OpenHueEditor()
+        {
             if (Selected >= 0)
             {
                 new HueEditForm(Client, Selected, _paths, _appSettings, _settings, _changes, _events, _recentColors).Show();
             }
+        }
+
+        private bool CanSave()
+        {
+            return _loaded && HuesEditable;
+        }
+
+        private bool HasEditableSelection()
+        {
+            return _loaded && HuesEditable && _selected >= 0;
+        }
+
+        private bool HasNameSearchText()
+        {
+            return !string.IsNullOrEmpty(HueNameToolStripTextBox.Text);
+        }
+
+        private static void FocusSearchBox(ToolStripTextBox box)
+        {
+            box.Focus();
+            box.SelectAll();
         }
 
         private void OnClickSave(object sender, EventArgs e)
@@ -411,7 +491,7 @@ namespace UoFiddler.Controls.UserControls
             Client.Hues.Save(path);
             _changes.SetChanged(FileChangeTracker.Hues, false);
 
-            FileSavedDialog.Show(FindForm(), path, SaveFeedback.OneFile);
+            SaveFeedback.Saved(FindForm(), path);
         }
 
         private void OnTextChangedReplace(object sender, EventArgs e)
@@ -458,7 +538,7 @@ namespace UoFiddler.Controls.UserControls
             string path = _settings.OutputPath;
             string fileName = Path.Combine(path, $"Hue {_selected}.txt");
             Client.Hues.List[_selected].Export(fileName);
-            FileSavedDialog.Show(FindForm(), fileName, "Hue saved successfully.");
+            SaveFeedback.Exported(_status, fileName);
         }
 
         private void OnImport(object sender, EventArgs e)
@@ -534,35 +614,28 @@ namespace UoFiddler.Controls.UserControls
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == (Keys.Control | Keys.F))
-            {
-                HueNameToolStripTextBox.Focus();
-                HueNameToolStripTextBox.SelectAll();
-                return true;
-            }
-
-            if (keyData == (Keys.Control | Keys.G))
-            {
-                HueIndexToolStripTextBox.Focus();
-                HueIndexToolStripTextBox.SelectAll();
-                return true;
-            }
-
-            if (keyData == Keys.F3 && !HueNameToolStripTextBox.TextBox.Focused &&
-                !string.IsNullOrEmpty(HueNameToolStripTextBox.Text))
-            {
-                SettleNameSearch();
-                FindByName(Selected);
-                return true;
-            }
-
-            return base.ProcessCmdKey(ref msg, keyData);
+            return Commands.TryRun(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void SearchNameToolStripButton_Click(object sender, EventArgs e)
         {
+            FindNextName(true);
+        }
+
+        /// <summary>
+        /// F3 / Shift+F3 and the Find next button: the next or previous hue whose name matches the name box.
+        /// </summary>
+        private void FindNextName(bool forward)
+        {
             SettleNameSearch();
-            FindByName(Selected);
+            if (forward)
+            {
+                FindByName(Selected);
+            }
+            else
+            {
+                FindPreviousByName(Selected);
+            }
         }
 
         private void HueNameToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
@@ -606,6 +679,27 @@ namespace UoFiddler.Controls.UserControls
             ScrollToHue(searchResult.Index);
         }
 
+        private void FindPreviousByName(int startIndex)
+        {
+            string search = HueNameToolStripTextBox.Text.Trim();
+            if (string.IsNullOrEmpty(search))
+            {
+                return;
+            }
+
+            // The last match before the selection, else wrap to the last match of the list
+            Hue searchResult = _visibleRows.Select(i => Client.Hues.List[i]).LastOrDefault(hue =>
+                hue.Index < startIndex && SearchHelper.NameMatches(hue.Name, search))
+                ?? _visibleRows.Select(i => Client.Hues.List[i]).LastOrDefault(hue => SearchHelper.NameMatches(hue.Name, search));
+            if (searchResult == null)
+            {
+                return;
+            }
+
+            Selected = searchResult.Index;
+            ScrollToHue(searchResult.Index);
+        }
+
         private Hue FindByNameInternal(string search, int currentIndex)
         {
             return _visibleRows.Select(i => Client.Hues.List[i]).FirstOrDefault(hue =>
@@ -618,11 +712,16 @@ namespace UoFiddler.Controls.UserControls
 
             Client.Hues.ExportHueList(fileName);
 
-            FileSavedDialog.Show(FindForm(), fileName, "Hue names list saved successfully.");
+            SaveFeedback.Saved(FindForm(), fileName);
         }
 
         private void IndexOffsetButton_CheckedChanged(object sender, EventArgs e)
         {
+            if (_loaded)
+            {
+                UpdateStatusLabels();
+            }
+
             pictureBox.Invalidate();
         }
     }
