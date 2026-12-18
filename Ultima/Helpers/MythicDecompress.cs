@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 
 namespace Ultima.Helpers
 {
-    public static class MythicDecompress
+    internal static class MythicDecompress
     {
         private const uint HeaderXorKey = 0x8E2C9A3D;
         private const int FrequencyHeaderSize = 1024; // 256 ints

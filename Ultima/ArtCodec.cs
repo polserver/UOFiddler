@@ -23,7 +23,7 @@ namespace Ultima
         /// <summary>
         /// Size of a land tile entry: 1012 16-bit pixels.
         /// </summary>
-        public const int LandTileBytes = 2024;
+        internal const int LandTileBytes = 2024;
 
         /// <summary>
         /// Validates if a static image will fit within the MUL format limits by computing
@@ -142,7 +142,7 @@ namespace Ultima
         /// <summary>
         /// Reads the width and height from a static art entry's 8-byte header.
         /// </summary>
-        public static bool TryReadStaticSize(ReadOnlySpan<byte> entry, out int width, out int height)
+        internal static bool TryReadStaticSize(ReadOnlySpan<byte> entry, out int width, out int height)
         {
             width = height = 0;
             if (entry.Length < 8)
@@ -159,7 +159,7 @@ namespace Ultima
         /// Decodes a land tile entry into a new 44x44 <see cref="UoPixelFormat.Argb1555"/> image, or returns
         /// null when <paramref name="entry"/> is shorter than <see cref="LandTileBytes"/>.
         /// </summary>
-        public static UoImage DecodeLand(ReadOnlySpan<byte> entry)
+        internal static UoImage DecodeLand(ReadOnlySpan<byte> entry)
         {
             if (entry.Length < LandTileBytes)
             {
@@ -175,7 +175,7 @@ namespace Ultima
         /// Decodes a land tile entry (at least <see cref="LandTileBytes"/> long) into a 44x44 row-major
         /// buffer; the pixels outside the diamond are left as they are.
         /// </summary>
-        public static void DecodeLand(ReadOnlySpan<byte> entry, Span<ushort> destination)
+        internal static void DecodeLand(ReadOnlySpan<byte> entry, Span<ushort> destination)
         {
             ReadOnlySpan<ushort> words = MemoryMarshal.Cast<byte, ushort>(entry.Slice(0, LandTileBytes));
             int w = 0;
@@ -206,7 +206,7 @@ namespace Ultima
         /// Decodes a static art entry into a new <see cref="UoPixelFormat.Argb1555"/> image, or returns null
         /// if it is empty or invalid.
         /// </summary>
-        public static UoImage DecodeStatic(ReadOnlySpan<byte> entry)
+        internal static UoImage DecodeStatic(ReadOnlySpan<byte> entry)
         {
             if (!TryReadStaticSize(entry, out int width, out int height))
             {
@@ -221,7 +221,7 @@ namespace Ultima
         /// Decodes static art RLE into a cleared 16bpp buffer. A run that would leave its row ends the row;
         /// returns false if a read falls outside <paramref name="entry"/>.
         /// </summary>
-        public static bool DecodeStatic(ReadOnlySpan<byte> entry, Span<ushort> destination, int width, int height, int strideInPixels)
+        internal static bool DecodeStatic(ReadOnlySpan<byte> entry, Span<ushort> destination, int width, int height, int strideInPixels)
         {
             ReadOnlySpan<ushort> dat = MemoryMarshal.Cast<byte, ushort>(entry);
             int start = 4 + height;

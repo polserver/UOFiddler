@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace Ultima
 {
-    public class MulFileAccessor : IFileAccessor
+    internal sealed class MulFileAccessor : IFileAccessor
     {
         public Entry3D[] Index { get; }
 

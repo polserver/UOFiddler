@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
@@ -18,7 +19,7 @@ using System.Text;
 using System.Windows.Forms;
 using Ultima;
 using Ultima.Gdi;
-using Ultima.Helpers;
+using Ultima.IO;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -830,16 +831,16 @@ namespace UoFiddler.Controls.UserControls
                 case 4:
                 {
                     bool land = index < 0x4000;
-                    Bitmap bmp = (land ? ArtCodec.DecodeLand(data) : ArtCodec.DecodeStatic(data)).ToBitmap();
+                    Bitmap bmp = (land ? ArtDecoder.DecodeLand(data) : ArtDecoder.DecodeStatic(data)).ToBitmap();
                     string info = land ? $"Land Tile  ID: 0x{index:X4}" : $"Static Item  ID: 0x{index - 0x4000:X4}";
                     ShowDecodedImage(patch, bmp, info);
                     break;
                 }
                 case 10:
-                    ShowDecodedImage(patch, TextureStore.DecodeEntry(data, patch.Extra).ToBitmap(), $"Texture  ID: 0x{index:X4}");
+                    ShowDecodedImage(patch, TextureDecoder.Decode(data, patch.Extra).ToBitmap(), $"Texture  ID: 0x{index:X4}");
                     break;
                 case 12:
-                    ShowDecodedImage(patch, GumpCodec.DecodeEntry(data, patch.Extra).ToBitmap(), $"Gump  ID: 0x{index:X4}");
+                    ShowDecodedImage(patch, GumpDecoder.Decode(data, patch.Extra).ToBitmap(), $"Gump  ID: 0x{index:X4}");
                     break;
                 case 14:
                 {
@@ -1014,7 +1015,7 @@ namespace UoFiddler.Controls.UserControls
 
             Span<byte> header = stackalloc byte[4];
             fs.ReadExactly(header);
-            int count = new SpanReader(header).ReadInt32();
+            int count = BinaryPrimitives.ReadInt32LittleEndian(header);
             var patches = new Entry5D[count];
 
             // The table only, in one read; a table the file cuts short fails on the same entry as before.
@@ -1022,14 +1023,19 @@ namespace UoFiddler.Controls.UserControls
             byte[] table = new byte[tableLength];
             fs.ReadExactly(table);
 
-            SpanReader reader = new SpanReader(table);
             for (int i = 0; i < count; i++)
             {
-                patches[i].File = reader.ReadInt32();
-                patches[i].Index = reader.ReadInt32();
-                patches[i].Lookup = reader.ReadInt32();
-                patches[i].Length = reader.ReadInt32();
-                patches[i].Extra = reader.ReadInt32();
+                if (table.Length - (i * 20L) < 20)
+                {
+                    throw new System.IO.EndOfStreamException();
+                }
+
+                ReadOnlySpan<byte> row = table.AsSpan(i * 20, 20);
+                patches[i].File = BinaryPrimitives.ReadInt32LittleEndian(row);
+                patches[i].Index = BinaryPrimitives.ReadInt32LittleEndian(row[4..]);
+                patches[i].Lookup = BinaryPrimitives.ReadInt32LittleEndian(row[8..]);
+                patches[i].Length = BinaryPrimitives.ReadInt32LittleEndian(row[12..]);
+                patches[i].Extra = BinaryPrimitives.ReadInt32LittleEndian(row[16..]);
             }
             return patches;
         }

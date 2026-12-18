@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Ultima
 {
-    public static class BinaryExtensions
+    internal static class BinaryExtensions
     {
         public static void WriteString(this BinaryWriter writer, string data)
         {

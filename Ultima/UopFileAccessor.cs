@@ -8,7 +8,7 @@ using Ultima.Helpers;
 
 namespace Ultima
 {
-    public class UopFileAccessor : IFileAccessor
+    internal sealed class UopFileAccessor : IFileAccessor
     {
         private const int _legacyGumpId = 9834;
 

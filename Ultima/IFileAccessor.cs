@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Ultima
 {
-    public interface IFileAccessor
+    internal interface IFileAccessor
     {
         public IEntry GetEntry(int index);
         void ApplyPatch(Entry5D patch);
