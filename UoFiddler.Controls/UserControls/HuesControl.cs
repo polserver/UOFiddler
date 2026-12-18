@@ -579,7 +579,26 @@ namespace UoFiddler.Controls.UserControls
                 borderColor, borderWidth, ButtonBorderStyle.Solid);
         }
 
-        private void HueIndexToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
+        // Typing selects the hue with that index; keys that do not change the text (Ctrl+G, F3) leave the selection alone.
+        private void HueIndexToolStripTextBox_TextChanged(object sender, EventArgs e)
+        {
+            SelectHueByIndexText();
+        }
+
+        // Enter selects the hue again, as it did when every key-up searched.
+        private void HueIndexToolStripTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode != Keys.Enter)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            SelectHueByIndexText();
+        }
+
+        private void SelectHueByIndexText()
         {
             var maximumIndex = Client.Hues.List.Length;
 

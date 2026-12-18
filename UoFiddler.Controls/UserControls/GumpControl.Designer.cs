@@ -362,7 +362,8 @@ namespace UoFiddler.Controls.UserControls
             searchByIdToolStripTextBox.Name = "searchByIdToolStripTextBox";
             searchByIdToolStripTextBox.Size = new System.Drawing.Size(100, 25);
             searchByIdToolStripTextBox.ToolTipText = "Go to index";
-            searchByIdToolStripTextBox.KeyUp += SearchByIdToolStripTextBox_KeyUp;
+            searchByIdToolStripTextBox.KeyDown += SearchByIdToolStripTextBox_KeyDown;
+            searchByIdToolStripTextBox.TextChanged += SearchByIdToolStripTextBox_TextChanged;
             // 
             // toolStripSeparator4
             // 
