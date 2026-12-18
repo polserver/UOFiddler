@@ -32,6 +32,10 @@
 			<Private>false</Private>
 			<ExcludeAssets>runtime</ExcludeAssets>
 		</ProjectReference>
+		<ProjectReference Include="..\Ultima.Gdi\Ultima.Gdi.csproj">
+			<Private>false</Private>
+			<ExcludeAssets>runtime</ExcludeAssets>
+		</ProjectReference>
 	</ItemGroup>
 	<Target Name="CopyRenderingDependencies" AfterTargets="Build" DependsOnTargets="ResolvePackageAssets">
 		<ItemGroup>

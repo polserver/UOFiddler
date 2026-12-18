@@ -36,6 +36,10 @@
 			<Private>false</Private>
 			<ExcludeAssets>runtime</ExcludeAssets>
 		</ProjectReference>
+		<ProjectReference Include="..\Ultima.Gdi\Ultima.Gdi.csproj">
+			<Private>false</Private>
+			<ExcludeAssets>runtime</ExcludeAssets>
+		</ProjectReference>
 		<ProjectReference Include="..\UoFiddler.Controls\UoFiddler.Controls.csproj">
 			<Private>false</Private>
 			<ExcludeAssets>runtime</ExcludeAssets>

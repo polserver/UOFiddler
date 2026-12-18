@@ -12,6 +12,8 @@
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
+using Ultima.Gdi;
+using Ultima.Imaging;
 
 namespace Ultima.GoldenTests
 {
@@ -80,6 +82,37 @@ namespace Ultima.GoldenTests
             finally
             {
                 bitmap.UnlockBits(data);
+            }
+        }
+
+        /// <summary>Emits exactly what the <see cref="Bitmap"/> overload emits for the same pixels in the mapped GDI format.</summary>
+        public static void Add(GoldenHasher hasher, UoImage image)
+        {
+            // The GDI path has no zero-size bitmaps (ToBitmap gives null), so an empty image hashes as null.
+            if (image == null || image.Width == 0 || image.Height == 0)
+            {
+                hasher.AddMarker("null-bitmap");
+                return;
+            }
+
+            hasher.AddMarker("bitmap");
+            hasher.Add(image.Width);
+            hasher.Add(image.Height);
+            hasher.Add((int)image.Format.ToGdiPixelFormat());
+
+            if (image.Format == UoPixelFormat.Indexed8)
+            {
+                hasher.Add(image.Palette.Length);
+                foreach (uint entry in image.Palette)
+                {
+                    hasher.Add((int)entry);
+                }
+            }
+
+            ReadOnlySpan<byte> bytes = image.Bytes;
+            for (int y = 0; y < image.Height; ++y)
+            {
+                hasher.AppendRaw(bytes.Slice(y * image.Stride, image.Stride));
             }
         }
     }
