@@ -71,6 +71,23 @@ namespace UoFiddler.Controls.Classes
             return string.IsNullOrEmpty(text) || FindEntryUsingStringComparison(text, name).EntryFound;
         }
 
+        /// <summary>
+        /// The row a Find next (<paramref name="forward"/>) or Find previous looks at in its
+        /// <paramref name="step"/>-th try (0 to <paramref name="count"/> - 1): from the row after (before) the
+        /// selected <paramref name="start"/>, wrapping at the ends, with the selected row itself last.
+        /// A <paramref name="start"/> outside the list starts at the first (last) row.
+        /// </summary>
+        public static int WrapPosition(int start, int step, int count, bool forward)
+        {
+            if (start < 0 || start >= count)
+            {
+                start = forward ? -1 : count;
+            }
+
+            int position = forward ? start + 1 + step : start - 1 - step;
+            return ((position % count) + count) % count;
+        }
+
         private static SearchResult FindEntryUsingStringComparison(string pattern, string input)
         {
             var found = !string.IsNullOrEmpty(input) && input.ContainsCaseInsensitive(pattern);

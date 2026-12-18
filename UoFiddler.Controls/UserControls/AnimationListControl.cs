@@ -907,7 +907,7 @@ namespace UoFiddler.Controls.UserControls
 
         /// <summary>
         /// F3 / Shift+F3 and the Find next button: the next or previous body after the selected one that
-        /// matches the name box; stops at the end of the tree.
+        /// matches the name box, wrapping at the ends of the tree.
         /// </summary>
         private void FindBody(bool forward)
         {
@@ -925,26 +925,13 @@ namespace UoFiddler.Controls.UserControls
             }
 
             int current = selected == null ? -1 : nodes.IndexOf(selected);
-            if (forward)
+            for (int step = 0; step < nodes.Count; ++step)
             {
-                for (int i = current + 1; i < nodes.Count; ++i)
+                int i = SearchHelper.WrapPosition(current, step, nodes.Count, forward);
+                if (match(nodes[i]))
                 {
-                    if (match(nodes[i]))
-                    {
-                        SelectBodyNode(nodes[i]);
-                        return;
-                    }
-                }
-            }
-            else
-            {
-                for (int i = (current < 0 ? nodes.Count : current) - 1; i >= 0; --i)
-                {
-                    if (match(nodes[i]))
-                    {
-                        SelectBodyNode(nodes[i]);
-                        return;
-                    }
+                    SelectBodyNode(nodes[i]);
+                    return;
                 }
             }
         }

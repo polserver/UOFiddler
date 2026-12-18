@@ -732,18 +732,12 @@ namespace UoFiddler.Controls.UserControls
             var indices = land ? _landIndices : _itemIndices;
             var listView = land ? listViewLand : listViewItem;
 
-            int start = 0;
-            if (next && listView.SelectedIndices.Count > 0)
-            {
-                start = listView.SelectedIndices[0] + 1;
-                if (start >= indices.Length)
-                {
-                    start = 0;
-                }
-            }
+            // Find next starts after the selection and wraps; a typed search starts at the first row.
+            int start = next && listView.SelectedIndices.Count > 0 ? listView.SelectedIndices[0] : -1;
 
-            for (int i = start; i < indices.Length; ++i)
+            for (int step = 0; step < indices.Length; ++step)
             {
+                int i = SearchHelper.WrapPosition(start, step, indices.Length, true);
                 int graphic = indices[i];
                 string candidate = land
                     ? Client.TileData.LandTable[graphic].Name
@@ -774,18 +768,12 @@ namespace UoFiddler.Controls.UserControls
             var indices = land ? _landIndices : _itemIndices;
             var listView = land ? listViewLand : listViewItem;
 
-            int start = indices.Length - 1;
-            if (listView.SelectedIndices.Count > 0)
-            {
-                start = listView.SelectedIndices[0] - 1;
-                if (start < 0)
-                {
-                    start = indices.Length - 1;
-                }
-            }
+            // Starts before the selection and wraps to the last row.
+            int start = listView.SelectedIndices.Count > 0 ? listView.SelectedIndices[0] : -1;
 
-            for (int i = start; i >= 0; --i)
+            for (int step = 0; step < indices.Length; ++step)
             {
+                int i = SearchHelper.WrapPosition(start, step, indices.Length, false);
                 int graphic = indices[i];
                 string candidate = land
                     ? Client.TileData.LandTable[graphic].Name

@@ -276,24 +276,14 @@ namespace UoFiddler.Controls.UserControls
         /// <returns></returns>
         private bool SearchName(string name, bool next)
         {
-            int index = 0;
-            if (next)
-            {
-                if (_selectedGraphicId >= 0)
-                {
-                    index = _itemList.IndexOf(_selectedGraphicId) + 1;
-                }
-
-                if (index >= _itemList.Count)
-                {
-                    index = 0;
-                }
-            }
+            // Find next starts after the selection and wraps; a typed search starts at the first item.
+            int start = next && _selectedGraphicId >= 0 ? _itemList.IndexOf(_selectedGraphicId) : -1;
 
             var searchMethod = SearchHelper.GetSearchMethod();
 
-            for (int i = index; i < _itemList.Count; ++i)
+            for (int step = 0; step < _itemList.Count; ++step)
             {
+                int i = SearchHelper.WrapPosition(start, step, _itemList.Count, true);
                 var searchResult = searchMethod(name, Client.TileData.ItemTable[_itemList[i]].Name);
                 if (searchResult.HasErrors)
                 {
@@ -2280,18 +2270,12 @@ namespace UoFiddler.Controls.UserControls
         {
             var searchMethod = SearchHelper.GetSearchMethod();
 
-            int index = _itemList.Count - 1;
-            if (_selectedGraphicId >= 0)
-            {
-                index = _itemList.IndexOf(_selectedGraphicId) - 1;
-                if (index < 0)
-                {
-                    index = _itemList.Count - 1;
-                }
-            }
+            // Starts before the selection and wraps to the last item.
+            int start = _selectedGraphicId >= 0 ? _itemList.IndexOf(_selectedGraphicId) : -1;
 
-            for (int i = index; i >= 0; --i)
+            for (int step = 0; step < _itemList.Count; ++step)
             {
+                int i = SearchHelper.WrapPosition(start, step, _itemList.Count, false);
                 var searchResult = searchMethod(name, Client.TileData.ItemTable[_itemList[i]].Name);
                 if (searchResult.HasErrors)
                 {

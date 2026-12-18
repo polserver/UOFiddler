@@ -919,7 +919,7 @@ namespace UoFiddler.Controls.UserControls
 
         /// <summary>
         /// F3 / Shift+F3 and Find next: the next or previous entry after the selected one whose id equals the
-        /// index box value or starts with its text (decimal or 0x hex); stops at the ends of the tree.
+        /// index box value or starts with its text (decimal or 0x hex), wrapping at the ends of the tree.
         /// </summary>
         private void FindEntry(bool forward)
         {
@@ -941,9 +941,10 @@ namespace UoFiddler.Controls.UserControls
 
             TreeNode selected = treeView1.SelectedNode?.Parent ?? treeView1.SelectedNode;
             int current = selected == null ? -1 : selected.Index;
-            int step = forward ? 1 : -1;
-            for (int i = current < 0 && !forward ? treeView1.Nodes.Count - 1 : current + step; i >= 0 && i < treeView1.Nodes.Count; i += step)
+            int count = treeView1.Nodes.Count;
+            for (int step = 0; step < count; ++step)
             {
+                int i = SearchHelper.WrapPosition(current, step, count, forward);
                 if (Matches((int)treeView1.Nodes[i].Tag))
                 {
                     SelectEntryNode(treeView1.Nodes[i]);

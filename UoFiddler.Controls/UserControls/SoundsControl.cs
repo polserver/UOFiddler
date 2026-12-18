@@ -544,57 +544,19 @@ namespace UoFiddler.Controls.UserControls
 
         private void DoSearchName(string name, bool next, bool prev)
         {
-            int index = 0;
-            int selectedIndex = SelectedIndex;
+            // Find next (previous) starts after (before) the selection and wraps; a typed search starts at the first row.
+            int start = next || prev ? SelectedIndex : -1;
 
-            if (prev)
+            for (int step = 0; step < _rows.Count; ++step)
             {
-                if (selectedIndex >= 0)
+                int i = SearchHelper.WrapPosition(start, step, _rows.Count, !prev);
+                if (!_rows[i].Text.ContainsCaseInsensitive(name))
                 {
-                    index = selectedIndex - _soundIdOffset;
+                    continue;
                 }
 
-                if (index <= 0)
-                {
-                    index = 0;
-                }
-
-                for (int i = index - 1; i >= 0; --i)
-                {
-                    if (!_rows[i].Text.ContainsCaseInsensitive(name))
-                    {
-                        continue;
-                    }
-
-                    SelectRow(i);
-                    return;
-                }
-            }
-            else
-            {
-                if (next)
-                {
-                    if (selectedIndex >= 0)
-                    {
-                        index = selectedIndex + 1;
-                    }
-
-                    if (index >= _rows.Count)
-                    {
-                        index = 0;
-                    }
-                }
-
-                for (int i = index; i < _rows.Count; ++i)
-                {
-                    if (!_rows[i].Text.ContainsCaseInsensitive(name))
-                    {
-                        continue;
-                    }
-
-                    SelectRow(i);
-                    return;
-                }
+                SelectRow(i);
+                return;
             }
         }
 
