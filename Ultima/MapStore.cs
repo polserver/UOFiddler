@@ -185,48 +185,39 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Copies this client's map{mapIndex}.mul into <paramref name="path"/>, block by block, setting
-        /// land ids outside 0..0x3FFF to 0 and filling blocks the source does not hold with zeroes.
-        /// Does nothing when the client has no map{mapIndex}.mul.
+        /// Writes this client's map{mapIndex}.mul, or the map{mapIndex}LegacyMUL.uop it holds instead, as
+        /// map{mapIndex}.mul into <paramref name="path"/>, block by block, setting land ids outside 0..0x3FFF to 0
+        /// and filling blocks the source does not hold with zeroes.
         /// </summary>
+        /// <exception cref="FileNotFoundException">The client has neither file.</exception>
         public void RewriteMap(string path, int mapIndex, int width, int height)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            string mapPath = Files.GetFilePath($"map{mapIndex}.mul");
-            if (mapPath == null)
+            if (Files.GetFilePath($"map{mapIndex}.mul") == null && Files.GetFilePath($"map{mapIndex}LegacyMUL.uop") == null)
             {
-                return;
+                throw new FileNotFoundException($"The client has no map{mapIndex}.mul or map{mapIndex}LegacyMUL.uop.");
             }
 
-            using (MappedFile map = new MappedFile(mapPath))
+            // A matrix of its own at the given size: block offsets follow it, and a UOP map's chunks are resolved.
+            using (TileMatrix source = new TileMatrix(this, mapIndex, mapIndex, width, height, null))
             {
-                int blockX = width >> 3;
-                int blockY = height >> 3;
+                int blockX = Math.Max(width >> 3, 0);
+                int blockY = Math.Max(height >> 3, 0);
 
                 string mulPath = Path.Combine(path, $"map{mapIndex}.mul");
 
                 using (FileStream fileStream = new FileStream(mulPath, FileMode.Create, FileAccess.Write, FileShare.Write))
                 {
-                    // Blocks are written a column at a time. From the first block the source cannot give in
-                    // full (it is shorter than the map), every block is written as zeroes.
-                    byte[] column = new byte[Math.Max(blockY, 0) * _mapBlockSize];
-                    bool filling = false;
+                    // Blocks are written a column at a time; a block the source does not hold reads as zeroes.
+                    byte[] column = new byte[blockY * _mapBlockSize];
 
                     for (int x = 0; x < blockX; ++x)
                     {
                         for (int y = 0; y < blockY; ++y)
                         {
                             Span<byte> block = column.AsSpan(y * _mapBlockSize, _mapBlockSize);
-
-                            if (filling || !map.TryGetSpan(((x * blockY) + y) * _mapBlockSize, _mapBlockSize, out ReadOnlySpan<byte> source))
-                            {
-                                filling = true;
-                                block.Clear();
-                                continue;
-                            }
-
-                            source.CopyTo(block);
+                            source.ReadLandBlockBytes(x, y, block);
 
                             for (int i = 0; i < 64; ++i)
                             {

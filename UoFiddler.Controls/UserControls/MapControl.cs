@@ -23,6 +23,7 @@ using System.Xml;
 using Microsoft.Extensions.Logging;
 using Ultima;
 using Ultima.Statics;
+using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -36,7 +37,7 @@ namespace UoFiddler.Controls.UserControls
     {
         public MapControl(UltimaClient client, IGameClientProcess gameClient, AppPaths paths, AppSettings appSettings,
             ProfileSettings settings, FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus,
-            MapOverlayStore overlays, UiMemory uiMemory, ILoggerFactory loggerFactory)
+            MapOverlayStore overlays, UiMemory uiMemory, ILoggerFactory loggerFactory, ClientFileSaveCommand saveCommand)
         {
             ArgumentNullException.ThrowIfNull(client);
             ArgumentNullException.ThrowIfNull(gameClient);
@@ -49,6 +50,7 @@ namespace UoFiddler.Controls.UserControls
             ArgumentNullException.ThrowIfNull(overlays);
             ArgumentNullException.ThrowIfNull(uiMemory);
             ArgumentNullException.ThrowIfNull(loggerFactory);
+            ArgumentNullException.ThrowIfNull(saveCommand);
 
             _client = client;
             _gameClient = gameClient;
@@ -61,6 +63,7 @@ namespace UoFiddler.Controls.UserControls
             _overlays = overlays;
             _uiMemory = uiMemory;
             _loggerFactory = loggerFactory;
+            _saveCommand = saveCommand;
             InitializeComponent();
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
@@ -211,6 +214,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly MapOverlayStore _overlays;
         private readonly UiMemory _uiMemory;
         private readonly ILoggerFactory _loggerFactory;
+        private readonly ClientFileSaveCommand _saveCommand;
 
         // Renders the blocks the view misses off the UI thread; created on first use.
         private MapBlockLoader _loader;
@@ -1582,22 +1586,23 @@ namespace UoFiddler.Controls.UserControls
             pictureBox.Invalidate();
         }
 
-        // Runs the whole-facet rewrite and reports on a worker, with the forms locked meanwhile.
+        // Runs the whole-facet reports and the Save jobs on a worker, with the forms locked meanwhile.
         private readonly BulkExportRunner _facetWorkRunner = new BulkExportRunner();
 
+        /// <summary>
+        /// Writes the cleaned copy of the map file in the container the Save format option picks: map{N}.mul, or
+        /// map{N}LegacyMUL.uop packed from it.
+        /// </summary>
         private async void OnClickRewriteMap(object sender, EventArgs e)
         {
             // Everything the worker reads, taken on the UI thread.
             MapStore maps = Client.Maps;
-            string outputPath = _settings.OutputPath;
             int mapId = _currentMapId;
             int width = CurrentMap.Width;
             int height = CurrentMap.Height;
 
-            if (await _facetWorkRunner.RunAsync(this, "Rewrite map", 1, _ => maps.RewriteMap(outputPath, mapId, width, height)))
-            {
-                SaveFeedback.Saved(FindForm(), Path.Combine(outputPath, $"map{mapId}.mul"));
-            }
+            await _saveCommand.RunAsync(this, FileType.MapLegacyMul, path => maps.RewriteMap(path, mapId, width, height),
+                mapIndex: mapId);
         }
 
         private async void OnClickReportInvisStatics(object sender, EventArgs e)
@@ -1925,6 +1930,26 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
+            // Ask is asked here, per ticked map; the dialog listed the client's own format meanwhile.
+            if (_settings.SaveFormat == ClientFileSaveFormat.Ask)
+            {
+                foreach (MapSaveRow row in rows)
+                {
+                    if (!row.Map)
+                    {
+                        continue;
+                    }
+
+                    if (!SaveFormatResolver.TryResolve(FindForm(), Client, _settings.SaveFormat, FileType.MapLegacyMul, outputPath,
+                            out ContainerFormat format, row.MapId))
+                    {
+                        return;
+                    }
+
+                    row.MapUop = format == ContainerFormat.Uop;
+                }
+            }
+
             await SaveMaps(rows, outputPath);
         }
 
@@ -1947,8 +1972,9 @@ namespace UoFiddler.Controls.UserControls
             }
 
             return new MapSaveRow(mapId, map.FileIndex, _settings.MapNames[mapId],
-                Client.Files.GetFilePath($"map{mapId}.mul") != null)
+                Client.Files.GetFilePath($"map{mapId}.mul") != null || Client.Files.GetFilePath($"map{mapId}LegacyMUL.uop") != null)
             {
+                MapUop = SaveFormatResolver.Resolve(Client, _settings.SaveFormat, FileType.MapLegacyMul, mapId) == ContainerFormat.Uop,
                 HasOverride = indexPath != null && StaticsDefragmenter.FindOverrideIndex(indexPath, map.FileIndex) != null,
                 HasDiffPatches = Client.Maps.UseDiff && map.Tiles.Patch?.StaticBlocksCount > 0,
                 SharesFileWith = sharesFileWith
@@ -1957,8 +1983,8 @@ namespace UoFiddler.Controls.UserControls
 
         /// <summary>
         /// Writes what the Save dialog ticked, one job per statics pair or map file (statics first, so a map failure
-        /// cannot hold them back), on a worker with the forms locked. Map writes the copy Rewrite Map writes; Statics
-        /// runs Defrag Statics' engine with nothing filtered.
+        /// cannot hold them back), on a worker with the forms locked. Map writes the copy Rewrite Map writes, in the row's
+        /// container; Statics runs Defrag Statics' engine with nothing filtered.
         /// </summary>
         private async Task SaveMaps(IReadOnlyList<MapSaveRow> rows, string outputPath)
         {
@@ -1969,7 +1995,8 @@ namespace UoFiddler.Controls.UserControls
 
             // Everything the worker reads, taken on the UI thread. A job's map number is set when it writes statics.
             List<(IReadOnlyList<string> Files, int StaticsOf, Action Write)> jobs = new List<(IReadOnlyList<string>, int, Action)>();
-            MapStore maps = Client.Maps;
+            UltimaClient client = Client;
+            MapStore maps = client.Maps;
             foreach (MapSaveRow row in rows)
             {
                 Map map = GetMap(row.MapId);
@@ -1997,7 +2024,9 @@ namespace UoFiddler.Controls.UserControls
                     int mapId = row.MapId;
                     int width = map.Width;
                     int height = map.Height;
-                    jobs.Add((new[] { MapSavePlan.MapFileName(row) }, -1, () => maps.RewriteMap(outputPath, mapId, width, height)));
+                    ContainerFormat format = row.MapUop ? ContainerFormat.Uop : ContainerFormat.Mul;
+                    jobs.Add((new[] { MapSavePlan.MapFileName(row) }, -1, () => ClientFileSaver.Save(client, FileType.MapLegacyMul, outputPath,
+                        format, path => maps.RewriteMap(path, mapId, width, height), mapId)));
                 }
             }
 
