@@ -67,7 +67,7 @@ namespace UoFiddler.Plugin.MapPreview
 
         public override string Name { get; } = "MapPreviewPlugin";
 
-        public override string Version { get; } = "1.0.0";
+        public override string Version { get; } = "5.0.0";
 
         public override void Initialize()
         {

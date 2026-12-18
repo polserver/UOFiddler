@@ -117,8 +117,28 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="richTextBox1.Text" xml:space="preserve">
-    <value>Version 4.30.3
+  <data name="richTextBoxWhatsNew.Text" xml:space="preserve">
+    <value>Version 5.0.0
+- Faster reading: map, statics, art, gumps, animdata and tiledata are read through memory-mapped files
+- Faster saving: art, gumps, textures, lights, sounds, animations, fonts and clilocs save much faster; saves run in the background
+- Untouched gumps are copied as stored when saving a UOP
+- Export all, map rewrites, the texture save and the Compare gump difference scan run in the background
+- Hidden tabs reload when they are next shown
+- Less flicker in lists, the tile view, splitters and the map views
+- Updates are checked after the main window is shown
+- All tabs share one layout: search first, Save at the far right (lit while there are unsaved changes), one status line at the bottom
+- All tabs share one set of shortcuts: Ctrl+F, Ctrl+G, F3 / Shift+F3 (wrapping around), Ctrl+S, Ctrl+E; Del, F2 and Enter on the list
+- Help: a Keyboard Shortcuts window lists every shortcut
+- Reload Files no longer has the Ctrl+R shortcut
+- Map: Save button; the Misc menu is split into Edit Statics, Write Files and Reports
+- Map: Rewrite Map and Save write UOP maps in the container chosen in the save format option
+- Map copy: new layout with two equal previews that render in the background; the region can be moved and resized in the preview; the folder is remembered
+- Compare: items, land, textures and map statics are compared by pixels; map differences are calculated in the background
+- Verdata: a loaded verdata file is previewed from its own patch data
+- Fixed a crash when a multi is added from an import, and leaks of replaced preview images
+- Plugins: the Ultima SDK 5.0.0 is cross-platform: images are UoImage (convert with Ultima.Gdi), types are in domain namespaces, game client access is in Ultima.Windows; plugins built for 4.x need updating
+
+Version 4.30.3
 - Items, Land Tiles, Hues, TileData: a Filter toggle next to the name search shows only entries whose name matches
 - Name search waits for a short pause in typing before searching
 - Dress: the search toolbar matches the other tabs (index, name, Find next, Filter)
@@ -195,7 +215,7 @@ Version 4.28.2
 - Multi Editor: Alt+click picks the tile under the cursor while drawing, the Pick tile tool returns to the draw tool, and Draw with this tile uses the tile under the cursor
 - Multi Editor: layers group the tiles of a design; they can be hidden, renamed, duplicated, merged, reordered and deleted, with undo, and new tiles go on the active layer
 - Multi Editor: a multi saved to the client gets its layers back when it is opened again; Save to client and Export ask whether to include hidden layers
-- Multi Editor: design files (*.uomd) keep a design as drawn, with its size, layers and floors (File > Open/Save design file)
+- Multi Editor: design files (*.uomd) keep a design as drawn, with its size, layers and floors (File &gt; Open/Save design file)
 
 Version 4.28.1
 - Multi Editor: prefabs are now blueprints, kept in MultiEditorBlueprints; an existing MultiEditorPrefabs folder is moved there on first use

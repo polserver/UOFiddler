@@ -83,7 +83,7 @@ namespace UoFiddler.Plugin.MultiEditor
 
         public override string Name { get; } = "MultiEditorPlugin";
 
-        public override string Version { get; } = "3.0.0";
+        public override string Version { get; } = "5.0.0";
 
         public MultiEditorPluginBase(UltimaClient client, IItemsSelection items, AppPaths paths, AppSettings appSettings, ProfileSettings settings,
             FileChangeTracker changes, AppEvents events, PluginMenus pluginMenus)

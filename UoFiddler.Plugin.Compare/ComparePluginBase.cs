@@ -50,7 +50,7 @@ namespace UoFiddler.Plugin.Compare
         /// <summary>
         /// Version of the plugin
         /// </summary>
-        public override string Version { get; } = "1.9.0";
+        public override string Version { get; } = "5.0.0";
 
         /// <summary>
         /// The client the application has loaded.
