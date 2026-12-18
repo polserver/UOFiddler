@@ -48,7 +48,7 @@ namespace UoFiddler.Plugin.ExamplePlugin
         /// <summary>
         /// Version of the plugin
         /// </summary>
-        public override string Version { get; } = "1.0.0";
+        public override string Version { get; } = "5.0.0";
 
         /// <summary>
         /// The running game client.

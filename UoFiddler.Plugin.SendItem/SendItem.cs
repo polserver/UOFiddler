@@ -65,7 +65,7 @@ namespace UoFiddler.Plugin.SendItem
         /// <summary>
         /// Version of the plugin
         /// </summary>
-        public override string Version { get; } = "1.0.1";
+        public override string Version { get; } = "5.0.0";
 
         /// <summary>
         /// The running game client the items are sent to.

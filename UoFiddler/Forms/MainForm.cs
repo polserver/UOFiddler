@@ -1100,7 +1100,7 @@ namespace UoFiddler.Forms
 
         private void ToolStripMenuItemAbout_Click(object sender, EventArgs e)
         {
-            using (AboutBoxForm aboutBoxForm = new AboutBoxForm(_settings, _updateRunner))
+            using (AboutBoxForm aboutBoxForm = new AboutBoxForm(_settings, _updateRunner, _client))
             {
                 aboutBoxForm.ShowDialog(this);
             }

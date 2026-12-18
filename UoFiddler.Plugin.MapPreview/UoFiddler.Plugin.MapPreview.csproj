@@ -8,8 +8,8 @@
 		<AssemblyTitle>MapPreview</AssemblyTitle>
 		<Product>MapPreview</Product>
 		<Copyright>Copyright © 2026</Copyright>
-		<AssemblyVersion>1.0.0.0</AssemblyVersion>
-		<FileVersion>1.0.0.0</FileVersion>
+		<AssemblyVersion>5.0.0.0</AssemblyVersion>
+		<FileVersion>5.0.0.0</FileVersion>
 		<!-- OpenTK comes through UoFiddler.Rendering and must not land next to the plugin. -->
 		<CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
 	</PropertyGroup>
