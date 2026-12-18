@@ -11,7 +11,7 @@
 
 using System;
 using System.Threading.Tasks;
-using Ultima.Helpers;
+using Ultima.Uop;
 
 namespace Ultima.Tests.Synthetic
 {

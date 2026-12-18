@@ -10,6 +10,7 @@
 using System;
 using OpenTK.Graphics.OpenGL4;
 using Ultima;
+using Ultima.Hues;
 
 namespace UoFiddler.Plugin.MapPreview.Rendering
 {

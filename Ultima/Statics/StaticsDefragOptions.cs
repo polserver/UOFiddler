@@ -12,6 +12,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Ultima.Art;
+using Ultima.Maps;
+using Ultima.TileData;
 
 namespace Ultima.Statics
 {

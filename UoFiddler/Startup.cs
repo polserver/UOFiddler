@@ -12,6 +12,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 using Ultima;
+using Ultima.Windows;
 using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;

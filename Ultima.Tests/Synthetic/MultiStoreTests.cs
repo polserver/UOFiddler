@@ -15,7 +15,9 @@ using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
 using Ultima.Imaging;
+using Ultima.Multis;
 using Ultima.Tests.Fixtures;
+using Ultima.TileData;
 
 namespace Ultima.Tests.Synthetic
 {

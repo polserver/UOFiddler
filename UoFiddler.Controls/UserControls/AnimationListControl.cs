@@ -24,6 +24,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
 using Ultima;
+using Ultima.Animations;
 using Ultima.Gdi;
 using Ultima.Imaging;
 using UoFiddler.Controls.Classes;

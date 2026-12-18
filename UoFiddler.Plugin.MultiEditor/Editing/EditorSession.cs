@@ -12,10 +12,11 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using Ultima;
-using UoFiddler.Plugin.MultiEditor.Tools;
-using UoFiddler.Plugin.MultiEditor.Rendering;
+using Ultima.Multis;
 using UoFiddler.Plugin.MultiEditor.Model;
+using UoFiddler.Plugin.MultiEditor.Rendering;
 using UoFiddler.Plugin.MultiEditor.Styles;
+using UoFiddler.Plugin.MultiEditor.Tools;
 
 namespace UoFiddler.Plugin.MultiEditor.Editing
 {

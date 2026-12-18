@@ -16,7 +16,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using Ultima.Helpers;
+using Ultima.Hues;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Controls.UserControls

@@ -16,6 +16,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using Ultima.IO;
+using Ultima.Maps;
+using Ultima.TileData;
 
 namespace Ultima.Statics
 {

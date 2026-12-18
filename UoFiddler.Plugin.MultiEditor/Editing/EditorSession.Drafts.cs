@@ -10,10 +10,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using UoFiddler.Plugin.MultiEditor.Tools;
 using UoFiddler.Plugin.MultiEditor.House;
 using UoFiddler.Plugin.MultiEditor.Model;
 using UoFiddler.Plugin.MultiEditor.Storage;
+using UoFiddler.Plugin.MultiEditor.Tools;
 
 namespace UoFiddler.Plugin.MultiEditor.Editing
 {

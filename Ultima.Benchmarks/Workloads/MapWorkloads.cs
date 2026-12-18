@@ -16,6 +16,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Ultima.Benchmarks.Harness;
 using Ultima.Imaging;
+using Ultima.Maps;
 using Ultima.Uop;
 
 namespace Ultima.Benchmarks.Workloads

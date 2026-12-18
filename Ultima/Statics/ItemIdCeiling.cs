@@ -20,7 +20,7 @@ namespace Ultima.Statics
         /// <summary>Highest id described by tiledata.mul. The count the client can actually resolve.</summary>
         TileData,
 
-        /// <summary>Highest id reported by <see cref="IArtStore.GetMaxItemId"/>.</summary>
+        /// <summary>Highest id reported by <see cref="Ultima.Art.IArtStore.GetMaxItemId"/>.</summary>
         Art,
 
         /// <summary>0x3FFF, the pre-ML item id limit.</summary>

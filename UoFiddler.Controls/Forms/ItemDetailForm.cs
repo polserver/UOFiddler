@@ -16,8 +16,10 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Animations;
 using Ultima.Gdi;
 using Ultima.Imaging;
+using Ultima.TileData;
 using UoFiddler.Controls.Classes;
 
 using UoFiddler.Controls.Classes.Settings;

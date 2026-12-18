@@ -10,7 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using Ultima;
+using Ultima.TileData;
 using UoFiddler.Plugin.MapPreview.Scene;
 using UoFiddler.Rendering;
 

@@ -14,7 +14,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Text;
-using Ultima.Helpers;
+using Ultima.Hues;
 
 namespace UoFiddler.Controls.Classes
 {

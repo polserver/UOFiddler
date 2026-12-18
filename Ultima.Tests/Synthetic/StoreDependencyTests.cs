@@ -11,7 +11,12 @@
 
 using System;
 using System.Threading.Tasks;
+using Ultima.Art;
+using Ultima.Hues;
+using Ultima.IO;
+using Ultima.Multis;
 using Ultima.Tests.Fixtures;
+using Ultima.TileData;
 
 namespace Ultima.Tests.Synthetic
 {

@@ -16,6 +16,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Ultima;
 using Ultima.Gdi;
+using Ultima.TileData;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Editing;
 using UoFiddler.Plugin.MultiEditor.Model;

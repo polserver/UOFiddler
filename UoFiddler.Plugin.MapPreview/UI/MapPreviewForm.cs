@@ -14,6 +14,8 @@ using System.Drawing.Imaging;
 using System.Globalization;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Maps;
+using Ultima.TileData;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Plugin.MapPreview.Rendering;

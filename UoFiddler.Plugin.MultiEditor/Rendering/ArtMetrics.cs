@@ -10,7 +10,7 @@
  ***************************************************************************/
 
 using System.Drawing;
-using Ultima;
+using Ultima.Art;
 using Ultima.Imaging;
 
 namespace UoFiddler.Plugin.MultiEditor.Rendering

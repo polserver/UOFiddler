@@ -11,6 +11,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Multis;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
 {

@@ -13,8 +13,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
+using Ultima.Art;
+using Ultima.Gumps;
 using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
+using Ultima.Textures;
 
 namespace Ultima.Tests.Synthetic
 {

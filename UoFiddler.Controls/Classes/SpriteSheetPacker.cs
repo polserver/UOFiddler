@@ -116,8 +116,8 @@ namespace UoFiddler.Controls.Classes
         /// </summary>
         public static unsafe Bitmap ScaleNearest(Bitmap source, double scale)
         {
-            int width = Ultima.AnimIdx.ScaledLength(source.Width, scale);
-            int height = Ultima.AnimIdx.ScaledLength(source.Height, scale);
+            int width = Ultima.Animations.AnimIdx.ScaledLength(source.Width, scale);
+            int height = Ultima.Animations.AnimIdx.ScaledLength(source.Height, scale);
             var target = new Bitmap(width, height, PixelFormat.Format32bppArgb);
 
             BitmapData src = source.LockBits(new Rectangle(0, 0, source.Width, source.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);

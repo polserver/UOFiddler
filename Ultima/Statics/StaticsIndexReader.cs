@@ -14,6 +14,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using Ultima.IO;
+using Ultima.Maps;
 
 namespace Ultima.Statics
 {

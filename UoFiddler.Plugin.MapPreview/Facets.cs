@@ -7,7 +7,7 @@
  *
  ***************************************************************************/
 
-using Ultima;
+using Ultima.Maps;
 
 namespace UoFiddler.Plugin.MapPreview
 {

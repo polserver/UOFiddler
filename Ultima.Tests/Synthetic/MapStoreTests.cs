@@ -562,7 +562,7 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(evidence).Contains("64");
 
             client.Maps.Trammel.Width = 7168;
-            Ultima.Helpers.MapHelper.CheckForNewMapSize(client);
+            Ultima.Maps.MapHelper.CheckForNewMapSize(client);
             await Assert.That(client.Maps.Trammel.FileIndex).IsEqualTo(0);
             await Assert.That(client.Maps.Trammel.Width).IsEqualTo(7168);
             await Assert.That(client.Maps.Trammel.Tiles.GetLandTile(3, 4).Id).IsEqualTo(MapFixture.Land(21, 3, 4).Id);

@@ -1,4 +1,4 @@
-using Ultima;
+using Ultima.TileData;
 
 namespace UoFiddler.Plugin.Compare.Classes
 {

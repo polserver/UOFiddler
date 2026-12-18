@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Ultima.Maps;
 
 namespace Ultima.Statics
 {

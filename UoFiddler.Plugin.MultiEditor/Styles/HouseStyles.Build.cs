@@ -420,7 +420,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                     foreach (ushort id in pieces)
                     {
                         if (Class(id) == Class(wall) && Facing.Placement(id) == placement &&
-                            (Client.TileData.ItemTable[id].Flags & Ultima.TileFlag.Window) == 0)
+                            (Client.TileData.ItemTable[id].Flags & Ultima.TileData.TileFlag.Window) == 0)
                         {
                             style.Add(column, id);
                             break;

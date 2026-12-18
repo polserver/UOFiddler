@@ -13,7 +13,7 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
-using Ultima.Helpers;
+using Ultima.Hues;
 using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 

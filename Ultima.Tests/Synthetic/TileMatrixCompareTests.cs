@@ -11,6 +11,7 @@
 
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Ultima.Maps;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic

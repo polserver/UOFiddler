@@ -16,8 +16,11 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
+using Ultima.Art;
 using Ultima.Imaging;
+using Ultima.Maps;
 using Ultima.Tests.Fixtures;
+using Ultima.TileData;
 
 namespace Ultima.Tests.Synthetic
 {

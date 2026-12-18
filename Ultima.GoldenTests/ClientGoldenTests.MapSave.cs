@@ -18,6 +18,7 @@ using System.Threading.Tasks;
 using TUnit.Core;
 using Ultima.Maps;
 using Ultima.Statics;
+using Ultima.TileData;
 using Ultima.Uop;
 
 namespace Ultima.GoldenTests

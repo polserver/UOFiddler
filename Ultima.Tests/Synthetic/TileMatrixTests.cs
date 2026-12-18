@@ -15,6 +15,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Ultima.Maps;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic

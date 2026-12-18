@@ -13,7 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace Ultima
+namespace Ultima.Windows
 {
     /// <summary>
     /// The running Ultima Online game client: finds its window, reads the player's location from its

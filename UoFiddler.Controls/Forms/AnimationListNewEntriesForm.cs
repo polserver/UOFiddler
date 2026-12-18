@@ -17,6 +17,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Animations;
 using Ultima.Gdi;
 using UoFiddler.Controls.Classes;
 

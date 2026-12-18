@@ -14,6 +14,19 @@ using System.Collections.Generic;
 using System.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Ultima.Animations;
+using Ultima.Art;
+using Ultima.Fonts;
+using Ultima.Gumps;
+using Ultima.Hues;
+using Ultima.IO;
+using Ultima.Maps;
+using Ultima.Multis;
+using Ultima.Skills;
+using Ultima.Sounds;
+using Ultima.Text;
+using Ultima.Textures;
+using Ultima.TileData;
 
 namespace Ultima
 {

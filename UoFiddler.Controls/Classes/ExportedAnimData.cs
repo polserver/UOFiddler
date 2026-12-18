@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Ultima;
+using Ultima.Animations;
+using Ultima.TileData;
 
 namespace UoFiddler.Controls.Classes
 {

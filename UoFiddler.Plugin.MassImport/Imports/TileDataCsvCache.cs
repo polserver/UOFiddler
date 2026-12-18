@@ -12,7 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Ultima;
+using Ultima.TileData;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MassImport.Imports

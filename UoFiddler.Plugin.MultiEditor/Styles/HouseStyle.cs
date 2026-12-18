@@ -11,7 +11,7 @@
 
 using System;
 using System.Collections.Generic;
-using Ultima;
+using Ultima.TileData;
 
 namespace UoFiddler.Plugin.MultiEditor.Styles
 {

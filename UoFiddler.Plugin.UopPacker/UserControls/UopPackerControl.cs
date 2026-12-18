@@ -15,11 +15,11 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
-using Ultima;
+using Ultima.IO;
+using Ultima.Uop;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Forms;
-using Ultima.Uop;
 
 namespace UoFiddler.Plugin.UopPacker.UserControls
 {

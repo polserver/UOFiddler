@@ -15,6 +15,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
+using Ultima.IO;
 using Ultima.Tests.Fixtures;
 using Ultima.Uop;
 

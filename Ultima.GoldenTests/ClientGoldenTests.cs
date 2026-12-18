@@ -17,7 +17,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using TUnit.Core;
-using Ultima.Helpers;
 using Ultima.Maps;
 
 namespace Ultima.GoldenTests

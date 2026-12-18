@@ -11,7 +11,7 @@
 
 using System;
 using System.Drawing;
-using Ultima.Helpers;
+using Ultima.Hues;
 
 namespace UoFiddler.Controls.Classes
 {

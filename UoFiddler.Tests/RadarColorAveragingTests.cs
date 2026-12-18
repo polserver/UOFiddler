@@ -13,9 +13,9 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Threading.Tasks;
-using Ultima;
 using Ultima.Gdi;
 using Ultima.Imaging;
+using Ultima.Maps;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Tests

@@ -10,6 +10,8 @@
  ***************************************************************************/
 
 
+using Ultima.Maps;
+
 namespace Ultima.Statics
 {
     /// <summary>

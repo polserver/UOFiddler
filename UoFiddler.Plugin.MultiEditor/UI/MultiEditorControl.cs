@@ -14,11 +14,13 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Maps;
+using Ultima.Multis;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Plugin.MultiEditor.Editing;
-using UoFiddler.Plugin.MultiEditor.Rendering;
 using UoFiddler.Plugin.MultiEditor.Model;
+using UoFiddler.Plugin.MultiEditor.Rendering;
 using UoFiddler.Plugin.MultiEditor.Styles;
 using UoFiddler.Rendering;
 

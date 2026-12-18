@@ -1,0 +1,214 @@
+using System;
+using System.Buffers.Binary;
+using System.Drawing;
+using System.IO;
+using System.Text;
+using Ultima.Imaging;
+using Ultima.TileData;
+
+namespace Ultima.Hues
+{
+    public sealed class Hue
+    {
+        public int Index { get; }
+        public ushort[] Colors { get; }
+        public string Name { get; set; }
+        public ushort TableStart { get; set; }
+        public ushort TableEnd { get; set; }
+
+        public Hue(int index)
+        {
+            Name = "Null";
+            Index = index;
+            Colors = new ushort[32];
+            TableStart = 0;
+            TableEnd = 0;
+        }
+
+        public Color GetColor(int index)
+        {
+            return HueToColor(Colors[index]);
+        }
+
+        /// <summary>
+        /// Converts Hue color to RGB color
+        /// </summary>
+        /// <param name="hue"></param>
+        private static Color HueToColor(ushort hue)
+        {
+            const int scale = 255 / 31;
+
+            return Color.FromArgb(
+                ((hue & 0x7c00) >> 10) * scale,
+                ((hue & 0x3e0) >> 5) * scale,
+                (hue & 0x1f) * scale);
+        }
+
+        internal Hue(int index, HueDataMul mulStruct)
+        {
+            Index = index;
+            Colors = new ushort[32];
+            for (int i = 0; i < 32; ++i)
+            {
+                ushort c = mulStruct.colors[i];
+                // Clamp c == 0 or any value with the high bit set to 1. The high bit is a
+                // flag in this format, never part of a valid color value.
+                if (c == 0 || c > 0x7fff)
+                {
+                    c = 1;
+                }
+
+                Colors[i] = c;
+            }
+
+            TableStart = mulStruct.tableStart;
+            TableEnd = mulStruct.tableEnd;
+
+            Name = TileDataHelpers.ReadNameString(mulStruct.name, 20);
+            Name = Name.Replace("\n", " ");
+        }
+
+        /// <summary>
+        /// Builds a Hue directly from the on-disk byte layout: 32 ushorts of
+        /// colors, then tableStart / tableEnd ushorts, then a 20-byte ASCII
+        /// name. Lets the loader skip Marshal.PtrToStructure boxing per hue.
+        /// </summary>
+        public Hue(int index, ReadOnlySpan<byte> data)
+        {
+            Index = index;
+            Colors = new ushort[32];
+            for (int i = 0; i < 32; ++i)
+            {
+                ushort c = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(i * 2));
+                if (c == 0 || c > 0x7fff)
+                {
+                    c = 1;
+                }
+
+                Colors[i] = c;
+            }
+
+            TableStart = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(64));
+            TableEnd = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(66));
+
+            Name = TileDataHelpers.ReadNameString(data.Slice(68, 20));
+            Name = Name.Replace("\n", " ");
+        }
+
+        /// <summary>
+        /// Tints an unfrozen Argb1555 image in place. Hue a clone of a store image, never the cached instance.
+        /// </summary>
+        public void ApplyTo(UoImage image, bool onlyHueGrayPixels)
+        {
+            ArgumentNullException.ThrowIfNull(image);
+            if (image.Format != UoPixelFormat.Argb1555)
+            {
+                throw new ArgumentException("Hues apply to Argb1555 images only.", nameof(image));
+            }
+
+            ApplyTo(image.GetWritablePixels16(), onlyHueGrayPixels);
+        }
+
+        /// <summary>
+        /// Tints ARGB1555 pixels: every non-zero pixel (or, with <paramref name="onlyHueGrayPixels"/>, every
+        /// non-zero gray pixel) takes the hue colour picked by its red channel.
+        /// </summary>
+        public void ApplyTo(Span<ushort> pixels, bool onlyHueGrayPixels)
+        {
+            ushort[] colors = Colors;
+
+            if (onlyHueGrayPixels)
+            {
+                for (int i = 0; i < pixels.Length; ++i)
+                {
+                    int c = pixels[i];
+                    if (c != 0)
+                    {
+                        int r = (c >> 10) & 0x1F;
+                        int g = (c >> 5) & 0x1F;
+                        int b = c & 0x1F;
+                        if (r == g && r == b)
+                        {
+                            pixels[i] = (ushort)(colors[r] | 0x8000);
+                        }
+                    }
+                }
+            }
+            else
+            {
+                for (int i = 0; i < pixels.Length; ++i)
+                {
+                    int c = pixels[i];
+                    if (c != 0)
+                    {
+                        pixels[i] = (ushort)(colors[(c >> 10) & 0x1F] | 0x8000);
+                    }
+                }
+            }
+        }
+
+        public void Export(string fileName)
+        {
+            using (var tex = new StreamWriter(new FileStream(fileName, FileMode.Create, FileAccess.ReadWrite), Encoding.GetEncoding(1252)))
+            {
+                tex.WriteLine(Name);
+                tex.WriteLine(TableStart.ToString());
+                tex.WriteLine(TableEnd.ToString());
+
+                foreach (var colorValue in Colors)
+                {
+                    tex.WriteLine(colorValue.ToString());
+                }
+            }
+        }
+
+        public void Import(string fileName)
+        {
+            if (!File.Exists(fileName))
+            {
+                return;
+            }
+
+            using (var sr = new StreamReader(fileName))
+            {
+                int i = -3;
+
+                while (sr.ReadLine() is { } line)
+                {
+                    line = line.Trim();
+
+                    try
+                    {
+                        if (i >= Colors.Length)
+                        {
+                            break;
+                        }
+
+                        switch (i)
+                        {
+                            case -3:
+                                Name = line;
+                                break;
+                            case -2:
+                                TableStart = ushort.Parse(line);
+                                break;
+                            case -1:
+                                TableEnd = ushort.Parse(line);
+                                break;
+                            default:
+                                Colors[i] = ushort.Parse(line);
+                                break;
+                        }
+
+                        ++i;
+                    }
+                    catch
+                    {
+                        // TODO: ignored?
+                        // ignored
+                    }
+                }
+            }
+        }
+    }
+}

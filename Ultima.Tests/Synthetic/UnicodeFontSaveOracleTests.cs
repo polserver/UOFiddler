@@ -12,6 +12,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using Ultima.Fonts;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic

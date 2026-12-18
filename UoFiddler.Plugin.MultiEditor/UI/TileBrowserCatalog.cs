@@ -63,7 +63,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         }
 
         /// <summary>
-        /// <see cref="ArtStore.IsValidStatic"/> through one pass over the art, read on first use.
+        /// <see cref="Ultima.Art.ArtStore.IsValidStatic"/> through one pass over the art, read on first use.
         /// </summary>
         private static bool IsValidStatic(UltimaClient client, ref bool[] validStatics, int id)
         {

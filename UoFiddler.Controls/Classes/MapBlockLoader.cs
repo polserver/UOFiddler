@@ -15,7 +15,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Threading;
 using Microsoft.Extensions.Logging;
-using Ultima;
+using Ultima.Maps;
 
 namespace UoFiddler.Controls.Classes
 {

@@ -15,8 +15,16 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using TUnit.Core;
+using Ultima.Animations;
+using Ultima.Fonts;
 using Ultima.Gdi;
+using Ultima.Hues;
 using Ultima.Imaging;
+using Ultima.Multis;
+using Ultima.Skills;
+using Ultima.Sounds;
+using Ultima.Text;
+using Ultima.TileData;
 
 namespace Ultima.GoldenTests
 {

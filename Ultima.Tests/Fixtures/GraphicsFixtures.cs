@@ -15,7 +15,7 @@ using System.IO;
 namespace Ultima.Tests.Fixtures
 {
     /// <summary>
-    /// Synthetic gump entries. The row encoder writes what <see cref="GumpStore.Save"/> writes: a table of
+    /// Synthetic gump entries. The row encoder writes what <see cref="Ultima.Gumps.GumpStore.Save"/> writes: a table of
     /// one int32 offset per row (in int32 units from the start of the entry), then per row
     /// (color, run) pairs of ushorts where an opaque color is stored with bit 15 flipped and 0 is
     /// transparent.
@@ -93,7 +93,7 @@ namespace Ultima.Tests.Fixtures
 
         /// <summary>
         /// A gump idx/mul of <paramref name="slotCount"/> rows; an unused slot is (-1, 0, 0), as
-        /// <see cref="GumpStore.Save"/> writes it.
+        /// <see cref="Ultima.Gumps.GumpStore.Save"/> writes it.
         /// </summary>
         public static (byte[] Index, byte[] Data) Build(int slotCount, params (int Slot, ushort[] Pixels)[] gumps)
         {

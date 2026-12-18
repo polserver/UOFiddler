@@ -18,13 +18,12 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using Ultima;
-using Ultima.Helpers;
 using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
-using UoFiddler.Properties;
 using UoFiddler.Controls.Plugin;
+using UoFiddler.Properties;
 
 namespace UoFiddler.Forms
 {

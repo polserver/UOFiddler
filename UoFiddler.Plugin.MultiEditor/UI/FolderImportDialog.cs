@@ -18,6 +18,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
 using Ultima.Gdi;
+using Ultima.Multis;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Storage;
 

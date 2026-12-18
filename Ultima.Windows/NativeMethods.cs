@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace Ultima
+namespace Ultima.Windows
 {
     public static partial class NativeMethods
     {

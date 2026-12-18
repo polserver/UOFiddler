@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.TileData;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Controls.Forms

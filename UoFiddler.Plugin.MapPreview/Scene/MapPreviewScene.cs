@@ -11,6 +11,8 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using Ultima;
+using Ultima.Maps;
+using Ultima.TileData;
 
 namespace UoFiddler.Plugin.MapPreview.Scene
 {

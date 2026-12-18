@@ -12,7 +12,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Ultima.Helpers;
 using Ultima.Uop;
 
 namespace Ultima.Tests.Fixtures

@@ -17,6 +17,7 @@ using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Events;
 using Ultima;
+using Ultima.Windows;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;

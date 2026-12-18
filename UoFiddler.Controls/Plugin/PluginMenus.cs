@@ -13,7 +13,7 @@ using System;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
-using Ultima;
+using Ultima.Maps;
 
 namespace UoFiddler.Controls.Plugin
 {

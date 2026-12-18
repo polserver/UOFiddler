@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using Ultima.Gumps;
 using Ultima.Imaging;
 
 namespace Ultima.IO

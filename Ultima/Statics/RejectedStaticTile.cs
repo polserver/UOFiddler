@@ -10,6 +10,7 @@
 //  ***************************************************************************/
 
 using System.Globalization;
+using Ultima.Maps;
 
 namespace Ultima.Statics
 {

@@ -17,7 +17,10 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
-using Ultima.Helpers;
+using Ultima.Animations;
+using Ultima.IO;
+using Ultima.Multis;
+using Ultima.Sounds;
 using Ultima.Tests.Fixtures;
 using Ultima.Uop;
 

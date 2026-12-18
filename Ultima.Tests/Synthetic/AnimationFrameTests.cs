@@ -15,6 +15,8 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Ultima.Animations;
+using Ultima.Hues;
 using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 

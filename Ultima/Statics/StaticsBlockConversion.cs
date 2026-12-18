@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System.Collections.Generic;
+using Ultima.Maps;
 
 namespace Ultima.Statics
 {

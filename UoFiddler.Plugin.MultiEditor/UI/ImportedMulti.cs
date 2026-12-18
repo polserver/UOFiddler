@@ -8,7 +8,7 @@
  ***************************************************************************/
 
 using System;
-using Ultima;
+using Ultima.Multis;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
 {

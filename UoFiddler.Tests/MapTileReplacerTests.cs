@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Ultima;
+using Ultima.Maps;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Forms;
 

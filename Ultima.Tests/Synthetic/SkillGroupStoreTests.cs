@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System.Threading.Tasks;
+using Ultima.Skills;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
