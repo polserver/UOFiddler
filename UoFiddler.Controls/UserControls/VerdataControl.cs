@@ -407,10 +407,10 @@ namespace UoFiddler.Controls.UserControls
             }
 
             // The picture box owns and disposes its frames, so each gets its own bitmap built from
-            // the frame's pixels; the cache's bitmaps are never created here.
+            // the frame's image; no shared bitmap is made here.
             var frames = decoded
                 ?.Where(f => f?.HasImage == true)
-                .Select(f => new AnimatedFrame(f.CreateBitmap(), f.Center)).ToList();
+                .Select(f => new AnimatedFrame(f.Image.ToBitmap(), f.Center)).ToList();
 
             bool wasAnimating = animatedPictureBox.Animate;
             animatedPictureBox.Animate = false;

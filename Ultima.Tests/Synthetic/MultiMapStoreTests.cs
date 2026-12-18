@@ -15,6 +15,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -50,9 +51,9 @@ namespace Ultima.Tests.Synthetic
             return pixels;
         }
 
-        internal static string Format(Bitmap bmp)
+        internal static string Format(UoImage image)
         {
-            return Pixels.Format(Pixels.Read(bmp));
+            return Pixels.Format(Pixels.Read(image));
         }
 
         [Test]
@@ -68,8 +69,8 @@ namespace Ultima.Tests.Synthetic
 
             await Assert.That(first.MultiMaps).IsNotSameReferenceAs(second.MultiMaps);
             await Assert.That(first.MultiMaps).IsSameReferenceAs(first.MultiMaps);
-            using Bitmap a = first.MultiMaps.GetMultiMap();
-            using Bitmap b = second.MultiMaps.GetMultiMap();
+            UoImage a = first.MultiMaps.GetMultiMap();
+            UoImage b = second.MultiMaps.GetMultiMap();
             await Assert.That(a.Width).IsEqualTo(4);
             await Assert.That(a.Height).IsEqualTo(2);
             await Assert.That(Format(a)).IsEqualTo(Pixels.Format(Expected(3)));
@@ -83,48 +84,76 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory secondDir = new SyntheticDirectory();
             ushort[] firstPixels = { 0x8001, 0x8001, 0x8002, 0x8003, 0x8003, 0x8003 };
             ushort[] secondPixels = { 0x8010, 0x8011, 0x8011, 0x8011, 0x8012, 0x8012 };
-            using (Bitmap bmp = Pixels.Create(3, 2, firstPixels))
-            {
-                MultiMapCodec.SaveFacetImage(firstDir.FilePath("facet00.mul"), bmp);
-            }
-
-            using (Bitmap bmp = Pixels.Create(3, 2, secondPixels))
-            {
-                MultiMapCodec.SaveFacetImage(secondDir.FilePath("facet00.mul"), bmp);
-            }
+            MultiMapCodec.SaveFacetImage(firstDir.FilePath("facet00.mul"), Pixels.Image(3, 2, firstPixels));
+            MultiMapCodec.SaveFacetImage(secondDir.FilePath("facet00.mul"), Pixels.Image(3, 2, secondPixels));
 
             using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
             using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
 
-            using Bitmap a = first.MultiMaps.GetFacetImage(0);
-            using Bitmap b = second.MultiMaps.GetFacetImage(0);
-            await Assert.That(Format(a)).IsEqualTo(Pixels.Format(firstPixels));
-            await Assert.That(Format(b)).IsEqualTo(Pixels.Format(secondPixels));
+            UoImage a = first.MultiMaps.GetFacetImage(0);
+            UoImage b = second.MultiMaps.GetFacetImage(0);
+            await Assert.That(a.Format).IsEqualTo(UoPixelFormat.Argb32);
+            await Assert.That(Pixels.Format32(a.Pixels32.ToArray())).IsEqualTo(Pixels.Format32(Widen(firstPixels)));
+            await Assert.That(Pixels.Format32(b.Pixels32.ToArray())).IsEqualTo(Pixels.Format32(Widen(secondPixels)));
             await Assert.That(first.MultiMaps.GetFacetImage(1)).IsNull();
             await Assert.That(second.MultiMaps.GetMultiMap()).IsNull();
         }
 
+        /// <summary>
+        /// ARGB1555 colours as the 32 bit pixels the store gives them.
+        /// </summary>
+        private static uint[] Widen(ushort[] stored)
+        {
+            uint[] result = new uint[stored.Length];
+            for (int i = 0; i < stored.Length; ++i)
+            {
+                ushort c = stored[i];
+                uint r = (uint)(c >> 10) & 0x1F;
+                uint g = (uint)(c >> 5) & 0x1F;
+                uint b = (uint)c & 0x1F;
+                uint alpha = (c & 0x8000) != 0 ? 0xFFu : 0u;
+                result[i] = (alpha << 24) | (((r << 3) | (r >> 2)) << 16) | (((g << 3) | (g >> 2)) << 8) | ((b << 3) | (b >> 2));
+            }
+
+            return result;
+        }
+
         [Test]
-        public async Task A_saved_multimap_reads_back_through_the_store()
+        public async Task SaveThenLoad_RoundTrips()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
-            ushort[] white = new ushort[2560 * 2048];
-            Array.Fill(white, (ushort)0xFFFF);
-            using (Bitmap source = Pixels.Create(2560, 2048, white))
+            ushort[] pixels = new ushort[2560 * 2048];
+            Array.Fill(pixels, (ushort)0xFFFF);
+            for (int i = 0; i < 5000; ++i)
             {
-                using (FileStream fs = new FileStream(dir.FilePath("multimap.rle"), FileMode.Create))
-                using (BinaryWriter bin = new BinaryWriter(fs))
-                {
-                    MultiMapCodec.SaveMultiMap(source, bin);
-                }
+                pixels[(i * 37) % pixels.Length] = 0x8000;
+            }
+
+            UoImage source = Pixels.Image(2560, 2048, (ushort[])pixels.Clone());
+            using (FileStream fs = new FileStream(dir.FilePath("multimap.rle"), FileMode.Create))
+            using (BinaryWriter bin = new BinaryWriter(fs))
+            {
+                MultiMapCodec.SaveMultiMap(source, bin);
             }
 
             using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            using Bitmap read = client.MultiMaps.GetMultiMap();
+            UoImage read = client.MultiMaps.GetMultiMap();
 
+            await Assert.That(read.Format).IsEqualTo(UoPixelFormat.Argb1555);
             await Assert.That(read.Width).IsEqualTo(2560);
             await Assert.That(read.Height).IsEqualTo(2048);
-            await Assert.That(Pixels.Read(read)[0]).IsEqualTo((ushort)0xFFFF);
+            await Assert.That(read.Pixels16.SequenceEqual(pixels)).IsTrue();
+        }
+
+        [Test]
+        public async Task Saving_a_non_Argb1555_image_throws()
+        {
+            UoImage image = new UoImage(2, 2, UoPixelFormat.Argb32);
+            using MemoryStream ms = new MemoryStream();
+            using BinaryWriter bin = new BinaryWriter(ms);
+
+            await Assert.That(() => MultiMapCodec.SaveMultiMap(image, bin)).Throws<ArgumentException>();
+            await Assert.That(() => MultiMapCodec.SaveFacetImage("unused", image)).Throws<ArgumentException>();
         }
 
         [Test]
@@ -134,7 +163,7 @@ namespace Ultima.Tests.Synthetic
             dir.Write("multimap.rle", MultiMapFile(2));
 
             using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            using Bitmap bmp = client.MultiMaps.GetMultiMap();
+            UoImage bmp = client.MultiMaps.GetMultiMap();
 
             await Assert.That(bmp).IsNotNull();
             await Assert.That(FileHandles.CanDelete(dir.FilePath("multimap.rle"))).IsTrue();
@@ -250,11 +279,12 @@ namespace Ultima.Tests.Synthetic
             dir.Write("facet00.mul", file);
             using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
 
-            using Bitmap actual = client.MultiMaps.GetFacetImage(0);
+            UoImage actual = client.MultiMaps.GetFacetImage(0);
             using Bitmap expected = PreviousFacetImage(file);
 
-            await Assert.That(actual.PixelFormat).IsEqualTo(expected.PixelFormat);
-            await Assert.That(Argb(actual).SequenceEqual(Argb(expected))).IsTrue();
+            await Assert.That(actual.Format).IsEqualTo(UoPixelFormat.Argb32);
+            await Assert.That(expected.PixelFormat).IsEqualTo(PixelFormat.Format32bppArgb);
+            await Assert.That(actual.Pixels32.SequenceEqual(Argb(expected))).IsTrue();
         }
     }
 }

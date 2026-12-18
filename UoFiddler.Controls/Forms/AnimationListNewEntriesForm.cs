@@ -17,6 +17,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Controls.Forms
@@ -359,7 +360,7 @@ namespace UoFiddler.Controls.Forms
                     X = (pictureBox1.Width - _animation[_frameIndex].Width) / 2,
                     Y = (pictureBox1.Height - _animation[_frameIndex].Height) / 2
                 };
-                e.Graphics.DrawImage(_animation[_frameIndex].Bitmap, loc);
+                e.Graphics.DrawImage(_animation[_frameIndex].Image.ToSharedBitmap(), loc);
             }
             else
             {
@@ -378,7 +379,7 @@ namespace UoFiddler.Controls.Forms
                     Y = (pictureBox1.Height - frames[0].Height) / 2
                 };
 
-                e.Graphics.DrawImage(frames[0].Bitmap, loc);
+                e.Graphics.DrawImage(frames[0].Image.ToSharedBitmap(), loc);
             }
         }
 

@@ -117,11 +117,11 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(actual.Height).IsEqualTo(expected.Height);
             await Assert.That(Pixels.Format(actual.Pixels.ToArray()))
                 .IsEqualTo(Pixels.Format(AnimationFixture.Pixels(expected, palette, flip)));
-            await Assert.That(actual.Bitmap.Width).IsEqualTo(expected.Width);
-            await Assert.That(actual.Bitmap.Height).IsEqualTo(expected.Height);
+            await Assert.That(actual.Image.Width).IsEqualTo(expected.Width);
+            await Assert.That(actual.Image.Height).IsEqualTo(expected.Height);
             await Assert.That(actual.Center.X).IsEqualTo(flip ? expected.Width - expected.CenterX : expected.CenterX);
             await Assert.That(actual.Center.Y).IsEqualTo(expected.CenterY);
-            await Assert.That(Pixels.Format(Pixels.Read(actual.Bitmap)))
+            await Assert.That(Pixels.Format(Pixels.Read(actual.Image)))
                 .IsEqualTo(Pixels.Format(AnimationFixture.Pixels(expected, palette, flip)));
         }
 

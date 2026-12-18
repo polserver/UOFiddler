@@ -24,6 +24,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -413,11 +415,11 @@ namespace UoFiddler.Controls.UserControls
             try
             {
                 // The picture box owns and disposes its frames, so each gets its own bitmap built from
-                // the frame's pixels; the cache's bitmaps are never created here.
+                // the frame's image; no shared bitmap is made here.
                 // Skip any frame without an image so the projection below cannot throw on it.
                 frames = Client.Animations.GetAnimation(_currentSelect, _currentSelectAction, _facing, ref hue, preserveHue, false)
                     ?.Where(animation => animation?.HasImage == true)
-                    .Select(animation => new AnimatedFrame(animation.CreateBitmap(), animation.Center)).ToList();
+                    .Select(animation => new AnimatedFrame(animation.Image.ToBitmap(), animation.Center)).ToList();
             }
             catch
             {
@@ -1025,8 +1027,8 @@ namespace UoFiddler.Controls.UserControls
             }
 
             int hue = 0;
-            // Cache-owned bitmap — borrowed for drawing only, never disposed here.
-            Bitmap bmp = Client.Animations.GetAnimation(graphic, action, 1, ref hue, false, true)?[0].Bitmap;
+            // Shared bitmap of the cached frame — borrowed for drawing only, never disposed here.
+            Bitmap bmp = Client.Animations.GetAnimation(graphic, action, 1, ref hue, false, true)?[0].Image.ToSharedBitmap();
             if (bmp != null)
             {
                 int maxW = tileRect.Width;
@@ -1603,8 +1605,8 @@ namespace UoFiddler.Controls.UserControls
                 int action = actions[i];
 
                 int hue = 0;
-                // Cache-owned bitmap — clone before saving, never save/dispose it directly.
-                Bitmap sourceBitmap = Client.Animations.GetAnimation(graphic, action, 1, ref hue, false, true)?[0].Bitmap;
+                // Worker thread: a private bitmap of the cached frame, disposed here.
+                using Bitmap sourceBitmap = Client.Animations.GetAnimation(graphic, action, 1, ref hue, false, true)?[0].Image.ToBitmap();
                 if (sourceBitmap == null)
                 {
                     return;
@@ -1837,17 +1839,20 @@ namespace UoFiddler.Controls.UserControls
                             continue;
                         }
 
-                        // The frames are cache-owned, so pack copies
+                        // The frames are shared, so pack copies made from a private bitmap
                         Bitmap image;
                         Point center = frame.Center;
-                        if (scale != 1.0)
+                        using (Bitmap source = frame.Image.ToBitmap())
                         {
-                            image = SpriteSheetPacker.ScaleNearest(frame.Bitmap, scale);
-                            center = AnimIdx.ScaleCenter(frame.Center, frame.Height, image.Height, scale);
-                        }
-                        else
-                        {
-                            image = new Bitmap(frame.Bitmap);
+                            if (scale != 1.0)
+                            {
+                                image = SpriteSheetPacker.ScaleNearest(source, scale);
+                                center = AnimIdx.ScaleCenter(frame.Center, frame.Height, image.Height, scale);
+                            }
+                            else
+                            {
+                                image = new Bitmap(source);
+                            }
                         }
 
                         images.Add(image);
@@ -2351,10 +2356,11 @@ namespace UoFiddler.Controls.UserControls
                     }
 
                     // One palette for the whole direction, fitted next to any frames that stay
-                    edit.FitPalette(frames.Select(frame => frame.Bitmap));
-                    foreach (var (bitmap, centerX, centerY) in frames)
+                    List<UoImage> images = frames.Select(frame => frame.Bitmap.ToUoImage(UoPixelFormat.Argb1555)).ToList();
+                    edit.FitPalette(images);
+                    for (int i = 0; i < frames.Count; ++i)
                     {
-                        edit.AddFrame(bitmap, centerX, centerY);
+                        edit.AddFrame(images[i], frames[i].CenterX, frames[i].CenterY);
                     }
 
                     result.Frames += frames.Count;

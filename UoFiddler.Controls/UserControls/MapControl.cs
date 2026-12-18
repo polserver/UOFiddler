@@ -22,6 +22,8 @@ using System.Windows.Forms;
 using System.Xml;
 using Microsoft.Extensions.Logging;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using Ultima.Statics;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
@@ -158,10 +160,13 @@ namespace UoFiddler.Controls.UserControls
         private double _zoom = 1;
 
         private Bitmap _map;
+
+        // DrawCached renders into _renderImage, which is then copied into _renderBuffer, the bitmap drawn;
+        // both are the same size and format and are only touched on the UI thread.
+        private UoImage _renderImage;
         private Bitmap _renderBuffer;
         private Bitmap _zoomBuffer;
         private Graphics _zoomBufferGraphics;
-        private PixelFormat _renderBufferFormat;
         private int _currentMapId;
         private bool _syncWithClient;
         private int _clientX;
@@ -247,6 +252,7 @@ namespace UoFiddler.Controls.UserControls
             _zoomBuffer = null;
             _renderBuffer?.Dispose();
             _renderBuffer = null;
+            _renderImage = null;
             _map = null;
             _lastFrame = null;
             _lastFrameMap = null;
@@ -453,29 +459,25 @@ namespace UoFiddler.Controls.UserControls
             return _zoomBuffer;
         }
 
-        private Bitmap EnsureRenderBuffer(int pixelWidth, int pixelHeight, PixelFormat format)
+        /// <summary>
+        /// Makes sure <see cref="_renderImage"/> and <see cref="_renderBuffer"/> are <paramref name="pixelWidth"/> x
+        /// <paramref name="pixelHeight"/> pixels in the format of <paramref name="mode"/>, keeping them when they are.
+        /// </summary>
+        private Bitmap EnsureRenderBuffer(int pixelWidth, int pixelHeight, MapAltitudeMode mode)
         {
+            UoPixelFormat format = mode == MapAltitudeMode.Altitude ? UoPixelFormat.Indexed8 : UoPixelFormat.Rgb555;
+
             if (_renderBuffer != null
-                && _renderBuffer.Width == pixelWidth
-                && _renderBuffer.Height == pixelHeight
-                && _renderBufferFormat == format)
+                && _renderImage.Width == pixelWidth
+                && _renderImage.Height == pixelHeight
+                && _renderImage.Format == format)
             {
                 return _renderBuffer;
             }
 
             _renderBuffer?.Dispose();
-            _renderBuffer = new Bitmap(pixelWidth, pixelHeight, format);
-            _renderBufferFormat = format;
-
-            if (format == PixelFormat.Format8bppIndexed)
-            {
-                ColorPalette palette = _renderBuffer.Palette;
-                for (int i = 0; i < 256; i++)
-                {
-                    palette.Entries[i] = Color.FromArgb(i, i, i);
-                }
-                _renderBuffer.Palette = palette;
-            }
+            _renderImage = Map.CreateTarget(pixelWidth, pixelHeight, mode);
+            _renderBuffer = new Bitmap(pixelWidth, pixelHeight, format.ToGdiPixelFormat());
 
             return _renderBuffer;
         }
@@ -1051,18 +1053,15 @@ namespace UoFiddler.Controls.UserControls
             double mipScale = 1 << mipShift; // 8, 4, or 2 pixels per block at this resolution
             double effectiveZoom = _zoom * 8.0 / mipScale;
 
-            PixelFormat targetFormat = _altitudeMode == MapAltitudeMode.Altitude
-                ? PixelFormat.Format8bppIndexed
-                : PixelFormat.Format16bppRgb555;
-
             int bufferPixelW = widthBlocks << mipShift;
             int bufferPixelH = heightBlocks << mipShift;
-            _map = EnsureRenderBuffer(bufferPixelW, bufferPixelH, targetFormat);
+            _map = EnsureRenderBuffer(bufferPixelW, bufferPixelH, _altitudeMode);
 
             // Draws only what is cached; the loader renders the rest and invalidates as blocks come in.
             _missingBlocks.Clear();
-            CurrentMap.DrawCached(blockX, blockY, widthBlocks, heightBlocks, _map, statics, _altitudeMode, mipShift,
+            CurrentMap.DrawCached(blockX, blockY, widthBlocks, heightBlocks, _renderImage, statics, _altitudeMode, mipShift,
                 _missingBlocks);
+            _renderImage.CopyTo(_map);
             Loader.Request(CurrentMap, statics, _altitudeMode, mipShift, _missingBlocks,
                 new Rectangle(blockX, blockY, widthBlocks, heightBlocks));
 
@@ -1211,9 +1210,11 @@ namespace UoFiddler.Controls.UserControls
 
             token.ThrowIfCancellationRequested();
 
-            return altitudeMode != MapAltitudeMode.Normal
+            UoImage image = altitudeMode != MapAltitudeMode.Normal
                 ? map.GetImageWithAltitude(0, 0, width, height, statics, altitudeMode)
                 : map.GetImage(0, 0, width, height, statics);
+
+            return image.ToBitmap();
         }
 
         /// <summary>

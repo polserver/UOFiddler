@@ -10,9 +10,8 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
-using System.Drawing.Imaging;
 using Ultima.Helpers;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -41,9 +40,9 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Returns Bitmap
+        /// Reads Multimap.rle into an unfrozen Argb1555 image; null when the client has none.
         /// </summary>
-        public unsafe Bitmap GetMultiMap()
+        public UoImage GetMultiMap()
         {
             string path = _files.GetFilePath("Multimap.rle");
             if (path == null)
@@ -55,53 +54,36 @@ namespace Ultima
             {
                 SpanReader reader = new SpanReader(WholeFile(file));
 
-                int x = 0;
                 int width = reader.ReadInt32();
                 int height = reader.ReadInt32();
-                Bitmap multimap = new Bitmap(width, height, PixelFormat.Format16bppArgb1555);
-                BitmapData bd = multimap.LockBits(
-                    new Rectangle(0, 0, multimap.Width, multimap.Height), ImageLockMode.WriteOnly,
-                    PixelFormat.Format16bppArgb1555);
-                ushort* line = (ushort*)bd.Scan0;
-                int delta = bd.Stride >> 1;
-
-                ushort* cur = line;
+                UoImage multimap = new UoImage(width, height, UoPixelFormat.Argb1555);
+                Span<ushort> pixels = multimap.GetWritablePixels16();
                 ReadOnlySpan<byte> runs = reader.ReadBytes(reader.Remaining);
 
-                for (int j = 0; j < runs.Length; ++j)
+                // Runs past the last pixel are dropped.
+                int position = 0;
+                for (int j = 0; j < runs.Length && position < pixels.Length; ++j)
                 {
                     byte pixel = runs[j];
-                    int count = (pixel & 0x7f);
+                    int count = Math.Min(pixel & 0x7f, pixels.Length - position);
 
                     // black or white color
-                    ushort c = (pixel & 0x80) != 0 ? (ushort) 0x8000 : (ushort) 0xffff;
+                    ushort c = (pixel & 0x80) != 0 ? (ushort)0x8000 : (ushort)0xffff;
 
-                    int i;
-                    for (i = 0; i < count; ++i)
-                    {
-                        cur[x++] = c;
-
-                        if (x < width)
-                        {
-                            continue;
-                        }
-
-                        cur += delta;
-                        x = 0;
-                    }
+                    pixels.Slice(position, count).Fill(c);
+                    position += count;
                 }
 
-                multimap.UnlockBits(bd);
                 return multimap;
             }
         }
 
         /// <summary>
-        /// reads facet0*.mul into Bitmap
+        /// reads facet0*.mul into an unfrozen Argb32 image
         /// </summary>
         /// <param name="id">facet id</param>
-        /// <returns>Bitmap</returns>
-        public unsafe Bitmap GetFacetImage(int id)
+        /// <returns>The image, or null when the client has no such facet</returns>
+        public UoImage GetFacetImage(int id)
         {
             string path = _files.GetFilePath($"facet0{id}.mul");
             if (path == null)
@@ -109,7 +91,6 @@ namespace Ultima
                 return null;
             }
 
-            Bitmap bmp;
             using (MappedFile file = new MappedFile(path))
             {
                 SpanReader reader = new SpanReader(WholeFile(file));
@@ -117,13 +98,9 @@ namespace Ultima
                 int width = reader.ReadInt16();
                 int height = reader.ReadInt16();
 
-                // Written in the bitmap's own format, so GDI+ has nothing to convert on unlock. ReadWrite keeps
-                // pixels no run reaches transparent, as the new bitmap starts.
-                bmp = new Bitmap(width, height);
-                BitmapData bd = bmp.LockBits(
-                    new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
-                uint* pixels = (uint*)bd.Scan0;
-                int stride = bd.Stride >> 2;
+                // Pixels no run reaches stay transparent, as the new image starts.
+                UoImage image = new UoImage(width, height, UoPixelFormat.Argb32);
+                Span<uint> pixels = image.GetWritablePixels32();
 
                 // The runs are laid out as the ARGB1555 rows they were once written into: a row is the width
                 // rounded up to an even number of pixels, and a row's runs may write one pixel past it, into
@@ -148,12 +125,12 @@ namespace Ultima
                             int inRow = Math.Min(last, width) - cur;
                             if (inRow > 0)
                             {
-                                new Span<uint>(pixels + ((long)y * stride) + cur, inRow).Fill(argb);
+                                pixels.Slice((y * width) + cur, inRow).Fill(argb);
                             }
 
                             if (last > delta && y + 1 < height)
                             {
-                                pixels[(long)(y + 1) * stride] = argb;
+                                pixels[(y + 1) * width] = argb;
                             }
 
                             cur = last;
@@ -161,10 +138,8 @@ namespace Ultima
                     }
                 }
 
-                bmp.UnlockBits(bd);
+                return image;
             }
-
-            return bmp;
         }
 
         /// <summary>

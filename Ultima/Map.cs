@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Text;
 using System.Threading;
+using Ultima.Imaging;
 using Ultima.Statics;
 
 namespace Ultima
@@ -229,21 +229,43 @@ namespace Ultima
         public int FileIndex { get; }
 
         /// <summary>
-        /// Returns Bitmap
+        /// Renders a block region into a new <see cref="UoPixelFormat.Rgb555"/> image, 8 px per block.
         /// </summary>
-        /// <param name="x">8x8 Block</param>
-        /// <param name="y">8x8 Block</param>
-        /// <param name="width">8x8 Block</param>
-        /// <param name="height">8x8 Block</param>
-        /// <param name="statics">8x8 Block</param>
-        /// <returns></returns>
-        public Bitmap GetImage(int x, int y, int width, int height, bool statics)
+        /// <param name="x">Block X</param>
+        /// <param name="y">Block Y</param>
+        /// <param name="width">Width in blocks</param>
+        /// <param name="height">Height in blocks</param>
+        /// <param name="statics">Include statics</param>
+        public UoImage GetImage(int x, int y, int width, int height, bool statics)
         {
-            var bmp = new Bitmap(width << 3, height << 3, PixelFormat.Format16bppRgb555);
+            UoImage image = new UoImage(width << 3, height << 3, UoPixelFormat.Rgb555);
 
-            GetImage(x, y, width, height, bmp, statics);
+            GetImage(x, y, width, height, image, statics);
 
-            return bmp;
+            return image;
+        }
+
+        /// <summary>
+        /// A new, black image of <paramref name="pixelWidth"/> x <paramref name="pixelHeight"/> pixels that
+        /// the renders of <paramref name="mode"/> take as their target: <see cref="UoPixelFormat.Indexed8"/>
+        /// with the grey altitude palette (index i is grey i) for <see cref="MapAltitudeMode.Altitude"/>,
+        /// <see cref="UoPixelFormat.Rgb555"/> otherwise.
+        /// </summary>
+        public static UoImage CreateTarget(int pixelWidth, int pixelHeight, MapAltitudeMode mode)
+        {
+            if (mode != MapAltitudeMode.Altitude)
+            {
+                return new UoImage(pixelWidth, pixelHeight, UoPixelFormat.Rgb555);
+            }
+
+            UoImage image = new UoImage(pixelWidth, pixelHeight, UoPixelFormat.Indexed8);
+            uint[] palette = image.Palette;
+            for (uint i = 0; i < 256; i++)
+            {
+                palette[i] = 0xFF000000u | (i << 16) | (i << 8) | i;
+            }
+
+            return image;
         }
 
         public bool IsCached(bool statics)
@@ -333,16 +355,18 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Draws the cached blocks of a region into <paramref name="bmp"/> without reading any file.
+        /// Draws the cached blocks of a region into <paramref name="target"/> without reading any file.
         /// A half or quarter block whose full block is cached is derived on the spot. A block that is not
         /// cached is painted <see cref="PlaceholderColor"/> (<see cref="PlaceholderAltitudeIndex"/> in the
         /// Altitude mode) and its block coordinate added to <paramref name="missing"/>; render it with
         /// <see cref="EnsureBlock"/> and draw again. Blocks outside the facet draw black and are not missing.
         /// </summary>
         /// <remarks>
-        /// The bitmap is what the matching synchronous call takes: mip 3 Normal as <see cref="GetImage(int, int, int, int, Bitmap, bool)"/>,
-        /// mip 3 Altitude or NormalWithAltitude as <see cref="GetImageWithAltitude(int, int, int, int, Bitmap, bool, MapAltitudeMode)"/>
-        /// (Altitude is 8bpp indexed), mip 2 as <see cref="GetImageHalf"/> and mip 1 as <see cref="GetImageQuarter"/>.
+        /// The target is what the matching synchronous call takes: mip 3 Normal as <see cref="GetImage(int, int, int, int, UoImage, bool)"/>,
+        /// mip 3 Altitude or NormalWithAltitude as <see cref="GetImageWithAltitude(int, int, int, int, UoImage, bool, MapAltitudeMode)"/>
+        /// (Altitude is <see cref="UoPixelFormat.Indexed8"/>), mip 2 as <see cref="GetImageHalf"/> and mip 1 as
+        /// <see cref="GetImageQuarter"/>. <see cref="CreateTarget"/> makes one. A target larger than the region gets
+        /// it in its top-left corner; the rest is left as it is.
         /// NormalWithAltitude has no shaded mips: at mip 2 and 1 it draws the unshaded colour mips, as
         /// the Map tab always has. Altitude takes mip 3 only.
         /// </remarks>
@@ -350,15 +374,17 @@ namespace Ultima
         /// <param name="y">Block Y</param>
         /// <param name="width">Width in blocks</param>
         /// <param name="height">Height in blocks</param>
-        /// <param name="bmp">Target bitmap, (width, height) &lt;&lt; mipShift pixels</param>
+        /// <param name="target">Unfrozen target image, at least (width, height) &lt;&lt; mipShift pixels</param>
         /// <param name="statics">Include statics</param>
         /// <param name="mode">Rendering mode</param>
         /// <param name="mipShift">3 full (8 px per block), 2 half, 1 quarter</param>
         /// <param name="missing">Receives the absolute block coordinates not cached yet; may be null</param>
-        public void DrawCached(int x, int y, int width, int height, Bitmap bmp, bool statics, MapAltitudeMode mode,
+        /// <exception cref="ArgumentException">The target has the wrong format or is too small.</exception>
+        /// <exception cref="InvalidOperationException">The target is frozen.</exception>
+        public void DrawCached(int x, int y, int width, int height, UoImage target, bool statics, MapAltitudeMode mode,
             int mipShift, List<Point> missing)
         {
-            ArgumentNullException.ThrowIfNull(bmp);
+            ArgumentNullException.ThrowIfNull(target);
             ValidateMip(mode, mipShift);
             ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -381,7 +407,7 @@ namespace Ultima
 
             if (mode == MapAltitudeMode.Altitude)
             {
-                CopyFull8(bmp, x, y, width, height, (bx, by) => !InFacet(bx, by)
+                CopyFull8(target, x, y, width, height, (bx, by) => !InFacet(bx, by)
                     ? _blackAltitude
                     : Peek(caches.Altitude, variant, bx, by) ?? Missing(bx, by, _placeholderAltitude));
                 return;
@@ -391,18 +417,18 @@ namespace Ultima
             {
                 case 3:
                     ushort[][][][] source = lit ? caches.Lit : caches.Color;
-                    CopyFull16(bmp, x, y, width, height, (bx, by) => !InFacet(bx, by)
+                    CopyFull16(target, x, y, width, height, (bx, by) => !InFacet(bx, by)
                         ? _black
                         : Peek(source, variant, bx, by) ?? Missing(bx, by, _placeholder));
                     break;
                 case 2:
-                    CopyHalf16(bmp, x, y, width, height, (bx, by) => !InFacet(bx, by)
+                    CopyHalf16(target, x, y, width, height, (bx, by) => !InFacet(bx, by)
                         ? _blackHalf
                         : CachedMip(caches.Half, caches.Color, variant, bx, by, blockWidth, blockHeight, HalfOf)
                           ?? Missing(bx, by, _placeholderHalf));
                     break;
                 default:
-                    CopyQuarter16(bmp, x, y, width, height, (bx, by) => !InFacet(bx, by)
+                    CopyQuarter16(target, x, y, width, height, (bx, by) => !InFacet(bx, by)
                         ? _blackQuarter
                         : CachedMip(caches.Quarter, caches.Color, variant, bx, by, blockWidth, blockHeight, QuarterOf)
                           ?? Missing(bx, by, _placeholderQuarter));
@@ -652,9 +678,9 @@ namespace Ultima
             }
         }
 
-        private unsafe ushort[] RenderBlock(TileMatrix matrix, int x, int y, bool drawStatics, bool diff)
+        private ushort[] RenderBlock(TileMatrix matrix, int x, int y, bool drawStatics, bool diff)
         {
-            var data = new ushort[64];
+            ushort[] data = new ushort[64];
 
             MapStore store = Store;
             IHueStore hues = store.Hues;
@@ -664,50 +690,29 @@ namespace Ultima
             TopStaticFolder top = new TopStaticFolder(heights);
             ReadBlockTops(matrix, x, y, drawStatics, diff, tiles, ref top);
 
-            fixed (ushort* pColors = store.RadarColors.Colors)
+            ReadOnlySpan<ushort> colors = store.RadarColors.Colors;
+
+            if (drawStatics)
             {
-                fixed (ushort* pData = data)
+                for (int i = 0; i < 64; ++i)
                 {
-                    ushort* pvData = pData;
+                    bool highStatic = top.GetTop(i, tiles[i], out int highId, out int highHue, out _);
 
-                    if (drawStatics)
+                    if (highHue == 0)
                     {
-                        for (int i = 0; i < 64; ++i)
-                        {
-                            bool highStatic = top.GetTop(i, tiles[i], out int highId, out int highHue, out _);
-
-                            if (highHue == 0)
-                            {
-                                try
-                                {
-                                    if (highStatic)
-                                    {
-                                        *pvData++ = pColors[highId + 0x4000];
-                                    }
-                                    else
-                                    {
-                                        *pvData++ = pColors[highId];
-                                    }
-                                }
-                                catch
-                                {
-                                    // TODO: ignored?
-                                    // ignored
-                                }
-                            }
-                            else
-                            {
-                                *pvData++ = hues.GetHue(highHue - 1).Colors[(pColors[highId + 0x4000] >> 10) & 0x1F];
-                            }
-                        }
+                        data[i] = RadarColor(colors, highStatic ? highId + 0x4000 : highId);
                     }
                     else
                     {
-                        for (int i = 0; i < 64; ++i)
-                        {
-                            *pvData++ = pColors[tiles[i].Id];
-                        }
+                        data[i] = hues.GetHue(highHue - 1).Colors[(RadarColor(colors, highId + 0x4000) >> 10) & 0x1F];
                     }
+                }
+            }
+            else
+            {
+                for (int i = 0; i < 64; ++i)
+                {
+                    data[i] = RadarColor(colors, tiles[i].Id);
                 }
             }
 
@@ -715,284 +720,208 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Draws in given Bitmap with Statics
+        /// The radar colour at <paramref name="index"/>; black past the end of the radar colours, which the
+        /// pointer read this replaces left undefined.
         /// </summary>
-        /// <param name="x">8x8 Block</param>
-        /// <param name="y">8x8 Block</param>
-        /// <param name="width">8x8 Block</param>
-        /// <param name="height">8x8 Block</param>
-        /// <param name="bmp">8x8 Block</param>
-        public void GetImage(int x, int y, int width, int height, Bitmap bmp)
+        private static ushort RadarColor(ReadOnlySpan<ushort> colors, int index)
         {
-            GetImage(x, y, width, height, bmp, true);
+            return (uint)index < (uint)colors.Length ? colors[index] : (ushort)0;
         }
 
         /// <summary>
-        /// Draws in given Bitmap
+        /// Renders a block region with statics into <paramref name="target"/>, as
+        /// <see cref="GetImage(int, int, int, int, UoImage, bool)"/>.
         /// </summary>
-        /// <param name="x">8x8 Block</param>
-        /// <param name="y">8x8 Block</param>
-        /// <param name="width">8x8 Block</param>
-        /// <param name="height">8x8 Block</param>
-        /// <param name="bmp"></param>
-        /// <param name="statics"></param>
-        public void GetImage(int x, int y, int width, int height, Bitmap bmp, bool statics)
+        public void GetImage(int x, int y, int width, int height, UoImage target)
         {
+            GetImage(x, y, width, height, target, true);
+        }
+
+        /// <summary>
+        /// Renders a block region into <paramref name="target"/>, 8 px per block: an unfrozen
+        /// <see cref="UoPixelFormat.Rgb555"/> image of at least (width, height) &lt;&lt; 3 pixels.
+        /// </summary>
+        /// <exception cref="ArgumentException">The target has the wrong format or is too small.</exception>
+        /// <exception cref="InvalidOperationException">The target is frozen.</exception>
+        public void GetImage(int x, int y, int width, int height, UoImage target, bool statics)
+        {
+            CheckTarget(target, UoPixelFormat.Rgb555, width << 3, height << 3);
+
             RenderCaches caches = CurrentCaches(false);
             TileMatrix matrix = Tiles;
             bool diff = DiffOn;
 
-            CopyFull16(bmp, x, y, width, height, (bx, by) => InRange(matrix, bx, by)
+            CopyFull16(target, x, y, width, height, (bx, by) => InRange(matrix, bx, by)
                 ? ColorBlock(caches, matrix, bx, by, statics, diff)
                 : _black);
         }
 
         /// <summary>
-        /// Renders the requested block region into a half-resolution bitmap (4x4 px per block).
-        /// Bitmap must be Format16bppRgb555 sized (width*4, height*4).
+        /// Renders a block region at half resolution (4x4 px per block) into <paramref name="target"/>: an
+        /// unfrozen <see cref="UoPixelFormat.Rgb555"/> image of at least (width, height) &lt;&lt; 2 pixels.
         /// </summary>
-        public void GetImageHalf(int x, int y, int width, int height, Bitmap bmp, bool statics)
+        public void GetImageHalf(int x, int y, int width, int height, UoImage target, bool statics)
         {
+            CheckTarget(target, UoPixelFormat.Rgb555, width << 2, height << 2);
+
             RenderCaches caches = CurrentCaches(false);
             TileMatrix matrix = Tiles;
             bool diff = DiffOn;
 
-            CopyHalf16(bmp, x, y, width, height, (bx, by) => InRange(matrix, bx, by)
+            CopyHalf16(target, x, y, width, height, (bx, by) => InRange(matrix, bx, by)
                 ? HalfBlock(caches, matrix, bx, by, statics, diff)
                 : _blackHalf);
         }
 
         /// <summary>
-        /// Renders the requested block region into a quarter-resolution bitmap (2x2 px per block).
-        /// Bitmap must be Format16bppRgb555 sized (width*2, height*2).
+        /// Renders a block region at quarter resolution (2x2 px per block) into <paramref name="target"/>: an
+        /// unfrozen <see cref="UoPixelFormat.Rgb555"/> image of at least (width, height) &lt;&lt; 1 pixels.
         /// </summary>
-        public void GetImageQuarter(int x, int y, int width, int height, Bitmap bmp, bool statics)
+        public void GetImageQuarter(int x, int y, int width, int height, UoImage target, bool statics)
         {
+            CheckTarget(target, UoPixelFormat.Rgb555, width << 1, height << 1);
+
             RenderCaches caches = CurrentCaches(false);
             TileMatrix matrix = Tiles;
             bool diff = DiffOn;
 
-            CopyQuarter16(bmp, x, y, width, height, (bx, by) => InRange(matrix, bx, by)
+            CopyQuarter16(target, x, y, width, height, (bx, by) => InRange(matrix, bx, by)
                 ? QuarterBlock(caches, matrix, bx, by, statics, diff)
                 : _blackQuarter);
         }
 
         /// <summary>
-        /// Copies full-resolution Rgb555 blocks (8x8 px) into <paramref name="bmp"/>.
+        /// Throws unless <paramref name="target"/> is an unfrozen <paramref name="format"/> image of at least
+        /// <paramref name="pixelWidth"/> x <paramref name="pixelHeight"/> pixels.
         /// </summary>
-        private static unsafe void CopyFull16(Bitmap bmp, int x, int y, int width, int height, Func<int, int, ushort[]> blocks)
+        private static void CheckTarget(UoImage target, UoPixelFormat format, int pixelWidth, int pixelHeight)
         {
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, width << 3, height << 3), ImageLockMode.WriteOnly, PixelFormat.Format16bppRgb555);
-            int stride = bd.Stride;
-            int blockStride = stride << 3;
+            ArgumentNullException.ThrowIfNull(target);
 
-            var pStart = (byte*)bd.Scan0;
-
-            try
+            if (target.Format != format)
             {
-                for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
-                {
-                    var pRow0 = (int*)(pStart + (0 * stride));
-                    var pRow1 = (int*)(pStart + (1 * stride));
-                    var pRow2 = (int*)(pStart + (2 * stride));
-                    var pRow3 = (int*)(pStart + (3 * stride));
-                    var pRow4 = (int*)(pStart + (4 * stride));
-                    var pRow5 = (int*)(pStart + (5 * stride));
-                    var pRow6 = (int*)(pStart + (6 * stride));
-                    var pRow7 = (int*)(pStart + (7 * stride));
-
-                    for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
-                    {
-                        ushort[] data = blocks(bx, by);
-
-                        fixed (ushort* pData = data)
-                        {
-                            var pvData = (int*)pData;
-
-                            *pRow0++ = *pvData++;
-                            *pRow0++ = *pvData++;
-                            *pRow0++ = *pvData++;
-                            *pRow0++ = *pvData++;
-
-                            *pRow1++ = *pvData++;
-                            *pRow1++ = *pvData++;
-                            *pRow1++ = *pvData++;
-                            *pRow1++ = *pvData++;
-
-                            *pRow2++ = *pvData++;
-                            *pRow2++ = *pvData++;
-                            *pRow2++ = *pvData++;
-                            *pRow2++ = *pvData++;
-
-                            *pRow3++ = *pvData++;
-                            *pRow3++ = *pvData++;
-                            *pRow3++ = *pvData++;
-                            *pRow3++ = *pvData++;
-
-                            *pRow4++ = *pvData++;
-                            *pRow4++ = *pvData++;
-                            *pRow4++ = *pvData++;
-                            *pRow4++ = *pvData++;
-
-                            *pRow5++ = *pvData++;
-                            *pRow5++ = *pvData++;
-                            *pRow5++ = *pvData++;
-                            *pRow5++ = *pvData++;
-
-                            *pRow6++ = *pvData++;
-                            *pRow6++ = *pvData++;
-                            *pRow6++ = *pvData++;
-                            *pRow6++ = *pvData++;
-
-                            *pRow7++ = *pvData++;
-                            *pRow7++ = *pvData++;
-                            *pRow7++ = *pvData++;
-                            *pRow7++ = *pvData;
-                        }
-                    }
-                }
+                throw new ArgumentException($"The target must be {format}, not {target.Format}.", nameof(target));
             }
-            finally
+
+            if (target.Width < pixelWidth || target.Height < pixelHeight)
             {
-                bmp.UnlockBits(bd);
+                throw new ArgumentException(
+                    $"The target ({target.Width}x{target.Height}) is smaller than the region ({pixelWidth}x{pixelHeight}).",
+                    nameof(target));
+            }
+
+            if (target.IsFrozen)
+            {
+                throw new InvalidOperationException("The target image is frozen; render into an unfrozen image.");
             }
         }
 
         /// <summary>
-        /// Copies half-resolution Rgb555 blocks (4x4 px) into <paramref name="bmp"/>.
+        /// Copies full-resolution Rgb555 blocks (8x8 px) into the top-left corner of <paramref name="target"/>.
         /// </summary>
-        private static unsafe void CopyHalf16(Bitmap bmp, int x, int y, int width, int height, Func<int, int, ushort[]> blocks)
+        private static void CopyFull16(UoImage target, int x, int y, int width, int height, Func<int, int, ushort[]> blocks)
         {
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, width << 2, height << 2), ImageLockMode.WriteOnly, PixelFormat.Format16bppRgb555);
-            int stride = bd.Stride;
-            int blockStride = stride << 2; // 4 rows per block
+            CheckTarget(target, UoPixelFormat.Rgb555, width << 3, height << 3);
+            Span<ushort> pixels = target.GetWritablePixels16();
+            int stride = target.Width;
 
-            var pStart = (byte*)bd.Scan0;
-
-            try
+            for (int oy = 0, by = y; oy < height; ++oy, ++by)
             {
-                for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
+                int rowStart = (oy << 3) * stride;
+
+                for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
                 {
-                    var pRow0 = (int*)(pStart + (0 * stride));
-                    var pRow1 = (int*)(pStart + (1 * stride));
-                    var pRow2 = (int*)(pStart + (2 * stride));
-                    var pRow3 = (int*)(pStart + (3 * stride));
+                    ReadOnlySpan<ushort> block = blocks(bx, by);
+                    int offset = rowStart + (ox << 3);
 
-                    for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
+                    for (int row = 0; row < 64; row += 8, offset += stride)
                     {
-                        ushort[] data = blocks(bx, by);
-
-                        fixed (ushort* pData = data)
-                        {
-                            var pvData = (int*)pData;
-
-                            *pRow0++ = *pvData++;
-                            *pRow0++ = *pvData++;
-                            *pRow1++ = *pvData++;
-                            *pRow1++ = *pvData++;
-                            *pRow2++ = *pvData++;
-                            *pRow2++ = *pvData++;
-                            *pRow3++ = *pvData++;
-                            *pRow3++ = *pvData;
-                        }
+                        block.Slice(row, 8).CopyTo(pixels.Slice(offset, 8));
                     }
                 }
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
             }
         }
 
         /// <summary>
-        /// Copies quarter-resolution Rgb555 blocks (2x2 px) into <paramref name="bmp"/>.
+        /// Copies half-resolution Rgb555 blocks (4x4 px) into the top-left corner of <paramref name="target"/>.
         /// </summary>
-        private static unsafe void CopyQuarter16(Bitmap bmp, int x, int y, int width, int height, Func<int, int, ushort[]> blocks)
+        private static void CopyHalf16(UoImage target, int x, int y, int width, int height, Func<int, int, ushort[]> blocks)
         {
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, width << 1, height << 1), ImageLockMode.WriteOnly, PixelFormat.Format16bppRgb555);
-            int stride = bd.Stride;
-            int blockStride = stride << 1; // 2 rows per block
+            CheckTarget(target, UoPixelFormat.Rgb555, width << 2, height << 2);
+            Span<ushort> pixels = target.GetWritablePixels16();
+            int stride = target.Width;
 
-            var pStart = (byte*)bd.Scan0;
-
-            try
+            for (int oy = 0, by = y; oy < height; ++oy, ++by)
             {
-                for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
+                int rowStart = (oy << 2) * stride;
+
+                for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
                 {
-                    var pRow0 = (int*)(pStart + (0 * stride));
-                    var pRow1 = (int*)(pStart + (1 * stride));
+                    ReadOnlySpan<ushort> block = blocks(bx, by);
+                    int offset = rowStart + (ox << 2);
 
-                    for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
+                    for (int row = 0; row < 16; row += 4, offset += stride)
                     {
-                        ushort[] data = blocks(bx, by);
-
-                        fixed (ushort* pData = data)
-                        {
-                            var pvData = (int*)pData;
-                            *pRow0++ = *pvData++;
-                            *pRow1++ = *pvData;
-                        }
+                        block.Slice(row, 4).CopyTo(pixels.Slice(offset, 4));
                     }
                 }
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
             }
         }
 
         /// <summary>
-        /// Copies full-resolution altitude blocks (8x8 px) into an 8bpp indexed <paramref name="bmp"/>,
-        /// altitude z as index z + 128.
+        /// Copies quarter-resolution Rgb555 blocks (2x2 px) into the top-left corner of <paramref name="target"/>.
         /// </summary>
-        private static unsafe void CopyFull8(Bitmap bmp, int x, int y, int width, int height, Func<int, int, sbyte[]> blocks)
+        private static void CopyQuarter16(UoImage target, int x, int y, int width, int height, Func<int, int, ushort[]> blocks)
         {
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, width << 3, height << 3), ImageLockMode.WriteOnly, PixelFormat.Format8bppIndexed);
-            int stride = bd.Stride;
-            int blockStride = stride << 3;
+            CheckTarget(target, UoPixelFormat.Rgb555, width << 1, height << 1);
+            Span<ushort> pixels = target.GetWritablePixels16();
+            int stride = target.Width;
 
-            var pStart = (byte*)bd.Scan0;
-
-            try
+            for (int oy = 0, by = y; oy < height; ++oy, ++by)
             {
-                for (int oy = 0, by = y; oy < height; ++oy, ++by, pStart += blockStride)
+                int rowStart = (oy << 1) * stride;
+
+                for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
                 {
-                    var pRow0 = pStart + (0 * stride);
-                    var pRow1 = pStart + (1 * stride);
-                    var pRow2 = pStart + (2 * stride);
-                    var pRow3 = pStart + (3 * stride);
-                    var pRow4 = pStart + (4 * stride);
-                    var pRow5 = pStart + (5 * stride);
-                    var pRow6 = pStart + (6 * stride);
-                    var pRow7 = pStart + (7 * stride);
+                    ushort[] block = blocks(bx, by);
+                    int offset = rowStart + (ox << 1);
 
-                    for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
+                    pixels[offset] = block[0];
+                    pixels[offset + 1] = block[1];
+                    pixels[offset + stride] = block[2];
+                    pixels[offset + stride + 1] = block[3];
+                }
+            }
+        }
+
+        /// <summary>
+        /// Copies full-resolution altitude blocks (8x8 px) into the top-left corner of an
+        /// <see cref="UoPixelFormat.Indexed8"/> <paramref name="target"/>, altitude z as index z + 128.
+        /// </summary>
+        private static void CopyFull8(UoImage target, int x, int y, int width, int height, Func<int, int, sbyte[]> blocks)
+        {
+            CheckTarget(target, UoPixelFormat.Indexed8, width << 3, height << 3);
+            Span<byte> pixels = target.GetWritableBytes();
+            int stride = target.Width;
+
+            for (int oy = 0, by = y; oy < height; ++oy, ++by)
+            {
+                int rowStart = (oy << 3) * stride;
+
+                for (int ox = 0, bx = x; ox < width; ++ox, ++bx)
+                {
+                    sbyte[] altitudes = blocks(bx, by);
+                    int offset = rowStart + (ox << 3);
+
+                    for (int row = 0; row < 64; row += 8, offset += stride)
                     {
-                        sbyte[] altitudeData = blocks(bx, by);
-
-                        fixed (sbyte* pAlt = altitudeData)
+                        Span<byte> line = pixels.Slice(offset, 8);
+                        for (int col = 0; col < 8; ++col)
                         {
-                            sbyte* pa = pAlt;
-
-                            for (int col = 0; col < 8; ++col) *pRow0++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow1++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow2++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow3++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow4++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow5++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow6++ = (byte)(*pa++ + 128);
-                            for (int col = 0; col < 8; ++col) *pRow7++ = (byte)(*pa++ + 128);
+                            line[col] = (byte)(altitudes[row + col] + 128);
                         }
                     }
                 }
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
             }
         }
 
@@ -1204,7 +1133,10 @@ namespace Ultima
         #region Altitude Map Rendering
 
         /// <summary>
-        /// Returns Bitmap with altitude rendering mode support
+        /// Renders a block region in <paramref name="altitudeMode"/> into a new image, 8 px per block:
+        /// <see cref="UoPixelFormat.Indexed8"/> with the grey altitude palette for
+        /// <see cref="MapAltitudeMode.Altitude"/> (altitude z is index z + 128), <see cref="UoPixelFormat.Rgb555"/>
+        /// otherwise.
         /// </summary>
         /// <param name="x">8x8 Block X</param>
         /// <param name="y">8x8 Block Y</param>
@@ -1212,43 +1144,35 @@ namespace Ultima
         /// <param name="height">Height in 8x8 Blocks</param>
         /// <param name="statics">Include statics in rendering</param>
         /// <param name="altitudeMode">Altitude rendering mode</param>
-        /// <returns>Rendered bitmap</returns>
-        public Bitmap GetImageWithAltitude(int x, int y, int width, int height, bool statics, MapAltitudeMode altitudeMode)
+        public UoImage GetImageWithAltitude(int x, int y, int width, int height, bool statics, MapAltitudeMode altitudeMode)
         {
-            PixelFormat format = altitudeMode == MapAltitudeMode.Altitude 
-                ? PixelFormat.Format8bppIndexed 
-                : PixelFormat.Format16bppRgb555;
+            UoImage image = CreateTarget(width << 3, height << 3, altitudeMode);
 
-            var bmp = new Bitmap(width << 3, height << 3, format);
+            GetImageWithAltitude(x, y, width, height, image, statics, altitudeMode);
 
-            if (altitudeMode == MapAltitudeMode.Altitude)
-            {
-                // Create grayscale palette for altitude map
-                ColorPalette palette = bmp.Palette;
-                for (int i = 0; i < 256; i++)
-                {
-                    palette.Entries[i] = Color.FromArgb(i, i, i);
-                }
-                bmp.Palette = palette;
-            }
-
-            GetImageWithAltitude(x, y, width, height, bmp, statics, altitudeMode);
-
-            return bmp;
+            return image;
         }
 
         /// <summary>
-        /// Draws in given Bitmap with altitude rendering mode support
+        /// Renders a block region in <paramref name="altitudeMode"/> into <paramref name="target"/>, 8 px per
+        /// block: an unfrozen image of at least (width, height) &lt;&lt; 3 pixels, <see cref="UoPixelFormat.Indexed8"/>
+        /// for <see cref="MapAltitudeMode.Altitude"/> (its palette is left as it is) and
+        /// <see cref="UoPixelFormat.Rgb555"/> otherwise.
         /// </summary>
         /// <param name="x">8x8 Block X</param>
         /// <param name="y">8x8 Block Y</param>
         /// <param name="width">Width in 8x8 Blocks</param>
         /// <param name="height">Height in 8x8 Blocks</param>
-        /// <param name="bmp">Target bitmap</param>
+        /// <param name="target">Target image</param>
         /// <param name="statics">Include statics in rendering</param>
         /// <param name="altitudeMode">Altitude rendering mode</param>
-        public void GetImageWithAltitude(int x, int y, int width, int height, Bitmap bmp, bool statics, MapAltitudeMode altitudeMode)
+        /// <exception cref="ArgumentException">The target has the wrong format or is too small.</exception>
+        /// <exception cref="InvalidOperationException">The target is frozen.</exception>
+        public void GetImageWithAltitude(int x, int y, int width, int height, UoImage target, bool statics, MapAltitudeMode altitudeMode)
         {
+            CheckTarget(target, altitudeMode == MapAltitudeMode.Altitude ? UoPixelFormat.Indexed8 : UoPixelFormat.Rgb555,
+                width << 3, height << 3);
+
             bool lit = altitudeMode == MapAltitudeMode.NormalWithAltitude;
             RenderCaches caches = CurrentCaches(lit);
             TileMatrix matrix = Tiles;
@@ -1257,14 +1181,14 @@ namespace Ultima
             if (altitudeMode == MapAltitudeMode.Altitude)
             {
                 // 8-bit altitude mode
-                CopyFull8(bmp, x, y, width, height, (bx, by) => InRange(matrix, bx, by)
+                CopyFull8(target, x, y, width, height, (bx, by) => InRange(matrix, bx, by)
                     ? AltitudeBlock(caches, matrix, bx, by, statics, diff)
                     : _blackAltitude);
             }
             else
             {
                 // 16-bit color modes (Normal and NormalWithAltitude)
-                CopyFull16(bmp, x, y, width, height, (bx, by) => !InRange(matrix, bx, by)
+                CopyFull16(target, x, y, width, height, (bx, by) => !InRange(matrix, bx, by)
                     ? _black
                     : lit
                         ? LitBlock(caches, matrix, bx, by, statics, diff)

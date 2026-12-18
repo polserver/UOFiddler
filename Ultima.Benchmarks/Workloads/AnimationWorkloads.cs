@@ -11,7 +11,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Linq;
 using Ultima.Benchmarks.Harness;
 
@@ -19,7 +18,7 @@ namespace Ultima.Benchmarks.Workloads
 {
     /// <summary>
     /// Mobile animation decode through AnimationStore (no cache) and the editable anim.mul through AnimIdx.
-    /// Frames hold pixels; a Bitmap is only made where the workload says so.
+    /// Frames hold pixels; an image copy is only made where the workload says so.
     /// </summary>
     internal static class AnimationWorkloads
     {
@@ -28,7 +27,7 @@ namespace Ultima.Benchmarks.Workloads
             yield return new Workload("anim-mul", "GetAnimation(body, action, dir 0-4, anim.mul) of every anim.mul body.", AnimMul);
             yield return new Workload("anim-store", "GetAnimation(.., preserveHue) of every non-UOP body, directions 0, 3, 6.", AnimStore);
             yield return new Workload("anim-uop", "GetAnimation of the first 200 UOP bodies, directions 0, 2, 4 (pixels only).", session => AnimUop(session, false));
-            yield return new Workload("anim-uop-bitmap", "As anim-uop, plus CreateBitmap of every frame as the UI draws it.", session => AnimUop(session, true));
+            yield return new Workload("anim-uop-bitmap", "As anim-uop, plus CreateImage of every frame (an owned copy).", session => AnimUop(session, true));
             yield return new Workload("anim-edit", "AnimIdx of every anim.mul entry (the editable model).", AnimEdit);
             yield return new Workload("anim-uop-actions", "IsActionDefined of actions 0-79, GetUopDefinedActions and GetFileName of every UOP body.", AnimUopActions);
         }
@@ -61,10 +60,7 @@ namespace Ultima.Benchmarks.Workloads
 
                 if (bitmaps)
                 {
-                    using (Bitmap bitmap = frame.CreateBitmap())
-                    {
-                        context.AddBitmap(bitmap);
-                    }
+                    context.AddImage(frame.CreateImage());
                 }
                 else
                 {

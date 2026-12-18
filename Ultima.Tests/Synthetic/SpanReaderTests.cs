@@ -200,7 +200,7 @@ namespace Ultima.Tests.Synthetic
             byte[] bytes = ms.ToArray();
             AnimationFrame viaSpan = new AnimationFrame(palette, bytes, 4, true);
 
-            await Assert.That(Pixels.Format(Pixels.Read(viaSpan.Bitmap)))
+            await Assert.That(Pixels.Format(Pixels.Read(viaSpan.Image)))
                 .IsEqualTo(Pixels.Format(AnimationFixture.Pixels(frame, palette, true)));
 
             FrameEdit edit = new FrameEdit(bytes, 4);
@@ -246,8 +246,8 @@ namespace Ultima.Tests.Synthetic
             string expected = Pixels.Format(AnimationFixture.Pixels(patchFrames[1], patchPalette, false));
             await Assert.That(cached.Length).IsEqualTo(2);
             await Assert.That(direct.Length).IsEqualTo(2);
-            await Assert.That(Pixels.Format(Pixels.Read(cached[1].Bitmap))).IsEqualTo(expected);
-            await Assert.That(Pixels.Format(Pixels.Read(direct[1].Bitmap))).IsEqualTo(expected);
+            await Assert.That(Pixels.Format(Pixels.Read(cached[1].Image))).IsEqualTo(expected);
+            await Assert.That(Pixels.Format(Pixels.Read(direct[1].Image))).IsEqualTo(expected);
             await Assert.That(edit.Frames.Count).IsEqualTo(2);
             await Assert.That(edit.Frames[0].Width).IsEqualTo(4);
             await Assert.That(edit.Palette[1]).IsEqualTo(patchPalette[1]);

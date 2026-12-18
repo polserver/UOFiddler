@@ -548,10 +548,7 @@ namespace Ultima.GoldenTests
         {
             s.Hash("multimap", h =>
             {
-                using (Bitmap image = _client.MultiMaps.GetMultiMap())
-                {
-                    h.Add(image);
-                }
+                h.Add(_client.MultiMaps.GetMultiMap());
             });
 
             for (int id = 0; id < 6; ++id)
@@ -559,10 +556,7 @@ namespace Ultima.GoldenTests
                 int facet = id;
                 s.Hash($"facet {facet}", h =>
                 {
-                    using (Bitmap image = _client.MultiMaps.GetFacetImage(facet))
-                    {
-                        h.Add(image);
-                    }
+                    h.Add(_client.MultiMaps.GetFacetImage(facet));
                 });
             }
         });

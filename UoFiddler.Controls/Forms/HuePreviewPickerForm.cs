@@ -353,7 +353,7 @@ namespace UoFiddler.Controls.Forms
             {
                 int hue = 0;
                 AnimationFrame[] frames = _client.Animations.GetAnimation(id, 0, _facing, ref hue, false, true);
-                source = frames is { Length: > 0 } ? frames[0]?.Bitmap : null;
+                source = frames is { Length: > 0 } ? frames[0]?.Image.ToSharedBitmap() : null;
             }
 
             Bitmap thumbnail = source == null ? null : CropToContent(source);

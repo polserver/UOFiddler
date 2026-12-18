@@ -792,7 +792,7 @@ namespace UoFiddler.Controls.Forms
                 AnimationFrame[] frames = _client.Animations.GetAnimation(body, 0, facing, ref hue, false, false);
                 _animSources = frames?
                     .Where(f => f?.HasImage == true)
-                    .Select(f => new AnimatedFrame(f.CreateBitmap(), f.Center))
+                    .Select(f => new AnimatedFrame(f.Image.ToBitmap(), f.Center))
                     .ToList() ?? [];
                 bodyOk = _animSources.Count > 0;
             }

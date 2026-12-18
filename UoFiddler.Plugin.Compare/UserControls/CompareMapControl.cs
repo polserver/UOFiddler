@@ -21,6 +21,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Plugin.Compare.Classes;
@@ -104,6 +106,10 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private int _currentMapId;
         private Bitmap _map;
+
+        // The map is rendered (and the diff markers written) into _renderImage, then copied into _renderBuffer;
+        // both are the same size and only touched on the UI thread.
+        private UoImage _renderImage;
         private Bitmap _renderBuffer;
         private Bitmap _zoomBuffer;
         private Graphics _zoomBufferGraphics;
@@ -443,12 +449,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
             int bufferPixelH = heightBlocks << 3;
             _map = EnsureRenderBuffer(bufferPixelW, bufferPixelH);
 
-            drawMap.GetImage(blockX, blockY, widthBlocks, heightBlocks, _map, true);
+            drawMap.GetImage(blockX, blockY, widthBlocks, heightBlocks, _renderImage, true);
 
             if (_currentMap != null && showDifferencesToolStripMenuItem.Checked && _diffMasks != null)
             {
                 DrawDiffOverlay(blockX, blockY, widthBlocks, heightBlocks);
             }
+
+            _renderImage.CopyTo(_map);
 
             if (markDiffToolStripMenuItem.Checked)
             {
@@ -525,12 +533,11 @@ namespace UoFiddler.Plugin.Compare.UserControls
         }
 
         /// <summary>
-        /// Writes the red "diff" markers onto <see cref="_map"/> by locking its
-        /// pixel buffer once and writing 16bpp pixels directly. Replaces the
-        /// per-tile Graphics.DrawRectangle path that dominated drag/scroll cost
+        /// Writes the red "diff" markers onto <see cref="_renderImage"/>, straight into its 16bpp pixels.
+        /// Replaces the per-tile Graphics.DrawRectangle path that dominated drag/scroll cost
         /// when "Show Differences" was enabled.
         /// </summary>
-        private unsafe void DrawDiffOverlay(int blockX, int blockY, int widthBlocks, int heightBlocks)
+        private void DrawDiffOverlay(int blockX, int blockY, int widthBlocks, int heightBlocks)
         {
             int maxX = Math.Min(blockX + widthBlocks, _diffWidthBlocks);
             int maxY = Math.Min(blockY + heightBlocks, _diffHeightBlocks);
@@ -539,55 +546,44 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return;
             }
 
-            BitmapData bd = _map.LockBits(
-                new Rectangle(0, 0, _map.Width, _map.Height),
-                ImageLockMode.ReadWrite,
-                PixelFormat.Format16bppRgb555);
-            try
+            Span<ushort> pixels = _renderImage.GetWritablePixels16();
+            int stride = _renderImage.Width; // pixels per row
+            const ushort red = 0x7C00;   // R=31, G=0, B=0 in 5-5-5
+            int mapHeightBlocks = _diffHeightBlocks;
+
+            int gx = 0;
+            for (int x = blockX; x < maxX; x++, gx += 8)
             {
-                ushort* basePtr = (ushort*)bd.Scan0;
-                int stride = bd.Stride >> 1; // pixels per row
-                const ushort red = 0x7C00;   // R=31, G=0, B=0 in 5-5-5
-                int mapHeightBlocks = _diffHeightBlocks;
-
-                int gx = 0;
-                for (int x = blockX; x < maxX; x++, gx += 8)
+                int colBase = x * mapHeightBlocks;
+                int gy = 0;
+                for (int y = blockY; y < maxY; y++, gy += 8)
                 {
-                    int colBase = x * mapHeightBlocks;
-                    int gy = 0;
-                    for (int y = blockY; y < maxY; y++, gy += 8)
+                    ulong mask = _diffMasks[colBase + y];
+                    if (mask == 0)
                     {
-                        ulong mask = _diffMasks[colBase + y];
-                        if (mask == 0)
-                        {
-                            continue;
-                        }
+                        continue;
+                    }
 
-                        while (mask != 0)
-                        {
-                            int bit = BitOperations.TrailingZeroCount(mask);
-                            mask &= mask - 1; // clear lowest set bit
-                            int xb = bit >> 3;
-                            int yb = bit & 7;
+                    while (mask != 0)
+                    {
+                        int bit = BitOperations.TrailingZeroCount(mask);
+                        mask &= mask - 1; // clear lowest set bit
+                        int xb = bit >> 3;
+                        int yb = bit & 7;
 
-                            int px = gx + xb;
-                            int py = gy + yb;
+                        int px = gx + xb;
+                        int py = gy + yb;
 
-                            // 1x1 tile pixel
-                            basePtr[py * stride + px] = red;
-                            // Top-edge column marker (1 col wide, 2 rows tall)
-                            basePtr[px] = red;
-                            basePtr[stride + px] = red;
-                            // Left-edge row marker (2 cols wide, 1 row tall)
-                            basePtr[py * stride + 0] = red;
-                            basePtr[py * stride + 1] = red;
-                        }
+                        // 1x1 tile pixel
+                        pixels[py * stride + px] = red;
+                        // Top-edge column marker (1 col wide, 2 rows tall)
+                        pixels[px] = red;
+                        pixels[stride + px] = red;
+                        // Left-edge row marker (2 cols wide, 1 row tall)
+                        pixels[py * stride + 0] = red;
+                        pixels[py * stride + 1] = red;
                     }
                 }
-            }
-            finally
-            {
-                _map.UnlockBits(bd);
             }
         }
 
@@ -601,6 +597,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             _renderBuffer?.Dispose();
+            _renderImage = new UoImage(pixelWidth, pixelHeight, UoPixelFormat.Rgb555);
             _renderBuffer = new Bitmap(pixelWidth, pixelHeight, PixelFormat.Format16bppRgb555);
             return _renderBuffer;
         }

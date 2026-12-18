@@ -11,17 +11,16 @@
 
 using System;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Threading;
 using Ultima.Helpers;
+using Ultima.Imaging;
 
 namespace Ultima
 {
     /// <summary>
-    /// One decoded animation frame. The frame is decoded into an ARGB1555 pixel array; the GDI+ bitmap is
-    /// only built when <see cref="Bitmap"/> is first read.
+    /// One decoded animation frame. The frame is decoded into an ARGB1555 pixel array; the frozen
+    /// <see cref="UoImage"/> over it is only made when <see cref="Image"/> is first read.
     /// </summary>
     public sealed class AnimationFrame
     {
@@ -35,7 +34,7 @@ namespace Ultima
 
         private readonly ushort[] _pixels;
         private readonly bool _isEmpty;
-        private Bitmap _bitmap;
+        private UoImage _image;
 
         public Point Center { get; set; }
 
@@ -50,7 +49,7 @@ namespace Ultima
         public int Height { get; }
 
         /// <summary>
-        /// True when the frame has pixels, i.e. when <see cref="Bitmap"/> is not null.
+        /// True when the frame has pixels, i.e. when <see cref="Image"/> is not null.
         /// </summary>
         public bool HasImage => Width > 0 && Height > 0;
 
@@ -61,30 +60,22 @@ namespace Ultima
         public ReadOnlySpan<ushort> Pixels => _pixels;
 
         /// <summary>
-        /// The frame's bitmap, shared by every reader and owned by the frame (and its cache). It is built
-        /// from <see cref="Pixels"/> on first access, as Format16bppArgb1555, and is null when the frame has
-        /// no image. A caller that disposes it gets a disposed bitmap on later reads; to draw a copy it can
-        /// keep, use <see cref="CreateBitmap"/>.
+        /// The frame's image, frozen Argb1555 over <see cref="Pixels"/>, shared by every reader. It is made on
+        /// first access and is null when the frame has no image. To get pixels a caller can change, use
+        /// <see cref="CreateImage"/>.
         /// </summary>
-        public Bitmap Bitmap
+        public UoImage Image
         {
             get
             {
-                Bitmap bitmap = Volatile.Read(ref _bitmap);
-                if (bitmap != null || !HasImage)
+                UoImage image = Volatile.Read(ref _image);
+                if (image != null || !HasImage)
                 {
-                    return bitmap;
+                    return image;
                 }
 
-                Bitmap created = CreateBitmap();
-                Bitmap published = Interlocked.CompareExchange(ref _bitmap, created, null);
-                if (published != null)
-                {
-                    created.Dispose();
-                    return published;
-                }
-
-                return created;
+                UoImage created = UoImage.FromArgb1555(Width, Height, _pixels).Freeze();
+                return Interlocked.CompareExchange(ref _image, created, null) ?? created;
             }
         }
 
@@ -106,7 +97,7 @@ namespace Ultima
         /// Running past the end of <paramref name="data"/> throws <see cref="EndOfStreamException"/>.
         /// No reference to <paramref name="palette"/> is kept.
         /// </summary>
-        public unsafe AnimationFrame(ushort[] palette, ReadOnlySpan<byte> data, long offset, bool flip)
+        public AnimationFrame(ushort[] palette, ReadOnlySpan<byte> data, long offset, bool flip)
         {
             SpanReader reader = new SpanReader(data);
             reader.Seek(offset);
@@ -131,44 +122,70 @@ namespace Ultima
             // Every index is looked up, even off the frame, when the palette may be too short for one.
             bool fullPalette = palette.Length >= 0x100;
 
-            fixed (ushort* pixels = buffer)
+            int header;
+            while ((header = reader.ReadInt32()) != 0x7FFF7FFF)
             {
-                int header;
-                while ((header = reader.ReadInt32()) != 0x7FFF7FFF)
+                header ^= _doubleXor;
+
+                // Runs are clipped to the frame, so a bad header cannot write outside the pixels.
+                int y = yBase + ((header >> 12) & 0x3FF);
+                int x = xBase + ((header >> 22) & 0x3FF);
+                int run = header & 0xFFF;
+                ReadOnlySpan<byte> indices = reader.ReadBytes(run);
+
+                if (y < 0 || y >= height)
                 {
-                    header ^= _doubleXor;
-
-                    // Runs are clipped to the frame, so a bad header cannot write outside the pixels.
-                    int y = yBase + ((header >> 12) & 0x3FF);
-                    int x = xBase + ((header >> 22) & 0x3FF);
-                    int run = header & 0xFFF;
-                    ReadOnlySpan<byte> indices = reader.ReadBytes(run);
-
-                    if (y < 0 || y >= height)
+                    if (!fullPalette)
                     {
-                        if (!fullPalette)
+                        foreach (byte index in indices)
                         {
-                            foreach (byte index in indices)
-                            {
-                                _ = palette[index];
-                            }
+                            _ = palette[index];
                         }
+                    }
 
+                    continue;
+                }
+
+                Span<ushort> row = buffer.AsSpan(y * width, width);
+                if (fullPalette)
+                {
+                    // Only the part of the run on the frame is looked up.
+                    int first = Math.Max(0, -x);
+                    int count = Math.Min(run, width - x) - first;
+                    if (count <= 0)
+                    {
                         continue;
                     }
 
-                    ushort* row = pixels + (y * width);
-                    int from = fullPalette ? Math.Max(0, -x) : 0;
-                    int to = fullPalette ? Math.Min(run, width - x) : run;
-
-                    for (int k = from; k < to; ++k)
+                    ReadOnlySpan<byte> clipped = indices.Slice(first, count);
+                    if (flip)
                     {
-                        ushort color = palette[indices[k]];
-                        int px = x + k;
-                        if (px >= 0 && px < width)
+                        // Mirrored: the run's first pixel lands at the right end of its slice.
+                        Span<ushort> target = row.Slice(width - x - first - count, count);
+                        for (int k = 0; k < clipped.Length; ++k)
                         {
-                            row[flip ? width - 1 - px : px] = color;
+                            target[count - 1 - k] = palette[clipped[k]];
                         }
+                    }
+                    else
+                    {
+                        Span<ushort> target = row.Slice(x + first, count);
+                        for (int k = 0; k < clipped.Length; ++k)
+                        {
+                            target[k] = palette[clipped[k]];
+                        }
+                    }
+
+                    continue;
+                }
+
+                for (int k = 0; k < run; ++k)
+                {
+                    ushort color = palette[indices[k]];
+                    int px = x + k;
+                    if (px >= 0 && px < width)
+                    {
+                        row[flip ? width - 1 - px : px] = color;
                     }
                 }
             }
@@ -185,63 +202,37 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Builds a new bitmap from <see cref="Pixels"/> that the caller owns and must dispose. The shared
-        /// <see cref="Bitmap"/> is neither created nor touched. Null when the frame has no image.
+        /// A new unfrozen Argb1555 copy of <see cref="Pixels"/> that the caller owns. The shared
+        /// <see cref="Image"/> is neither created nor touched. Null when the frame has no image.
         /// </summary>
-        public unsafe Bitmap CreateBitmap()
+        public UoImage CreateImage()
         {
-            if (!HasImage)
-            {
-                return null;
-            }
-
-            if (_isEmpty)
-            {
-                // Same format as before frames were decoded to pixels: 32bpp, one transparent pixel.
-                return new Bitmap(1, 1);
-            }
-
-            Bitmap bmp = new Bitmap(Width, Height, PixelFormat.Format16bppArgb1555);
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, Width, Height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-            try
-            {
-                for (int y = 0; y < Height; ++y)
-                {
-                    Span<ushort> row = new Span<ushort>((byte*)bd.Scan0 + ((long)y * bd.Stride), Width);
-                    _pixels.AsSpan(y * Width, Width).CopyTo(row);
-                }
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
-            }
-
-            return bmp;
+            return HasImage ? UoImage.FromArgb1555(Width, Height, _pixels.AsSpan().ToArray()) : null;
         }
 
         /// <summary>
-        /// True once the shared <see cref="Bitmap"/> has been built (and not released since).
+        /// True once the shared <see cref="Image"/> has been made (and not released since).
         /// </summary>
-        internal bool IsBitmapCreated => Volatile.Read(ref _bitmap) != null;
+        internal bool IsImageCreated => Volatile.Read(ref _image) != null;
 
         /// <summary>
-        /// Disposes the shared <see cref="Bitmap"/> if it was built, and forgets it, so the next read builds
-        /// it again from <see cref="Pixels"/>. Never builds a bitmap. Does nothing for <see cref="Empty"/>.
+        /// Forgets the shared <see cref="Image"/>, so the next read makes a new instance over the same
+        /// <see cref="Pixels"/> (and adapters keyed by the instance drop what they built for it). Never makes
+        /// an image. Does nothing for <see cref="Empty"/>.
         /// </summary>
-        internal void ReleaseBitmap()
+        internal void ReleaseImage()
         {
             if (_isEmpty)
             {
                 return;
             }
 
-            Interlocked.Exchange(ref _bitmap, null)?.Dispose();
+            Volatile.Write(ref _image, null);
         }
 
         /// <summary>
         /// Tints the pixels with <paramref name="hue"/>. Only for the store, before the frame is published and
-        /// before its bitmap is built. Does nothing for <see cref="Empty"/>.
+        /// before its image is made. Does nothing for <see cref="Empty"/>.
         /// </summary>
         internal void ApplyHue(Hue hue, bool onlyHueGrayPixels)
         {

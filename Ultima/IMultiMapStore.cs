@@ -9,7 +9,7 @@
  *
  ***************************************************************************/
 
-using System.Drawing;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -19,15 +19,15 @@ namespace Ultima
     public interface IMultiMapStore
     {
         /// <summary>
-        /// Reads Multimap.rle into a bitmap; null when the client has none.
+        /// Reads Multimap.rle into an unfrozen Argb1555 image; null when the client has none.
         /// </summary>
-        Bitmap GetMultiMap();
+        UoImage GetMultiMap();
 
         /// <summary>
-        /// reads facet0*.mul into Bitmap
+        /// reads facet0*.mul into an unfrozen Argb32 image
         /// </summary>
         /// <param name="id">facet id</param>
-        /// <returns>Bitmap, or null when the client has no such facet</returns>
-        Bitmap GetFacetImage(int id);
+        /// <returns>The image, or null when the client has no such facet</returns>
+        UoImage GetFacetImage(int id);
     }
 }
