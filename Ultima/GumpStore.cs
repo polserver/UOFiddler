@@ -817,7 +817,7 @@ namespace Ultima
             return decoded;
         }
 
-        private unsafe Bitmap DecodeGump(in FileIndex.EntryBytes bytes, int index, bool cache)
+        private Bitmap DecodeGump(in FileIndex.EntryBytes bytes, int index, bool cache)
         {
             Entry6D entry = bytes.Entry;
             if (entry.Extra1 == -1)
@@ -909,23 +909,9 @@ namespace Ultima
 
                 try
                 {
-                    var bmp = new Bitmap((int)width, (int)height, PixelFormat.Format16bppArgb1555);
-                    BitmapData bd = bmp.LockBits(
-                        new Rectangle(0, 0, (int)width, (int)height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-
-                    bool decoded;
-                    try
+                    Bitmap bmp = GumpCodec.DecodeBitmap(data, (int)width, (int)height);
+                    if (bmp == null)
                     {
-                        decoded = GumpCodec.DecodeRle(data, (ushort*)bd.Scan0, (int)width, (int)height, bd.Stride >> 1);
-                    }
-                    finally
-                    {
-                        bmp.UnlockBits(bd);
-                    }
-
-                    if (!decoded)
-                    {
-                        bmp.Dispose();
                         return null;
                     }
 

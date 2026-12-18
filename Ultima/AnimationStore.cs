@@ -203,63 +203,118 @@ namespace Ultima
                 // What a stream read gives: the entry cut short where the file or the patch ends.
                 ReadOnlySpan<byte> data = entry.GetAvailableBytes();
 
-                // Too short to hold a palette and a frame count.
-                if (data.Length < (PaletteCapacity * 2) + 4)
+                if (!CanHoldMulEntry(data))
                 {
                     return null;
                 }
 
-                // Frames keep no reference to the palette, so it goes back to the pool once they are decoded.
-                ushort[] palette = ArrayPool<ushort>.Shared.Rent(PaletteCapacity);
-                try
+                bool onlyHueGrayPixels = (hue & 0x8000) != 0;
+
+                hue = (hue & 0x3FFF) - 1;
+
+                Hue hueObject;
+
+                Hue[] hues = _hues().List;
+                if (hue >= 0 && hue < hues.Length)
                 {
-                    SpanReader reader = new SpanReader(data);
-                    ReadPalette(ref reader, palette);
-                    int[] lookups = ReadFrameLookups(ref reader);
-                    int frameCount = lookups.Length;
-
-                    bool onlyHueGrayPixels = (hue & 0x8000) != 0;
-
-                    hue = (hue & 0x3FFF) - 1;
-
-                    Hue hueObject;
-
-                    Hue[] hues = _hues().List;
-                    if (hue >= 0 && hue < hues.Length)
-                    {
-                        hueObject = hues[hue];
-                    }
-                    else
-                    {
-                        hueObject = null;
-                    }
-
-                    if (firstFrame)
-                    {
-                        frameCount = 1;
-                    }
-
-                    frames = new AnimationFrame[frameCount];
-
-                    for (int i = 0; i < frameCount; ++i)
-                    {
-                        frames[i] = new AnimationFrame(palette, data, lookups[i], flip);
-
-                        if (hueObject != null && frames[i]?.HasImage == true)
-                        {
-                            frames[i].ApplyHue(hueObject, onlyHueGrayPixels);
-                        }
-                    }
+                    hueObject = hues[hue];
                 }
-                finally
+                else
                 {
-                    ArrayPool<ushort>.Shared.Return(palette);
+                    hueObject = null;
                 }
+
+                frames = DecodeMulFrames(data, flip, firstFrame, hueObject, onlyHueGrayPixels);
             }
 
             _cache.Set(cacheKey, frames);
 
             return frames;
+        }
+
+        /// <summary>
+        /// Decodes the frames of one anim.mul entry, or of a verdata animation patch: a 256-colour palette,
+        /// a frame count and frame offsets, then the frames. Null when <paramref name="data"/> is too short
+        /// to hold a palette and a frame count. <paramref name="flip"/> mirrors the frames left to right, as
+        /// directions 5 to 7 are drawn.
+        /// </summary>
+        public static AnimationFrame[] DecodeMulEntry(ReadOnlySpan<byte> data, bool flip)
+        {
+            if (!CanHoldMulEntry(data))
+            {
+                return null;
+            }
+
+            return DecodeMulFrames(data, flip, false, null, false);
+        }
+
+        /// <summary>
+        /// The anim.mul index of a body's action and direction (0 to 4) in the file's own layout: 110 records
+        /// per body below 200, 65 per body below 400, 175 above, 5 directions per action. No body.def or
+        /// bodyconv.def translation.
+        /// </summary>
+        public static int GetMulIndex(int body, int action, int direction)
+        {
+            int index;
+            if (body < 200)
+            {
+                index = body * 110;
+            }
+            else if (body < 400)
+            {
+                index = 22000 + ((body - 200) * 65);
+            }
+            else
+            {
+                index = 35000 + ((body - 400) * 175);
+            }
+
+            return index + (action * 5) + direction;
+        }
+
+        /// <summary>
+        /// True when <paramref name="data"/> can hold a palette and a frame count.
+        /// </summary>
+        private static bool CanHoldMulEntry(ReadOnlySpan<byte> data)
+        {
+            return data.Length >= (PaletteCapacity * 2) + 4;
+        }
+
+        private static AnimationFrame[] DecodeMulFrames(ReadOnlySpan<byte> data, bool flip, bool firstFrame,
+            Hue hueObject, bool onlyHueGrayPixels)
+        {
+            // Frames keep no reference to the palette, so it goes back to the pool once they are decoded.
+            ushort[] palette = ArrayPool<ushort>.Shared.Rent(PaletteCapacity);
+            try
+            {
+                SpanReader reader = new SpanReader(data);
+                ReadPalette(ref reader, palette);
+                int[] lookups = ReadFrameLookups(ref reader);
+                int frameCount = lookups.Length;
+
+                if (firstFrame)
+                {
+                    frameCount = 1;
+                }
+
+                AnimationFrame[] frames = new AnimationFrame[frameCount];
+
+                for (int i = 0; i < frameCount; ++i)
+                {
+                    frames[i] = new AnimationFrame(palette, data, lookups[i], flip);
+
+                    if (hueObject != null && frames[i]?.HasImage == true)
+                    {
+                        frames[i].ApplyHue(hueObject, onlyHueGrayPixels);
+                    }
+                }
+
+                return frames;
+            }
+            finally
+            {
+                ArrayPool<ushort>.Shared.Return(palette);
+            }
         }
 
         public AnimationFrame[] GetAnimation(int body, int action, int direction, int fileType)
