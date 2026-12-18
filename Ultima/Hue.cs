@@ -44,7 +44,7 @@ namespace Ultima
                 (hue & 0x1f) * scale);
         }
 
-        public Hue(int index, HueDataMul mulStruct)
+        internal Hue(int index, HueDataMul mulStruct)
         {
             Index = index;
             Colors = new ushort[32];

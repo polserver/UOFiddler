@@ -28,7 +28,7 @@ namespace Ultima.Helpers
     /// (a file, a <c>FileIndex</c> entry, a decompressed buffer), then walk them with this reader.
     /// </para>
     /// </summary>
-    public ref struct SpanReader
+    internal ref struct SpanReader
     {
         private readonly ReadOnlySpan<byte> _data;
         private int _position;

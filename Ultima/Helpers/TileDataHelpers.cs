@@ -15,7 +15,7 @@ using System.Text;
 
 namespace Ultima.Helpers
 {
-    public static class TileDataHelpers
+    internal static class TileDataHelpers
     {
         public static string ReadNameString(byte[] buffer, int len)
         {

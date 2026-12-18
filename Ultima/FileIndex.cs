@@ -7,7 +7,7 @@ namespace Ultima
 {
     public sealed class FileIndex : IDisposable
     {
-        public IFileAccessor FileAccessor { get; }
+        internal IFileAccessor FileAccessor { get; }
 
         public long IndexLength { get => FileAccessor?.IndexLength ?? 0; }
         public long IdxLength { get => FileAccessor?.IdxLength ?? 0; }
@@ -32,6 +32,17 @@ namespace Ultima
         /// An index with no backing file: every entry reads as missing.
         /// </summary>
         public static FileIndex CreateEmpty() => new FileIndex();
+
+        /// <summary>
+        /// An index over <paramref name="accessor"/> whose entries read from <paramref name="dataPath"/>, with
+        /// no client and no verdata: the standalone containers in <see cref="IO"/>.
+        /// </summary>
+        internal FileIndex(IFileAccessor accessor, string dataPath)
+        {
+            FileAccessor = accessor;
+            _mulPath = dataPath;
+            _verdata = static () => throw new InvalidOperationException("A standalone container has no verdata.");
+        }
 
         private readonly Lock _entryWriteLock = new();
 

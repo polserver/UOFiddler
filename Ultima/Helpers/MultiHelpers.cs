@@ -14,7 +14,7 @@ using System.Text;
 
 namespace Ultima.Helpers
 {
-    public static class MultiHelpers
+    internal static class MultiHelpers
     {
         /// <summary>
         /// A UO Architect string: a flag byte, then, unless it is 0, a <see cref="BinaryReader.ReadString"/>

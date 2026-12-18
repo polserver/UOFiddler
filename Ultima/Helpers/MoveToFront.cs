@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace Ultima.Helpers
 {
-    public static class MoveToFrontCoding
+    internal static class MoveToFrontCoding
     {
         // complexity : O(256*N) -> O(N)
         public static byte[] Encode(byte[] input)

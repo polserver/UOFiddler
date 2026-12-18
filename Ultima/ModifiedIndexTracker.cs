@@ -18,7 +18,7 @@ namespace Ultima
     /// Kept deliberately apart from the replaced-bitmap dictionaries: those hold the live edits and
     /// must survive a save, whereas a mark here only means "changed and not written out yet".
     /// </summary>
-    public sealed class ModifiedIndexTracker
+    internal sealed class ModifiedIndexTracker
     {
         private readonly HashSet<int> _marked = new HashSet<int>();
 

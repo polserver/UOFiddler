@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 namespace Ultima
 {
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    public readonly struct HueDataMul
+    internal readonly struct HueDataMul
     {
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)]
         public readonly ushort[] colors;

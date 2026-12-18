@@ -227,7 +227,7 @@ namespace Ultima
                     _patched[index] = true;
                 }
 
-                int max = GetEntryByteCount(extra);
+                int max = TextureCodec.GetEntryByteCount(extra);
 
                 // An entry that claims fewer bytes than the size flag implies is truncated - reading
                 // the full tile off it would run past the end of the stream, and this is called from a
@@ -237,50 +237,8 @@ namespace Ultima
                     return null;
                 }
 
-                return DecodeEntry(entry.GetBytes(0, max), extra);
+                return TextureCodec.DecodeEntry(entry.GetBytes(0, max), extra);
             }
-        }
-
-        /// <summary>
-        /// Bytes of a texmaps.mul entry whose index extra is <paramref name="extra"/>: 64x64 pixels when it
-        /// is 0, else 128x128.
-        /// </summary>
-        private static int GetEntryByteCount(int extra)
-        {
-            int size = extra == 0 ? 64 : 128;
-            return size * size * 2;
-        }
-
-        /// <summary>
-        /// Decodes a texmaps.mul entry, or a verdata texture patch, whose index extra is
-        /// <paramref name="extra"/> (0 for 64x64, else 128x128) into a new frozen image. Returns null when
-        /// <paramref name="data"/> is shorter than that size needs.
-        /// </summary>
-        public static UoImage DecodeEntry(ReadOnlySpan<byte> data, int extra)
-        {
-            int max = GetEntryByteCount(extra);
-            if (data.Length < max)
-            {
-                return null;
-            }
-
-            return DecodeTexture(data.Slice(0, max), extra == 0 ? 64 : 128);
-        }
-
-        /// <summary>
-        /// <paramref name="size"/> x <paramref name="size"/> 16-bit pixels, with the alpha bit flipped.
-        /// </summary>
-        private static UoImage DecodeTexture(ReadOnlySpan<byte> data, int size)
-        {
-            UoImage image = new UoImage(size, size, UoPixelFormat.Argb1555);
-            Span<ushort> dest = image.GetWritablePixels16();
-            ReadOnlySpan<ushort> source = MemoryMarshal.Cast<byte, ushort>(data.Slice(0, size * size * 2));
-            for (int i = 0; i < dest.Length; ++i)
-            {
-                dest[i] = (ushort)(source[i] ^ 0x8000);
-            }
-
-            return image.Freeze();
         }
 
         public void Save(string path)

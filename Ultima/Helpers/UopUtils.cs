@@ -6,7 +6,7 @@ using System.IO.Hashing;
 
 namespace Ultima.Helpers
 {
-    static public class UopUtils
+    internal static class UopUtils
     {
         /// <summary>
         /// Rotate a 32-bit value left by <paramref name="k"/> bits.

@@ -18,7 +18,7 @@ namespace Ultima
     /// <summary>
     /// The pixel format of gumps.mul entries, which needs no client.
     /// </summary>
-    public static class GumpCodec
+    internal static class GumpCodec
     {
         /// <summary>
         /// Decodes a gumpart.mul entry, or a verdata gump patch, whose index extra packs the size as

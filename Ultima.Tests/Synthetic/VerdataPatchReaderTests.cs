@@ -141,7 +141,7 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory loose = new SyntheticDirectory();
             Entry5D[] table = WriteLoose(loose, patches);
 
-            UoImage texture = TextureStore.DecodeEntry(Read(loose, table[0]), table[0].Extra);
+            UoImage texture = TextureCodec.DecodeEntry(Read(loose, table[0]), table[0].Extra);
             UoImage gump = GumpCodec.DecodeEntry(Read(loose, table[1]), table[1].Extra);
             await Assert.That(texture.Width).IsEqualTo(128);
             await Assert.That(Format(texture)).IsEqualTo(Pixels.Format(TextureFixture.Decoded(textureRaw)));
@@ -165,8 +165,8 @@ namespace Ultima.Tests.Synthetic
         [Test]
         public async Task Texture_and_gump_patches_that_do_not_fit_their_extra_decode_to_nothing()
         {
-            await Assert.That(TextureStore.DecodeEntry(new byte[(64 * 64 * 2) - 1], 0)).IsNull();
-            await Assert.That(TextureStore.DecodeEntry(new byte[64 * 64 * 2], 1)).IsNull();
+            await Assert.That(TextureCodec.DecodeEntry(new byte[(64 * 64 * 2) - 1], 0)).IsNull();
+            await Assert.That(TextureCodec.DecodeEntry(new byte[64 * 64 * 2], 1)).IsNull();
             await Assert.That(GumpCodec.DecodeEntry(GumpFixture.Encode(6, 3, GumpFixture.Pixels6x3(3)), 0)).IsNull();
             await Assert.That(GumpCodec.DecodeEntry(new byte[2], GumpFixture.Extra(6, 3))).IsNull();
         }
