@@ -3,8 +3,8 @@
 		<TargetFramework>net11.0</TargetFramework>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 		<AssemblyTitle>Ultima SDK Skia adapter</AssemblyTitle>
-		<AssemblyVersion>4.3.2</AssemblyVersion>
-		<FileVersion>4.3.2</FileVersion>
+		<AssemblyVersion>5.0.0</AssemblyVersion>
+		<FileVersion>5.0.0</FileVersion>
 		<AllowUnsafeBlocks>false</AllowUnsafeBlocks>
 		<EnableNETAnalyzers>true</EnableNETAnalyzers>
 	</PropertyGroup>
