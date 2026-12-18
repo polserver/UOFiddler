@@ -162,6 +162,7 @@ namespace UoFiddler.Controls.UserControls
             showFreeSlotsToolStripMenuItem.Checked = false;
 
             _selectedTextureId = -1;
+            _status.ClearMessage();
 
             OnLoad(this, new MyEventArgs(MyEventArgs.Types.ForceReload));
         }
@@ -1131,6 +1132,11 @@ namespace UoFiddler.Controls.UserControls
             if (replaced > 0)
             {
                 _changes.SetChanged(FileChangeTracker.Texture, true);
+            }
+
+            if (_selectedTextureId >= 0)
+            {
+                UpdateLabels(_selectedTextureId);
             }
         }
 

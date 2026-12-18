@@ -243,6 +243,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             _selectedGraphicId = -1;
+            _status.ClearMessage();
             _tileList.Clear();
 
             OnLoad(this, new MyEventArgs(MyEventArgs.Types.ForceReload));

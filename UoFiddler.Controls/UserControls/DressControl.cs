@@ -1044,6 +1044,7 @@ namespace UoFiddler.Controls.UserControls
             _layers[layer] = 0;
 
             RefreshDrawing();
+            ShowFacts(0, layer);
         }
 
         private void OnClickUndressAll(object sender, EventArgs e)
@@ -1056,6 +1057,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             RefreshDrawing();
+            ClearFacts();
         }
 
         // A click only selects a layer (to set its hue); a double click or Space shows or hides it

@@ -221,6 +221,7 @@ namespace UoFiddler.Controls.UserControls
             Client.Speech.Entries[e.RowIndex].KeyWord ??= string.Empty;
 
             _changes.SetChanged(FileChangeTracker.Speech, true);
+            UpdateStatusLabels();
         }
 
         private void FindId(int index)
@@ -380,7 +381,11 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            dataGridView1.CancelEdit();
+            // Keep a typed cell value; a value that fails validation stops the save
+            if (dataGridView1.IsCurrentCellInEditMode && !dataGridView1.EndEdit())
+            {
+                return;
+            }
 
             string path = _settings.OutputPath;
             string fileName = Path.Combine(path, "speech.mul");
@@ -455,6 +460,17 @@ namespace UoFiddler.Controls.UserControls
             }
 
             dialog.Dispose();
+        }
+
+        // Find next and Find previous follow the box typed in last.
+        private void IDEntry_TextChanged(object sender, EventArgs e)
+        {
+            _lastSearchWasId = true;
+        }
+
+        private void KeyWordEntry_TextChanged(object sender, EventArgs e)
+        {
+            _lastSearchWasId = false;
         }
 
         private void IDEntry_KeyDown(object sender, KeyEventArgs e)

@@ -94,6 +94,9 @@ namespace UoFiddler.Controls.UserControls
         private readonly DeferredReload _reload;
         private List<int> _fonts = new List<int>();
 
+        // The Unicode fonts edited since the last save; Save writes each of them.
+        private readonly SortedSet<int> _changedUnicodeFonts = new SortedSet<int>();
+
         private sealed record GlyphImage(UnicodeChar Character, byte[] Bytes, int Width, int Height, Bitmap Image);
 
         // Unicode glyph images by character index, for the font shown; a few screens of tiles at most.
@@ -212,6 +215,8 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnFilePathChangeEvent()
         {
+            // The fonts were read again from the files: no edit is left to save.
+            _changedUnicodeFonts.Clear();
             _reload.Request();
         }
 
@@ -327,6 +332,7 @@ namespace UoFiddler.Controls.UserControls
                 if ((int)treeView.SelectedNode.Parent.Tag == 1)
                 {
                     Client.UnicodeFonts.Fonts[font].Chars[FontsTileView.SelectedIndices[0]].SetBuffer(import);
+                    _changedUnicodeFonts.Add(font);
                     _changes.SetChanged(FileChangeTracker.UnicodeFont, true);
 
                     // The cache sees the new buffer anyway; drop the old image now.
@@ -345,19 +351,27 @@ namespace UoFiddler.Controls.UserControls
         private void OnClickSave(object sender, EventArgs e)
         {
             string path = _settings.OutputPath;
-            if ((int)treeView.SelectedNode.Parent.Tag == 1)
+            string lastFileName = path;
+            int written = 0;
+
+            if (_changes.IsChanged(FileChangeTracker.AsciiFont))
             {
-                string fileName = Client.UnicodeFonts.Save(path, (int)treeView.SelectedNode.Tag);
-                _changes.SetChanged(FileChangeTracker.UnicodeFont, false);
-                SaveFeedback.Saved(FindForm(), fileName);
+                lastFileName = Path.Combine(path, "fonts.mul");
+                Client.AsciiFonts.Save(lastFileName);
+                written++;
             }
-            else
+
+            // Every Unicode font changed since the last save, whichever is shown.
+            foreach (int font in _changedUnicodeFonts)
             {
-                string fileName = Path.Combine(path, "fonts.mul");
-                Client.AsciiFonts.Save(fileName);
-                _changes.SetChanged(FileChangeTracker.AsciiFont, false);
-                SaveFeedback.Saved(FindForm(), fileName);
+                lastFileName = Client.UnicodeFonts.Save(path, font);
+                written++;
             }
+
+            _changedUnicodeFonts.Clear();
+            _changes.SetChanged(FileChangeTracker.AsciiFont, false);
+            _changes.SetChanged(FileChangeTracker.UnicodeFont, false);
+            SaveFeedback.Saved(FindForm(), written == 1 ? lastFileName : path, written);
         }
 
         private FontOffsetForm _form;
@@ -381,9 +395,31 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
+            UnicodeChar character = Client.UnicodeFonts.Fonts[font].Chars[cha];
+            int xOffset = character.XOffset;
+            int yOffset = character.YOffset;
+
             _form = new FontOffsetForm(Client, font, cha)
             {
                 TopMost = true
+            };
+            _form.FormClosed += (_, _) =>
+            {
+                // OK writes the offsets into the character; a change makes the font unsaved.
+                if (IsDisposed)
+                {
+                    return;
+                }
+
+                UnicodeChar current = Client.UnicodeFonts.Fonts[font]?.Chars[cha];
+                if (current == null || (current.XOffset == xOffset && current.YOffset == yOffset))
+                {
+                    return;
+                }
+
+                _changedUnicodeFonts.Add(font);
+                _changes.SetChanged(FileChangeTracker.UnicodeFont, true);
+                RefreshOnCharChange();
             };
             _form.Show();
 

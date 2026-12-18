@@ -33,9 +33,10 @@ namespace UoFiddler.Controls.Classes
     /// <code>
     /// int[] ids = _list.ToArray();
     /// string folder = dialog.SelectedPath;
-    /// if (await _exportRunner.RunAsync(this, "Export to png", ids.Length, i =&gt; SaveOne(ids[i], folder)))
+    /// int written = 0;
+    /// if (await _exportRunner.RunAsync(this, "Export to png", ids.Length, i =&gt; written += SaveOne(ids[i], folder)))
     /// {
-    ///     FileSavedDialog.Show(FindForm(), folder, "All entries saved successfully.");
+    ///     SaveFeedback.Saved(FindForm(), folder, written);
     /// }
     /// </code>
     /// </example>

@@ -410,7 +410,11 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
-            dataGridView1.CancelEdit();
+            // Keep a typed cell value; a value that fails validation stops the save
+            if (dataGridView1.IsCurrentCellInEditMode && !dataGridView1.EndEdit())
+            {
+                return;
+            }
 
             string path = _settings.OutputPath;
             string fileName;
