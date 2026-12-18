@@ -19,6 +19,7 @@ using Ultima;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
+using UoFiddler.Controls.Forms;
 using UoFiddler.Controls.Helpers;
 
 namespace UoFiddler.Controls.UserControls
@@ -254,7 +255,7 @@ namespace UoFiddler.Controls.UserControls
             StatusLabel.Text = $"{groups} groups (limit {SkillGroupStore.ClientGroupLimit}), " +
                 $"{entries} skills, {Client.Skills.SkillEntries.Count} in skills.idx, client reads {SkillGroupStore.ClientSkillLimit}";
 
-            var warnings = new List<string>();
+            List<string> warnings = new List<string>();
             if (groups > SkillGroupStore.ClientGroupLimit)
             {
                 warnings.Add($"More than {SkillGroupStore.ClientGroupLimit} groups: the client can't load this file safely.");
@@ -326,8 +327,8 @@ namespace UoFiddler.Controls.UserControls
             _changes.SetChanged(FileChangeTracker.SkillGroups, false);
             UpdateStatus();
 
-            // skillgrp.mul
-            SaveFeedback.Saved(this, _settings.OutputPath, 1);
+            // skillgrp.mul; the client keeps copies of it, so the reminder goes with the result.
+            FileSavedDialog.Show(this, _settings.OutputPath, $"{SaveFeedback.OneFile}{Environment.NewLine}{ClientCopiesReminder}");
         }
 
         private void OnNodeMouseClick(object sender, TreeNodeMouseClickEventArgs e)

@@ -1070,6 +1070,11 @@ namespace UoFiddler.Forms
         {
             if (_shortcutsForm != null && !_shortcutsForm.IsDisposed)
             {
+                if (_shortcutsForm.WindowState == FormWindowState.Minimized)
+                {
+                    _shortcutsForm.WindowState = FormWindowState.Normal;
+                }
+
                 _shortcutsForm.Activate();
                 return;
             }

@@ -116,7 +116,7 @@ namespace UoFiddler.Controls.UserControls
                 HasValidSelection, extractImageToolStripMenuItem);
             Commands.Add(StandardCommands.Remove, () => OnClickRemove(this, EventArgs.Empty), HasValidSelection, removeToolStripMenuItem);
             Commands.Add(StandardCommands.Copy, () => OnClickCopyImage(this, EventArgs.Empty), HasValidSelection, copyImageToolStripMenuItem);
-            Commands.Add(StandardCommands.Paste, () => OnClickPasteImage(this, EventArgs.Empty), CanPasteImage, pasteImageToolStripMenuItem);
+            Commands.Add(StandardCommands.Paste, () => OnClickPasteImage(this, EventArgs.Empty), () => SelectedGumpId >= 0, pasteImageToolStripMenuItem);
         }
 
         private sealed record GumpEntry(string Name, string[] Tags)

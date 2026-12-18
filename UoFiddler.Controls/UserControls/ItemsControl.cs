@@ -19,6 +19,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
@@ -48,6 +49,7 @@ namespace UoFiddler.Controls.UserControls
 
         // Tells the save command the preload reads the art; held from its start to its completed event.
         private IDisposable _preloadRead;
+        private int _preloadTotal;
         private readonly AppEvents _events;
         private readonly TabNavigator _navigator;
         private readonly PluginMenus _pluginMenus;
@@ -105,7 +107,7 @@ namespace UoFiddler.Controls.UserControls
             Disposed += (_, _) => _saveButtonState.Dispose();
 
             Commands = new TabCommandTable(() => ItemsTileView.Focused);
-            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => saveToolStripButton.Enabled, saveToolStripButton);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), CanSave, saveToolStripButton);
             Commands.Add(StandardCommands.FindName, () => FocusSearchBox(searchByNameToolStripTextBox), null, searchByNameToolStripTextBox);
             Commands.Add(StandardCommands.GoToIndex, () => FocusSearchBox(searchByIdToolStripTextBox), null, searchByIdToolStripTextBox);
             Commands.Add(StandardCommands.FindNext, () => FindNextName(true), HasNameSearchText, searchByNameToolStripButton);
@@ -969,6 +971,11 @@ namespace UoFiddler.Controls.UserControls
             NameLabel.Text = !Client.Art.IsValidStatic(graphic) ? "Name: FREE" : $"Name: {Client.TileData.ItemTable[graphic].Name}";
         }
 
+        private bool CanSave()
+        {
+            return IsLoaded && !PreLoader.IsBusy;
+        }
+
         private async void OnClickSave(object sender, EventArgs e)
         {
             DialogResult result = MessageBox.Show("Are you sure? Will take a while", "Save", MessageBoxButtons.YesNo,
@@ -1224,6 +1231,7 @@ namespace UoFiddler.Controls.UserControls
         private void ExportMultipleItemImages(List<int> ids, ImageFormat imageFormat)
         {
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
+            int written = 0;
 
             foreach (int index in ids)
             {
@@ -1238,9 +1246,11 @@ namespace UoFiddler.Controls.UserControls
                 {
                     bit.Save(fileName, imageFormat);
                 }
+
+                ++written;
             }
 
-            SaveFeedback.Saved(FindForm(), _settings.OutputPath, ids.Count);
+            SaveFeedback.Saved(FindForm(), _settings.OutputPath, written);
         }
 
         private void ExportItemImage(int index, ImageFormat imageFormat)
@@ -1334,6 +1344,7 @@ namespace UoFiddler.Controls.UserControls
                 // All items, not only the ones the name filter shows
                 List<int> allIds = GetAllItemIds();
                 string folder = dialog.SelectedPath;
+                int written = 0;
 
                 bool done = await _exportRunner.RunAsync(this, $"Export to {fileExtension}", allIds.Count, i =>
                 {
@@ -1356,11 +1367,13 @@ namespace UoFiddler.Controls.UserControls
                     {
                         bit.Save(fileName, imageFormat);
                     }
+
+                    Interlocked.Increment(ref written);
                 });
 
                 if (done)
                 {
-                    SaveFeedback.Saved(FindForm(), folder, allIds.Count);
+                    SaveFeedback.Saved(FindForm(), folder, written);
                 }
 
                 return done;
@@ -1662,7 +1675,8 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            _status.ShowProgress(0, _itemList.Count);
+            _preloadTotal = _itemList.Count;
+            _status.ShowProgress(0, _preloadTotal);
 
             // Saves of the art are refused until the worker is done (see PreLoaderCompleted).
             _preloadRead = _saveCommand.BeginBackgroundRead(FileType.ArtLegacyMul);
@@ -1693,7 +1707,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void PreLoaderProgressChanged(object sender, ProgressChangedEventArgs e)
         {
-            _status.ShowProgress(e.ProgressPercentage, ProgressBar.Maximum);
+            _status.ShowProgress(e.ProgressPercentage, _preloadTotal);
         }
 
         private void PreLoaderCompleted(object sender, RunWorkerCompletedEventArgs e)

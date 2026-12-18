@@ -854,7 +854,7 @@ namespace UoFiddler.Controls.UserControls
         /// </summary>
         private List<TreeNode> GetBodyNodes()
         {
-            var nodes = new List<TreeNode>();
+            List<TreeNode> nodes = new List<TreeNode>();
             foreach (TreeNode root in TreeViewMobs.Nodes)
             {
                 nodes.AddRange(root.Nodes.Cast<TreeNode>());
@@ -1191,6 +1191,13 @@ namespace UoFiddler.Controls.UserControls
                 node = node.Parent;
             }
 
+            DialogResult result = MessageBox.Show($"Are you sure to remove {node.Text}?", "Remove",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            if (result != DialogResult.Yes)
+            {
+                return;
+            }
+
             node.Remove();
             LoadListView();
         }
@@ -1488,6 +1495,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (written == 0)
             {
+                MessageBox.Show("No frames found to export.", "Export", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return false;
             }
 
@@ -1644,8 +1652,14 @@ namespace UoFiddler.Controls.UserControls
                 ++written;
             });
 
-            if (!done || written == 0)
+            if (!done)
             {
+                return false;
+            }
+
+            if (written == 0)
+            {
+                MessageBox.Show("No frames found to export.", "Export", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return false;
             }
 

@@ -20,9 +20,24 @@ namespace UoFiddler.Controls.Classes.TabCommands
     {
         public const string OneFile = "File saved successfully.";
 
+        public const string NoFiles = "No files were saved.";
+
         public static string ManyFiles(int count)
         {
             return $"{count} files saved successfully.";
+        }
+
+        /// <summary>
+        /// The text for a save of <paramref name="fileCount"/> files; none written gives <see cref="NoFiles"/>.
+        /// </summary>
+        public static string SavedMessage(int fileCount)
+        {
+            if (fileCount <= 0)
+            {
+                return NoFiles;
+            }
+
+            return fileCount == 1 ? OneFile : ManyFiles(fileCount);
         }
 
         /// <summary>
@@ -34,11 +49,18 @@ namespace UoFiddler.Controls.Classes.TabCommands
         }
 
         /// <summary>
-        /// A save or export of one file or several: the file-saved dialog.
+        /// A save or export of one file or several: the file-saved dialog. When no file was written, an
+        /// information box says so instead.
         /// </summary>
         public static void Saved(IWin32Window owner, string path, int fileCount = 1)
         {
-            FileSavedDialog.Show(owner, path, fileCount == 1 ? OneFile : ManyFiles(fileCount));
+            if (fileCount <= 0)
+            {
+                MessageBox.Show(owner, NoFiles, "Save", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            FileSavedDialog.Show(owner, path, SavedMessage(fileCount));
         }
     }
 }

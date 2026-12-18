@@ -135,6 +135,16 @@ namespace UoFiddler.Tests
         {
             await Assert.That(SaveFeedback.OneFile).IsEqualTo("File saved successfully.");
             await Assert.That(SaveFeedback.ManyFiles(12)).IsEqualTo("12 files saved successfully.");
+            await Assert.That(SaveFeedback.NoFiles).IsEqualTo("No files were saved.");
+        }
+
+        [Test]
+        public async Task Saved_message_follows_the_file_count()
+        {
+            await Assert.That(SaveFeedback.SavedMessage(0)).IsEqualTo(SaveFeedback.NoFiles);
+            await Assert.That(SaveFeedback.SavedMessage(-1)).IsEqualTo(SaveFeedback.NoFiles);
+            await Assert.That(SaveFeedback.SavedMessage(1)).IsEqualTo(SaveFeedback.OneFile);
+            await Assert.That(SaveFeedback.SavedMessage(3)).IsEqualTo(SaveFeedback.ManyFiles(3));
         }
 
         private static T RunOnSta<T>(Func<T> action)

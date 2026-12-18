@@ -71,6 +71,7 @@ namespace UoFiddler.Controls.UserControls
             Disposed += (_, _) => _colorBrush.Dispose();
 
             pictureBox.MouseWheel += OnMouseWheel;
+            pictureBox.MouseDown += OnMouseDown;
 
             _nameSearchDebouncer = new InputDebouncer(this, OnNameSearchDebounced);
             HueNameToolStripTextBox.TextChanged += HueNameToolStripTextBox_TextChanged;
@@ -168,6 +169,9 @@ namespace UoFiddler.Controls.UserControls
                 pictureBox.ContextMenuStrip = new ContextMenuStrip();
                 SaveButton.Visible = false;
                 MiscToolStripDropDownButton.Visible = false;
+
+                // The hue picker pop-ups show no status line.
+                StatusStrip.Visible = false;
             }
 
             vScrollBar.Minimum = 0;
@@ -431,6 +435,12 @@ namespace UoFiddler.Controls.UserControls
             pictureBox.Invalidate();
         }
 
+        // The picture box cannot take focus; the scroll bar takes it, so Enter reaches the list after a click.
+        private void OnMouseDown(object sender, MouseEventArgs e)
+        {
+            vScrollBar.Focus();
+        }
+
         private void OnMouseClick(object sender, MouseEventArgs e)
         {
             pictureBox.Focus();
@@ -685,7 +695,7 @@ namespace UoFiddler.Controls.UserControls
             // try from the start
             if (searchResult == null)
             {
-                searchResult = FindByNameInternal(search, 0);
+                searchResult = FindByNameInternal(search, -1);
 
                 // searching from start failed we can return
                 if (searchResult == null)

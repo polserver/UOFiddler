@@ -90,6 +90,7 @@ namespace UoFiddler.Controls.UserControls
             IDEntry.Size = new System.Drawing.Size(116, 25);
             IDEntry.ToolTipText = "Go to ID";
             IDEntry.KeyDown += IDEntry_KeyDown;
+            IDEntry.TextChanged += IDEntry_TextChanged;
             // 
             // KeywordToolStripLabel
             // 
@@ -103,6 +104,7 @@ namespace UoFiddler.Controls.UserControls
             KeyWordEntry.Size = new System.Drawing.Size(116, 25);
             KeyWordEntry.ToolTipText = "Find by keyword";
             KeyWordEntry.KeyDown += KeyWordEntry_KeyDown;
+            KeyWordEntry.TextChanged += KeyWordEntry_TextChanged;
             // 
             // FindNextButton
             // 

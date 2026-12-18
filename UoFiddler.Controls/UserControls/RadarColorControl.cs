@@ -1533,6 +1533,14 @@ namespace UoFiddler.Controls.UserControls
                 _status.HideProgress();
             }
 
+            // The editor shows the filled colour, so the next selection does not write the old one back.
+            if (_selectedIndex >= 0)
+            {
+                CurrentColor = _selectedIsItem
+                    ? Client.RadarColors.GetItemColor(_selectedIndex)
+                    : Client.RadarColors.GetLandColor(_selectedIndex);
+            }
+
             ShowFilledMessage(filled);
             UpdateStatusLabels();
         }
