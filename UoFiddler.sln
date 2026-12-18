@@ -43,6 +43,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ultima.Benchmarks", "Ultima
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ultima.Windows", "Ultima.Windows\Ultima.Windows.csproj", "{5D379BC7-2086-4870-9A70-405C94625C3F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ultima.Gdi", "Ultima.Gdi\Ultima.Gdi.csproj", "{370512E1-798C-4E50-ACA0-71F17CAA0F03}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -245,6 +247,18 @@ Global
 		{5D379BC7-2086-4870-9A70-405C94625C3F}.Release|x64.Build.0 = Release|Any CPU
 		{5D379BC7-2086-4870-9A70-405C94625C3F}.Release|x86.ActiveCfg = Release|Any CPU
 		{5D379BC7-2086-4870-9A70-405C94625C3F}.Release|x86.Build.0 = Release|Any CPU
+		{370512E1-798C-4E50-ACA0-71F17CAA0F03}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{370512E1-798C-4E50-ACA0-71F17CAA0F03}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{370512E1-798C-4E50-ACA0-71F17CAA0F03}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{370512E1-798C-4E50-ACA0-71F17CAA0F03}.Debug|x64.Build.0 = Debug|Any CPU
+		{370512E1-798C-4E50-ACA0-71F17CAA0F03}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{370512E1-798C-4E50-ACA0-71F17CAA0F03}.Debug|x86.Build.0 = Debug|Any CPU
+		{370512E1-798C-4E50-ACA0-71F17CAA0F03}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{370512E1-798C-4E50-ACA0-71F17CAA0F03}.Release|Any CPU.Build.0 = Release|Any CPU
+		{370512E1-798C-4E50-ACA0-71F17CAA0F03}.Release|x64.ActiveCfg = Release|Any CPU
+		{370512E1-798C-4E50-ACA0-71F17CAA0F03}.Release|x64.Build.0 = Release|Any CPU
+		{370512E1-798C-4E50-ACA0-71F17CAA0F03}.Release|x86.ActiveCfg = Release|Any CPU
+		{370512E1-798C-4E50-ACA0-71F17CAA0F03}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

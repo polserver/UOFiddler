@@ -138,6 +138,7 @@
 	<ItemGroup>
 		<ProjectReference Include="..\Ultima\Ultima.csproj" />
 		<ProjectReference Include="..\Ultima.Windows\Ultima.Windows.csproj" />
+		<ProjectReference Include="..\Ultima.Gdi\Ultima.Gdi.csproj" />
 		<ProjectReference Include="..\UoFiddler.Controls\UoFiddler.Controls.csproj" />
 	</ItemGroup>
 	<ItemGroup>
