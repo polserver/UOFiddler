@@ -21,7 +21,7 @@ namespace Ultima
     /// <see cref="RootDirectory"/>, or an absolute path (a file kept somewhere else).
     /// </summary>
     /// <remarks>
-    /// Building one does no registry access; <see cref="RegistryClientLocator"/> finds an install.
+    /// Building one does no registry access; <c>RegistryClientLocator</c> (Ultima.Windows) finds an install.
     /// </remarks>
     public sealed class ClientFiles
     {

@@ -3,7 +3,7 @@ using System.IO;
 
 namespace Ultima
 {
-    public abstract unsafe class ProcessStream : Stream
+    public abstract class ProcessStream : Stream
     {
         private const int _processAllAccess = 0x1F0FFF;
 
@@ -12,7 +12,7 @@ namespace Ultima
 
         protected int m_Position;
 
-        public abstract ClientProcessHandle ProcessID { get; }
+        public abstract int ProcessID { get; }
 
         public virtual bool BeginAccess()
         {
@@ -47,10 +47,7 @@ namespace Ultima
 
             int res = 0;
 
-            fixed (byte* p = buffer)
-            {
-                NativeMethods.ReadProcessMemory(m_Process, m_Position, p + offset, count, ref res);
-            }
+            NativeMethods.ReadProcessMemory(m_Process, m_Position, buffer.AsSpan(offset, count), count, ref res);
 
             m_Position += count;
 
@@ -66,10 +63,7 @@ namespace Ultima
         {
             bool end = !BeginAccess();
 
-            fixed (byte* p = buffer)
-            {
-                NativeMethods.WriteProcessMemory(m_Process, m_Position, p + offset, count, 0);
-            }
+            NativeMethods.WriteProcessMemory(m_Process, m_Position, buffer.AsSpan(offset, count), count, 0);
 
             m_Position += count;
 
