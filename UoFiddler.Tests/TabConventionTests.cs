@@ -81,6 +81,28 @@ namespace UoFiddler.Tests
         }
 
         [Test]
+        [Arguments("render mode")]
+        [Arguments("grip")]
+        public async Task Rule_2_top_strip_has_the_shared_look(string variant)
+        {
+            IReadOnlyList<string> lines = CheckWith(tab =>
+            {
+                switch (variant)
+                {
+                    case "render mode":
+                        tab.TopStrip.RenderMode = ToolStripRenderMode.ManagerRenderMode;
+                        break;
+                    case "grip":
+                        tab.TopStrip.GripStyle = ToolStripGripStyle.Visible;
+                        break;
+                }
+            });
+
+            await AssertOneLine(lines, "Rule 2:");
+            await Assert.That(lines[0]).Contains(variant == "grip" ? "grip" : "RenderMode");
+        }
+
+        [Test]
         [Arguments("none")]
         [Arguments("two")]
         [Arguments("nested")]
@@ -326,7 +348,13 @@ namespace UoFiddler.Tests
                 MiscButton = new ToolStripDropDownButton("Misc") { Name = "MiscButton" };
                 MiscButton.DropDownItems.Add(ExportAllItem);
                 SaveButton = new ToolStripButton("Save") { Name = "SaveButton", Alignment = ToolStripItemAlignment.Right };
-                TopStrip = new ToolStrip { Name = "TopStrip", Dock = DockStyle.Top };
+                TopStrip = new ToolStrip
+                {
+                    Name = "TopStrip",
+                    Dock = DockStyle.Top,
+                    RenderMode = ToolStripRenderMode.System,
+                    GripStyle = ToolStripGripStyle.Hidden
+                };
                 TopStrip.Items.AddRange(new ToolStripItem[] { MiscButton, SaveButton });
 
                 ExportItem = new ToolStripMenuItem("Export Image") { Name = "ExportItem" };

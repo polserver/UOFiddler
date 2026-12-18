@@ -73,6 +73,20 @@ namespace UoFiddler.Tests
                 lines.Add($"Rule 2: {top.Count} strips docked at the top of the tab, expected exactly one{(top.Count > 1 ? $" ({names})" : string.Empty)}");
             }
 
+            // The look every tab's strip has; checked only when the tab has its one strip.
+            foreach (ToolStrip strip in top.Count == 1 ? top : new List<ToolStrip>())
+            {
+                if (strip.RenderMode != ToolStripRenderMode.System)
+                {
+                    lines.Add($"Rule 2: top strip {Describe(strip)} has RenderMode {strip.RenderMode}, expected System");
+                }
+
+                if (strip.GripStyle != ToolStripGripStyle.Hidden)
+                {
+                    lines.Add($"Rule 2: top strip {Describe(strip)} shows its grip, expected GripStyle Hidden");
+                }
+            }
+
             foreach (ToolStrip strip in plain.Except(top))
             {
                 lines.Add($"Rule 2: extra strip {Describe(strip)} in {Describe(strip.Parent)}; the tab has only its top strip");
