@@ -79,8 +79,13 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
-      - name: Build the SDK tests
-        run: dotnet build Ultima.Tests --configuration Release
+      - name: Build the SDK tests and the console sample
+        run: |
+          dotnet build Ultima.Tests --configuration Release
+          dotnet build Ultima.Samples.Console --configuration Release
 
       - name: Run the SDK tests
         run: dotnet test --project Ultima.Tests --configuration Release --no-build
+
+      - name: Run the console sample's selftest
+        run: dotnet run --project Ultima.Samples.Console --configuration Release --no-build -- --selftest

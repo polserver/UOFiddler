@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+		<AssemblyTitle>Ultima SDK Skia adapter</AssemblyTitle>
+		<AssemblyVersion>4.3.2</AssemblyVersion>
+		<FileVersion>4.3.2</FileVersion>
+		<AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+		<EnableNETAnalyzers>true</EnableNETAnalyzers>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="SkiaSharp" Version="4.159.0" />
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\Ultima\Ultima.csproj" />
+	</ItemGroup>
+</Project>
