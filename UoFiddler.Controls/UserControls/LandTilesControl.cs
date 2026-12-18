@@ -1523,7 +1523,26 @@ namespace UoFiddler.Controls.UserControls
             }
         }
 
-        private void SearchByIdToolStripTextBox_KeyUp(object sender, KeyEventArgs e)
+        // Typing selects the entry with that id; keys that do not change the text (Ctrl+G, F3) leave the selection alone.
+        private void SearchByIdToolStripTextBox_TextChanged(object sender, EventArgs e)
+        {
+            SelectEntryByIndexText();
+        }
+
+        // Enter selects the entry again, as it did when every key-up searched.
+        private void SearchByIdToolStripTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode != Keys.Enter)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            SelectEntryByIndexText();
+        }
+
+        private void SelectEntryByIndexText()
         {
             if (!Utils.ConvertStringToInt(searchByIdToolStripTextBox.Text, out int indexValue))
             {

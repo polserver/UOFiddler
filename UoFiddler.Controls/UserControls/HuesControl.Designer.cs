@@ -127,7 +127,8 @@ namespace UoFiddler.Controls.UserControls
             HueIndexToolStripTextBox.Name = "HueIndexToolStripTextBox";
             HueIndexToolStripTextBox.Size = new System.Drawing.Size(100, 25);
             HueIndexToolStripTextBox.ToolTipText = "Go to index";
-            HueIndexToolStripTextBox.KeyUp += HueIndexToolStripTextBox_KeyUp;
+            HueIndexToolStripTextBox.KeyDown += HueIndexToolStripTextBox_KeyDown;
+            HueIndexToolStripTextBox.TextChanged += HueIndexToolStripTextBox_TextChanged;
             // 
             // HueNameToolStripLabel
             // 
