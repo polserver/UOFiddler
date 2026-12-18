@@ -329,6 +329,151 @@ namespace Ultima.Tests.Synthetic
                 .IsEquivalentTo(secondDir.Read($"statics{FacetFileIndex}.mul"));
         }
 
+        /// <summary>The 7-byte records of block (<paramref name="bx"/>, <paramref name="by"/>) in a written pair.</summary>
+        private static byte[][] WrittenBlock(SyntheticDirectory dir, int bx, int by)
+        {
+            byte[] index = dir.ReadOutput($"staidx{FacetFileIndex}.mul");
+            byte[] data = dir.ReadOutput($"statics{FacetFileIndex}.mul");
+            int record = ((bx * _blocks) + by) * 12;
+            int lookup = BitConverter.ToInt32(index, record);
+            int length = BitConverter.ToInt32(index, record + 4);
+            if (lookup < 0 || length <= 0)
+            {
+                return Array.Empty<byte[]>();
+            }
+
+            byte[][] tiles = new byte[length / 7][];
+            for (int i = 0; i < tiles.Length; ++i)
+            {
+                tiles[i] = data.AsSpan(lookup + (i * 7), 7).ToArray();
+            }
+
+            return tiles;
+        }
+
+        private static byte[] Record(ushort id, byte x, byte y, sbyte z, short hue)
+        {
+            byte[] record = new byte[7];
+            BitConverter.GetBytes(id).CopyTo(record, 0);
+            record[2] = x;
+            record[3] = y;
+            record[4] = (byte)z;
+            BitConverter.GetBytes(hue).CopyTo(record, 5);
+            return record;
+        }
+
+        [Test]
+        public async Task Pending_changes_only_appends_the_pending_static_after_the_blocks_own()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 6);
+            using UltimaClient client = Open(dir);
+            Map map = client.Maps.Felucca;
+
+            // Block (2, 2) holds the diagonal statics (16, 16)..(23, 23). The pending one carries what every
+            // filter of Defrag Statics would drop or change: unknown id, z -128, negative hue.
+            map.Tiles.AddPendingStatic(2, 2, new StaticTile { Id = 0x7FFF, X = 3, Y = 4, Z = sbyte.MinValue, Hue = -1 });
+
+            StaticsDefragResult result = StaticsDefragmenter.Defrag(
+                StaticsDefragOptions.PendingChangesOnly(map, client, dir.Output));
+
+            await Assert.That(result.TilesWritten).IsEqualTo(Statics(6).Count + 1);
+            await Assert.That(result.PendingTilesAdded).IsEqualTo(1L);
+
+            byte[][] block = WrittenBlock(dir, 2, 2);
+            List<WorldStatic> source = Statics(6).Where(s => s.X >> 3 == 2 && s.Y >> 3 == 2).ToList();
+            await Assert.That(block.Length).IsEqualTo(source.Count + 1);
+            for (int i = 0; i < source.Count; ++i)
+            {
+                byte[] expected = Record(source[i].Id, (byte)(source[i].X & 7), (byte)(source[i].Y & 7), source[i].Z, source[i].Hue);
+                await Assert.That(block[i].AsSpan().SequenceEqual(expected)).IsTrue();
+            }
+
+            await Assert.That(block[^1].AsSpan().SequenceEqual(Record(0x7FFF, 3, 4, sbyte.MinValue, -1))).IsTrue();
+        }
+
+        [Test]
+        public async Task Pending_changes_only_keeps_statics_every_filter_would_touch()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 7);
+
+            // A source static with an id above the tiledata count, z -128 and hue -1 in block (5, 0), which holds
+            // nothing else; its x is patched to 9 after building, which the fixture would mask.
+            List<WorldStatic> statics = Statics(7);
+            statics.Add(new WorldStatic(40, 3, 0x7FFF, sbyte.MinValue, -1));
+            (byte[] index, byte[] data) = MapFixture.BuildStatics(_blocks, _blocks, statics);
+            int lookup = BitConverter.ToInt32(index, ((5 * _blocks) + 0) * 12);
+            data[lookup + 2] = 9;
+            dir.Write($"staidx{FacetFileIndex}.mul", index);
+            dir.Write($"statics{FacetFileIndex}.mul", data);
+
+            using UltimaClient client = Open(dir);
+            StaticsDefragmenter.Defrag(StaticsDefragOptions.PendingChangesOnly(client.Maps.Felucca, client, dir.Output));
+
+            await Assert.That(dir.ReadOutput($"statics{FacetFileIndex}.mul").AsSpan().SequenceEqual(data)).IsTrue();
+            await Assert.That(dir.ReadOutput($"staidx{FacetFileIndex}.mul").AsSpan().SequenceEqual(index)).IsTrue();
+
+            // The default options drop that static, so the round trip above is the options' doing.
+            StaticsDefragResult filtered = StaticsDefragmenter.Defrag(new StaticsDefragOptions
+            {
+                FileIndex = FacetFileIndex,
+                Map = client.Maps.Felucca,
+                OutputDirectory = Path.Combine(dir.Path, "default")
+            });
+            await Assert.That(filtered.TilesWritten).IsEqualTo(statics.Count - 1);
+        }
+
+        [Test]
+        public async Task A_static_frozen_into_a_removed_block_is_written()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 8);
+            using UltimaClient client = Open(dir);
+            Map map = client.Maps.Felucca;
+
+            // Melt then Freeze: block (1, 1) loses its 8 diagonal statics, then gets one back.
+            map.Tiles.RemoveStaticBlock(1, 1);
+            map.Tiles.AddPendingStatic(1, 1, new StaticTile { Id = 9, X = 2, Y = 5, Z = 3, Hue = 0 });
+
+            StaticsDefragResult result = StaticsDefragmenter.Defrag(
+                StaticsDefragOptions.PendingChangesOnly(map, client, dir.Output));
+
+            await Assert.That(result.BlocksClearedByRemove).IsEqualTo(1);
+            await Assert.That(result.PendingTilesAdded).IsEqualTo(1L);
+            await Assert.That(result.TilesWritten).IsEqualTo(Statics(8).Count - 8 + 1);
+
+            byte[][] block = WrittenBlock(dir, 1, 1);
+            await Assert.That(block.Length).IsEqualTo(1);
+            await Assert.That(block[0].AsSpan().SequenceEqual(Record(9, 2, 5, 3, 0))).IsTrue();
+        }
+
+        [Test]
+        public async Task Removing_a_block_drops_the_statics_frozen_into_it_before()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 9);
+            using UltimaClient client = Open(dir);
+            Map map = client.Maps.Felucca;
+
+            // Freeze then Clear: block (1, 1) is emptied of its 8 diagonal statics and the frozen one.
+            map.Tiles.AddPendingStatic(1, 1, new StaticTile { Id = 9, X = 2, Y = 5, Z = 3, Hue = 0 });
+            map.Tiles.AddPendingStatic(2, 2, new StaticTile { Id = 7, X = 1, Y = 1, Z = 0, Hue = 0 });
+            map.Tiles.RemoveStaticBlock(1, 1);
+
+            await Assert.That(map.Tiles.PendingStatic(1, 1)).IsFalse();
+            await Assert.That(map.Tiles.GetPendingStatics(1, 1)).IsNull();
+            await Assert.That(map.Tiles.GetPendingStatics(2, 2).Length).IsEqualTo(1);
+
+            StaticsDefragResult result = StaticsDefragmenter.Defrag(
+                StaticsDefragOptions.PendingChangesOnly(map, client, dir.Output));
+
+            await Assert.That(result.BlocksClearedByRemove).IsEqualTo(1);
+            await Assert.That(result.PendingTilesAdded).IsEqualTo(1L);
+            await Assert.That(result.TilesWritten).IsEqualTo(Statics(9).Count - 8 + 1);
+            await Assert.That(WrittenBlock(dir, 1, 1)).IsEmpty();
+        }
+
         [Test]
         public async Task Diff_folding_reads_the_files_of_the_maps_client()
         {

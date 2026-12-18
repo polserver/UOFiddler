@@ -1029,10 +1029,19 @@ namespace Ultima
             }
         }
 
+        /// <summary>
+        /// Empties static block (<paramref name="blockX"/>, <paramref name="blockY"/>) as of now: the file's statics
+        /// and the pending statics added so far. Pending statics added afterwards are kept.
+        /// </summary>
         public void RemoveStaticBlock(int blockX, int blockY)
         {
             lock (_sync)
             {
+                if (_staticTilesToAdd?[blockY] != null)
+                {
+                    _staticTilesToAdd[blockY][blockX] = null;
+                }
+
                 if (_removedStaticBlock == null)
                 {
                     _removedStaticBlock = new bool[BlockWidth][];

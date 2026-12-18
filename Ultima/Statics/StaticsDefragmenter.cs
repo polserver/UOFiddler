@@ -203,6 +203,10 @@ namespace Ultima.Statics
                         if (removed)
                         {
                             ++result.BlocksClearedByRemove;
+
+                            // The file's statics go; statics frozen into the block after it was cleared stay.
+                            CollectPendingStatics(tiles, bx, by, result);
+                            ApplyBlockFilters(bx, by, result);
                         }
                         else
                         {
@@ -589,17 +593,25 @@ namespace Ultima.Statics
                 $"The output directory holds the file being read ({outputPath}). Choose a different output directory.");
         }
 
-        private void WarnAboutOverrideFiles(string indexPath, StaticsDefragResult result)
+        /// <summary>
+        /// The override index (<c>staidx{N}x.mul</c>) beside <paramref name="indexPath"/>, which the client reads instead
+        /// of the base pair; null when there is none.
+        /// </summary>
+        public static string FindOverrideIndex(string indexPath, int fileIndex)
         {
             string directory = Path.GetDirectoryName(indexPath);
             if (directory == null)
             {
-                return;
+                return null;
             }
 
-            string overrideIndex = Path.Combine(directory, $"staidx{_options.FileIndex}x.mul");
+            string overrideIndex = Path.Combine(directory, $"staidx{fileIndex}x.mul");
+            return File.Exists(overrideIndex) ? overrideIndex : null;
+        }
 
-            if (File.Exists(overrideIndex))
+        private void WarnAboutOverrideFiles(string indexPath, StaticsDefragResult result)
+        {
+            if (FindOverrideIndex(indexPath, _options.FileIndex) != null)
             {
                 result.Warnings.Add(
                     $"staidx{_options.FileIndex}x.mul is present. The client prefers those override files over the pair being rewritten here, so the result may not show up in game.");

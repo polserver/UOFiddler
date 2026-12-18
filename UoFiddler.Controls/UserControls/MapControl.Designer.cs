@@ -106,6 +106,7 @@ namespace UoFiddler.Controls.UserControls
             this.sendClientToCenterToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.ProgressBar = new System.Windows.Forms.ToolStripProgressBar();
             this.PreloadMap = new System.Windows.Forms.ToolStripButton();
+            this.toolStripSeparator10 = new System.Windows.Forms.ToolStripSeparator();
             this.toolStripDropDownButton3 = new System.Windows.Forms.ToolStripDropDownButton();
             this.defragStaticsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.importStaticsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -120,6 +121,7 @@ namespace UoFiddler.Controls.UserControls
             this.insertDiffDataToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripSeparator7 = new System.Windows.Forms.ToolStripSeparator();
             this.replaceTilesToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.saveToolStripButton = new System.Windows.Forms.ToolStripButton();
             this.toolTip1 = new System.Windows.Forms.ToolTip(this.components);
             this.collapsibleSplitter2 = new UoFiddler.Controls.UserControls.CollapsibleSplitter();
             this.collapsibleSplitter1 = new UoFiddler.Controls.UserControls.CollapsibleSplitter();
@@ -451,9 +453,11 @@ namespace UoFiddler.Controls.UserControls
             this.toolStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.toolStripDropDownButton1,
             this.toolStripDropDownButton2,
-            this.ProgressBar,
             this.PreloadMap,
-            this.toolStripDropDownButton3});
+            this.ProgressBar,
+            this.toolStripSeparator10,
+            this.toolStripDropDownButton3,
+            this.saveToolStripButton});
             this.toolStrip1.Location = new System.Drawing.Point(0, 0);
             this.toolStrip1.Name = "toolStrip1";
             this.toolStrip1.RenderMode = System.Windows.Forms.ToolStripRenderMode.System;
@@ -589,19 +593,22 @@ namespace UoFiddler.Controls.UserControls
             // 
             // ProgressBar
             // 
-            this.ProgressBar.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
             this.ProgressBar.Name = "ProgressBar";
             this.ProgressBar.Size = new System.Drawing.Size(117, 25);
             // 
             // PreloadMap
             // 
-            this.PreloadMap.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
             this.PreloadMap.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
             this.PreloadMap.ImageTransparentColor = System.Drawing.Color.Magenta;
             this.PreloadMap.Name = "PreloadMap";
             this.PreloadMap.Size = new System.Drawing.Size(78, 25);
             this.PreloadMap.Text = "Preload Map";
             this.PreloadMap.Click += new System.EventHandler(this.OnClickPreloadMap);
+            // 
+            // toolStripSeparator10
+            // 
+            this.toolStripSeparator10.Name = "toolStripSeparator10";
+            this.toolStripSeparator10.Size = new System.Drawing.Size(6, 28);
             // 
             // toolStripDropDownButton3
             // 
@@ -717,6 +724,17 @@ namespace UoFiddler.Controls.UserControls
             this.replaceTilesToolStripMenuItem.Text = "Replace Tiles...";
             this.replaceTilesToolStripMenuItem.Click += new System.EventHandler(this.OnClickReplaceTiles);
             // 
+            // saveToolStripButton
+            // 
+            this.saveToolStripButton.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
+            this.saveToolStripButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            this.saveToolStripButton.ImageTransparentColor = System.Drawing.Color.Magenta;
+            this.saveToolStripButton.Name = "saveToolStripButton";
+            this.saveToolStripButton.Size = new System.Drawing.Size(35, 25);
+            this.saveToolStripButton.Text = "Save";
+            this.saveToolStripButton.ToolTipText = "Save";
+            this.saveToolStripButton.Click += new System.EventHandler(this.OnClickSave);
+            // 
             // collapsibleSplitter2
             // 
             this.collapsibleSplitter2.AnimationDelay = 20;
@@ -825,6 +843,7 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ToolStripMenuItem replaceTilesToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem reportStaticsUnderMapToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem rewriteMapToolStripMenuItem;
+        private System.Windows.Forms.ToolStripButton saveToolStripButton;
         private System.Windows.Forms.ToolStripMenuItem sendClientToCenterToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem sendClientToPosToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem showCenterCrossToolStripMenuItem1;
@@ -844,6 +863,7 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ToolStripDropDownButton toolStripDropDownButton3;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem1;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator1;
+        private System.Windows.Forms.ToolStripSeparator toolStripSeparator10;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator2;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator3;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator4;
