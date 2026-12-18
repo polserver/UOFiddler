@@ -54,7 +54,7 @@ namespace UoFiddler.Tests
         [Test]
         public async Task Files_list_the_statics_pair_then_the_map_of_each_ticked_map()
         {
-            // Trammel of a client without map1 reads facet 0: its statics are staidx0/statics0, Rewrite Map writes map1.
+            // Trammel of a client without map1 reads facet 0: its statics are staidx0/statics0, Rewrite Map File writes map1.
             List<MapSaveRow> rows = new List<MapSaveRow>
             {
                 Row(0, 0, false, false),
@@ -156,7 +156,7 @@ namespace UoFiddler.Tests
 
             await Assert.That(string.Join("|", notes)).IsEqualTo(string.Join("|",
                 "Felucca: staidx0x.mul is present; the client reads that pair instead, so the saved statics may not show in game.",
-                "Felucca: Use Map Diff patches are drawn but not saved; Misc > Diff to Map Copy... writes the same files, without these changes.",
+                "Felucca: Use Map Diff patches are drawn but not saved; Write Files > Diff to Map Copy... writes the same files, without these changes.",
                 "Felucca and Trammel share staidx0.mul and statics0.mul: the one not saved stays unsaved, and saving it later overwrites the other's file.",
                 "Trammel: no map1.mul or map1LegacyMUL.uop in this client, so Map cannot be written."));
         }

@@ -95,7 +95,7 @@ namespace UoFiddler.Controls.Forms
             // 
             MapColumn.HeaderText = "Map";
             MapColumn.Name = "MapColumn";
-            MapColumn.ToolTipText = "Writes the cleaned copy of the map file that Rewrite Map writes.";
+            MapColumn.ToolTipText = "Writes the cleaned copy of the map file that Rewrite Map File writes.";
             MapColumn.Width = 70;
             // 
             // DetailsTextBox

@@ -32,7 +32,7 @@ namespace UoFiddler.Controls.Classes
             CanWriteMap = canWriteMap;
         }
 
-        /// <summary>The tab's map number; Rewrite Map names its file after it.</summary>
+        /// <summary>The tab's map number; Rewrite Map File names its file after it.</summary>
         public int MapId { get; }
 
         /// <summary>The facet file the map reads; the statics files are named after it.</summary>
@@ -43,7 +43,7 @@ namespace UoFiddler.Controls.Classes
         /// <summary>Writes the statics with the pending changes.</summary>
         public bool Statics { get; set; }
 
-        /// <summary>Writes the cleaned copy of the map file that Rewrite Map writes; stays false without the file.</summary>
+        /// <summary>Writes the cleaned copy of the map file that Rewrite Map File writes; stays false without the file.</summary>
         public bool Map
         {
             get => _map;

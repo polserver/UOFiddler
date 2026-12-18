@@ -1590,11 +1590,18 @@ namespace UoFiddler.Controls.UserControls
         private readonly BulkExportRunner _facetWorkRunner = new BulkExportRunner();
 
         /// <summary>
-        /// Writes the cleaned copy of the map file in the container the Save format option picks: map{N}.mul, or
-        /// map{N}LegacyMUL.uop packed from it.
+        /// Rewrite Map File: writes the cleaned copy of the map file in the container the Save format option picks:
+        /// map{N}.mul, or map{N}LegacyMUL.uop packed from it.
         /// </summary>
         private async void OnClickRewriteMap(object sender, EventArgs e)
         {
+            if (MessageBox.Show(FindForm(),
+                    $"Write a cleaned copy of map{_currentMapId} to {_settings.OutputPath}?\nLand tile ids above 0x3FFF are set to 0. Statics are not changed.",
+                    "Rewrite Map File", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+
             // Everything the worker reads, taken on the UI thread.
             MapStore maps = Client.Maps;
             int mapId = _currentMapId;
@@ -1603,6 +1610,12 @@ namespace UoFiddler.Controls.UserControls
 
             await _saveCommand.RunAsync(this, FileType.MapLegacyMul, path => maps.RewriteMap(path, mapId, width, height),
                 mapIndex: mapId);
+        }
+
+        private void OnClickHelp(object sender, EventArgs e)
+        {
+            using MapHelpForm form = new MapHelpForm(_appSettings);
+            form.ShowDialog(this);
         }
 
         private async void OnClickReportInvisStatics(object sender, EventArgs e)
@@ -1782,7 +1795,7 @@ namespace UoFiddler.Controls.UserControls
                 MarkStaticsChanged(_currentMapId, CurrentMap);
             }
 
-            MessageBox.Show("Done", "Freeze Static", MessageBoxButtons.OK, MessageBoxIcon.Information,
+            MessageBox.Show($"{added} statics added in memory. Save writes them to the output folder.", "Freeze Statics", MessageBoxButtons.OK, MessageBoxIcon.Information,
                 MessageBoxDefaultButton.Button1);
             CurrentMap.ResetCache();
             pictureBox.Invalidate();
@@ -1850,6 +1863,7 @@ namespace UoFiddler.Controls.UserControls
 
             _unwrittenStatics[mapId] = (map, map.Tiles);
             _changes.SetChanged(FileChangeTracker.Map, true);
+            _status.ShowMessage("Statics changed in memory. Save writes them to the output folder.");
         }
 
         /// <summary>
@@ -1983,7 +1997,7 @@ namespace UoFiddler.Controls.UserControls
 
         /// <summary>
         /// Writes what the Save dialog ticked, one job per statics pair or map file (statics first, so a map failure
-        /// cannot hold them back), on a worker with the forms locked. Map writes the copy Rewrite Map writes, in the row's
+        /// cannot hold them back), on a worker with the forms locked. Map writes the copy Rewrite Map File writes, in the row's
         /// container; Statics runs Defrag Statics' engine with nothing filtered.
         /// </summary>
         private async Task SaveMaps(IReadOnlyList<MapSaveRow> rows, string outputPath)
