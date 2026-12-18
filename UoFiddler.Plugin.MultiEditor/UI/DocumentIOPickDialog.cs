@@ -17,64 +17,6 @@ using UoFiddler.Controls.Classes;
 namespace UoFiddler.Plugin.MultiEditor.UI
 {
     /// <summary>
-    /// One row of the pick list: a client multi (with id) or one multi inside a container file. The components
-    /// can be read on first use, so that listing a client's multis does not parse every one of them.
-    /// </summary>
-    internal sealed class MultiPickEntry
-    {
-        private Func<MultiComponentList> _load;
-        private MultiComponentList _components;
-        private readonly bool _readOnDemand;
-
-        public MultiPickEntry(int? id, string name, string source, MultiComponentList components)
-        {
-            Id = id;
-            Name = name;
-            Source = source;
-            _components = components ?? MultiComponentList.Empty;
-        }
-
-        /// <param name="load">Reads the components when they are first asked for; on the UI thread.</param>
-        public MultiPickEntry(int? id, string name, string source, Func<MultiComponentList> load)
-        {
-            ArgumentNullException.ThrowIfNull(load);
-
-            Id = id;
-            Name = name;
-            Source = source;
-            _load = load;
-            _readOnDemand = true;
-        }
-
-        public int? Id { get; }
-
-        public string Name { get; }
-
-        public string Source { get; }
-
-        /// <summary>The multi's components; <see cref="MultiComponentList.Empty"/> when it could not be read.</summary>
-        public MultiComponentList Components
-        {
-            get
-            {
-                if (_components == null)
-                {
-                    _components = _load() ?? MultiComponentList.Empty;
-                    _load = null;
-                }
-
-                return _components;
-            }
-        }
-
-        /// <summary>
-        /// False for a multi read on demand whose components could not be read; reads them when not read yet.
-        /// Rows given their components up front are always readable.
-        /// </summary>
-        public bool IsReadable => !_readOnDemand || Components != MultiComponentList.Empty;
-    }
-
-    /// <summary>
     /// Lists multis with a filter box and a preview of the highlighted one.
     /// Double-click or Enter accepts.
     /// </summary>
