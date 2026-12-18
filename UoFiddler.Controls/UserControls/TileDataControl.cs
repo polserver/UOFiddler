@@ -35,7 +35,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppEvents _events;
         private readonly TabNavigator _navigator;
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         /// <summary>
         /// The client this control reads from.
@@ -1670,6 +1670,13 @@ namespace UoFiddler.Controls.UserControls
         private void OnClickSave(object sender, EventArgs e)
         {
             FlushTileDataChanged();
+
+            // Nothing unsaved: nothing is written.
+            if (_saveButtonState.SkipUnchanged(_status))
+            {
+                return;
+            }
+
             string fileName = Path.Combine(_settings.OutputPath, "tiledata.mul");
             Client.TileData.SaveTileData(fileName);
             _changes.SetChanged(FileChangeTracker.TileData, false);
@@ -2126,6 +2133,7 @@ namespace UoFiddler.Controls.UserControls
             // The entries keep their modified marker on purpose: undoing restores what
             // was in memory before this apply, which is not necessarily what is on disk.
             _lastBulkUndo = null;
+            _changes.SetChanged(FileChangeTracker.TileData, true);
 
             if (undo.Land)
             {

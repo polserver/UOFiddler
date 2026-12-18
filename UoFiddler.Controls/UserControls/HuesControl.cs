@@ -34,7 +34,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         // The recent row of the hue editors this tab opens, kept while the session lasts.
         private readonly RecentColors _recentColors = new RecentColors();
@@ -497,6 +497,12 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
+            // Nothing unsaved: nothing is written.
+            if (_saveButtonState.SkipUnchanged(_status))
+            {
+                return;
+            }
+
             string path = _settings.OutputPath;
             Client.Hues.Save(path);
             _changes.SetChanged(FileChangeTracker.Hues, false);

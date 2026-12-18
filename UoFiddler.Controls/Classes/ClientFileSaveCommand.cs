@@ -354,7 +354,7 @@ namespace UoFiddler.Controls.Classes
         {
             var sb = new StringBuilder();
 
-            sb.Append(result.FilesWritten.Count == 1 ? SaveFeedback.OneFile : SaveFeedback.ManyFiles(result.FilesWritten.Count))
+            sb.Append(SaveFeedback.SavedMessage(result.FilesWritten.Count))
                 .AppendLine().Append(string.Join(", ", result.FilesWritten));
 
             foreach (string warning in result.Warnings)

@@ -45,10 +45,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
                 Client.Art.RemoveLand(Index);
             }
 
+            // Marked unsaved even with direct save: a refused or failed save must not lose the import.
+            Changes.SetChanged(FileChangeTracker.Art, true);
             if (!direct)
             {
                 Events.RaiseLandTileChanged(this, Index);
-                Changes.SetChanged(FileChangeTracker.Art, true);
             }
 
             changedClasses["Art"] = true;

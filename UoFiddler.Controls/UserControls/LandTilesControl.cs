@@ -47,7 +47,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly TabNavigator _navigator;
         private readonly UiMemory _uiMemory;
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         /// <summary>
         /// The client this control reads from.
@@ -757,6 +757,12 @@ namespace UoFiddler.Controls.UserControls
 
         private async void OnClickSave(object sender, EventArgs e)
         {
+            // Nothing unsaved: nothing is written.
+            if (_saveButtonState.SkipUnchanged(_status))
+            {
+                return;
+            }
+
             DialogResult result =
                         MessageBox.Show("Are you sure? Will take a while", "Save",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);

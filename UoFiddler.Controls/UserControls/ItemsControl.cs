@@ -55,7 +55,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly PluginMenus _pluginMenus;
         private readonly UiMemory _uiMemory;
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         /// <summary>
         /// The client this control reads from.
@@ -961,13 +961,20 @@ namespace UoFiddler.Controls.UserControls
             NameLabel.Text = !Client.Art.IsValidStatic(graphic) ? "Name: FREE" : $"Name: {Client.TileData.ItemTable[graphic].Name}";
         }
 
+        // During a preload Save still runs: the save command refuses it with its own message.
         private bool CanSave()
         {
-            return IsLoaded && !PreLoader.IsBusy;
+            return IsLoaded;
         }
 
         private async void OnClickSave(object sender, EventArgs e)
         {
+            // Nothing unsaved: nothing is written.
+            if (_saveButtonState.SkipUnchanged(_status))
+            {
+                return;
+            }
+
             DialogResult result = MessageBox.Show("Are you sure? Will take a while", "Save", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
 

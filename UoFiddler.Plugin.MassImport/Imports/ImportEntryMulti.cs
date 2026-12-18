@@ -65,11 +65,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
                 Client.Multis.Remove(Index);
             }
 
+            // Marked unsaved even with direct save: a refused or failed save must not lose the import.
+            Changes.SetChanged(FileChangeTracker.Multis, true);
             if (!direct)
             {
                 Events.RaiseMultiChanged(this, Index);
-
-                Changes.SetChanged(FileChangeTracker.Multis, true);
             }
 
             changedClasses["Multis"] = true;

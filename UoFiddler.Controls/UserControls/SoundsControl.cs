@@ -31,7 +31,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly FileChangeTracker _changes;
         private readonly ClientFileSaveCommand _saveCommand;
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         // Filters the list once typing in the name box pauses.
         private readonly InputDebouncer _nameFilterDebouncer;
@@ -592,6 +592,12 @@ namespace UoFiddler.Controls.UserControls
 
         private async void OnClickSave(object sender, EventArgs e)
         {
+            // Nothing unsaved: nothing is written.
+            if (_saveButtonState.SkipUnchanged(_status))
+            {
+                return;
+            }
+
             await _saveCommand.RunAsync(this, FileType.SoundLegacyMul, Client.Sounds.Save, FileChangeTracker.Sound);
         }
 

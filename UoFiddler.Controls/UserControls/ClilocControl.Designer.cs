@@ -90,6 +90,7 @@ namespace UoFiddler.Controls.UserControls
             dataGridView1.Size = new System.Drawing.Size(902, 395);
             dataGridView1.TabIndex = 1;
             dataGridView1.CellContentDoubleClick += OnCell_dbClick;
+            dataGridView1.CellValueChanged += OnCellValueChanged;
             dataGridView1.ColumnHeaderMouseClick += OnHeaderClicked;
             dataGridView1.SelectionChanged += OnSelectionChanged;
             // 

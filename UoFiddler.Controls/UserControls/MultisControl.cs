@@ -42,7 +42,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly BulkExportRunner _exportRunner = new BulkExportRunner();
         private readonly UiMemory _uiMemory;
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
         private const string _exportFormatKey = "Multis";
 
         /// <summary>
@@ -843,6 +843,12 @@ namespace UoFiddler.Controls.UserControls
 
         private async void OnClickSave(object sender, EventArgs e)
         {
+            // Nothing unsaved: nothing is written.
+            if (_saveButtonState.SkipUnchanged(_status))
+            {
+                return;
+            }
+
             await _saveCommand.RunAsync(this, FileType.MultiCollection, Client.Multis.Save, FileChangeTracker.Multis);
         }
 

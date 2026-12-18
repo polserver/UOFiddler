@@ -78,6 +78,45 @@ namespace UoFiddler.Tests
         }
 
         [Test]
+        public async Task Save_is_skipped_with_a_message_only_when_no_bound_key_is_changed()
+        {
+            (bool, bool, string, bool, bool, string) facts = RunOnSta(() =>
+            {
+                FileChangeTracker changes = new FileChangeTracker();
+                using (StatusStrip strip = new StatusStrip())
+                using (ToolStrip toolStrip = new ToolStrip())
+                {
+                    ToolStripStatusLabel message = new ToolStripStatusLabel();
+                    strip.Items.Add(message);
+                    TabStatusLine status = new TabStatusLine(strip, message);
+                    ToolStripButton item = new ToolStripButton("Save");
+                    toolStrip.Items.Add(item);
+
+                    using (SaveButtonState.Binding binding = SaveButtonState.Bind(item, changes, FileChangeTracker.Art, FileChangeTracker.TileData))
+                    {
+                        bool unchangedHas = binding.HasChanges;
+                        bool unchangedSkip = binding.SkipUnchanged(status);
+                        string unchangedText = message.Text;
+
+                        message.Text = string.Empty;
+                        changes.SetChanged(FileChangeTracker.Hues, true);
+                        changes.SetChanged(FileChangeTracker.TileData, true);
+                        bool changedHas = binding.HasChanges;
+                        bool changedSkip = binding.SkipUnchanged(status);
+                        return (unchangedHas, unchangedSkip, unchangedText, changedHas, changedSkip, message.Text);
+                    }
+                }
+            });
+
+            await Assert.That(facts.Item1).IsFalse();
+            await Assert.That(facts.Item2).IsTrue();
+            await Assert.That(facts.Item3).IsEqualTo("No changes to save.");
+            await Assert.That(facts.Item4).IsTrue();
+            await Assert.That(facts.Item5).IsFalse();
+            await Assert.That(facts.Item6).IsEqualTo(string.Empty);
+        }
+
+        [Test]
         public async Task Export_format_defaults_to_png_and_is_remembered_per_tab()
         {
             UiMemory memory = new UiMemory();

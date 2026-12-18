@@ -357,37 +357,40 @@ namespace UoFiddler.Plugin.MassImport.Forms
                     if (changedUltimaClass["Art"])
                     {
                         OutputBox.AppendText($"Saving Items/LandTiles..{Environment.NewLine}");
-                        SaveInChosenFormat(FileType.ArtLegacyMul, path => _client.Art.Save(path));
+                        SaveInChosenFormat(FileType.ArtLegacyMul, path => _client.Art.Save(path), FileChangeTracker.Art);
                     }
 
                     if (changedUltimaClass["Texture"])
                     {
                         OutputBox.AppendText($"Saving Textures..{Environment.NewLine}");
                         _client.Textures.Save(_settings.OutputPath);
+                        _changes.SetChanged(FileChangeTracker.Texture, false);
                     }
 
                     if (changedUltimaClass["Gumps"])
                     {
                         OutputBox.AppendText($"Saving Gumps..{Environment.NewLine}");
-                        SaveInChosenFormat(FileType.GumpartLegacyMul, path => _client.Gumps.Save(path));
+                        SaveInChosenFormat(FileType.GumpartLegacyMul, path => _client.Gumps.Save(path), FileChangeTracker.Gumps);
                     }
 
                     if (changedUltimaClass["TileData"])
                     {
                         OutputBox.AppendText($"Saving TileData..{Environment.NewLine}");
                         _client.TileData.SaveTileData(Path.Combine(_settings.OutputPath, "tiledata.mul"));
+                        _changes.SetChanged(FileChangeTracker.TileData, false);
                     }
 
                     if (changedUltimaClass["Hues"])
                     {
                         OutputBox.AppendText($"Saving Hues..{Environment.NewLine}");
                         _client.Hues.Save(_settings.OutputPath);
+                        _changes.SetChanged(FileChangeTracker.Hues, false);
                     }
 
                     if (changedUltimaClass["Multis"])
                     {
                         OutputBox.AppendText($"Saving Multis..{Environment.NewLine}");
-                        SaveInChosenFormat(FileType.MultiCollection, _client.Multis.Save);
+                        SaveInChosenFormat(FileType.MultiCollection, _client.Multis.Save, FileChangeTracker.Multis);
                     }
 
                     OutputBox.AppendText($"Done{Environment.NewLine}");
@@ -398,8 +401,9 @@ namespace UoFiddler.Plugin.MassImport.Forms
         /// <summary>
         /// Writes one file type in whatever container the save format option asks for. A batch cannot
         /// stop on a dialog, so "ask every time" is taken here to mean the format the client already uses.
+        /// The whole store is written, so a successful save marks <paramref name="changeKey"/> saved.
         /// </summary>
-        private void SaveInChosenFormat(FileType type, Action<string> writeMul)
+        private void SaveInChosenFormat(FileType type, Action<string> writeMul, string changeKey)
         {
             // A preload still reads this file on its own thread: the tabs' own saves are refused meanwhile too.
             if (_saveCommand.IsBackgroundReadRunning(type))
@@ -424,6 +428,8 @@ namespace UoFiddler.Plugin.MassImport.Forms
                 {
                     OutputBox.AppendText($"{warning}{Environment.NewLine}");
                 }
+
+                _changes.SetChanged(changeKey, false);
             }
             catch (Exception ex)
             {

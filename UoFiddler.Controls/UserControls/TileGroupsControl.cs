@@ -74,7 +74,7 @@ namespace UoFiddler.Controls.UserControls
             Disposed += (_, _) => _saveButtonState.Dispose();
 
             Commands = new TabCommandTable(() => GroupsTreeView.Focused);
-            Commands.Add(StandardCommands.Save, () => OnSaveClick(this, EventArgs.Empty), AnyDirty, SaveButton);
+            Commands.Add(StandardCommands.Save, () => OnSaveClick(this, EventArgs.Empty), null, SaveButton);
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -146,6 +146,13 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnSaveClick(object sender, EventArgs e)
         {
+            // Nothing unsaved: nothing is written. The files' own dirty marks decide, as they decide what is written.
+            if (!AnyDirty())
+            {
+                _status.ShowMessage(SaveButtonState.NoChangesMessage);
+                return;
+            }
+
             var saved = new List<string>();
             foreach (var file in _files)
             {

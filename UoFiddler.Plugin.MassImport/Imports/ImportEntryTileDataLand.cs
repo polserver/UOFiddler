@@ -49,9 +49,10 @@ namespace UoFiddler.Plugin.MassImport.Imports
         public override void Import(bool direct, ref Dictionary<string, bool> changedClasses)
         {
             Client.TileData.LandTable[Index].ReadData(_tiledata, FlagColumns, Client.Art.IsUOAHS());
+            // Marked unsaved even with direct save: a refused or failed save must not lose the import.
+            Changes.SetChanged(FileChangeTracker.TileData, true);
             if (!direct)
             {
-                Changes.SetChanged(FileChangeTracker.TileData, true);
                 Events.RaiseTileDataChanged(this, Index);
             }
 

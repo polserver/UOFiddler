@@ -34,6 +34,7 @@ using Ultima.Helpers;
 using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
+using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Plugin;
 using UoFiddler.Controls.UserControls;
 using UoFiddler.Forms;
@@ -997,7 +998,56 @@ namespace UoFiddler.Tests
                 CheckItemsFindKeys(tabs.Items, "docked");
                 CheckDeleteInTextBox(tabs.Items, changes);
                 CheckCtrlRInItems(tabs.Items, events);
+                CheckCtrlSInItemsWithoutChanges(tabs.Items, changes);
                 CheckMultiEditorKeys(tabPanel, events);
+            }
+
+            /// <summary>
+            /// Ctrl+S on the Items tab with nothing changed: the tab handles the key, says so on its status line and
+            /// writes nothing (no confirmation box, the client folder unchanged).
+            /// </summary>
+            private void CheckCtrlSInItemsWithoutChanges(ItemsControl items, FileChangeTracker changes)
+            {
+                const string step = "keys: Items Ctrl+S without changes";
+                SetStep(step);
+                try
+                {
+                    if (changes.IsChanged(FileChangeTracker.Art))
+                    {
+                        _notes.Add($"{step}: skipped, the art is marked changed");
+                        return;
+                    }
+
+                    Control tileView = Find<Control>(items, "ItemsTileView");
+                    ToolStripItem message = new[] { (Control)items }.Concat(Descendants(items)).OfType<StatusStrip>()
+                        .SelectMany(strip => strip.Items.Find("MessageLabel", true)).FirstOrDefault();
+                    if (tileView == null || message == null)
+                    {
+                        Fail($"{step}: tile view or message label not found");
+                        return;
+                    }
+
+                    tileView.Focus();
+                    Pump(100);
+                    Dictionary<string, (long Length, DateTime Written)> before = SnapshotFolder(_clientDirectory);
+
+                    bool handled = SendKey(tileView, Keys.Control | Keys.S);
+                    Pump(300);
+
+                    List<string> written = CompareSnapshots(before, SnapshotFolder(_clientDirectory)).ToList();
+                    if (!handled || written.Count > 0 || message.Text != SaveButtonState.NoChangesMessage)
+                    {
+                        Fail($"{step}: handled {handled}, message '{message.Text}', client folder: {string.Join("; ", written)}");
+                    }
+                    else
+                    {
+                        _notes.Add($"{step}: handled, nothing written");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    RecordError(step, ex);
+                }
             }
 
             private void CheckCtrlRInItems(ItemsControl items, AppEvents events)

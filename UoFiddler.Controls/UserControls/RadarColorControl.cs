@@ -36,7 +36,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppEvents _events;
         private readonly TabNavigator _navigator;
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         // Caches the palettes of this session's radarcol for the snapping strategies.
         private readonly RadarColorAveraging _averaging = new RadarColorAveraging();
@@ -85,8 +85,10 @@ namespace UoFiddler.Controls.UserControls
             _saveButtonState = SaveButtonState.Bind(saveToolStripButton, _changes, FileChangeTracker.RadarColor);
             Commands = new TabCommandTable(() => tileViewItem.Focused || tileViewLand.Focused);
             Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => IsLoaded, saveToolStripButton);
+            _changes.Changed += OnFileChanged;
             Disposed += (_, _) =>
             {
+                _changes.Changed -= OnFileChanged;
                 _saveButtonState.Dispose();
                 _rowBrush.Dispose();
                 _rowPen.Dispose();
@@ -122,6 +124,10 @@ namespace UoFiddler.Controls.UserControls
         private bool _updating;
         private readonly Dictionary<int, ushort> _originalItemColors = [];
         private readonly Dictionary<int, ushort> _originalLandColors = [];
+
+        // The colours as last read or saved, to tell whether a revert left anything unsaved; null when unknown
+        // (the tab loaded while the colours were already changed, e.g. by Compare).
+        private ushort[] _savedColors;
         // One debouncer for both filter boxes: typing in one drops a filter still pending for the other.
         private readonly InputDebouncer _filterDebouncer;
         private TextBox _pendingFilterBox;
@@ -599,6 +605,12 @@ namespace UoFiddler.Controls.UserControls
             _originalLandColors.Clear();
             _selectedIndex = -1;
             _selectedIsItem = false;
+            // A first load may find the colours already changed (Compare). A reload keeps the snapshot: it is
+            // retaken when the flag clears (Save, or Reload Files), which a postponed reload may run after.
+            if (!IsLoaded)
+            {
+                RememberSavedColors(!_changes.IsChanged(FileChangeTracker.RadarColor));
+            }
 
             ResetItemView();
             ResetLandView();
@@ -957,9 +969,16 @@ namespace UoFiddler.Controls.UserControls
         // Writes the file only; a color edited in the edit controls but not yet applied is not part of it.
         private void OnClickSave(object sender, EventArgs e)
         {
+            // Nothing unsaved: nothing is written.
+            if (_saveButtonState.SkipUnchanged(_status))
+            {
+                return;
+            }
+
             string path = _settings.OutputPath;
             string fileName = Path.Combine(path, "radarcol.mul");
             Client.RadarColors.Save(fileName);
+            RememberSavedColors(true);
 
             _originalItemColors.Clear();
             _originalLandColors.Clear();
@@ -969,6 +988,62 @@ namespace UoFiddler.Controls.UserControls
             _changes.SetChanged(FileChangeTracker.RadarColor, false);
 
             SaveFeedback.Saved(FindForm(), fileName);
+        }
+
+        /// <summary>
+        /// Loads the selected entry's stored colour into the editor after a bulk change of the store.
+        /// </summary>
+        private void ShowStoredColorInEditor()
+        {
+            if (_selectedIndex < 0)
+            {
+                return;
+            }
+
+            CurrentColor = _selectedIsItem
+                ? Client.RadarColors.GetItemColor(_selectedIndex)
+                : Client.RadarColors.GetLandColor(_selectedIndex);
+        }
+
+        // The flag clears after a save or after the files were read again: the store is then what is on disk.
+        private void OnFileChanged(object sender, FileChangedEventArgs e)
+        {
+            if (e.Key != FileChangeTracker.RadarColor || e.IsChanged)
+            {
+                return;
+            }
+
+            if (InvokeRequired)
+            {
+                if (IsHandleCreated && !IsDisposed)
+                {
+                    BeginInvoke(new Action(RememberSavedColorsIfLoaded));
+                }
+
+                return;
+            }
+
+            RememberSavedColorsIfLoaded();
+        }
+
+        private void RememberSavedColorsIfLoaded()
+        {
+            if (IsLoaded && !IsDisposed)
+            {
+                RememberSavedColors(true);
+            }
+        }
+
+        private void RememberSavedColors(bool known)
+        {
+            ushort[] colors = Client.RadarColors.Colors;
+            _savedColors = known && colors != null ? (ushort[])colors.Clone() : null;
+        }
+
+        private bool ColorsMatchSaved()
+        {
+            ushort[] colors = Client.RadarColors.Colors;
+            return _savedColors != null && colors != null && colors.AsSpan().SequenceEqual(_savedColors);
         }
 
         private void SaveColor()
@@ -994,6 +1069,10 @@ namespace UoFiddler.Controls.UserControls
                     RedrawItemRow(index);
                 }
                 Client.RadarColors.SetItemColor(index, color);
+                if (color != datafileColor)
+                {
+                    _changes.SetChanged(FileChangeTracker.RadarColor, true);
+                }
             }
             else
             {
@@ -1003,6 +1082,10 @@ namespace UoFiddler.Controls.UserControls
                     RedrawLandRow(index);
                 }
                 Client.RadarColors.SetLandColor(index, color);
+                if (color != datafileColor)
+                {
+                    _changes.SetChanged(FileChangeTracker.RadarColor, true);
+                }
             }
         }
 
@@ -1037,7 +1120,12 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            _changes.SetChanged(FileChangeTracker.RadarColor, false);
+            // Auto-Fill, Import and Compare change colours a revert does not know: those stay unsaved.
+            if (ColorsMatchSaved())
+            {
+                _changes.SetChanged(FileChangeTracker.RadarColor, false);
+            }
+
             revertAllToolStripMenuItem.Enabled = false;
             buttonRevert.Enabled = false;
 
@@ -1075,7 +1163,11 @@ namespace UoFiddler.Controls.UserControls
 
             if (_originalItemColors.Count == 0 && _originalLandColors.Count == 0)
             {
-                _changes.SetChanged(FileChangeTracker.RadarColor, false);
+                if (ColorsMatchSaved())
+                {
+                    _changes.SetChanged(FileChangeTracker.RadarColor, false);
+                }
+
                 revertAllToolStripMenuItem.Enabled = false;
             }
 
@@ -1405,6 +1497,9 @@ namespace UoFiddler.Controls.UserControls
             {
                 _changes.SetChanged(FileChangeTracker.RadarColor, true);
                 Client.RadarColors.ImportFromCSV(dialog.FileName);
+
+                // The editor takes the imported colour, so the preview update below does not write the old one back.
+                ShowStoredColorInEditor();
                 if (tabControl2.SelectedTab == tabControl2.TabPages[0])
                 {
                     int graphic = GetSelectedItemGraphic();
@@ -1534,12 +1629,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             // The editor shows the filled colour, so the next selection does not write the old one back.
-            if (_selectedIndex >= 0)
-            {
-                CurrentColor = _selectedIsItem
-                    ? Client.RadarColors.GetItemColor(_selectedIndex)
-                    : Client.RadarColors.GetLandColor(_selectedIndex);
-            }
+            ShowStoredColorInEditor();
 
             ShowFilledMessage(filled);
             UpdateStatusLabels();

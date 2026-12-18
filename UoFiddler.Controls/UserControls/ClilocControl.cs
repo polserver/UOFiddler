@@ -32,7 +32,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         public TabCommandTable Commands { get; }
 
@@ -418,6 +418,12 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
+            // Nothing unsaved: nothing is written.
+            if (_saveButtonState.SkipUnchanged(_status))
+            {
+                return;
+            }
+
             string path = _settings.OutputPath;
             string fileName;
 
@@ -546,6 +552,18 @@ namespace UoFiddler.Controls.UserControls
                 Clipboard.SetDataObject(
                     (string)dataGridView1.SelectedCells[0].OwningRow.Cells[1].Value, true);
             }
+        }
+
+        // A cell edited in the grid (F2) marks the entry modified and the file unsaved, as the detail form does.
+        private void OnCellValueChanged(object sender, DataGridViewCellEventArgs e)
+        {
+            if (_cliloc == null || e.RowIndex < 0 || e.RowIndex >= _cliloc.Entries.Count)
+            {
+                return;
+            }
+
+            _cliloc.Entries[e.RowIndex].Flag = StringEntry.CliLocFlag.Modified;
+            _changes.SetChanged(FileChangeTracker.Cliloc, true);
         }
 
         public void SaveEntry(int number, string text)

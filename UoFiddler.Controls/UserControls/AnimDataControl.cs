@@ -33,7 +33,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         /// <summary>
         /// The client this control reads from.
@@ -82,6 +82,9 @@ namespace UoFiddler.Controls.UserControls
 
         private readonly object _framesPending = new object();
         private bool _loaded;
+
+        // Entries whose frame count the load clamped to 64: not marked unsaved, but Save writes the fix.
+        private bool _clampedOnLoad;
         private bool _eventsSubscribed;
         private AnimdataEntry _selAnimdataEntry;
         private int _currentSelect;
@@ -239,6 +242,7 @@ namespace UoFiddler.Controls.UserControls
                 _changes.SetLoaded(FileChangeTracker.AnimData, true);
                 _changes.SetLoaded(FileChangeTracker.TileData, true);
                 _changes.SetLoaded(FileChangeTracker.Art, true);
+                _clampedOnLoad = false;
 
                 // The entry nodes are built off the tree in id order and added in one call: the tree has no
                 // sorter, so nothing is inserted sorted or re-sorted.
@@ -274,6 +278,7 @@ namespace UoFiddler.Controls.UserControls
                     if (animdataEntry.FrameCount > 64)
                     {
                         animdataEntry.FrameCount = 64;
+                        _clampedOnLoad = true;
                     }
 
                     // The frame nodes are made when the entry is first expanded or edited (EnsureFrameNodes);
@@ -712,10 +717,17 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
+            // Nothing unsaved: nothing is written. Frame counts clamped on load still save.
+            if (!_clampedOnLoad && _saveButtonState.SkipUnchanged(_status))
+            {
+                return;
+            }
+
             using (new WaitCursorScope(this))
             {
                 Client.Animdata.Save(_settings.OutputPath);
                 _changes.SetChanged(FileChangeTracker.AnimData, false);
+                _clampedOnLoad = false;
             }
 
             SaveFeedback.Saved(FindForm(), _settings.OutputPath);
