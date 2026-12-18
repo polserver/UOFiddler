@@ -70,6 +70,16 @@ namespace UoFiddler.Tests
         }
 
         [Test]
+        public async Task A_map_saved_as_uop_is_listed_by_its_uop_name()
+        {
+            MapSaveRow row = Row(2, 2, true, true);
+            row.MapUop = true;
+
+            await Assert.That(string.Join(", ", MapSavePlan.FileNames(new[] { row })))
+                .IsEqualTo("staidx2.mul, statics2.mul, map2LegacyMUL.uop");
+        }
+
+        [Test]
         public async Task A_shared_statics_file_is_listed_once()
         {
             List<MapSaveRow> rows = new List<MapSaveRow> { Row(0, 0, true, false), Row(1, 0, true, false) };
@@ -148,7 +158,7 @@ namespace UoFiddler.Tests
                 "Felucca: staidx0x.mul is present; the client reads that pair instead, so the saved statics may not show in game.",
                 "Felucca: Use Map Diff patches are drawn but not saved; Misc > Diff to Map Copy... writes the same files, without these changes.",
                 "Felucca and Trammel share staidx0.mul and statics0.mul: the one not saved stays unsaved, and saving it later overwrites the other's file.",
-                "Trammel: no map1.mul in this client, so Map cannot be written."));
+                "Trammel: no map1.mul or map1LegacyMUL.uop in this client, so Map cannot be written."));
         }
 
         [Test]

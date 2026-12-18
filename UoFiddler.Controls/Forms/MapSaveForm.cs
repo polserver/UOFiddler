@@ -42,7 +42,7 @@ namespace UoFiddler.Controls.Forms
                 {
                     DataGridViewCell mapCell = gridRow.Cells[MapColumn.Index];
                     mapCell.ReadOnly = true;
-                    mapCell.ToolTipText = $"No {MapSavePlan.MapFileName(row)} in this client.";
+                    mapCell.ToolTipText = $"No map{row.MapId}.mul or map{row.MapId}LegacyMUL.uop in this client.";
                 }
             }
 

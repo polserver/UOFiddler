@@ -23,7 +23,7 @@ namespace UoFiddler.Controls.Classes
         /// <param name="mapId">The tab's map number.</param>
         /// <param name="fileIndex">The facet file the map reads.</param>
         /// <param name="name">The map's name from the profile.</param>
-        /// <param name="canWriteMap">False when the client has no map file for Map to copy.</param>
+        /// <param name="canWriteMap">False when the client has no map file (mul or uop) for Map to copy.</param>
         public MapSaveRow(int mapId, int fileIndex, string name, bool canWriteMap = true)
         {
             MapId = mapId;
@@ -50,8 +50,11 @@ namespace UoFiddler.Controls.Classes
             set => _map = value && CanWriteMap;
         }
 
-        /// <summary>Whether the client has the map file Map copies (<c>map{MapId}.mul</c>).</summary>
+        /// <summary>Whether the client has the map file Map copies (<c>map{MapId}.mul</c> or <c>map{MapId}LegacyMUL.uop</c>).</summary>
         public bool CanWriteMap { get; }
+
+        /// <summary>Map writes <c>map{MapId}LegacyMUL.uop</c> instead of <c>map{MapId}.mul</c>, after the Save format option.</summary>
+        public bool MapUop { get; set; }
 
         /// <summary>The client has an override pair (<c>staidx{FileIndex}x.mul</c>) it reads instead of the saved one.</summary>
         public bool HasOverride { get; init; }

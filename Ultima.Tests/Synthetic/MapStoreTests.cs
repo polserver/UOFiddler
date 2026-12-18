@@ -625,6 +625,43 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task A_uop_map_rewrites_to_the_same_mul_as_the_mul_map()
+        {
+            using SyntheticDirectory mulDir = new SyntheticDirectory();
+            using SyntheticDirectory uopDir = new SyntheticDirectory();
+            Write(mulDir, 11);
+            Write(uopDir, 11);
+            byte[] map = mulDir.Read($"map{FacetFileIndex}.mul");
+
+            // Two chunks of different sizes, so a block's offset depends on the chunk walk.
+            const int firstChunkBlocks = 20;
+            File.Delete(uopDir.FilePath($"map{FacetFileIndex}.mul"));
+            uopDir.Write($"map{FacetFileIndex}LegacyMUL.uop", UopFixture.Build(new[]
+            {
+                UopEntry.Stored($"map{FacetFileIndex}legacymul", ".dat", 0, map.AsSpan(0, firstChunkBlocks * MapFixture.BlockSize).ToArray()),
+                UopEntry.Stored($"map{FacetFileIndex}legacymul", ".dat", 1, map.AsSpan(firstChunkBlocks * MapFixture.BlockSize).ToArray())
+            }));
+
+            using UltimaClient mulClient = Open(mulDir);
+            using UltimaClient uopClient = Open(uopDir);
+            mulClient.Maps.RewriteMap(mulDir.Output, FacetFileIndex, FacetSize, FacetSize);
+            uopClient.Maps.RewriteMap(uopDir.Output, FacetFileIndex, FacetSize, FacetSize);
+
+            await Assert.That(uopDir.ReadOutput($"map{FacetFileIndex}.mul")).IsEquivalentTo(mulDir.ReadOutput($"map{FacetFileIndex}.mul"));
+        }
+
+        [Test]
+        public async Task Rewriting_a_map_the_client_does_not_have_throws()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 12);
+            using UltimaClient client = Open(dir);
+
+            await Assert.That(() => client.Maps.RewriteMap(dir.Output, 3, FacetSize, FacetSize)).Throws<FileNotFoundException>();
+            await Assert.That(File.Exists(Path.Combine(dir.Output, "map3.mul"))).IsFalse();
+        }
+
+        [Test]
         public async Task Disposing_the_client_releases_the_map_files_and_later_use_throws()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();

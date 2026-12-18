@@ -20,7 +20,7 @@ namespace UoFiddler.Controls.Classes
     /// </summary>
     public static class MapSavePlan
     {
-        public static string MapFileName(MapSaveRow row) => $"map{row.MapId}.mul";
+        public static string MapFileName(MapSaveRow row) => row.MapUop ? $"map{row.MapId}LegacyMUL.uop" : $"map{row.MapId}.mul";
 
         public static string[] StaticsFileNames(MapSaveRow row) =>
             new[] { $"staidx{row.FileIndex}.mul", $"statics{row.FileIndex}.mul" };
@@ -153,7 +153,7 @@ namespace UoFiddler.Controls.Classes
 
                 if (!row.CanWriteMap)
                 {
-                    notes.Add($"{row.Name}: no {MapFileName(row)} in this client, so Map cannot be written.");
+                    notes.Add($"{row.Name}: no map{row.MapId}.mul or map{row.MapId}LegacyMUL.uop in this client, so Map cannot be written.");
                 }
             }
 
