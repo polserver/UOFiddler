@@ -4,7 +4,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Ultima
 {
-    public class ClientProcessHandle : CriticalHandleZeroOrMinusOneIsInvalid
+    public partial class ClientProcessHandle : CriticalHandleZeroOrMinusOneIsInvalid
     {
         public static ClientProcessHandle Invalid = new ClientProcessHandle(new IntPtr(-1));
 
@@ -16,12 +16,14 @@ namespace Ultima
             handle = value;
         }
 
+        internal IntPtr RawHandle => handle;
+
         protected override bool ReleaseHandle()
         {
-            return CloseHandle(this) == 0;
+            return CloseHandle(handle) == 0;
         }
 
-        [DllImport("Kernel32")]
-        private static extern int CloseHandle(ClientProcessHandle handle);
+        [LibraryImport("Kernel32")]
+        private static partial int CloseHandle(IntPtr handle);
     }
 }

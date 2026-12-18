@@ -15,6 +15,8 @@ namespace Ultima
             handle = value;
         }
 
+        internal IntPtr RawHandle => handle;
+
         protected override bool ReleaseHandle()
         {
             if (!IsClosed)

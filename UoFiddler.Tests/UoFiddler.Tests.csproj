@@ -9,6 +9,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Ultima\Ultima.csproj" />
+		<ProjectReference Include="..\Ultima.Windows\Ultima.Windows.csproj" />
 		<ProjectReference Include="..\UoFiddler.Controls\UoFiddler.Controls.csproj" />
 		<ProjectReference Include="..\UoFiddler\UoFiddler.csproj" />
 	</ItemGroup>
