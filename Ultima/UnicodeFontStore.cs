@@ -12,9 +12,9 @@
 using System;
 using System.Buffers;
 using System.Buffers.Binary;
-using System.Drawing;
 using System.IO;
 using Ultima.Helpers;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -109,28 +109,25 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Draws Text with font in Bitmap and returns
+        /// Draws the text with the font into a new Argb32 image and returns it.
         /// </summary>
         /// <param name="fontId"></param>
         /// <param name="text"></param>
         /// <returns></returns>
-        public Bitmap WriteText(int fontId, string text)
+        public UoImage WriteText(int fontId, string text)
         {
-            var result = new Bitmap(Fonts[fontId].GetWidth(text) + 2, Fonts[fontId].GetHeight(text) + 2);
+            UoImage result = new UoImage(Fonts[fontId].GetWidth(text) + 2, Fonts[fontId].GetHeight(text) + 2, UoPixelFormat.Argb32);
 
             int dx = 2;
             int dy = 2;
 
-            using (Graphics graph = Graphics.FromImage(result))
+            foreach (char character in text)
             {
-                foreach (var character in text)
-                {
-                    int c = character % 0x10000;
-                    Bitmap bmp = Fonts[fontId].Chars[c].GetImage();
-                    dx += Fonts[fontId].Chars[c].XOffset;
-                    graph.DrawImage(bmp, dx, dy + Fonts[fontId].Chars[c].YOffset);
-                    dx += bmp.Width;
-                }
+                int c = character % 0x10000;
+                UoImage image = Fonts[fontId].Chars[c].GetImage();
+                dx += Fonts[fontId].Chars[c].XOffset;
+                result.DrawImage(image, dx, dy + Fonts[fontId].Chars[c].YOffset);
+                dx += image.Width;
             }
 
             return result;

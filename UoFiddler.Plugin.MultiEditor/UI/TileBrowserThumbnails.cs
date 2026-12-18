@@ -15,6 +15,7 @@ using System.Drawing.Imaging;
 using System.Globalization;
 using System.Text;
 using Ultima;
+using Ultima.Gdi;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
 {
@@ -80,7 +81,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 return thumb;
             }
 
-            Bitmap art = _client().Art.GetStatic(id);
+            Bitmap art = _client().Art.GetStatic(id).ToSharedBitmap();
             if (art == null || art.Width <= 0 || art.Height <= 0)
             {
                 _cache[(id, box)] = null;

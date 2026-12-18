@@ -14,6 +14,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Styles;
 
@@ -299,7 +300,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
         /// <summary>The art bottom-centred in the box, scaled down when too large, never up.</summary>
         private void DrawArt(Graphics g, int id, Rectangle box)
         {
-            Bitmap art = id > 0 ? Client.Art.GetStatic(id) : null;
+            Bitmap art = id > 0 ? Client.Art.GetStatic(id).ToSharedBitmap() : null;
             if (art == null)
             {
                 return;

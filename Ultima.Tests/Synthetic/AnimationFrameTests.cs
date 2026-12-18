@@ -15,6 +15,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -138,9 +139,10 @@ namespace Ultima.Tests.Synthetic
             hued.ApplyHue(hue, onlyHueGrayPixels);
 
             AnimationFrame plain = Decode(palette, fixture);
-            hue.ApplyTo(plain.Bitmap, onlyHueGrayPixels);
+            UoImage plainImage = UoImage.FromArgb1555(plain.Width, plain.Height, plain.Pixels.ToArray());
+            hue.ApplyTo(plainImage, onlyHueGrayPixels);
 
-            string expected = Pixels.Format(Pixels.Read(plain.Bitmap));
+            string expected = Pixels.Format(plainImage.Pixels16.ToArray());
             await Assert.That(Pixels.Format(hued.Pixels.ToArray())).IsEqualTo(expected);
             await Assert.That(Pixels.Format(Pixels.Read(hued.Bitmap))).IsEqualTo(expected);
             await Assert.That(expected)

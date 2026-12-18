@@ -15,7 +15,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Threading.Tasks;
-using Ultima.Helpers;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -70,9 +70,11 @@ namespace Ultima.Tests.Synthetic
             {
                 for (int index = 0; index < art.GetIdxLength(); index++)
                 {
-                    Bitmap bmp = index < 0x4000
+                    UoImage image = index < 0x4000
                         ? art.GetLand(index)
                         : art.GetStatic(index - 0x4000, false);
+                    // The old save read GDI bitmaps: the oracle still does, from a copy of the image's pixels.
+                    using Bitmap bmp = image == null ? null : Pixels.Create(image.Width, image.Height, Pixels.Read(image));
                     if (bmp == null)
                     {
                         binidx.Write(-1); // lookup
@@ -138,7 +140,7 @@ namespace Ultima.Tests.Synthetic
                     }
                     else
                     {
-                        if (!ArtCodec.ValidateStaticSize(bmp, out int _))
+                        if (!ArtCodec.ValidateStaticSize(image, out int _))
                         {
                             binidx.Write(-1); // lookup
                             binidx.Write(0);  // Length
@@ -281,8 +283,8 @@ namespace Ultima.Tests.Synthetic
             dir.Write("art.mul", data);
 
             using UltimaClient client = dir.OpenClient();
-            using Bitmap replacement = Pixels.Create(2, 2, square);
-            using Bitmap land = Pixels.Create(44, 44, ArtFixture.LandPixels(ArtFixture.LandRaw(7)));
+            UoImage replacement = UoImage.FromArgb1555(2, 2, square);
+            UoImage land = UoImage.FromArgb1555(44, 44, ArtFixture.LandPixels(ArtFixture.LandRaw(7)));
             client.Art.RemoveLand(9);
             client.Art.RemoveStatic(20);
             client.Art.ReplaceStatic(0x30, replacement); // duplicate of static 6
@@ -319,7 +321,8 @@ namespace Ultima.Tests.Synthetic
 
                 for (int index = 0; index < indexLength; index++)
                 {
-                    Bitmap bmp = gumps.GetGump(index);
+                    UoImage image = gumps.GetGump(index);
+                    using Bitmap bmp = image == null ? null : Pixels.Create(image.Width, image.Height, Pixels.Read(image));
                     if (bmp == null)
                     {
                         binidx.Write(-1); // lookup
@@ -427,9 +430,9 @@ namespace Ultima.Tests.Synthetic
                 wide[300 + i] = 0xBEEF;
             }
 
-            using Bitmap single = Pixels.Create(1, 1, new ushort[] { 0x9234 });
-            using Bitmap wideGump = Pixels.Create(300, 2, wide);
-            using Bitmap pastDefault = Pixels.Create(6, 3, GumpFixture.Pixels6x3(3));
+            UoImage single = Pixels.Image(1, 1, new ushort[] { 0x9234 });
+            UoImage wideGump = Pixels.Image(300, 2, wide);
+            UoImage pastDefault = Pixels.Image(6, 3, GumpFixture.Pixels6x3(3));
             client.Gumps.ReplaceGump(3, single);
             client.Gumps.ReplaceGump(7, wideGump);
             client.Gumps.RemoveGump(5);
@@ -466,7 +469,9 @@ namespace Ultima.Tests.Synthetic
             {
                 for (int index = 0; index < textures.GetIdxLength(); ++index)
                 {
-                    Bitmap bmp = textures.GetTexture(index);
+                    UoImage image = textures.GetTexture(index);
+                    // The old save read GDI bitmaps: the oracle still does, from a copy of the image's pixels.
+                    using Bitmap bmp = image == null ? null : Pixels.Create(image.Width, image.Height, Pixels.Read(image));
                     if (bmp == null)
                     {
                         binIdx.Write(0); // lookup
@@ -539,8 +544,8 @@ namespace Ultima.Tests.Synthetic
             MulFixture.Write(dir, "texidx.mul", "texmaps.mul", slots, 0, 0, 0);
 
             using UltimaClient client = dir.OpenClient();
-            using Bitmap replacement = Pixels.Create(128, 128, TextureFixture.Decoded(TextureFixture.Raw(128, 4)));
-            using Bitmap fresh = Pixels.Create(64, 64, TextureFixture.Decoded(TextureFixture.Raw(64, 9)));
+            UoImage replacement = Pixels.Image(128, 128, TextureFixture.Decoded(TextureFixture.Raw(128, 4)));
+            UoImage fresh = Pixels.Image(64, 64, TextureFixture.Decoded(TextureFixture.Raw(64, 9)));
             client.Textures.Replace(5, replacement); // duplicate of texture 4
             client.Textures.Replace(0x1F, fresh);
             client.Textures.Remove(6);
@@ -564,7 +569,8 @@ namespace Ultima.Tests.Synthetic
             {
                 for (int index = 0; index < 100; index++)
                 {
-                    Bitmap bmp = light.GetLight(index);
+                    UoImage image = light.GetLight(index);
+                    using Bitmap bmp = image == null ? null : Pixels.Create(image.Width, image.Height, Pixels.Read(image));
 
                     if (bmp == null)
                     {
@@ -643,7 +649,7 @@ namespace Ultima.Tests.Synthetic
                 pixels[i] = i == 0 ? (ushort)0 : i == 1 ? (ushort)0x8000 : (ushort)((i * 0x1C00) & 0xFFFF);
             }
 
-            using Bitmap replacement = Pixels.Create(9, 2, pixels);
+            UoImage replacement = Pixels.Image(9, 2, pixels);
             client.Light.Replace(6, replacement);
             client.Light.Remove(4);
 

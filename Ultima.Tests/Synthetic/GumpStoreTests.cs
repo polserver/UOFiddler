@@ -11,8 +11,8 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -27,7 +27,7 @@ namespace Ultima.Tests.Synthetic
             dir.Write("gumpart.mul", data);
         }
 
-        internal static string Format(Bitmap bmp)
+        internal static string Format(UoImage bmp)
         {
             return Pixels.Format(Pixels.Read(bmp));
         }
@@ -73,7 +73,7 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
 
             ushort[] replacement = GumpFixture.Pixels6x3(7);
-            first.Gumps.ReplaceGump(1, Pixels.Create(6, 3, replacement));
+            first.Gumps.ReplaceGump(1, Pixels.Image(6, 3, replacement));
             first.Gumps.RemoveGump(5);
 
             await Assert.That(first.Gumps.IsModified(1)).IsTrue();
@@ -109,7 +109,7 @@ namespace Ultima.Tests.Synthetic
             // A cache of one: had the save cached gump 1, the gump read before it would be evicted.
             using UltimaClient client = new UltimaClient(
                 ClientFiles.FromDirectory(dir.Path), new ClientOptions { CacheCapacityGumps = 1 });
-            Bitmap read = client.Gumps.GetGump(5);
+            UoImage read = client.Gumps.GetGump(5);
 
             client.Gumps.Save(dir.Output);
 
@@ -131,9 +131,9 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient client = new UltimaClient(
                 ClientFiles.FromDirectory(dir.Path), new ClientOptions { CacheCapacityGumps = 1 });
             ushort[] pixels = GumpFixture.Pixels6x3(7);
-            using Bitmap replacement = Pixels.Create(GumpFixture.Width, GumpFixture.Height, pixels);
+            UoImage replacement = Pixels.Image(GumpFixture.Width, GumpFixture.Height, pixels);
             client.Gumps.ReplaceGump(1, replacement);
-            Bitmap read = client.Gumps.GetGump(5);
+            UoImage read = client.Gumps.GetGump(5);
 
             client.Gumps.Save(dir.Output);
 
@@ -145,6 +145,47 @@ namespace Ultima.Tests.Synthetic
             (byte[] index, byte[] data) = GumpFixture.Build(0x10000, (1, pixels), (5, GumpFixture.Pixels6x3(1)));
             await Assert.That(Pixels.Diff(dir.ReadOutput("gumpidx.mul"), index)).IsEqualTo("identical");
             await Assert.That(Pixels.Diff(dir.ReadOutput("gumpart.mul"), data)).IsEqualTo("identical");
+        }
+
+        [Test]
+        public async Task GetGumpHued_DoesNotTouchCachedImage()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteGumps(dir, 0);
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+
+            Hue hue = new Hue(1);
+            for (int i = 0; i < 32; ++i)
+            {
+                hue.Colors[i] = (ushort)(0x0100 + i);
+            }
+
+            UoImage plain = client.Gumps.GetGump(5);
+            string before = Format(plain);
+            UoImage hued = client.Gumps.GetGump(5, hue, false, out bool _);
+
+            await Assert.That(plain.IsFrozen).IsTrue();
+            await Assert.That(hued.IsFrozen).IsFalse();
+            await Assert.That(hued).IsNotSameReferenceAs(plain);
+            await Assert.That(Format(hued)).IsNotEqualTo(before);
+            await Assert.That(Format(client.Gumps.GetGump(5))).IsEqualTo(before);
+            await Assert.That(client.Gumps.GetGump(5)).IsSameReferenceAs(plain);
+        }
+
+        [Test]
+        public async Task ReplaceGump_Freezes_And_RejectsOtherFormats()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteGumps(dir, 0);
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+
+            UoImage replacement = Pixels.Image(6, 3, GumpFixture.Pixels6x3(4));
+            client.Gumps.ReplaceGump(1, replacement);
+
+            await Assert.That(replacement.IsFrozen).IsTrue();
+            await Assert.That(client.Gumps.GetGump(1)).IsSameReferenceAs(replacement);
+            await Assert.That(() => client.Gumps.ReplaceGump(2, new UoImage(2, 2, UoPixelFormat.Argb32)))
+                .Throws<ArgumentException>();
         }
 
         [Test]

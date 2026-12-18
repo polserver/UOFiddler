@@ -13,6 +13,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 
@@ -49,8 +50,8 @@ namespace UoFiddler.Controls.Forms
             // Both return a new bitmap per call: dispose the one it replaces.
             Image old = pictureBox1.Image;
             pictureBox1.Image = _type == 1
-                ? _client.UnicodeFonts.WriteText(_font, textBox1.Text)
-                : _client.AsciiFonts.DrawText(_font, textBox1.Text);
+                ? _client.UnicodeFonts.WriteText(_font, textBox1.Text).ToBitmap()
+                : _client.AsciiFonts.DrawText(_font, textBox1.Text).ToBitmap();
             old?.Dispose();
         }
     }

@@ -16,6 +16,7 @@ using System.Globalization;
 using System.IO.Hashing;
 using System.Runtime.InteropServices;
 using System.Text;
+using Ultima.Imaging;
 
 namespace Ultima.GoldenTests
 {
@@ -135,6 +136,11 @@ namespace Ultima.GoldenTests
         public void Add(Bitmap bitmap)
         {
             BitmapHasher.Add(this, bitmap);
+        }
+
+        public void Add(UoImage image)
+        {
+            BitmapHasher.Add(this, image);
         }
 
         /// <summary>

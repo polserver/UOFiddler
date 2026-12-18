@@ -15,12 +15,12 @@ namespace Ultima.Caching
 {
     /// <summary>
     /// Bounded LRU cache for decoded animation frame sets. The sibling of
-    /// <see cref="LruBitmapCache"/>, but keyed by a packed <see cref="long"/>
+    /// <see cref="LruImageCache"/>, but keyed by a packed <see cref="long"/>
     /// (body/action/direction/hue/firstFrame) and storing whole
     /// <see cref="AnimationFrame"/> arrays instead of a single bitmap, since
     /// <c>AnimationStore.GetAnimation</c> returns all frames of a direction at once.
     ///
-    /// Eviction policy mirrors <see cref="LruBitmapCache"/>: by default the
+    /// Eviction policy mirrors <see cref="LruImageCache"/>: by default the
     /// evicted array's bitmaps are NOT disposed — the SDK cannot know whether
     /// the UI still holds a reference, and disposing an in-use GDI handle
     /// crashes the renderer. Consumers borrow the returned bitmaps and must not

@@ -13,11 +13,10 @@ using System;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using Ultima.Benchmarks.Harness;
 using Ultima.Helpers;
+using Ultima.Imaging;
 
 namespace Ultima.Benchmarks.Workloads
 {
@@ -32,8 +31,8 @@ namespace Ultima.Benchmarks.Workloads
         {
             yield return new Workload("gump-index", "Builds the gump FileIndex the way GumpStore does (rows hashed untimed).", Index);
             yield return new Workload("gump-raw", "GetRawGump of every valid id.", Raw);
-            yield return new Workload("gump-decode", "GetGump Bitmap of every valid id, uncached, disposed.", Decode);
-            yield return new Workload("gump-pixels", "TryGetGumpPixels of every valid id (no Bitmap).", Pixels);
+            yield return new Workload("gump-decode", "GetGump image of every valid id, uncached, disposed.", Decode);
+            yield return new Workload("gump-pixels", "TryGetGumpPixels of every valid id (no image).", Pixels);
             yield return new Workload("gump-stages", "GetGump's pipeline with public SDK pieces, timed per stage (read is a harness copy).", Stages);
         }
 
@@ -96,9 +95,8 @@ namespace Ultima.Benchmarks.Workloads
             {
                 foreach (int id in ids)
                 {
-                    Bitmap bitmap = gumps.GetGump(id, out _);
-                    context.AddBitmap(bitmap);
-                    bitmap?.Dispose();
+                    UoImage image = gumps.GetGump(id, out _);
+                    context.AddImage(image);
                 }
             }, client.Dispose);
         }
@@ -133,10 +131,10 @@ namespace Ultima.Benchmarks.Workloads
 
         /// <summary>
         /// GumpStore.DecodeGump step by step: read the entry, inflate (zlib), Mythic move-to-front, Mythic
-        /// stage 2, then Bitmap + RLE decode. The SDK reads from the mapped file without a copy; the
+        /// stage 2, then image + RLE decode. The SDK reads from the mapped file without a copy; the
         /// read stage here copies through FileIndex.Seek, so it is an upper bound.
         /// </summary>
-        private static unsafe Prepared Stages(BenchSession session)
+        private static Prepared Stages(BenchSession session)
         {
             UltimaClient client = session.OpenClient(false);
             int[] ids = ValidIds(client.Gumps);
@@ -217,23 +215,14 @@ namespace Ultima.Benchmarks.Workloads
                             continue;
                         }
 
-                        Bitmap bitmap;
-                        using (context.Stage("bitmap+rle"))
+                        UoImage image;
+                        using (context.Stage("image+rle"))
                         {
-                            bitmap = new Bitmap(width, height, PixelFormat.Format16bppArgb1555);
-                            BitmapData bits = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-                            try
-                            {
-                                GumpCodec.DecodeRle(data, (ushort*)bits.Scan0, width, height, bits.Stride >> 1);
-                            }
-                            finally
-                            {
-                                bitmap.UnlockBits(bits);
-                            }
+                            image = new UoImage(width, height, UoPixelFormat.Argb1555);
+                            GumpCodec.DecodeRle(data, image.GetWritablePixels16(), width, height, width);
                         }
 
-                        context.AddBitmap(bitmap);
-                        bitmap.Dispose();
+                        context.AddImage(image);
                     }
                     finally
                     {

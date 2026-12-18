@@ -10,7 +10,7 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -42,14 +42,14 @@ namespace Ultima
         /// <summary>
         /// Replaces Light
         /// </summary>
-        void Replace(int index, Bitmap bmp);
+        void Replace(int index, UoImage image);
 
         byte[] GetRawLight(int index, out int width, out int height);
 
         /// <summary>
-        /// Returns Bitmap of given index
+        /// Returns the frozen image of given index
         /// </summary>
-        Bitmap GetLight(int index);
+        UoImage GetLight(int index);
 
         void Save(string path);
     }

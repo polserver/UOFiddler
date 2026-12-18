@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -48,7 +49,7 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory dir = new SyntheticDirectory();
             using UltimaClient client = WriteSample(dir, ArtFixture.ClassicSlots, SampleEntries());
 
-            Bitmap land = client.Art.GetLand(3);
+            UoImage land = client.Art.GetLand(3);
             await Assert.That(land.Width).IsEqualTo(44);
             await Assert.That(land.Height).IsEqualTo(44);
             await Assert.That(Pixels.Format(Pixels.Read(land)))
@@ -86,7 +87,7 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory dir = new SyntheticDirectory();
             using UltimaClient client = WriteSample(dir, ArtFixture.ClassicSlots, SampleEntries());
 
-            Bitmap bmp = client.Art.GetStatic(7);
+            UoImage bmp = client.Art.GetStatic(7);
             await Assert.That(bmp.Width).IsEqualTo(ArtFixture.StaticWidth);
             await Assert.That(bmp.Height).IsEqualTo(ArtFixture.StaticHeight);
             await Assert.That(Pixels.Format(Pixels.Read(bmp)))
@@ -157,7 +158,7 @@ namespace Ultima.Tests.Synthetic
             // Pins current behaviour: with the old index the largest item id is 0x3FFF and GetLegalItemId
             // turns anything above it into id 0, so the art of item 0 comes back.
             await Assert.That(client.Art.GetMaxItemId()).IsEqualTo(0x3FFF);
-            Bitmap folded = client.Art.GetStatic(0x5000);
+            UoImage folded = client.Art.GetStatic(0x5000);
             await Assert.That(Pixels.Format(Pixels.Read(folded)))
                 .IsEqualTo(Pixels.Format(ArtFixture.StaticPixels(0)));
 
@@ -229,8 +230,8 @@ namespace Ultima.Tests.Synthetic
 
             // Both still read back as the same picture.
             using UltimaClient saved = dir.OpenOutputClient();
-            Bitmap first = saved.Art.GetStatic(1);
-            Bitmap second = saved.Art.GetStatic(2);
+            UoImage first = saved.Art.GetStatic(1);
+            UoImage second = saved.Art.GetStatic(2);
             await Assert.That(Pixels.Format(Pixels.Read(first))).IsEqualTo(Pixels.Format(Pixels.Read(second)));
             await Assert.That(Pixels.Format(Pixels.Read(first)))
                 .IsEqualTo(Pixels.Format(ArtFixture.StaticPixels(2)));
@@ -243,16 +244,14 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient client = WriteSample(dir, ArtFixture.ClassicSlots, SampleEntries());
 
             ushort[] replacement = ArtFixture.StaticPixels(5);
-            using (Bitmap bmp = Pixels.Create(ArtFixture.StaticWidth, ArtFixture.StaticHeight, replacement))
-            {
-                client.Art.ReplaceStatic(7, bmp);
-                await Assert.That(client.Art.IsStaticModified(7)).IsTrue();
-                client.Art.RemoveStatic(0);
-                client.Art.RemoveLand(3);
-                await Assert.That(client.Art.ModifiedCount).IsEqualTo(3);
+            UoImage bmp = UoImage.FromArgb1555(ArtFixture.StaticWidth, ArtFixture.StaticHeight, replacement);
+            client.Art.ReplaceStatic(7, bmp);
+            await Assert.That(client.Art.IsStaticModified(7)).IsTrue();
+            client.Art.RemoveStatic(0);
+            client.Art.RemoveLand(3);
+            await Assert.That(client.Art.ModifiedCount).IsEqualTo(3);
 
-                client.Art.Save(dir.Output);
-            }
+            client.Art.Save(dir.Output);
 
             await Assert.That(client.Art.ModifiedCount).IsEqualTo(0);
 
@@ -260,7 +259,7 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(saved.Art.IsValidStatic(0)).IsFalse();
             await Assert.That(saved.Art.IsValidLand(3)).IsFalse();
             await Assert.That(saved.Art.IsValidLand(0)).IsTrue();
-            Bitmap savedStatic = saved.Art.GetStatic(7);
+            UoImage savedStatic = saved.Art.GetStatic(7);
             await Assert.That(Pixels.Format(Pixels.Read(savedStatic))).IsEqualTo(Pixels.Format(replacement));
         }
 
@@ -270,7 +269,7 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory dir = new SyntheticDirectory();
             using UltimaClient client = WriteSample(dir, ArtFixture.ClassicSlots, SampleEntries());
 
-            using Bitmap notALandTile = Pixels.Create(2, 2, new ushort[4]);
+            UoImage notALandTile = UoImage.FromArgb1555(2, 2, new ushort[4]);
             await Assert.That(() => client.Art.ReplaceLand(0, notALandTile)).Throws<ArgumentException>();
         }
 
@@ -296,8 +295,8 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(client.Art.IsValidStatic(7)).IsTrue();
             await Assert.That(client.Art.IsValidStatic(6)).IsFalse();
 
-            Bitmap land = client.Art.GetLand(0x3FFF);
-            Bitmap item = client.Art.GetStatic(7);
+            UoImage land = client.Art.GetLand(0x3FFF);
+            UoImage item = client.Art.GetStatic(7);
             await Assert.That(Pixels.Format(Pixels.Read(land)))
                 .IsEqualTo(Pixels.Format(ArtFixture.LandPixels(ArtFixture.LandRaw(3))));
             await Assert.That(Pixels.Format(Pixels.Read(item)))

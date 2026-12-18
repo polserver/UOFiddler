@@ -17,6 +17,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Ultima;
+using Ultima.Gdi;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Model;
 
@@ -338,7 +339,7 @@ namespace UoFiddler.Plugin.MultiEditor.Storage
             int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
             foreach (ClipboardTile tile in tiles)
             {
-                Bitmap art = tile.Invisible ? null : client.Art.GetStatic(tile.Id);
+                Bitmap art = tile.Invisible ? null : client.Art.GetStatic(tile.Id).ToSharedBitmap();
                 if (art == null)
                 {
                     continue;

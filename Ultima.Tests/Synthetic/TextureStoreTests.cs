@@ -10,7 +10,7 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
+using Ultima.Imaging;
 using System.Threading.Tasks;
 using Ultima.Tests.Fixtures;
 
@@ -66,7 +66,7 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
 
             first.Textures.Remove(0);
-            first.Textures.Replace(2, Pixels.Create(64, 64, TextureFixture.Decoded(TextureFixture.Raw(64, 99))));
+            first.Textures.Replace(2, Pixels.Image(64, 64, TextureFixture.Decoded(TextureFixture.Raw(64, 99))));
 
             await Assert.That(first.Textures.IsModified(0)).IsTrue();
             await Assert.That(first.Textures.ModifiedCount).IsEqualTo(2);
@@ -106,10 +106,10 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient cached = new UltimaClient(ClientFiles.FromDirectory(cachedDir.Path));
             using UltimaClient uncached = new UltimaClient(ClientFiles.FromDirectory(uncachedDir.Path));
 
-            Bitmap replacement = Pixels.Create(64, 64, TextureFixture.Decoded(TextureFixture.Raw(64, 99)));
+            UoImage replacement = Pixels.Image(64, 64, TextureFixture.Decoded(TextureFixture.Raw(64, 99)));
             cached.Textures.Replace(2, replacement);
-            uncached.Textures.Replace(2, Pixels.Create(64, 64, TextureFixture.Decoded(TextureFixture.Raw(64, 99))));
-            Bitmap read = cached.Textures.GetTexture(0);
+            uncached.Textures.Replace(2, Pixels.Image(64, 64, TextureFixture.Decoded(TextureFixture.Raw(64, 99))));
+            UoImage read = cached.Textures.GetTexture(0);
 
             cached.Textures.Save(cachedDir.Output);
             uncached.Textures.Save(uncachedDir.Output);

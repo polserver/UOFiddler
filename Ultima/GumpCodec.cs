@@ -10,9 +10,8 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -23,52 +22,38 @@ namespace Ultima
     {
         /// <summary>
         /// Decodes a gumpart.mul entry, or a verdata gump patch, whose index extra packs the size as
-        /// (width &lt;&lt; 16) | height. See <see cref="DecodeBitmap"/>.
+        /// (width &lt;&lt; 16) | height. See <see cref="Decode"/>.
         /// </summary>
-        public static Bitmap DecodeEntryBitmap(ReadOnlySpan<byte> src, int extra)
+        public static UoImage DecodeEntry(ReadOnlySpan<byte> src, int extra)
         {
-            return DecodeBitmap(src, (extra >> 16) & 0xFFFF, extra & 0xFFFF);
+            return Decode(src, (extra >> 16) & 0xFFFF, extra & 0xFFFF);
         }
 
         /// <summary>
-        /// Decodes uncompressed gump RLE into a new bitmap. Returns null for a size outside 1..0xFFFF or
-        /// data that does not decode.
+        /// Decodes uncompressed gump RLE into a new unfrozen Argb1555 image. Returns null for a size outside
+        /// 1..0xFFFF or data that does not decode.
         /// </summary>
-        public static unsafe Bitmap DecodeBitmap(ReadOnlySpan<byte> src, int width, int height)
+        public static UoImage Decode(ReadOnlySpan<byte> src, int width, int height)
         {
             if (width <= 0 || height <= 0 || width > 0xFFFF || height > 0xFFFF)
             {
                 return null;
             }
 
-            Bitmap bmp = new Bitmap(width, height, PixelFormat.Format16bppArgb1555);
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-
-            bool decoded;
-            try
+            UoImage image = new UoImage(width, height, UoPixelFormat.Argb1555);
+            if (!DecodeRle(src, image.GetWritablePixels16(), width, height, width))
             {
-                decoded = DecodeRle(src, (ushort*)bd.Scan0, width, height, bd.Stride >> 1);
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
-            }
-
-            if (!decoded)
-            {
-                bmp.Dispose();
                 return null;
             }
 
-            return bmp;
+            return image;
         }
 
         /// <summary>
         /// Decodes gump RLE into a 16bpp buffer, clipping runs to their row. Returns false if a row
         /// offset or run falls outside <paramref name="src"/>.
         /// </summary>
-        public static unsafe bool DecodeRle(ReadOnlySpan<byte> src, ushort* dest, int width, int height, int strideInPixels)
+        public static bool DecodeRle(ReadOnlySpan<byte> src, Span<ushort> dest, int width, int height, int strideInPixels)
         {
             ReadOnlySpan<int> lookup = MemoryMarshal.Cast<byte, int>(src);
             ReadOnlySpan<ushort> dat = MemoryMarshal.Cast<byte, ushort>(src);
@@ -86,7 +71,7 @@ namespace Ultima
                 }
 
                 int count = (int)start;
-                ushort* line = dest + (long)y * strideInPixels;
+                Span<ushort> line = dest.Slice(y * strideInPixels, width);
                 int x = 0;
 
                 while (x < width)
@@ -102,7 +87,7 @@ namespace Ultima
 
                     if (color != 0)
                     {
-                        new Span<ushort>(line + x, run).Fill((ushort)(color ^ 0x8000));
+                        line.Slice(x, run).Fill((ushort)(color ^ 0x8000));
                     }
 
                     x += run;

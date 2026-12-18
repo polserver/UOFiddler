@@ -10,7 +10,7 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
+using Ultima.Imaging;
 using System.IO;
 using System.Threading.Tasks;
 using Ultima.Tests.Fixtures;
@@ -43,13 +43,13 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory dir = new SyntheticDirectory();
             using UltimaClient client = Write(dir, Build(Texture(64, 1), null, Texture(128, 2)));
 
-            Bitmap small = client.Textures.GetTexture(0);
+            UoImage small = client.Textures.GetTexture(0);
             await Assert.That(small.Width).IsEqualTo(64);
             await Assert.That(small.Height).IsEqualTo(64);
             await Assert.That(Pixels.Format(Pixels.Read(small)))
                 .IsEqualTo(Pixels.Format(TextureFixture.Decoded(TextureFixture.Raw(64, 1))));
 
-            Bitmap large = client.Textures.GetTexture(2);
+            UoImage large = client.Textures.GetTexture(2);
             await Assert.That(large.Width).IsEqualTo(128);
             await Assert.That(large.Height).IsEqualTo(128);
             await Assert.That(Pixels.Format(Pixels.Read(large)))
@@ -120,7 +120,7 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient client = Write(dir, Build(Texture(64, 1), Texture(64, 2)));
 
             ushort[] pixels = TextureFixture.Decoded(TextureFixture.Raw(128, 9));
-            client.Textures.Replace(1, Pixels.Create(128, 128, pixels));
+            client.Textures.Replace(1, Pixels.Image(128, 128, pixels));
             client.Textures.Remove(0);
             await Assert.That(client.Textures.IsModified(0)).IsTrue();
             await Assert.That(client.Textures.IsModified(1)).IsTrue();
@@ -145,7 +145,7 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory dir = new SyntheticDirectory();
             using UltimaClient client = Write(dir, Build(Texture(64, 1)));
 
-            Bitmap odd = Pixels.Create(2, 2, new ushort[4]);
+            UoImage odd = Pixels.Image(2, 2, new ushort[4]);
             await Assert.That(() => client.Textures.Replace(0, odd)).Throws<ArgumentException>();
         }
     }
@@ -176,7 +176,7 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory dir = new SyntheticDirectory();
             using UltimaClient client = Write(dir, Build());
 
-            Bitmap bmp = client.Light.GetLight(0);
+            UoImage bmp = client.Light.GetLight(0);
 
             await Assert.That(bmp.Width).IsEqualTo(3);
             await Assert.That(bmp.Height).IsEqualTo(2);

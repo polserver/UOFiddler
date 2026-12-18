@@ -10,7 +10,7 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -45,9 +45,15 @@ namespace Ultima
 
         void Reload();
 
-        void ReplaceStatic(int index, Bitmap bmp);
+        /// <summary>
+        /// Replaces a Static with an Argb1555 image. The store freezes it: the caller gives up write access.
+        /// </summary>
+        void ReplaceStatic(int index, UoImage image);
 
-        void ReplaceLand(int index, Bitmap bmp);
+        /// <summary>
+        /// Replaces a Land tile with a 44x44 Argb1555 image. The store freezes it: the caller gives up write access.
+        /// </summary>
+        void ReplaceLand(int index, UoImage image);
 
         void RemoveStatic(int index);
 
@@ -81,15 +87,21 @@ namespace Ultima
 
         bool IsValidLand(int index);
 
-        Bitmap GetLand(int index);
+        /// <summary>
+        /// The frozen Argb1555 image of a Land tile, or null. Edit a <see cref="UoImage.Clone"/>.
+        /// </summary>
+        UoImage GetLand(int index);
 
-        Bitmap GetLand(int index, out bool patched);
+        UoImage GetLand(int index, out bool patched);
 
         byte[] GetRawLand(int index);
 
-        Bitmap GetStatic(int index, bool checkMaxId = true);
+        /// <summary>
+        /// The frozen Argb1555 image of a Static, or null. Edit a <see cref="UoImage.Clone"/>.
+        /// </summary>
+        UoImage GetStatic(int index, bool checkMaxId = true);
 
-        Bitmap GetStatic(int index, out bool patched, bool checkMaxId = true);
+        UoImage GetStatic(int index, out bool patched, bool checkMaxId = true);
 
         byte[] GetRawStatic(int index);
 

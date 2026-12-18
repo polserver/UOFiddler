@@ -11,6 +11,7 @@
 
 using System.Drawing;
 using Ultima;
+using Ultima.Imaging;
 
 namespace UoFiddler.Plugin.MultiEditor.Rendering
 {
@@ -21,7 +22,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
     {
         public static bool TryGetSize(IArtStore art, ushort id, out int width, out int height)
         {
-            Bitmap bmp = id != 0xFFFF ? art.GetStatic(id) : null;
+            UoImage bmp = id != 0xFFFF ? art.GetStatic(id) : null;
             if (bmp == null)
             {
                 width = 0;

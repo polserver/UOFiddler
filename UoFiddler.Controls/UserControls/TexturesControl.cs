@@ -21,6 +21,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -375,7 +377,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!ImageClipboard.TryCopy(Client.Textures.GetTexture(id), out string error))
+            if (!ImageClipboard.TryCopy(Client.Textures.GetTexture(id)?.ToSharedBitmap(), out string error))
             {
                 MessageBox.Show(error, "Copy Image", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -425,18 +427,17 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            Bitmap converted = Utils.ToUoBitmap(pasted);
+            UoImage converted;
+            using (Bitmap uoBitmap = Utils.ToUoBitmap(pasted))
+            {
+                converted = uoBitmap.ToUoImage(UoPixelFormat.Argb1555);
+            }
 
             foreach (int id in ids)
             {
-                // Each slot needs its own bitmap: the SDK keeps the instance it is handed.
-                Client.Textures.Replace(id, ids.Count == 1 ? converted : (Bitmap)converted.Clone());
+                // The SDK freezes the image, so every slot can share it.
+                Client.Textures.Replace(id, converted);
                 _events.RaiseTextureChanged(this, id);
-            }
-
-            if (ids.Count > 1)
-            {
-                converted.Dispose();
             }
 
             TextureTileView.Invalidate();
@@ -490,14 +491,7 @@ namespace UoFiddler.Controls.UserControls
                         return;
                     }
 
-                    Bitmap bitmap = new Bitmap(bmpTemp);
-
-                    if (dialog.FileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                    }
-
-                    Client.Textures.Replace(_selectedTextureId, bitmap);
+                    Client.Textures.Replace(_selectedTextureId, Utils.LoadArtImage(dialog.FileName));
 
                     _events.RaiseTextureChanged(this, _selectedTextureId);
 
@@ -541,52 +535,32 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 // Load and validate all images first; abort the whole batch on any failure so no partial writes happen.
-                var bitmaps = new List<Bitmap>(ids.Count);
-                try
+                var images = new List<UoImage>(ids.Count);
+                for (int i = 0; i < ids.Count; ++i)
                 {
-                    for (int i = 0; i < ids.Count; ++i)
+                    UoImage image = Utils.LoadArtImage(files[i]);
+                    bool validSize = (image.Width == 64 && image.Height == 64)
+                        || (image.Width == 128 && image.Height == 128);
+
+                    if (!validSize)
                     {
-                        using (var bmpTemp = new Bitmap(files[i]))
-                        {
-                            bool validSize = (bmpTemp.Width == 64 && bmpTemp.Height == 64)
-                                || (bmpTemp.Width == 128 && bmpTemp.Height == 128);
-
-                            if (!validSize)
-                            {
-                                MessageBox.Show(
-                                    $"Invalid texture dimensions!\n\n" +
-                                    $"File: {Path.GetFileName(files[i])} ({bmpTemp.Width}x{bmpTemp.Height})\n" +
-                                    $"Textures must be 64x64 or 128x128 pixels.\n\n" +
-                                    $"No changes made.",
-                                    "Invalid Size",
-                                    MessageBoxButtons.OK,
-                                    MessageBoxIcon.Warning);
-                                return;
-                            }
-
-                            Bitmap bitmap = new Bitmap(bmpTemp);
-
-                            if (files[i].EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                            {
-                                bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                            }
-
-                            bitmaps.Add(bitmap);
-                        }
+                        MessageBox.Show(
+                            $"Invalid texture dimensions!\n\n" +
+                            $"File: {Path.GetFileName(files[i])} ({image.Width}x{image.Height})\n" +
+                            $"Textures must be 64x64 or 128x128 pixels.\n\n" +
+                            $"No changes made.",
+                            "Invalid Size",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning);
+                        return;
                     }
-                }
-                catch
-                {
-                    foreach (var bmp in bitmaps)
-                    {
-                        bmp.Dispose();
-                    }
-                    throw;
+
+                    images.Add(image);
                 }
 
                 for (int i = 0; i < ids.Count; ++i)
                 {
-                    Client.Textures.Replace(ids[i], bitmaps[i]);
+                    Client.Textures.Replace(ids[i], images[i]);
                     _events.RaiseTextureChanged(this, ids[i]);
                 }
 
@@ -643,14 +617,7 @@ namespace UoFiddler.Controls.UserControls
                 {
                     if ((bmpTemp.Width == 64 && bmpTemp.Height == 64) || (bmpTemp.Width == 128 && bmpTemp.Height == 128))
                     {
-                        Bitmap bitmap = new Bitmap(bmpTemp);
-
-                        if (dialog.FileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                        {
-                            bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                        }
-
-                        Client.Textures.Replace(index, bitmap);
+                        Client.Textures.Replace(index, Utils.LoadArtImage(dialog.FileName));
 
                         _events.RaiseTextureChanged(this, index);
 
@@ -794,22 +761,32 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (int index in ids)
             {
-                var texture = Client.Textures.GetTexture(index);
+                UoImage texture = Client.Textures.GetTexture(index);
                 if (texture is null)
                 {
                     continue;
                 }
 
                 string fileName = Path.Combine(_settings.OutputPath, $"Texture {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
-                using (Bitmap bit = new Bitmap(texture))
-                {
-                    bit.Save(fileName, imageFormat);
-                }
+                SaveImage(texture, fileName, imageFormat);
 
                 ++written;
             }
 
             SaveFeedback.Saved(FindForm(), _settings.OutputPath, written);
+        }
+
+        /// <summary>
+        /// Saves a texture through a 32bpp ARGB copy, which is what the encoders write; the SDK image is 16bpp.
+        /// Safe on any thread: the bitmaps are made here and owned by this call.
+        /// </summary>
+        private static void SaveImage(UoImage image, string fileName, ImageFormat imageFormat)
+        {
+            using (Bitmap source = image.ToBitmap())
+            using (Bitmap bit = new Bitmap(source))
+            {
+                bit.Save(fileName, imageFormat);
+            }
         }
 
         private void ExportTextureImage(int index, ImageFormat imageFormat)
@@ -822,10 +799,7 @@ namespace UoFiddler.Controls.UserControls
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string fileName = Path.Combine(_settings.OutputPath, $"Texture {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
-            using (Bitmap bit = new Bitmap(Client.Textures.GetTexture(index)))
-            {
-                bit.Save(fileName, imageFormat);
-            }
+            SaveImage(Client.Textures.GetTexture(index), fileName, imageFormat);
 
             SaveFeedback.Exported(_status, fileName);
         }
@@ -901,9 +875,9 @@ namespace UoFiddler.Controls.UserControls
 
             e.Graphics.SetClip(tileRectangle);
 
-            Bitmap bitmap = Client.Textures.GetTexture(_textureList[e.Index], out bool patched);
+            UoImage image = Client.Textures.GetTexture(_textureList[e.Index], out bool patched);
 
-            if (bitmap == null)
+            if (image == null)
             {
                 tileRectangle.X += 5;
                 tileRectangle.Y += 5;
@@ -922,13 +896,13 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 // center 64x64 instead of drawing int top left corner
-                if (bitmap.Width < defaultTileWidth)
+                if (image.Width < defaultTileWidth)
                 {
-                    itemPoint.Offset(bitmap.Width / 2, bitmap.Height / 2);
+                    itemPoint.Offset(image.Width / 2, image.Height / 2);
                 }
 
-                Rectangle textureRectangle = new Rectangle(itemPoint, new Size(bitmap.Width, bitmap.Height));
-                e.Graphics.DrawImage(bitmap, textureRectangle);
+                Rectangle textureRectangle = new Rectangle(itemPoint, new Size(image.Width, image.Height));
+                e.Graphics.DrawImage(image.ToSharedBitmap(), textureRectangle);
 
                 if (Client.Textures.IsModified(_textureList[e.Index]))
                 {
@@ -996,7 +970,7 @@ namespace UoFiddler.Controls.UserControls
                         return;
                     }
 
-                    Bitmap texture = Client.Textures.GetTexture(index);
+                    UoImage texture = Client.Textures.GetTexture(index);
                     if (texture is null)
                     {
                         return;
@@ -1004,11 +978,7 @@ namespace UoFiddler.Controls.UserControls
 
                     string fileName = Path.Combine(folder, $"Texture {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
-                    // The copy is 32bpp ARGB, which is what the encoders write; the cached texture is 16bpp.
-                    using (Bitmap bit = new Bitmap(texture))
-                    {
-                        bit.Save(fileName, imageFormat);
-                    }
+                    SaveImage(texture, fileName, imageFormat);
 
                     Interlocked.Increment(ref written);
                 });
@@ -1089,14 +1059,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 if ((bmpTemp.Width == 64 && bmpTemp.Height == 64) || (bmpTemp.Width == 128 && bmpTemp.Height == 128))
                 {
-                    Bitmap bitmap = new Bitmap(bmpTemp);
-
-                    if (fileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                    }
-
-                    Client.Textures.Replace(index, bitmap);
+                    Client.Textures.Replace(index, Utils.LoadArtImage(fileName));
 
                     _events.RaiseTextureChanged(this, index);
 
@@ -1158,14 +1121,7 @@ namespace UoFiddler.Controls.UserControls
                     throw new ArgumentException($"{bmpTemp.Width}x{bmpTemp.Height}, textures must be 64x64 or 128x128");
                 }
 
-                Bitmap bitmap = new Bitmap(bmpTemp);
-
-                if (fileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                {
-                    bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                }
-
-                Client.Textures.Replace(index, bitmap);
+                Client.Textures.Replace(index, Utils.LoadArtImage(fileName));
             }
 
             _events.RaiseTextureChanged(this, index);

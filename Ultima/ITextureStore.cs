@@ -10,7 +10,7 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -34,8 +34,8 @@ namespace Ultima
         /// <summary>
         /// Replaces Texture
         /// </summary>
-        /// <exception cref="ArgumentException">Thrown when the bitmap is not 64x64 or 128x128</exception>
-        void Replace(int index, Bitmap bmp);
+        /// <exception cref="ArgumentException">Thrown when the image is not Argb1555 or not 64x64 or 128x128</exception>
+        void Replace(int index, UoImage image);
 
         /// <summary>
         /// Tests if the Texture at <paramref name="index"/> was replaced or removed since the textures
@@ -59,14 +59,14 @@ namespace Ultima
         bool TestTexture(int index);
 
         /// <summary>
-        /// Returns Bitmap of Texture
+        /// Returns the frozen image of the Texture
         /// </summary>
-        Bitmap GetTexture(int index);
+        UoImage GetTexture(int index);
 
         /// <summary>
-        /// Returns Bitmap of Texture with verdata bool
+        /// Returns the frozen image of the Texture with verdata bool
         /// </summary>
-        Bitmap GetTexture(int index, out bool patched);
+        UoImage GetTexture(int index, out bool patched);
 
         void Save(string path);
     }

@@ -20,6 +20,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using System.Xml.Linq;
 using Ultima;
+using Ultima.Gdi;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls.TileView;
@@ -335,7 +336,7 @@ namespace UoFiddler.Controls.Forms
         {
             if (_kind == HuePreviewPickKind.Item)
             {
-                return _client.Art.GetStatic(id);
+                return _client.Art.GetStatic(id).ToSharedBitmap();
             }
 
             if (_thumbnails.TryGetValue(id, out Bitmap cached))
@@ -346,7 +347,7 @@ namespace UoFiddler.Controls.Forms
             Bitmap source;
             if (_kind == HuePreviewPickKind.Gump)
             {
-                source = _client.Gumps.GetGump(id);
+                source = _client.Gumps.GetGump(id)?.ToSharedBitmap();
             }
             else
             {

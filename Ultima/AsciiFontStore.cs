@@ -10,9 +10,9 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
-using System.Drawing.Imaging;
+using System.Buffers.Binary;
 using System.IO;
+using Ultima.Imaging;
 
 // ascii text support written by arul
 namespace Ultima
@@ -42,7 +42,7 @@ namespace Ultima
         /// <summary>
         /// Reads fonts.mul
         /// </summary>
-        public unsafe void Initialize()
+        public void Initialize()
         {
             string path = _files.GetFilePath("fonts.mul");
             if (path == null)
@@ -52,67 +52,45 @@ namespace Ultima
                 return;
             }
 
-            using (var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            byte[] buffer = File.ReadAllBytes(path);
+            int read = 0;
+            for (int i = 0; i < 10; ++i)
             {
-                var buffer = new byte[(int)reader.Length];
-                reader.ReadExactly(buffer, 0, (int)reader.Length);
-                fixed (byte* bin = buffer)
+                byte header = buffer[read++];
+                Fonts[i] = new AsciiFont(header);
+
+                for (int k = 0; k < 224; ++k)
                 {
-                    byte* read = bin;
-                    for (int i = 0; i < 10; ++i)
+                    byte width = buffer[read++];
+                    byte height = buffer[read++];
+                    byte unk = buffer[read++]; // delimiter?
+
+                    if (width <= 0 || height <= 0)
                     {
-                        byte header = *read++;
-                        Fonts[i] = new AsciiFont(header);
-
-                        for (int k = 0; k < 224; ++k)
-                        {
-                            byte width = *read++;
-                            byte height = *read++;
-                            byte unk = *read++; // delimiter?
-
-                            if (width <= 0 || height <= 0)
-                            {
-                                continue;
-                            }
-
-                            if (height > Fonts[i].Height && k < 96)
-                            {
-                                Fonts[i].Height = height;
-                            }
-
-                            var bmp = new Bitmap(width, height);
-                            BitmapData bd = bmp.LockBits(
-                                new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-                            var line = (ushort*)bd.Scan0;
-                            int delta = bd.Stride >> 1;
-
-                            for (int y = 0; y < height; ++y, line += delta)
-                            {
-                                ushort* cur = line;
-                                for (int x = 0; x < width; ++x)
-                                {
-                                    var pixel = (ushort)(*read++ | (*read++ << 8));
-                                    if (pixel == 0)
-                                    {
-                                        cur[x] = pixel;
-                                    }
-                                    else
-                                    {
-                                        cur[x] = (ushort)(pixel ^ 0x8000);
-                                    }
-                                }
-                            }
-                            bmp.UnlockBits(bd);
-
-                            Fonts[i].Characters[k] = bmp;
-                            Fonts[i].Unk[k] = unk;
-                        }
+                        continue;
                     }
+
+                    if (height > Fonts[i].Height && k < 96)
+                    {
+                        Fonts[i].Height = height;
+                    }
+
+                    UoImage image = new UoImage(width, height, UoPixelFormat.Argb1555);
+                    Span<ushort> pixels = image.GetWritablePixels16();
+                    for (int p = 0; p < pixels.Length; ++p)
+                    {
+                        ushort pixel = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(read));
+                        read += 2;
+                        pixels[p] = pixel == 0 ? pixel : (ushort)(pixel ^ 0x8000);
+                    }
+
+                    Fonts[i].Characters[k] = image.Freeze();
+                    Fonts[i].Unk[k] = unk;
                 }
             }
         }
 
-        public unsafe void Save(string fileName)
+        public void Save(string fileName)
         {
             using (var fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.Write))
             using (var bin = new BinaryWriter(fs))
@@ -122,58 +100,37 @@ namespace Ultima
                     bin.Write(Fonts[i].Header);
                     for (int k = 0; k < 224; ++k)
                     {
-                        bin.Write((byte)Fonts[i].Characters[k].Width);
-                        bin.Write((byte)Fonts[i].Characters[k].Height);
+                        UoImage image = Fonts[i].Characters[k];
+                        bin.Write((byte)image.Width);
+                        bin.Write((byte)image.Height);
                         bin.Write(Fonts[i].Unk[k]);
-                        Bitmap bmp = Fonts[i].Characters[k];
-                        BitmapData bd = bmp.LockBits(
-                            new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly,
-                            PixelFormat.Format16bppArgb1555);
-                        var line = (ushort*)bd.Scan0;
-                        int delta = bd.Stride >> 1;
-                        for (int y = 0; y < bmp.Height; ++y, line += delta)
+                        foreach (ushort pixel in image.Pixels16)
                         {
-                            ushort* cur = line;
-                            for (int x = 0; x < bmp.Width; ++x)
-                            {
-                                if (cur[x] == 0)
-                                {
-                                    bin.Write(cur[x]);
-                                }
-                                else
-                                {
-                                    bin.Write((ushort)(cur[x] ^ 0x8000));
-                                }
-                            }
+                            bin.Write(pixel == 0 ? pixel : (ushort)(pixel ^ 0x8000));
                         }
-
-                        bmp.UnlockBits(bd);
                     }
                 }
             }
         }
 
         /// <summary>
-        /// Draws Text with font in Bitmap and returns
+        /// Draws the text with the font into a new Argb32 image and returns it.
         /// </summary>
         /// <param name="fontId"></param>
         /// <param name="text"></param>
         /// <returns></returns>
-        public Bitmap DrawText(int fontId, string text)
+        public UoImage DrawText(int fontId, string text)
         {
             AsciiFont font = AsciiFont.GetFixed(fontId, Fonts);
-            var result = new Bitmap(font.GetWidth(text) + 2, font.Height + 2);
+            UoImage result = new UoImage(font.GetWidth(text) + 2, font.Height + 2, UoPixelFormat.Argb32);
 
             int dx = 2;
             int dy = font.Height + 2;
-            using (Graphics graph = Graphics.FromImage(result))
+            foreach (char character in text)
             {
-                foreach (var character in text)
-                {
-                    Bitmap bmp = font.GetBitmap(character);
-                    graph.DrawImage(bmp, dx, dy - bmp.Height);
-                    dx += bmp.Width;
-                }
+                UoImage image = font.GetImage(character);
+                result.DrawImage(image, dx, dy - image.Height);
+                dx += image.Width;
             }
 
             return result;

@@ -10,7 +10,7 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
+using Ultima.Imaging;
 using System.Threading.Tasks;
 using Ultima.Tests.Fixtures;
 
@@ -26,7 +26,7 @@ namespace Ultima.Tests.Synthetic
             MulFixture.Write(dir, "lightidx.mul", "light.mul", slots, -1, 0, 0);
         }
 
-        internal static ushort FirstPixel(Bitmap bmp)
+        internal static ushort FirstPixel(UoImage bmp)
         {
             return Pixels.Read(bmp)[0];
         }
@@ -64,7 +64,7 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
 
             first.Light.Remove(0);
-            first.Light.Replace(3, Pixels.Create(1, 1, new ushort[] { LightFixture.Pixel(-9) }));
+            first.Light.Replace(3, Pixels.Image(1, 1, new ushort[] { LightFixture.Pixel(-9) }));
 
             await Assert.That(first.Light.TestLight(0)).IsFalse();
             await Assert.That(first.Light.GetLight(0)).IsNull();
@@ -98,15 +98,52 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory dir = new SyntheticDirectory();
             WriteLights(dir, -5);
             using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
-            Bitmap replacement = Pixels.Create(1, 1, new ushort[] { LightFixture.Pixel(-9) });
+            UoImage replacement = Pixels.Image(1, 1, new ushort[] { LightFixture.Pixel(-9) });
             client.Light.Replace(3, replacement);
-            Bitmap read = client.Light.GetLight(0);
+            UoImage read = client.Light.GetLight(0);
 
             client.Light.Save(dir.Output);
 
             await Assert.That(client.Light.GetLight(0)).IsSameReferenceAs(read);
             await Assert.That(FirstPixel(read)).IsEqualTo(LightFixture.Pixel(-5));
             await Assert.That(FirstPixel(replacement)).IsEqualTo(LightFixture.Pixel(-9));
+        }
+
+        [Test]
+        public async Task ReplaceThenSave_RoundTrips()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteLights(dir, -5);
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+            // Levels at or below 0 carry through the signed byte encoding unchanged (positive ones lose one).
+            ushort[] pixels = { LightFixture.Pixel(-9), LightFixture.Pixel(-3), LightFixture.Pixel(0), LightFixture.Pixel(-1) };
+            UoImage replacement = Pixels.Image(2, 2, pixels);
+
+            client.Light.Replace(3, replacement);
+            await Assert.That(replacement.IsFrozen).IsTrue();
+            await Assert.That(client.Light.GetLight(3)).IsSameReferenceAs(replacement);
+            client.Light.Save(dir.Output);
+
+            using UltimaClient saved = dir.OpenOutputClient();
+            UoImage read = saved.Light.GetLight(3);
+            await Assert.That(read.Width).IsEqualTo(2);
+            await Assert.That(read.Height).IsEqualTo(2);
+            await Assert.That(read.IsFrozen).IsTrue();
+            await Assert.That(Pixels.Format(Pixels.Read(read))).IsEqualTo(Pixels.Format(pixels));
+            byte[] raw = saved.Light.GetRawLight(3, out int width, out int height);
+            await Assert.That(width).IsEqualTo(2);
+            await Assert.That(height).IsEqualTo(2);
+            await Assert.That(raw).IsEquivalentTo(new byte[] { unchecked((byte)-9), unchecked((byte)-3), 0, unchecked((byte)-1) });
+        }
+
+        [Test]
+        public async Task Replace_rejects_other_pixel_formats()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            WriteLights(dir, -5);
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+
+            await Assert.That(() => client.Light.Replace(3, new UoImage(1, 1, UoPixelFormat.Argb32))).Throws<ArgumentException>();
         }
 
         [Test]

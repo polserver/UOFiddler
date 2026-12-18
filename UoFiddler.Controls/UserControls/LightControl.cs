@@ -16,6 +16,8 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -210,7 +212,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (!iGPreviewToolStripMenuItem.Checked)
             {
-                return Client.Light.GetLight(selectedId);
+                return Client.Light.GetLight(selectedId)?.ToSharedBitmap();
             }
 
             owned = true;
@@ -218,7 +220,7 @@ namespace UoFiddler.Controls.UserControls
             var bit = new Bitmap(pictureBoxPreview.Width, pictureBoxPreview.Height);
             using (Graphics g = Graphics.FromImage(bit))
             {
-                Bitmap background = Client.Art.GetLand(_landTile);
+                Bitmap background = Client.Art.GetLand(_landTile).ToSharedBitmap();
                 if (background != null)
                 {
                     int i = 0;
@@ -233,7 +235,7 @@ namespace UoFiddler.Controls.UserControls
                     }
                 }
 
-                Bitmap lightBit = Client.Art.GetStatic(_lightTile);
+                Bitmap lightBit = Client.Art.GetStatic(_lightTile).ToSharedBitmap();
                 if (lightBit != null)
                 {
                     g.DrawImage(lightBit, (bit.Width - lightBit.Width) / 2, (bit.Height - lightBit.Height) / 2);
@@ -319,7 +321,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             IdLabel.Text = $"ID: {TabStatusLine.FormatId(id)}";
-            Bitmap light = Client.Light.GetLight(id);
+            UoImage light = Client.Light.GetLight(id);
             SizeLabel.Text = light == null ? "Size:" : $"Size: {light.Width}x{light.Height}";
         }
 
@@ -363,24 +365,14 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                using (var bmpTemp = new Bitmap(dialog.FileName))
-                {
-                    var bitmap = new Bitmap(bmpTemp);
+                int i = (int)listViewLights.SelectedItems[0].Tag;
 
-                    if (dialog.FileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                    }
+                Client.Light.Replace(i, Utils.LoadArtImage(dialog.FileName));
 
-                    int i = (int)listViewLights.SelectedItems[0].Tag;
+                listViewLights.Invalidate();
+                AfterSelect(this, EventArgs.Empty);
 
-                    Client.Light.Replace(i, bitmap);
-
-                    listViewLights.Invalidate();
-                    AfterSelect(this, EventArgs.Empty);
-
-                    _changes.SetChanged(FileChangeTracker.Light, true);
-                }
+                _changes.SetChanged(FileChangeTracker.Light, true);
             }
         }
 
@@ -426,8 +418,11 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                var bmp = new Bitmap(dialog.FileName);
-                Client.Light.Replace(index, bmp);
+                using (Bitmap bmp = new Bitmap(dialog.FileName))
+                {
+                    Client.Light.Replace(index, bmp.ToUoImage(UoPixelFormat.Argb1555));
+                }
+
                 var newItem = new ListViewItem(index.ToString()) { Tag = index };
                 bool done = false;
                 foreach (ListViewItem item in listViewLights.Items)
@@ -504,7 +499,11 @@ namespace UoFiddler.Controls.UserControls
             }
 
             string fileName = Path.Combine(_settings.OutputPath, $"Light {Utils.FormatExportId(i, _appSettings)}.{Utils.GetFileExtensionFor(format)}");
-            Client.Light.GetLight(i).Save(fileName, format);
+            using (Bitmap bit = Client.Light.GetLight(i).ToBitmap())
+            {
+                bit.Save(fileName, format);
+            }
+
             SaveFeedback.Exported(_status, fileName);
             return true;
         }

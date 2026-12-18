@@ -11,10 +11,9 @@
 
 using System;
 using System.Buffers;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -25,7 +24,7 @@ namespace Ultima
         private readonly ClientOptions _options;
         private FileIndex _fileIndex;
         private bool _disposed;
-        private Bitmap[] _cache = new Bitmap[100];
+        private UoImage[] _cache = new UoImage[100];
         private bool[] _removed = new bool[100];
 
         public LightStore(ClientFiles files, Func<VerdataPatches> verdata, ClientOptions options)
@@ -49,7 +48,7 @@ namespace Ultima
 
             _fileIndex?.Dispose();
             _fileIndex = new FileIndex(_files, _verdata, "lightidx.mul", "light.mul", 100, -1);
-            _cache = new Bitmap[100];
+            _cache = new UoImage[100];
             _removed = new bool[100];
         }
 
@@ -117,10 +116,16 @@ namespace Ultima
         /// Replaces Light
         /// </summary>
         /// <param name="index"></param>
-        /// <param name="bmp"></param>
-        public void Replace(int index, Bitmap bmp)
+        /// <param name="image">Frozen by this call</param>
+        /// <exception cref="ArgumentException">Thrown when the image is not Argb1555</exception>
+        public void Replace(int index, UoImage image)
         {
-            _cache[index] = bmp;
+            if (image != null && image.Format != UoPixelFormat.Argb1555)
+            {
+                throw new ArgumentException($"Light images must be {UoPixelFormat.Argb1555}, got {image.Format}.", nameof(image));
+            }
+
+            _cache[index] = image?.Freeze();
             _removed[index] = false;
         }
 
@@ -150,11 +155,11 @@ namespace Ultima
             }
         }
         /// <summary>
-        /// Returns Bitmap of given index
+        /// Returns the frozen image of given index
         /// </summary>
         /// <param name="index"></param>
         /// <returns></returns>
-        public Bitmap GetLight(int index)
+        public UoImage GetLight(int index)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -168,20 +173,20 @@ namespace Ultima
                 return _cache[index];
             }
 
-            Bitmap bmp = ReadLight(index);
+            UoImage image = ReadLight(index);
 
-            if (bmp != null && _options.CacheData)
+            if (image != null && _options.CacheData)
             {
-                _cache[index] = bmp;
+                _cache[index] = image;
             }
 
-            return bmp;
+            return image;
         }
 
         /// <summary>
         /// Decodes light <paramref name="index"/> from the file, without looking at or filling the cache.
         /// </summary>
-        private Bitmap ReadLight(int index)
+        private UoImage ReadLight(int index)
         {
             if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes entry))
             {
@@ -194,7 +199,7 @@ namespace Ultima
                 int width = (extra & 0xFFFF);
                 int height = ((extra >> 16) & 0xFFFF);
 
-                // Read before the bitmap is made, so a short file throws EndOfStreamException first, as it did.
+                // Read before the image is made, so a short file throws EndOfStreamException first, as it did.
                 ReadOnlySpan<byte> data = entry.GetBytes();
                 return DecodeLight(data, width, height);
             }
@@ -205,9 +210,9 @@ namespace Ultima
         /// <paramref name="width"/> x <paramref name="height"/> is decoded from a copy padded with zeros:
         /// the pixels past its end used to come from whatever followed it in a pooled buffer.
         /// </summary>
-        private static unsafe Bitmap DecodeLight(ReadOnlySpan<byte> data, int width, int height)
+        private static UoImage DecodeLight(ReadOnlySpan<byte> data, int width, int height)
         {
-            Bitmap bmp = new Bitmap(width, height, PixelFormat.Format16bppArgb1555);
+            UoImage image = new UoImage(width, height, UoPixelFormat.Argb1555);
 
             byte[] padded = null;
             int pixels = width * height;
@@ -219,44 +224,23 @@ namespace Ultima
                 data = padded.AsSpan(0, pixels);
             }
 
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-
-            try
+            Span<ushort> dest = image.GetWritablePixels16();
+            ReadOnlySpan<sbyte> source = MemoryMarshal.Cast<byte, sbyte>(data.Slice(0, pixels));
+            for (int i = 0; i < dest.Length; ++i)
             {
-                ushort* line = (ushort*)bd.Scan0;
-                int delta = bd.Stride >> 1;
-
-                fixed (byte* bytes = data)
-                {
-                    sbyte* bindat = (sbyte*)bytes;
-                    for (int y = 0; y < height; ++y, line += delta)
-                    {
-                        ushort* cur = line;
-                        ushort* end = cur + width;
-
-                        while (cur < end)
-                        {
-                            sbyte value = *bindat++;
-                            *cur++ = (ushort)(((0x1f + value) << 10) + ((0x1F + value) << 5) + (0x1F + value));
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
-
-                if (padded != null)
-                {
-                    ArrayPool<byte>.Shared.Return(padded);
-                }
+                int value = source[i];
+                dest[i] = (ushort)(((0x1f + value) << 10) + ((0x1F + value) << 5) + (0x1F + value));
             }
 
-            return bmp;
+            if (padded != null)
+            {
+                ArrayPool<byte>.Shared.Return(padded);
+            }
+
+            return image.Freeze();
         }
 
-        public unsafe void Save(string path)
+        public void Save(string path)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -278,17 +262,11 @@ namespace Ultima
                     {
                         // An entry nobody has read or replaced is decoded for the save only: caching it would
                         // leave the whole file decoded in memory after the save.
-                        Bitmap bmp = _removed[index] ? null : _cache[index];
-                        Bitmap decoded = null;
-                        if (bmp == null && !_removed[index])
-                        {
-                            decoded = ReadLight(index);
-                            bmp = decoded;
-                        }
+                        UoImage image = _removed[index] ? null : _cache[index] ?? ReadLight(index);
 
                         int record = index * 3;
 
-                        if (bmp == null)
+                        if (image == null)
                         {
                             // TODO: check what should be here because ServUO version has the version below
                             /*
@@ -302,8 +280,8 @@ namespace Ultima
                             continue;
                         }
 
-                        int width = bmp.Width;
-                        int height = bmp.Height;
+                        int width = image.Width;
+                        int height = image.Height;
                         int length = width * height;
                         if (entry.Length < length)
                         {
@@ -312,24 +290,13 @@ namespace Ultima
                             entry = ArrayPool<byte>.Shared.Rent(length);
                         }
 
-                        BitmapData bd = bmp.LockBits(
-                            new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
-                            PixelFormat.Format16bppArgb1555);
-                        try
-                        {
-                            EncodeLight(bd, width, height, entry);
-                        }
-                        finally
-                        {
-                            bmp.UnlockBits(bd);
-                            decoded?.Dispose();
-                        }
+                        EncodeLight(image.Pixels16, entry);
 
                         fsmul.Write(entry, 0, length);
 
                         idxRecords[record] = position; //lookup
                         idxRecords[record + 1] = length;
-                        idxRecords[record + 2] = (height << 16) + width; // TODO: first should be bmp.Width?
+                        idxRecords[record + 2] = (height << 16) + width; // TODO: first should be image.Width?
                         position += length;
                     }
 
@@ -346,46 +313,37 @@ namespace Ultima
         }
 
         /// <summary>
-        /// One signed brightness byte per pixel of a locked light, row by row.
+        /// One signed brightness byte per pixel of a light, row by row.
         /// </summary>
-        private static unsafe void EncodeLight(BitmapData bd, int width, int height, byte[] dest)
+        private static void EncodeLight(ReadOnlySpan<ushort> pixels, byte[] dest)
         {
-            ushort* line = (ushort*)bd.Scan0;
-            int delta = bd.Stride >> 1;
-            int count = 0;
-
-            for (int y = 0; y < height; ++y, line += delta)
+            for (int i = 0; i < pixels.Length; ++i)
             {
-                ushort* cur = line;
-                ushort* end = cur + width;
-                while (cur < end)
+                // TODO: maybe this below will be better replacement? Needs checking. It comes from ServUO Ultima.dll version
+                /*
+                var value = (sbyte)(((*cur++ >> 10) & 0xffff) - 0x1f);
+                if (value > 0) // wtf? but it works...
                 {
-                    // TODO: maybe this below will be better replacement? Needs checking. It comes from ServUO Ultima.dll version
-                    /*
-                    var value = (sbyte)(((*cur++ >> 10) & 0xffff) - 0x1f);
-                    if (value > 0) // wtf? but it works...
-                    {
-                        --value;
-                    }
-
-                    binmul.Write(value);
-                    */
-
-                    ushort ccur = *cur++;
-                    sbyte value = 0;
-
-                    if (ccur > 0) // Zero should stay zero cause it means transparence
-                    {
-                        value = (sbyte)(((ccur >> 10) & 0xffff) - 0x1f);
-                    }
-
-                    if (value > 0) // wtf? but it works...
-                    {
-                        --value;
-                    }
-
-                    dest[count++] = (byte)value;
+                    --value;
                 }
+
+                binmul.Write(value);
+                */
+
+                ushort ccur = pixels[i];
+                sbyte value = 0;
+
+                if (ccur > 0) // Zero should stay zero cause it means transparence
+                {
+                    value = (sbyte)(((ccur >> 10) & 0xffff) - 0x1f);
+                }
+
+                if (value > 0) // wtf? but it works...
+                {
+                    --value;
+                }
+
+                dest[i] = (byte)value;
             }
         }
 

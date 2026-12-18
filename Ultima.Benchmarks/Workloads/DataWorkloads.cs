@@ -16,6 +16,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Ultima.Benchmarks.Harness;
+using Ultima.Imaging;
 
 namespace Ultima.Benchmarks.Workloads
 {
@@ -182,7 +183,7 @@ namespace Ultima.Benchmarks.Workloads
             context.Add(multis.Count);
             foreach (MultiComponentList multi in multis)
             {
-                Bitmap image;
+                UoImage image;
                 try
                 {
                     image = multi.GetImage();
@@ -200,10 +201,7 @@ namespace Ultima.Benchmarks.Workloads
                     continue;
                 }
 
-                using (image)
-                {
-                    context.AddBitmap(image);
-                }
+                context.AddImage(image);
             }
         }
 
@@ -234,12 +232,6 @@ namespace Ultima.Benchmarks.Workloads
             });
         }
 
-        private static void HashBitmap(IterationContext context, Bitmap bitmap)
-        {
-            context.AddBitmap(bitmap);
-            bitmap?.Dispose();
-        }
-
         private static Prepared Lights(BenchSession session)
         {
             Helpers.RequireAny(session, "light.mul");
@@ -253,7 +245,7 @@ namespace Ultima.Benchmarks.Workloads
                     context.Add(lights.TestLight(i));
                     context.AddBytes(lights.GetRawLight(i, out int width, out int height));
                     context.Add((width << 16) | height);
-                    HashBitmap(context, lights.GetLight(i));
+                    context.AddImage(lights.GetLight(i));
                 }
             }, client.Dispose);
         }
@@ -269,9 +261,9 @@ namespace Ultima.Benchmarks.Workloads
                 for (int i = 0; i < 0x4000; i++)
                 {
                     context.Add(textures.TestTexture(i));
-                    Bitmap bitmap = textures.GetTexture(i, out bool patched);
+                    UoImage image = textures.GetTexture(i, out bool patched);
                     context.Add(patched);
-                    HashBitmap(context, bitmap);
+                    context.AddImage(image);
                 }
             }, client.Dispose);
         }
@@ -424,10 +416,18 @@ namespace Ultima.Benchmarks.Workloads
 
                     context.Add(font.Header);
                     context.Add(font.Height);
-                    foreach (Bitmap character in font.Characters ?? Array.Empty<Bitmap>())
+                    foreach (UoImage character in font.Characters ?? Array.Empty<UoImage>())
                     {
-                        context.AddBitmap(character);
-                        character?.Dispose();
+                        // Hashed as the 32bppArgb bitmaps the SDK used to return, so hashes stay comparable.
+                        if (character == null)
+                        {
+                            context.AddImage(null);
+                            continue;
+                        }
+
+                        UoImage argb32 = new UoImage(character.Width, character.Height, UoPixelFormat.Argb32);
+                        argb32.DrawImage(character, 0, 0);
+                        context.AddImage(argb32);
                     }
                 }
             });

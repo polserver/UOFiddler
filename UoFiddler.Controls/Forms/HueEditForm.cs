@@ -15,7 +15,9 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
 using Ultima.Helpers;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls;
@@ -762,7 +764,7 @@ namespace UoFiddler.Controls.Forms
             _itemSourceId = item;
             if (itemOk)
             {
-                _itemSource = CloneBitmap(_client.Art.GetStatic(item));
+                _itemSource = _client.Art.GetStatic(item).ToBitmap();
             }
 
             string itemName = itemOk && _client.TileData.ItemTable != null && item < _client.TileData.ItemTable.Length
@@ -775,7 +777,7 @@ namespace UoFiddler.Controls.Forms
             bool gumpOk = gump >= 0 && gump <= 0xFFFE && _client.Gumps.IsValidIndex(gump);
             if (gumpOk)
             {
-                _gumpSource = CloneBitmap(_client.Gumps.GetGump(gump));
+                _gumpSource = _client.Gumps.GetGump(gump).ToBitmap();
             }
 
             gumpIdTextBox.ForeColor = gump < 0 || gumpOk ? SystemColors.WindowText : invalid;
@@ -799,11 +801,6 @@ namespace UoFiddler.Controls.Forms
             animCaptionLabel.Text = body < 0 ? "Animation: none" : bodyOk ? $"Body {body}, {_animSources.Count} frames" : $"Body {body}: not found";
 
             RenderPreview();
-        }
-
-        private static Bitmap CloneBitmap(Bitmap source)
-        {
-            return source.Clone(new Rectangle(0, 0, source.Width, source.Height), source.PixelFormat);
         }
 
         private void DisposePreviewSources()
@@ -864,9 +861,9 @@ namespace UoFiddler.Controls.Forms
 
         private Bitmap Hued(Bitmap source, bool onlyGrey)
         {
-            Bitmap copy = CloneBitmap(source);
-            HueHelpers.ApplyTo(copy, _colors, onlyGrey);
-            return copy;
+            UoImage image = source.ToUoImage(UoPixelFormat.Argb1555);
+            HueHelpers.ApplyTo(image, _colors, onlyGrey);
+            return image.ToBitmap();
         }
 
         private static void SetPaneImage(PictureBox pane, Bitmap image)

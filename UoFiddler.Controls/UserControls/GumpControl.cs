@@ -22,6 +22,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
@@ -641,13 +643,13 @@ namespace UoFiddler.Controls.UserControls
 
             if (Client.Gumps.IsValidIndex(i))
             {
-                Bitmap bmp = Client.Gumps.GetGump(i, out bool patched);
+                UoImage image = Client.Gumps.GetGump(i, out bool patched);
 
-                if (bmp != null)
+                if (image != null)
                 {
                     int thumbMaxH = e.Bounds.Height - 6;
-                    int width = bmp.Width > 100 ? 100 : bmp.Width;
-                    int height = bmp.Height > thumbMaxH ? thumbMaxH : bmp.Height;
+                    int width = image.Width > 100 ? 100 : image.Width;
+                    int height = image.Height > thumbMaxH ? thumbMaxH : image.Height;
 
                     if (isSelected)
                     {
@@ -657,7 +659,7 @@ namespace UoFiddler.Controls.UserControls
                     {
                         e.Graphics.FillRectangle(Brushes.LightCoral, e.Bounds.X, e.Bounds.Y, 105, e.Bounds.Height);
                     }
-                    e.Graphics.DrawImage(bmp, new Rectangle(e.Bounds.X + 3, e.Bounds.Y + 3, width, height));
+                    e.Graphics.DrawImage(image.ToSharedBitmap(), new Rectangle(e.Bounds.X + 3, e.Bounds.Y + 3, width, height));
 
                     if (Client.Gumps.IsModified(i))
                     {
@@ -748,12 +750,12 @@ namespace UoFiddler.Controls.UserControls
             pictureBox.BackColor = _settings.PreviewBackgroundColor;
             if (Client.Gumps.IsValidIndex(i))
             {
-                Bitmap bmp = Client.Gumps.GetGump(i);
-                if (bmp != null)
+                UoImage image = Client.Gumps.GetGump(i);
+                if (image != null)
                 {
-                    pictureBox.BackgroundImage = bmp;
+                    pictureBox.BackgroundImage = image.ToSharedBitmap();
                     IDLabel.Text = $"ID: {TabStatusLine.FormatId(i)}";
-                    SizeLabel.Text = $"Size: {bmp.Width},{bmp.Height}";
+                    SizeLabel.Text = $"Size: {image.Width},{image.Height}";
                 }
                 else
                 {
@@ -832,7 +834,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!ImageClipboard.TryCopy(Client.Gumps.GetGump(id), out string error))
+            if (!ImageClipboard.TryCopy(Client.Gumps.GetGump(id)?.ToSharedBitmap(), out string error))
             {
                 MessageBox.Show(error, "Copy Image", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -866,7 +868,11 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            Client.Gumps.ReplaceGump(id, Utils.ToUoBitmap(pasted));
+            using (Bitmap uoBitmap = Utils.ToUoBitmap(pasted))
+            {
+                Client.Gumps.ReplaceGump(id, uoBitmap.ToUoImage(UoPixelFormat.Argb1555));
+            }
+
             _events.RaiseGumpChanged(this, id);
             listView.Invalidate();
             ListView_SelectedIndexChanged(this, EventArgs.Empty);
@@ -898,26 +904,18 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                using (var bmpTemp = new Bitmap(dialog.FileName))
-                {
-                    Bitmap bitmap = new Bitmap(bmpTemp);
+                UoImage image = Utils.LoadArtImage(dialog.FileName);
 
-                    if (dialog.FileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                    }
+                int i = SelectedGumpId;
 
-                    int i = SelectedGumpId;
+                Client.Gumps.ReplaceGump(i, image);
 
-                    Client.Gumps.ReplaceGump(i, bitmap);
+                _events.RaiseGumpChanged(this, i);
 
-                    _events.RaiseGumpChanged(this, i);
+                listView.Invalidate();
+                ListView_SelectedIndexChanged(this, EventArgs.Empty);
 
-                    listView.Invalidate();
-                    ListView_SelectedIndexChanged(this, EventArgs.Empty);
-
-                    _changes.SetChanged(FileChangeTracker.Gumps, true);
-                }
+                _changes.SetChanged(FileChangeTracker.Gumps, true);
             }
         }
 
@@ -963,15 +961,9 @@ namespace UoFiddler.Controls.UserControls
                     throw new ArgumentException($"{bmpTemp.Width}x{bmpTemp.Height}, gumps may be up to 65535x65535");
                 }
 
-                Bitmap bitmap = new Bitmap(bmpTemp);
-
-                if (fileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                {
-                    bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                }
-
-                Client.Gumps.ReplaceGump(index, bitmap);
             }
+
+            Client.Gumps.ReplaceGump(index, Utils.LoadArtImage(fileName));
 
             _events.RaiseGumpChanged(this, index);
 
@@ -1108,23 +1100,13 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                using (var bmpTemp = new Bitmap(dialog.FileName))
-                {
-                    Bitmap bitmap = new Bitmap(bmpTemp);
+                Client.Gumps.ReplaceGump(index, Utils.LoadArtImage(dialog.FileName));
 
-                    if (dialog.FileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                    }
+                _events.RaiseGumpChanged(this, index);
 
-                    Client.Gumps.ReplaceGump(index, bitmap);
+                InsertId(index);
 
-                    _events.RaiseGumpChanged(this, index);
-
-                    InsertId(index);
-
-                    _changes.SetChanged(FileChangeTracker.Gumps, true);
-                }
+                _changes.SetChanged(FileChangeTracker.Gumps, true);
             }
         }
 
@@ -1173,7 +1155,7 @@ namespace UoFiddler.Controls.UserControls
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string fileName = Path.Combine(_settings.OutputPath, $"{_exportNamePrefix}{Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
-            using (Bitmap bit = new Bitmap(Client.Gumps.GetGump(index)))
+            using (Bitmap bit = Client.Gumps.GetGump(index).ToBitmap())
             {
                 bit.Save(fileName, imageFormat);
             }
@@ -1244,13 +1226,13 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 string fileName = Path.Combine(folder, $"{_exportNamePrefix}{Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
-                Bitmap gump = Client.Gumps.GetGump(index);
+                UoImage gump = Client.Gumps.GetGump(index);
                 if (gump is null)
                 {
                     return;
                 }
 
-                using (Bitmap bit = new Bitmap(gump))
+                using (Bitmap bit = gump.ToBitmap())
                 {
                     bit.Save(fileName, imageFormat);
                 }
@@ -1513,21 +1495,11 @@ namespace UoFiddler.Controls.UserControls
         /// <param name="index">Index where the gump shall be added.</param>
         private void AddSingleGump(string fileName, int index)
         {
-            using (var bmpTemp = new Bitmap(fileName))
-            {
-                Bitmap bitmap = new Bitmap(bmpTemp);
+            Client.Gumps.ReplaceGump(index, Utils.LoadArtImage(fileName));
 
-                if (fileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                {
-                    bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                }
+            _events.RaiseGumpChanged(this, index);
 
-                Client.Gumps.ReplaceGump(index, bitmap);
-
-                _events.RaiseGumpChanged(this, index);
-
-                InsertId(index);
-            }
+            InsertId(index);
         }
 
         // Typing selects the entry with that id; keys that do not change the text (Ctrl+G, F3) leave the selection alone.

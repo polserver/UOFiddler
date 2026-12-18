@@ -90,8 +90,7 @@ namespace Ultima.Benchmarks.Workloads
                     int length = c.Art.GetIdxLength();
                     for (int i = 0; i < length; i++)
                     {
-                        Bitmap bitmap = i < 0x4000 ? c.Art.GetLand(i) : c.Art.GetStatic(i - 0x4000, false);
-                        bitmap?.Dispose();
+                        _ = i < 0x4000 ? c.Art.GetLand(i) : c.Art.GetStatic(i - 0x4000, false);
                     }
                 },
                 Save = (c, dir) => c.Art.Save(dir),
@@ -111,7 +110,7 @@ namespace Ultima.Benchmarks.Workloads
                     int count = c.Gumps.GetCount();
                     for (int i = 0; i < count; i++)
                     {
-                        c.Gumps.GetGump(i)?.Dispose();
+                        c.Gumps.GetGump(i);
                     }
                 },
                 Save = (c, dir) => c.Gumps.Save(dir),
@@ -131,7 +130,7 @@ namespace Ultima.Benchmarks.Workloads
                     int length = c.Textures.GetIdxLength();
                     for (int i = 0; i < length; i++)
                     {
-                        c.Textures.GetTexture(i)?.Dispose();
+                        c.Textures.GetTexture(i);
                     }
                 },
                 Save = (c, dir) => c.Textures.Save(dir),
@@ -150,7 +149,7 @@ namespace Ultima.Benchmarks.Workloads
                     int count = c.Light.GetCount();
                     for (int i = 0; i < count; i++)
                     {
-                        c.Light.GetLight(i)?.Dispose();
+                        c.Light.GetLight(i);
                     }
                 },
                 Save = (c, dir) => c.Light.Save(dir),
@@ -1133,10 +1132,7 @@ namespace Ultima.Benchmarks.Workloads
 
                         EnsurePixels(ref pixels, width * height);
                         pixels.AsSpan(0, width * height).Clear();
-                        fixed (ushort* dest = pixels)
-                        {
-                            return ArtCodec.DecodeStatic(data, dest, width, height, width);
-                        }
+                        return ArtCodec.DecodeStatic(data, pixels, width, height, width);
                     }
                     case Kind.Gump:
                     {
@@ -1149,10 +1145,7 @@ namespace Ultima.Benchmarks.Workloads
 
                         EnsurePixels(ref pixels, width * height);
                         pixels.AsSpan(0, width * height).Clear();
-                        fixed (ushort* dest = pixels)
-                        {
-                            return GumpCodec.DecodeRle(data, dest, width, height, width);
-                        }
+                        return GumpCodec.DecodeRle(data, pixels, width, height, width);
                     }
                     case Kind.Texture:
                     {

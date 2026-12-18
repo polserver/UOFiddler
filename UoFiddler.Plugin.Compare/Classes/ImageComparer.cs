@@ -15,19 +15,21 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Security.Cryptography;
 using Ultima;
+using Ultima.Imaging;
+
 
 namespace UoFiddler.Plugin.Compare.Classes
 {
     /// <summary>
     /// Tells whether two images are the same: missing on both sides counts as the same, missing on one
     /// side or a different size as different, otherwise the pixels decide. Art from the files is compared
-    /// as decoded 16-bit pixels, without bitmaps; an image edited in memory may be in any pixel format and
-    /// is compared by its PNG encoding, which keeps the colour of transparent pixels as the 16-bit
-    /// comparison does.
+    /// as decoded 16-bit pixels, art edited in memory by its image's pixels; other bitmaps that are not both
+    /// 16bppArgb1555 are compared by their PNG encoding, which keeps the colour of transparent pixels as the
+    /// 16-bit comparison does.
     /// </summary>
     internal sealed class ImageComparer : IDisposable
     {
-        // A static bigger than this is compared through bitmaps.
+        // A static bigger than this is compared through its images.
         private const int MaxPixels = 1 << 24;
 
         private readonly ImageConverter _converter = new ImageConverter();
@@ -37,22 +39,22 @@ namespace UoFiddler.Plugin.Compare.Classes
 
         /// <summary>
         /// Compares static <paramref name="id"/> of two art stores. A null store has no such static.
-        /// <paramref name="getFirst"/> and <paramref name="getSecond"/> fetch the bitmaps when a static
+        /// <paramref name="getFirst"/> and <paramref name="getSecond"/> fetch the images when a static
         /// is edited in memory.
         /// </summary>
         public bool SameStatic(ArtStore first, bool firstCheckMaxId, ArtStore second, bool secondCheckMaxId, int id,
-            Func<Bitmap> getFirst, Func<Bitmap> getSecond)
+            Func<UoImage> getFirst, Func<UoImage> getSecond)
         {
             if ((first?.IsStaticEditedInMemory(id, firstCheckMaxId) ?? false)
                 || (second?.IsStaticEditedInMemory(id, secondCheckMaxId) ?? false))
             {
-                return SameEncoded(getFirst(), getSecond());
+                return SameImages(getFirst(), getSecond());
             }
 
             if (!TryReadStatic(first, firstCheckMaxId, id, ref _first, out bool firstFound, out int width1, out int height1)
                 || !TryReadStatic(second, secondCheckMaxId, id, ref _second, out bool secondFound, out int width2, out int height2))
             {
-                return SameEncoded(getFirst(), getSecond());
+                return SameImages(getFirst(), getSecond());
             }
 
             if (!firstFound || !secondFound)
@@ -72,11 +74,11 @@ namespace UoFiddler.Plugin.Compare.Classes
         /// <summary>
         /// Compares land tile <paramref name="id"/> of two art stores. A null store has no such tile.
         /// </summary>
-        public bool SameLand(ArtStore first, ArtStore second, int id, Func<Bitmap> getFirst, Func<Bitmap> getSecond)
+        public bool SameLand(ArtStore first, ArtStore second, int id, Func<UoImage> getFirst, Func<UoImage> getSecond)
         {
             if ((first?.IsLandEditedInMemory(id) ?? false) || (second?.IsLandEditedInMemory(id) ?? false))
             {
-                return SameEncoded(getFirst(), getSecond());
+                return SameImages(getFirst(), getSecond());
             }
 
             bool firstFound = TryReadLand(first, id, _first);
@@ -87,6 +89,20 @@ namespace UoFiddler.Plugin.Compare.Classes
             }
 
             return _first.AsSpan(0, 44 * 44).SequenceEqual(_second.AsSpan(0, 44 * 44));
+        }
+
+        /// <summary>
+        /// Compares two images, either of which may be null, by size, format and pixels.
+        /// </summary>
+        public static bool SameImages(UoImage first, UoImage second)
+        {
+            if (first == null || second == null)
+            {
+                return first == null && second == null;
+            }
+
+            return first.Width == second.Width && first.Height == second.Height && first.Format == second.Format
+                && first.Bytes.SequenceEqual(second.Bytes);
         }
 
         /// <summary>
@@ -169,7 +185,8 @@ namespace UoFiddler.Plugin.Compare.Classes
         /// <summary>
         /// Decodes a static into <paramref name="buffer"/> as <see cref="ArtStore.GetStatic(int, bool)"/>
         /// would: <paramref name="found"/> is false where that returns null. Returns false for a static too
-        /// big for the buffer, which the caller compares through bitmaps.
+        /// big for the buffer, which the caller compares through images.
+
         /// </summary>
         private static bool TryReadStatic(ArtStore art, bool checkMaxId, int id, ref ushort[] buffer, out bool found, out int width, out int height)
         {

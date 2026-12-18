@@ -11,8 +11,8 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -35,7 +35,7 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory dir = new SyntheticDirectory();
             using UltimaClient client = WriteMul(dir, 0x10000, (1, GumpFixture.Pixels6x3(0)), (5, GumpFixture.Pixels6x3(2)));
 
-            Bitmap bmp = client.Gumps.GetGump(5);
+            UoImage bmp = client.Gumps.GetGump(5);
             await Assert.That(bmp.Width).IsEqualTo(GumpFixture.Width);
             await Assert.That(bmp.Height).IsEqualTo(GumpFixture.Height);
             await Assert.That(Pixels.Format(Pixels.Read(bmp))).IsEqualTo(Pixels.Format(GumpFixture.Pixels6x3(2)));
@@ -61,7 +61,7 @@ namespace Ultima.Tests.Synthetic
             dir.Write("gumpart.mul", data);
             using UltimaClient client = dir.OpenClient();
 
-            Bitmap bmp = client.Gumps.GetGump(0);
+            UoImage bmp = client.Gumps.GetGump(0);
             await Assert.That(Pixels.Format(Pixels.Read(bmp)))
                 .IsEqualTo(Pixels.Format(new ushort[] { 0xFC00, 0x0000, 0x0000, 0x83E0 }));
         }
@@ -121,7 +121,7 @@ namespace Ultima.Tests.Synthetic
                 hue.Colors[i] = (ushort)(0x0100 + i);
             }
 
-            Bitmap hued = client.Gumps.GetGump(3, hue, false, out bool _);
+            UoImage hued = client.Gumps.GetGump(3, hue, false, out bool _);
             ushort[] expected = GumpFixture.Pixels6x3(0);
             for (int i = 0; i < expected.Length; ++i)
             {
@@ -170,7 +170,7 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient client = WriteMul(dir, 0x10000, (1, GumpFixture.Pixels6x3(0)), (2, GumpFixture.Pixels6x3(1)));
 
             ushort[] replacement = GumpFixture.Pixels6x3(7);
-            client.Gumps.ReplaceGump(1, Pixels.Create(6, 3, replacement));
+            client.Gumps.ReplaceGump(1, Pixels.Image(6, 3, replacement));
             client.Gumps.RemoveGump(2);
             await Assert.That(client.Gumps.IsModified(1)).IsTrue();
             await Assert.That(client.Gumps.IsModified(2)).IsTrue();
@@ -231,7 +231,7 @@ namespace Ultima.Tests.Synthetic
             }));
             using UltimaClient client = dir.OpenClient();
 
-            Bitmap bmp = client.Gumps.GetGump(2);
+            UoImage bmp = client.Gumps.GetGump(2);
             await Assert.That(bmp.Width).IsEqualTo(6);
             await Assert.That(bmp.Height).IsEqualTo(3);
             client.Gumps.TryGetGumpDimensions(2, out int width, out int height);

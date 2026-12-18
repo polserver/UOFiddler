@@ -10,7 +10,6 @@
 //  ***************************************************************************/
 
 using System.Collections.Generic;
-using System.Drawing;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MassImport.Imports
@@ -30,17 +29,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
         {
             if (!Remove)
             {
-                using (var bmpTemp = new Bitmap(File))
-                {
-                    Bitmap bitmap = new Bitmap(bmpTemp);
-
-                    if (File.EndsWith(".bmp", System.StringComparison.OrdinalIgnoreCase))
-                    {
-                        bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                    }
-
-                    Client.Gumps.ReplaceGump(Index, bitmap);
-                }
+                Client.Gumps.ReplaceGump(Index, Utils.LoadArtImage(File));
             }
             else
             {

@@ -14,6 +14,8 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Threading.Tasks;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Tests
@@ -32,7 +34,11 @@ namespace UoFiddler.Tests
         {
             FakeRadarColors redClient = new FakeRadarColors(Red);
             FakeRadarColors blueClient = new FakeRadarColors(Blue);
-            using Bitmap grey = CreateBitmap(Color.FromArgb(255, 128, 128, 128));
+            UoImage grey;
+            using (Bitmap bitmap = CreateBitmap(Color.FromArgb(255, 128, 128, 128)))
+            {
+                grey = bitmap.ToUoImage(UoPixelFormat.Argb1555);
+            }
 
             RadarColorAveraging averaging = new RadarColorAveraging();
             RadarColorAveraging other = new RadarColorAveraging();
@@ -47,18 +53,20 @@ namespace UoFiddler.Tests
         public async Task ComputeAll_gives_what_Compute_gives_for_each_strategy()
         {
             FakeRadarColors radarColors = new FakeRadarColors(Red);
-            using Bitmap image = new Bitmap(6, 5, PixelFormat.Format32bppArgb);
-            for (int y = 0; y < image.Height; ++y)
+            using Bitmap bitmap = new Bitmap(6, 5, PixelFormat.Format32bppArgb);
+            for (int y = 0; y < bitmap.Height; ++y)
             {
-                for (int x = 0; x < image.Width; ++x)
+                for (int x = 0; x < bitmap.Width; ++x)
                 {
                     // A transparent corner, a dark outline row and a few colours.
                     Color color = x + y < 2
                         ? Color.Transparent
                         : y == 4 ? Color.FromArgb(255, 8, 8, 8) : Color.FromArgb(255, 40 * x, 200 - (30 * y), 90 + (20 * x));
-                    image.SetPixel(x, y, color);
+                    bitmap.SetPixel(x, y, color);
                 }
             }
+
+            UoImage image = bitmap.ToUoImage(UoPixelFormat.Argb1555);
 
             RadarColorAveraging averaging = new RadarColorAveraging();
             ushort[] all = averaging.ComputeAll(radarColors, image, RadarColorAveraging.All);

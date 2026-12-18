@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -101,7 +102,7 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient first = new UltimaClient(ClientFiles.FromDirectory(firstDir.Path));
             using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
 
-            using Bitmap replacement = Pixels.Create(
+            UoImage replacement = UoImage.FromArgb1555(
                 ArtFixture.StaticWidth, ArtFixture.StaticHeight, ArtFixture.StaticPixels(5));
             first.Art.ReplaceStatic(7, replacement);
             first.Art.RemoveLand(3);
@@ -136,6 +137,46 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        [Arguments(true)]
+        [Arguments(false)]
+        public async Task GetStatic_ReturnsFrozen(bool cacheData)
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, ArtFixture.ClassicSlots, 1);
+            using UltimaClient client = new UltimaClient(
+                ClientFiles.FromDirectory(dir.Path), new ClientOptions { CacheData = cacheData });
+
+            UoImage item = client.Art.GetStatic(7);
+            UoImage land = client.Art.GetLand(3);
+            await Assert.That(item.IsFrozen).IsTrue();
+            await Assert.That(land.IsFrozen).IsTrue();
+            await Assert.That(() => { item.GetWritablePixels16(); }).Throws<InvalidOperationException>();
+            await Assert.That(() => { land.GetWritablePixels16(); }).Throws<InvalidOperationException>();
+
+            // An editor works on a clone; handing it to the store freezes it.
+            UoImage edited = item.Clone();
+            edited.GetWritablePixels16()[0] = 0x801F;
+            client.Art.ReplaceStatic(7, edited);
+
+            await Assert.That(edited.IsFrozen).IsTrue();
+            await Assert.That(client.Art.GetStatic(7)).IsSameReferenceAs(edited);
+            await Assert.That(Pixels.Format(Pixels.Read(item))).IsEqualTo(StaticPixels(1));
+        }
+
+        [Test]
+        public async Task Replace_refuses_images_that_are_not_Argb1555()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, ArtFixture.ClassicSlots, 1);
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+
+            UoImage argb32 = new UoImage(44, 44, UoPixelFormat.Argb32);
+            await Assert.That(() => client.Art.ReplaceStatic(7, argb32)).Throws<ArgumentException>();
+            await Assert.That(() => client.Art.ReplaceLand(3, argb32)).Throws<ArgumentException>();
+            await Assert.That(client.Art.ModifiedCount).IsEqualTo(0);
+        }
+
+        [Test]
         public async Task The_cache_capacity_comes_from_the_clients_options()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();
@@ -144,13 +185,13 @@ namespace Ultima.Tests.Synthetic
             // A cache of one keeps a single bitmap: reading the static evicts the land tile.
             using UltimaClient client = new UltimaClient(
                 ClientFiles.FromDirectory(dir.Path), new ClientOptions { CacheCapacityArt = 1 });
-            Bitmap land = client.Art.GetLand(3);
+            UoImage land = client.Art.GetLand(3);
             await Assert.That(client.Art.GetLand(3)).IsSameReferenceAs(land);
             _ = client.Art.GetStatic(7);
             await Assert.That(client.Art.GetLand(3)).IsNotSameReferenceAs(land);
 
             client.Art.SetCacheCapacity(8);
-            Bitmap again = client.Art.GetLand(3);
+            UoImage again = client.Art.GetLand(3);
             _ = client.Art.GetStatic(7);
             await Assert.That(client.Art.GetLand(3)).IsSameReferenceAs(again);
         }
@@ -164,7 +205,7 @@ namespace Ultima.Tests.Synthetic
             // A cache of one: had the save cached land 3, the static read before it would be evicted.
             using UltimaClient client = new UltimaClient(
                 ClientFiles.FromDirectory(dir.Path), new ClientOptions { CacheCapacityArt = 1 });
-            Bitmap read = client.Art.GetStatic(7);
+            UoImage read = client.Art.GetStatic(7);
 
             client.Art.Save(dir.Output);
 
@@ -182,10 +223,10 @@ namespace Ultima.Tests.Synthetic
 
             using UltimaClient client = new UltimaClient(
                 ClientFiles.FromDirectory(dir.Path), new ClientOptions { CacheCapacityArt = 1 });
-            using Bitmap replacement = Pixels.Create(
+            UoImage replacement = UoImage.FromArgb1555(
                 ArtFixture.StaticWidth, ArtFixture.StaticHeight, ArtFixture.StaticPixels(5));
             client.Art.ReplaceStatic(7, replacement);
-            Bitmap land = client.Art.GetLand(3);
+            UoImage land = client.Art.GetLand(3);
 
             client.Art.Save(dir.Output);
 
@@ -314,7 +355,7 @@ namespace Ultima.Tests.Synthetic
             await AssertBatchMatchesPerId(client.Art, 1, 2, 4, 6, 8);
 
             // Removed, replaced (into a 0 wide slot and an unused one) and cached entries.
-            using Bitmap replacement = Pixels.Create(
+            UoImage replacement = UoImage.FromArgb1555(
                 ArtFixture.StaticWidth, ArtFixture.StaticHeight, ArtFixture.StaticPixels(5));
             client.Art.RemoveStatic(2);
             client.Art.ReplaceStatic(3, replacement);
@@ -372,7 +413,7 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(client.Art.IsStaticEditedInMemory(7)).IsFalse();
             await Assert.That(client.Art.IsLandEditedInMemory(3)).IsFalse();
 
-            using Bitmap replacement = Pixels.Create(
+            UoImage replacement = UoImage.FromArgb1555(
                 ArtFixture.StaticWidth, ArtFixture.StaticHeight, ArtFixture.StaticPixels(5));
             client.Art.ReplaceStatic(7, replacement);
             client.Art.RemoveStatic(8);

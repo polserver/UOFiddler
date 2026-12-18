@@ -16,6 +16,9 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
+
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -181,7 +184,7 @@ namespace UoFiddler.Controls.UserControls
             for (int i = 0; i < _selAnimdataEntry.FrameCount; ++i)
             {
                 int graphic = _currentSelect + _selAnimdataEntry.FrameData[i];
-                var frame = Client.Art.GetStatic(graphic);
+                UoImage frame = Client.Art.GetStatic(graphic);
                 if (frame == null)
                 {
                     continue;
@@ -192,18 +195,12 @@ namespace UoFiddler.Controls.UserControls
 
                 if (_customHue > 0)
                 {
-                    frame = new Bitmap(frame);
-                    Hue hueObject = Client.Hues.List[_customHue - 1];
-                    hueObject.ApplyTo(frame, _hueOnlyGray);
-                }
-                else
-                {
-                    // ArtStore.GetStatic returns cache-owned bitmaps; clone so the
-                    // picture box can own and dispose its frames safely.
-                    frame = new Bitmap(frame);
+                    frame = frame.Clone();
+                    Client.Hues.List[_customHue - 1].ApplyTo(frame, _hueOnlyGray);
                 }
 
-                frames.Add(new AnimatedFrame(frame, center));
+                // The picture box owns and disposes its frames.
+                frames.Add(new AnimatedFrame(frame.ToBitmap(), center));
             }
 
             MainPictureBox.Frames = frames;

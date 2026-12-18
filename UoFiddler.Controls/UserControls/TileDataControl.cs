@@ -18,6 +18,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -1589,7 +1590,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void UpdateSelectedItemPreview(int index)
         {
-            Bitmap bit = Client.Art.GetStatic(index);
+            Bitmap bit = Client.Art.GetStatic(index).ToSharedBitmap();
             if (bit != null)
             {
                 Bitmap newBit = new Bitmap(pictureBoxItem.Size.Width, pictureBoxItem.Size.Height);
@@ -1633,7 +1634,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void UpdateSelectedLandPreview(int index)
         {
-            Bitmap bit = Client.Art.GetLand(index);
+            Bitmap bit = Client.Art.GetLand(index).ToSharedBitmap();
             if (bit != null)
             {
                 Bitmap newBit = new Bitmap(pictureBoxLand.Size.Width, pictureBoxLand.Size.Height);

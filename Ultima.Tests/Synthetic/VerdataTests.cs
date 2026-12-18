@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -77,7 +78,7 @@ namespace Ultima.Tests.Synthetic
                 (VerdataFixture.ArtFile, ArtFixture.StaticBase + 7, 0, StaticEntry(9))));
             using UltimaClient client = dir.OpenClient();
 
-            Bitmap bmp = client.Art.GetStatic(7, out bool patched);
+            UoImage bmp = client.Art.GetStatic(7, out bool patched);
             await Assert.That(patched).IsTrue();
             await Assert.That(Pixels.Format(Pixels.Read(bmp))).IsEqualTo(Pixels.Format(ArtFixture.StaticPixels(9)));
             await Assert.That(client.Art.IsValidStatic(7)).IsTrue();
@@ -92,12 +93,12 @@ namespace Ultima.Tests.Synthetic
                 (VerdataFixture.ArtFile, 2, 0, ArtFixture.EncodeLand(ArtFixture.LandRaw(8)))));
             using UltimaClient client = dir.OpenClient();
 
-            Bitmap land = client.Art.GetLand(2, out bool landPatched);
+            UoImage land = client.Art.GetLand(2, out bool landPatched);
             await Assert.That(landPatched).IsTrue();
             await Assert.That(Pixels.Format(Pixels.Read(land)))
                 .IsEqualTo(Pixels.Format(ArtFixture.LandPixels(ArtFixture.LandRaw(8))));
 
-            Bitmap item = client.Art.GetStatic(7, out bool staticPatched);
+            UoImage item = client.Art.GetStatic(7, out bool staticPatched);
             await Assert.That(staticPatched).IsFalse();
             await Assert.That(Pixels.Format(Pixels.Read(item))).IsEqualTo(Pixels.Format(ArtFixture.StaticPixels(1)));
         }
@@ -112,7 +113,7 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient client = dir.OpenClient();
 
             await Assert.That(client.Art.IsValidStatic(20)).IsTrue();
-            Bitmap bmp = client.Art.GetStatic(20, out bool patched);
+            UoImage bmp = client.Art.GetStatic(20, out bool patched);
             await Assert.That(patched).IsTrue();
             await Assert.That(Pixels.Format(Pixels.Read(bmp))).IsEqualTo(Pixels.Format(ArtFixture.StaticPixels(4)));
         }
@@ -130,7 +131,7 @@ namespace Ultima.Tests.Synthetic
                 (VerdataFixture.ArtFile, -1, 0, StaticEntry(9))));
             using UltimaClient client = dir.OpenClient();
 
-            Bitmap bmp = client.Art.GetStatic(7, out bool patched);
+            UoImage bmp = client.Art.GetStatic(7, out bool patched);
             await Assert.That(patched).IsFalse();
             await Assert.That(Pixels.Format(Pixels.Read(bmp))).IsEqualTo(Pixels.Format(ArtFixture.StaticPixels(1)));
         }
@@ -184,12 +185,12 @@ namespace Ultima.Tests.Synthetic
                     GumpFixture.Encode(6, 3, GumpFixture.Pixels6x3(3)))));
             using UltimaClient client = dir.OpenClient();
 
-            Bitmap texture = client.Textures.GetTexture(0, out bool texturePatched);
+            UoImage texture = client.Textures.GetTexture(0, out bool texturePatched);
             await Assert.That(texturePatched).IsTrue();
             await Assert.That(Pixels.Format(Pixels.Read(texture)))
                 .IsEqualTo(Pixels.Format(TextureFixture.Decoded(patchRaw)));
 
-            Bitmap gump = client.Gumps.GetGump(1, null, false, out bool gumpPatched);
+            UoImage gump = client.Gumps.GetGump(1, null, false, out bool gumpPatched);
             await Assert.That(gumpPatched).IsTrue();
             await Assert.That(Pixels.Format(Pixels.Read(gump))).IsEqualTo(Pixels.Format(GumpFixture.Pixels6x3(3)));
         }

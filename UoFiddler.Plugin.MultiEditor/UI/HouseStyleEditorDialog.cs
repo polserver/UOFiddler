@@ -16,6 +16,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using Ultima.Gdi;
 using UoFiddler.Plugin.MultiEditor.House;
 using UoFiddler.Plugin.MultiEditor.Styles;
 
@@ -275,7 +276,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             int cx = (width / 2) - 10, cy = 70;
             foreach ((ushort id, int x, int y) in tiles.OrderBy(t => t.X + t.Y).ThenBy(t => t.X))
             {
-                Bitmap art = _styles.Client.Art.GetStatic(id);
+                Bitmap art = _styles.Client.Art.GetStatic(id).ToSharedBitmap();
                 if (art != null)
                 {
                     g.DrawImage(art, cx + ((x - y) * 22) - (art.Width / 2), cy + ((x + y) * 22) + 44 - art.Height);

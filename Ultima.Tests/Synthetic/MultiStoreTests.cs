@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -58,8 +59,8 @@ namespace Ultima.Tests.Synthetic
 
         internal static string Image(MultiComponentList list)
         {
-            using Bitmap bmp = list.GetImage();
-            return Pixels.Format(Pixels.Read(bmp));
+            UoImage image = list.GetImage();
+            return image == null ? null : Pixels.Format32(image.Pixels32.ToArray());
         }
 
         [Test]

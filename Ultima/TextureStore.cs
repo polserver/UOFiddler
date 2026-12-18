@@ -12,11 +12,9 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
-using Ultima.Helpers;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -27,7 +25,7 @@ namespace Ultima
         private readonly ClientOptions _options;
         private FileIndex _fileIndex;
         private bool _disposed;
-        private Bitmap[] _cache = new Bitmap[0x4000];
+        private UoImage[] _cache = new UoImage[0x4000];
         private bool[] _removed = new bool[0x4000];
         private readonly Dictionary<int, bool> _patched = new Dictionary<int, bool>();
         // Indexes edited since load or since the last save. Replace() writes straight into _cache,
@@ -62,7 +60,7 @@ namespace Ultima
 
             _fileIndex?.Dispose();
             _fileIndex = new FileIndex(_files, _verdata, "Texidx.mul", "Texmaps.mul", 0x4000, 10);
-            _cache = new Bitmap[0x4000];
+            _cache = new UoImage[0x4000];
             _removed = new bool[0x4000];
             _patched.Clear();
             _modified.Clear();
@@ -89,17 +87,22 @@ namespace Ultima
         /// Replaces Texture
         /// </summary>
         /// <param name="index"></param>
-        /// <param name="bmp"></param>
-        /// <exception cref="ArgumentException">Thrown when the bitmap is not 64x64 or 128x128</exception>
-        public void Replace(int index, Bitmap bmp)
+        /// <param name="image">Frozen by this call</param>
+        /// <exception cref="ArgumentException">Thrown when the image is not Argb1555 or not 64x64 or 128x128</exception>
+        public void Replace(int index, UoImage image)
         {
-            // Save writes the raw pixels and flags the size as 64 or 128; other sizes would be misread.
-            if (bmp != null && !((bmp.Width == 64 && bmp.Height == 64) || (bmp.Width == 128 && bmp.Height == 128)))
+            if (image != null && image.Format != UoPixelFormat.Argb1555)
             {
-                throw new ArgumentException($"Textures must be 64x64 or 128x128 pixels, got {bmp.Width}x{bmp.Height}.", nameof(bmp));
+                throw new ArgumentException($"Texture images must be {UoPixelFormat.Argb1555}, got {image.Format}.", nameof(image));
             }
 
-            _cache[index] = bmp;
+            // Save writes the raw pixels and flags the size as 64 or 128; other sizes would be misread.
+            if (image != null && !((image.Width == 64 && image.Height == 64) || (image.Width == 128 && image.Height == 128)))
+            {
+                throw new ArgumentException($"Textures must be 64x64 or 128x128 pixels, got {image.Width}x{image.Height}.", nameof(image));
+            }
+
+            _cache[index] = image?.Freeze();
             _removed[index] = false;
             _patched.Remove(index);
             _modified.Mark(index & 0x3FFF);
@@ -154,22 +157,22 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Returns Bitmap of Texture
+        /// Returns the frozen image of the Texture
         /// </summary>
         /// <param name="index"></param>
         /// <returns></returns>
-        public Bitmap GetTexture(int index)
+        public UoImage GetTexture(int index)
         {
             return GetTexture(index, out bool _);
         }
 
         /// <summary>
-        /// Returns Bitmap of Texture with verdata bool
+        /// Returns the frozen image of the Texture with verdata bool
         /// </summary>
         /// <param name="index"></param>
         /// <param name="patched"></param>
         /// <returns></returns>
-        public Bitmap GetTexture(int index, out bool patched)
+        public UoImage GetTexture(int index, out bool patched)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -185,20 +188,20 @@ namespace Ultima
                 return _cache[index];
             }
 
-            Bitmap bmp = ReadTexture(index, out patched);
+            UoImage image = ReadTexture(index, out patched);
 
-            if (bmp != null && _options.CacheData)
+            if (image != null && _options.CacheData)
             {
-                _cache[index] = bmp;
+                _cache[index] = image;
             }
 
-            return bmp;
+            return image;
         }
 
         /// <summary>
         /// Decodes texture <paramref name="index"/> from the file, without looking at or filling the cache.
         /// </summary>
-        private Bitmap ReadTexture(int index, out bool patched)
+        private UoImage ReadTexture(int index, out bool patched)
         {
             patched = _patched.ContainsKey(index) && _patched[index];
 
@@ -250,10 +253,10 @@ namespace Ultima
 
         /// <summary>
         /// Decodes a texmaps.mul entry, or a verdata texture patch, whose index extra is
-        /// <paramref name="extra"/> (0 for 64x64, else 128x128) into a new bitmap. Returns null when
+        /// <paramref name="extra"/> (0 for 64x64, else 128x128) into a new frozen image. Returns null when
         /// <paramref name="data"/> is shorter than that size needs.
         /// </summary>
-        public static Bitmap DecodeEntry(ReadOnlySpan<byte> data, int extra)
+        public static UoImage DecodeEntry(ReadOnlySpan<byte> data, int extra)
         {
             int max = GetEntryByteCount(extra);
             if (data.Length < max)
@@ -267,40 +270,20 @@ namespace Ultima
         /// <summary>
         /// <paramref name="size"/> x <paramref name="size"/> 16-bit pixels, with the alpha bit flipped.
         /// </summary>
-        private static unsafe Bitmap DecodeTexture(ReadOnlySpan<byte> data, int size)
+        private static UoImage DecodeTexture(ReadOnlySpan<byte> data, int size)
         {
-            Bitmap bmp = new Bitmap(size, size, PixelFormat.Format16bppArgb1555);
-            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, size, size), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-
-            try
+            UoImage image = new UoImage(size, size, UoPixelFormat.Argb1555);
+            Span<ushort> dest = image.GetWritablePixels16();
+            ReadOnlySpan<ushort> source = MemoryMarshal.Cast<byte, ushort>(data.Slice(0, size * size * 2));
+            for (int i = 0; i < dest.Length; ++i)
             {
-                ushort* line = (ushort*)bd.Scan0;
-                int delta = bd.Stride >> 1;
-
-                fixed (byte* bytes = data)
-                {
-                    ushort* binData = (ushort*)bytes;
-                    for (int y = 0; y < size; ++y, line += delta)
-                    {
-                        ushort* cur = line;
-                        ushort* end = cur + size;
-
-                        while (cur < end)
-                        {
-                            *cur++ = (ushort)(*binData++ ^ 0x8000);
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
+                dest[i] = (ushort)(source[i] ^ 0x8000);
             }
 
-            return bmp;
+            return image.Freeze();
         }
 
-        public unsafe void Save(string path)
+        public void Save(string path)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -333,77 +316,51 @@ namespace Ultima
 
                     // An entry nobody has read or replaced is decoded for the save only: caching it would
                     // leave the whole file decoded in memory after the save.
-                    Bitmap bmp = _cache[index];
-                    Bitmap decoded = null;
-                    if (bmp == null)
-                    {
-                        decoded = ReadTexture(index, out bool _);
-                        bmp = decoded;
-                    }
-
-                    if (bmp == null)
+                    UoImage image = _cache[index] ?? ReadTexture(index, out bool _);
+                    if (image == null)
                     {
                         continue;
                     }
 
                     int record = index * 3;
-                    int width = bmp.Width;
-                    int height = bmp.Height;
-                    BitmapData bd = bmp.LockBits(
-                        new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
-                        PixelFormat.Format16bppArgb1555);
-                    try
+                    UInt128 hash = image.Hash128();
+                    if (checksums.TryGetValue(hash, out Checksums existing))
                     {
-                        UInt128 hash = bd.Hash128();
-                        if (checksums.TryGetValue(hash, out Checksums existing))
-                        {
-                            idxRecords[record] = existing.Position; // lookup
-                            idxRecords[record + 1] = existing.Length; // length
-                            idxRecords[record + 2] = existing.Extra; // extra
-                            continue;
-                        }
-
-                        int words = width * height;
-                        if (entry.Length < words)
-                        {
-                            ArrayPool<ushort>.Shared.Return(entry);
-                            entry = null;
-                            entry = ArrayPool<ushort>.Shared.Rent(words);
-                        }
-
-                        ushort* line = (ushort*)bd.Scan0;
-                        int delta = bd.Stride >> 1;
-                        int count = 0;
-                        for (int y = 0; y < height; ++y, line += delta)
-                        {
-                            ushort* cur = line;
-                            for (int x = 0; x < width; ++x)
-                            {
-                                entry[count++] = (ushort)(cur[x] ^ 0x8000);
-                            }
-                        }
-
-                        int length = words * 2;
-                        memMul.Write(MemoryMarshal.AsBytes(entry.AsSpan(0, words)));
-                        int extra = GetExtraFlag(length);
-
-                        idxRecords[record] = position; // lookup
-                        idxRecords[record + 1] = length;
-                        idxRecords[record + 2] = extra;
-
-                        checksums[hash] = new Checksums
-                        {
-                            Position = position,
-                            Length = length,
-                            Extra = extra
-                        };
-                        position += length;
+                        idxRecords[record] = existing.Position; // lookup
+                        idxRecords[record + 1] = existing.Length; // length
+                        idxRecords[record + 2] = existing.Extra; // extra
+                        continue;
                     }
-                    finally
+
+                    ReadOnlySpan<ushort> pixels = image.Pixels16;
+                    int words = pixels.Length;
+                    if (entry.Length < words)
                     {
-                        bmp.UnlockBits(bd);
-                        decoded?.Dispose();
+                        ArrayPool<ushort>.Shared.Return(entry);
+                        entry = null;
+                        entry = ArrayPool<ushort>.Shared.Rent(words);
                     }
+
+                    for (int i = 0; i < words; ++i)
+                    {
+                        entry[i] = (ushort)(pixels[i] ^ 0x8000);
+                    }
+
+                    int length = words * 2;
+                    memMul.Write(MemoryMarshal.AsBytes(entry.AsSpan(0, words)));
+                    int extra = GetExtraFlag(length);
+
+                    idxRecords[record] = position; // lookup
+                    idxRecords[record + 1] = length;
+                    idxRecords[record + 2] = extra;
+
+                    checksums[hash] = new Checksums
+                    {
+                        Position = position,
+                        Length = length,
+                        Extra = extra
+                    };
+                    position += length;
                 }
 
                 using (FileStream fileIdx = new FileStream(idx, FileMode.Create, FileAccess.Write, FileShare.Write))

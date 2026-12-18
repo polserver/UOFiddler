@@ -9,7 +9,7 @@
  *
  ***************************************************************************/
 
-using System.Drawing;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -28,7 +28,7 @@ namespace Ultima
         /// </summary>
         void Initialize();
 
-        Bitmap WriteText(int fontId, string text);
+        UoImage WriteText(int fontId, string text);
 
         /// <summary>
         /// Saves a font and returns the file name.

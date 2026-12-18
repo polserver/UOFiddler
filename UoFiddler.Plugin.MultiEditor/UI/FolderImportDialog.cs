@@ -17,6 +17,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Storage;
 
@@ -654,7 +655,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
             try
             {
-                SetPreview(multi.GetImage());
+                SetPreview(multi.GetImage().ToBitmap());
             }
             catch (Exception)
             {

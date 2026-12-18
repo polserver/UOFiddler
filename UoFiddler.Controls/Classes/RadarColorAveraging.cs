@@ -11,10 +11,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Imaging;
 using Ultima;
 using Ultima.Helpers;
+using Ultima.Imaging;
 
 namespace UoFiddler.Controls.Classes
 {
@@ -83,7 +82,7 @@ namespace UoFiddler.Controls.Classes
             _ => s.ToString(),
         };
 
-        public ushort Compute(IRadarColorStore radarColors, Bitmap image, RadarAveragingStrategy strategy)
+        public ushort Compute(IRadarColorStore radarColors, UoImage image, RadarAveragingStrategy strategy)
         {
             if (image == null)
             {
@@ -105,7 +104,7 @@ namespace UoFiddler.Controls.Classes
         /// <see cref="Compute"/> for each of <paramref name="strategies"/>, in order, reading the image's pixels
         /// once (once more for a strategy that counts transparent pixels) instead of once per strategy.
         /// </summary>
-        public ushort[] ComputeAll(IRadarColorStore radarColors, Bitmap image, IReadOnlyList<RadarAveragingStrategy> strategies)
+        public ushort[] ComputeAll(IRadarColorStore radarColors, UoImage image, IReadOnlyList<RadarAveragingStrategy> strategies)
         {
             ArgumentNullException.ThrowIfNull(strategies);
 
@@ -165,11 +164,11 @@ namespace UoFiddler.Controls.Classes
         /// <param name="images"></param>
         /// <param name="strategy"></param>
         /// <returns></returns>
-        public ushort ComputeFromMany(IRadarColorStore radarColors, IEnumerable<Bitmap> images, RadarAveragingStrategy strategy)
+        public ushort ComputeFromMany(IRadarColorStore radarColors, IEnumerable<UoImage> images, RadarAveragingStrategy strategy)
         {
             bool includeAlpha = IncludesTransparent(strategy);
             var pooled = new List<ushort>(4096);
-            foreach (Bitmap img in images)
+            foreach (UoImage img in images)
             {
                 if (img == null)
                 {
@@ -192,77 +191,35 @@ namespace UoFiddler.Controls.Classes
 
         /// <summary>
         /// Reads all non-zero pixels (zero is the canonical transparency marker in the
-        /// Format16bppArgb1555 bitmaps ArtStore.GetStatic / ArtStore.GetLand produce) and returns them as a flat ushort[].
+        /// Argb1555 images ArtStore.GetStatic / ArtStore.GetLand produce) and returns them as a flat ushort[].
         /// Width/height returned for callers that care. Reads every pixel including zeros (transparent).
         /// Strategies that want to weight transparent area into the average operate on this output.
         /// </summary>
         /// <param name="image"></param>
         /// <returns></returns>
-        private static unsafe ushort[] CollectAllPixels(Bitmap image)
+        private static ushort[] CollectAllPixels(UoImage image)
         {
-            int width = image.Width;
-            int height = image.Height;
-            BitmapData bd = image.LockBits(
-                new Rectangle(0, 0, width, height),
-                ImageLockMode.ReadOnly,
-                PixelFormat.Format16bppArgb1555);
-            try
-            {
-                var result = new ushort[width * height];
-                ushort* line = (ushort*)bd.Scan0;
-                int delta = bd.Stride >> 1;
-                int idx = 0;
-                for (int y = 0; y < height; ++y, line += delta)
-                {
-                    for (int x = 0; x < width; ++x)
-                    {
-                        result[idx++] = line[x];
-                    }
-                }
-
-                return result;
-            }
-            finally
-            {
-                image.UnlockBits(bd);
-            }
+            return image.Pixels16.ToArray();
         }
 
-        private static unsafe ushort[] CollectOpaquePixels(Bitmap image, out int width, out int height)
+        private static ushort[] CollectOpaquePixels(UoImage image, out int width, out int height)
         {
             width = image.Width;
             height = image.Height;
 
-            BitmapData bd = image.LockBits(
-                new Rectangle(0, 0, width, height),
-                ImageLockMode.ReadOnly,
-                PixelFormat.Format16bppArgb1555);
-
-            try
+            ReadOnlySpan<ushort> pixels = image.Pixels16;
+            List<ushort> list = new List<ushort>(pixels.Length);
+            foreach (ushort p in pixels)
             {
-                var list = new List<ushort>(width * height);
-                ushort* line = (ushort*)bd.Scan0;
-                int delta = bd.Stride >> 1;
-                for (int y = 0; y < height; ++y, line += delta)
+                if (p != 0)
                 {
-                    for (int x = 0; x < width; ++x)
-                    {
-                        ushort p = line[x];
-
-                        if (p != 0)
-                        {
-                            list.Add(p);
-                        }
-                    }
+                    list.Add(p);
                 }
+            }
 
-                return list.ToArray();
-            }
-            finally
-            {
-                image.UnlockBits(bd);
-            }
+            return list.ToArray();
         }
+
 
         private enum ConvertPack { Shift, Rounded }
 

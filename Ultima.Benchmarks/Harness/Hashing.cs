@@ -19,6 +19,7 @@ using System.IO;
 using System.IO.Hashing;
 using System.Linq;
 using System.Text;
+using Ultima.Imaging;
 
 namespace Ultima.Benchmarks.Harness
 {
@@ -60,6 +61,34 @@ namespace Ultima.Benchmarks.Harness
             {
                 bitmap.UnlockBits(data);
             }
+        }
+
+        /// <summary>
+        /// Hashes <paramref name="image"/> exactly as <see cref="AppendBitmap"/> hashes the bitmap of the same
+        /// pixels (header with the GDI pixel format, then the packed rows), so hashes stay comparable.
+        /// </summary>
+        public static void AppendImage(XxHash64 hash, UoImage image)
+        {
+            Span<byte> header = stackalloc byte[12];
+            if (image == null)
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(header, -1);
+                hash.Append(header.Slice(0, 4));
+                return;
+            }
+
+            PixelFormat format = image.Format switch
+            {
+                UoPixelFormat.Argb1555 => PixelFormat.Format16bppArgb1555,
+                UoPixelFormat.Rgb555 => PixelFormat.Format16bppRgb555,
+                UoPixelFormat.Indexed8 => PixelFormat.Format8bppIndexed,
+                _ => PixelFormat.Format32bppArgb,
+            };
+            BinaryPrimitives.WriteInt32LittleEndian(header, image.Width);
+            BinaryPrimitives.WriteInt32LittleEndian(header.Slice(4), image.Height);
+            BinaryPrimitives.WriteInt32LittleEndian(header.Slice(8), (int)format);
+            hash.Append(header);
+            hash.Append(image.Bytes);
         }
 
         public static void AppendFile(XxHash64 hash, string path)

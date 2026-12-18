@@ -9,8 +9,9 @@
 //  *
 //  ***************************************************************************/
 
+using System;
 using System.Drawing;
-using System.Drawing.Imaging;
+using Ultima.Imaging;
 
 namespace Ultima.Helpers
 {
@@ -89,64 +90,38 @@ namespace Ultima.Helpers
             return (c5 << 3) | (c5 >> 2);
         }
 
-        public static unsafe void ApplyTo(Bitmap bmp, ushort[] colors, bool onlyHueGrayPixels)
+        /// <summary>
+        /// Tints an unfrozen Argb1555 image with a 32 entry colour table, same rules as <see cref="Hue.ApplyTo(UoImage, bool)"/>.
+        /// </summary>
+        public static void ApplyTo(UoImage image, ushort[] colors, bool onlyHueGrayPixels)
         {
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadWrite, PixelFormat.Format16bppArgb1555);
-
-            int stride = bd.Stride >> 1;
-            int width = bd.Width;
-            int height = bd.Height;
-            int delta = stride - width;
-
-            ushort* pBuffer = (ushort*)bd.Scan0;
-            ushort* pLineEnd = pBuffer + width;
-            ushort* pImageEnd = pBuffer + (stride * height);
-
-            if (onlyHueGrayPixels)
+            ArgumentNullException.ThrowIfNull(image);
+            ArgumentNullException.ThrowIfNull(colors);
+            if (image.Format != UoPixelFormat.Argb1555)
             {
-                while (pBuffer < pImageEnd)
-                {
-                    while (pBuffer < pLineEnd)
-                    {
-                        int c = *pBuffer;
-                        if (c != 0)
-                        {
-                            int r = (c >> 10) & 0x1F;
-                            int g = (c >> 5) & 0x1F;
-                            int b = c & 0x1F;
-                            if (r == g && r == b)
-                            {
-                                *pBuffer = (ushort)(colors[(c >> 10) & 0x1F] | 0x8000);
-                            }
-                        }
-                        ++pBuffer;
-                    }
-
-                    pBuffer += delta;
-                    pLineEnd += stride;
-                }
-            }
-            else
-            {
-                while (pBuffer < pImageEnd)
-                {
-                    while (pBuffer < pLineEnd)
-                    {
-                        if (*pBuffer != 0)
-                        {
-                            *pBuffer = (ushort)(colors[(*pBuffer >> 10) & 0x1F] | 0x8000);
-                        }
-
-                        ++pBuffer;
-                    }
-
-                    pBuffer += delta;
-                    pLineEnd += stride;
-                }
+                throw new ArgumentException("Hues apply to Argb1555 images only.", nameof(image));
             }
 
-            bmp.UnlockBits(bd);
+            Span<ushort> pixels = image.GetWritablePixels16();
+            for (int i = 0; i < pixels.Length; ++i)
+            {
+                int c = pixels[i];
+                if (c == 0)
+                {
+                    continue;
+                }
+
+                if (onlyHueGrayPixels)
+                {
+                    int r = (c >> 10) & 0x1F;
+                    if (r != ((c >> 5) & 0x1F) || r != (c & 0x1F))
+                    {
+                        continue;
+                    }
+                }
+
+                pixels[i] = (ushort)(colors[(c >> 10) & 0x1F] | 0x8000);
+            }
         }
     }
 }
