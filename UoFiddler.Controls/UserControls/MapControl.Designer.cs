@@ -107,14 +107,23 @@ namespace UoFiddler.Controls.UserControls
             this.ProgressBar = new System.Windows.Forms.ToolStripProgressBar();
             this.PreloadMap = new System.Windows.Forms.ToolStripButton();
             this.toolStripSeparator10 = new System.Windows.Forms.ToolStripSeparator();
+            this.editStaticsToolStripDropDownButton = new System.Windows.Forms.ToolStripDropDownButton();
+            this.editStaticsCaptionToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.editStaticsCaptionToolStripSeparator = new System.Windows.Forms.ToolStripSeparator();
             this.toolStripDropDownButton3 = new System.Windows.Forms.ToolStripDropDownButton();
+            this.writeFilesCaptionToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.writeFilesCaptionToolStripSeparator = new System.Windows.Forms.ToolStripSeparator();
+            this.reportsToolStripDropDownButton = new System.Windows.Forms.ToolStripDropDownButton();
+            this.reportsCaptionToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.reportsCaptionToolStripSeparator = new System.Windows.Forms.ToolStripSeparator();
+            this.helpToolStripButton = new System.Windows.Forms.ToolStripButton();
+            this.toolStripSeparator11 = new System.Windows.Forms.ToolStripSeparator();
             this.defragStaticsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.importStaticsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.meltStaticsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.clearStaticsinMemoryToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.reportStaticsUnderMapToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
-            this.toolStripSeparator3 = new System.Windows.Forms.ToolStripSeparator();
             this.rewriteMapToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripSeparator6 = new System.Windows.Forms.ToolStripSeparator();
             this.copyToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -456,7 +465,11 @@ namespace UoFiddler.Controls.UserControls
             this.PreloadMap,
             this.ProgressBar,
             this.toolStripSeparator10,
+            this.editStaticsToolStripDropDownButton,
             this.toolStripDropDownButton3,
+            this.reportsToolStripDropDownButton,
+            this.helpToolStripButton,
+            this.toolStripSeparator11,
             this.saveToolStripButton});
             this.toolStrip1.Location = new System.Drawing.Point(0, 0);
             this.toolStrip1.Name = "toolStrip1";
@@ -610,17 +623,66 @@ namespace UoFiddler.Controls.UserControls
             this.toolStripSeparator10.Name = "toolStripSeparator10";
             this.toolStripSeparator10.Size = new System.Drawing.Size(6, 28);
             // 
+            // editStaticsToolStripDropDownButton
+            // 
+            this.editStaticsToolStripDropDownButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            this.editStaticsToolStripDropDownButton.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.editStaticsCaptionToolStripMenuItem,
+            this.editStaticsCaptionToolStripSeparator,
+            this.importStaticsToolStripMenuItem,
+            this.meltStaticsToolStripMenuItem,
+            this.clearStaticsinMemoryToolStripMenuItem});
+            this.editStaticsToolStripDropDownButton.ImageTransparentColor = System.Drawing.Color.Magenta;
+            this.editStaticsToolStripDropDownButton.Name = "editStaticsToolStripDropDownButton";
+            this.editStaticsToolStripDropDownButton.Size = new System.Drawing.Size(72, 25);
+            this.editStaticsToolStripDropDownButton.Text = "Edit Statics";
+            this.editStaticsToolStripDropDownButton.DropDownClosed += new System.EventHandler(this.OnDropDownClosed);
+            // 
+            // editStaticsCaptionToolStripMenuItem
+            // 
+            this.editStaticsCaptionToolStripMenuItem.Enabled = false;
+            this.editStaticsCaptionToolStripMenuItem.Name = "editStaticsCaptionToolStripMenuItem";
+            this.editStaticsCaptionToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
+            this.editStaticsCaptionToolStripMenuItem.Text = "Changes stay in memory until you Save";
+            // 
+            // editStaticsCaptionToolStripSeparator
+            // 
+            this.editStaticsCaptionToolStripSeparator.Name = "editStaticsCaptionToolStripSeparator";
+            this.editStaticsCaptionToolStripSeparator.Size = new System.Drawing.Size(305, 6);
+            // 
+            // importStaticsToolStripMenuItem
+            // 
+            this.importStaticsToolStripMenuItem.Name = "importStaticsToolStripMenuItem";
+            this.importStaticsToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
+            this.importStaticsToolStripMenuItem.Text = "Freeze Statics from WSC File...";
+            this.importStaticsToolStripMenuItem.ToolTipText = "Adds the statics of a WSC file to this map in memory. Nothing is written until you Save.";
+            this.importStaticsToolStripMenuItem.Click += new System.EventHandler(this.OnClickStaticImport);
+            // 
+            // meltStaticsToolStripMenuItem
+            // 
+            this.meltStaticsToolStripMenuItem.Name = "meltStaticsToolStripMenuItem";
+            this.meltStaticsToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
+            this.meltStaticsToolStripMenuItem.Text = "Melt Statics...";
+            this.meltStaticsToolStripMenuItem.ToolTipText = "Removes a block of statics from memory and writes an export file of the removed items to the output folder " +
+    "right away. The removal is written when you Save.";
+            this.meltStaticsToolStripMenuItem.Click += new System.EventHandler(this.OnClickMeltStatics);
+            // 
+            // clearStaticsinMemoryToolStripMenuItem
+            // 
+            this.clearStaticsinMemoryToolStripMenuItem.Name = "clearStaticsinMemoryToolStripMenuItem";
+            this.clearStaticsinMemoryToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
+            this.clearStaticsinMemoryToolStripMenuItem.Text = "Clear Statics...";
+            this.clearStaticsinMemoryToolStripMenuItem.ToolTipText = "Removes a block of statics from memory. Unlike Melt Statics, this writes no export file. " +
+    "The removal is written when you Save.";
+            this.clearStaticsinMemoryToolStripMenuItem.Click += new System.EventHandler(this.OnClickClearStatics);
+            // 
             // toolStripDropDownButton3
             // 
             this.toolStripDropDownButton3.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
             this.toolStripDropDownButton3.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.writeFilesCaptionToolStripMenuItem,
+            this.writeFilesCaptionToolStripSeparator,
             this.defragStaticsToolStripMenuItem,
-            this.importStaticsToolStripMenuItem,
-            this.meltStaticsToolStripMenuItem,
-            this.clearStaticsinMemoryToolStripMenuItem,
-            this.reportStaticsUnderMapToolStripMenuItem,
-            this.toolStripMenuItem1,
-            this.toolStripSeparator3,
             this.rewriteMapToolStripMenuItem,
             this.toolStripSeparator6,
             this.copyToolStripMenuItem,
@@ -629,9 +691,21 @@ namespace UoFiddler.Controls.UserControls
             this.replaceTilesToolStripMenuItem});
             this.toolStripDropDownButton3.ImageTransparentColor = System.Drawing.Color.Magenta;
             this.toolStripDropDownButton3.Name = "toolStripDropDownButton3";
-            this.toolStripDropDownButton3.Size = new System.Drawing.Size(45, 25);
-            this.toolStripDropDownButton3.Text = "Misc";
+            this.toolStripDropDownButton3.Size = new System.Drawing.Size(68, 25);
+            this.toolStripDropDownButton3.Text = "Write Files";
             this.toolStripDropDownButton3.DropDownClosed += new System.EventHandler(this.OnDropDownClosed);
+            // 
+            // writeFilesCaptionToolStripMenuItem
+            // 
+            this.writeFilesCaptionToolStripMenuItem.Enabled = false;
+            this.writeFilesCaptionToolStripMenuItem.Name = "writeFilesCaptionToolStripMenuItem";
+            this.writeFilesCaptionToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
+            this.writeFilesCaptionToolStripMenuItem.Text = "Each command writes to the output folder right away";
+            // 
+            // writeFilesCaptionToolStripSeparator
+            // 
+            this.writeFilesCaptionToolStripSeparator.Name = "writeFilesCaptionToolStripSeparator";
+            this.writeFilesCaptionToolStripSeparator.Size = new System.Drawing.Size(305, 6);
             // 
             // defragStaticsToolStripMenuItem
             // 
@@ -639,58 +713,16 @@ namespace UoFiddler.Controls.UserControls
             this.defragStaticsToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
             this.defragStaticsToolStripMenuItem.Text = "Defrag Statics...";
             this.defragStaticsToolStripMenuItem.ToolTipText = "Rewrites staidx/statics for this map, compacting it and optionally filtering out " +
-    "statics the client cannot draw correctly. Reports what it removed.";
+    "statics the client cannot draw correctly. Reports what it removed. Also writes any statics changed in memory.";
             this.defragStaticsToolStripMenuItem.Click += new System.EventHandler(this.OnClickDefragStatics);
-            // 
-            // importStaticsToolStripMenuItem
-            // 
-            this.importStaticsToolStripMenuItem.Name = "importStaticsToolStripMenuItem";
-            this.importStaticsToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
-            this.importStaticsToolStripMenuItem.Text = "Freeze Statics (in Memory)...";
-            this.importStaticsToolStripMenuItem.Click += new System.EventHandler(this.OnClickStaticImport);
-            // 
-            // meltStaticsToolStripMenuItem
-            // 
-            this.meltStaticsToolStripMenuItem.Name = "meltStaticsToolStripMenuItem";
-            this.meltStaticsToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
-            this.meltStaticsToolStripMenuItem.Text = "Melt Statics (in Memory)...";
-            this.meltStaticsToolStripMenuItem.ToolTipText = "Clears a block of statics from memory. Also generates an Export File of the items" +
-    " removed.";
-            this.meltStaticsToolStripMenuItem.Click += new System.EventHandler(this.OnClickMeltStatics);
-            // 
-            // clearStaticsinMemoryToolStripMenuItem
-            // 
-            this.clearStaticsinMemoryToolStripMenuItem.Name = "clearStaticsinMemoryToolStripMenuItem";
-            this.clearStaticsinMemoryToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
-            this.clearStaticsinMemoryToolStripMenuItem.Text = "Clear Statics (in Memory)...";
-            this.clearStaticsinMemoryToolStripMenuItem.ToolTipText = "Clears a block of statics from memory. Unlike the Melt Statics, this does not cre" +
-    "ate an export file of the static items removed.";
-            this.clearStaticsinMemoryToolStripMenuItem.Click += new System.EventHandler(this.OnClickClearStatics);
-            // 
-            // reportStaticsUnderMapToolStripMenuItem
-            // 
-            this.reportStaticsUnderMapToolStripMenuItem.Name = "reportStaticsUnderMapToolStripMenuItem";
-            this.reportStaticsUnderMapToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
-            this.reportStaticsUnderMapToolStripMenuItem.Text = "Report Statics Below Map (Possibly Invisible)";
-            this.reportStaticsUnderMapToolStripMenuItem.Click += new System.EventHandler(this.OnClickReportInvisStatics);
-            // 
-            // toolStripMenuItem1
-            // 
-            this.toolStripMenuItem1.Name = "toolStripMenuItem1";
-            this.toolStripMenuItem1.Size = new System.Drawing.Size(308, 22);
-            this.toolStripMenuItem1.Text = "Report Invalid Map IDs";
-            this.toolStripMenuItem1.Click += new System.EventHandler(this.OnClickReportInvalidMapIDs);
-            // 
-            // toolStripSeparator3
-            // 
-            this.toolStripSeparator3.Name = "toolStripSeparator3";
-            this.toolStripSeparator3.Size = new System.Drawing.Size(305, 6);
             // 
             // rewriteMapToolStripMenuItem
             // 
             this.rewriteMapToolStripMenuItem.Name = "rewriteMapToolStripMenuItem";
             this.rewriteMapToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
-            this.rewriteMapToolStripMenuItem.Text = "Rewrite Map";
+            this.rewriteMapToolStripMenuItem.Text = "Rewrite Map File (Fix Invalid Tile IDs)...";
+            this.rewriteMapToolStripMenuItem.ToolTipText = "Writes a copy of this facet's map file to the output folder, with land tile ids above 0x3FFF set to 0. " +
+    "Uses the Save format option (MUL or UOP). Statics are not changed.";
             this.rewriteMapToolStripMenuItem.Click += new System.EventHandler(this.OnClickRewriteMap);
             // 
             // toolStripSeparator6
@@ -703,6 +735,8 @@ namespace UoFiddler.Controls.UserControls
             this.copyToolStripMenuItem.Name = "copyToolStripMenuItem";
             this.copyToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
             this.copyToolStripMenuItem.Text = "Map and Statics Copy...";
+            this.copyToolStripMenuItem.ToolTipText = "Copies a region of map and statics from another client folder into this map. Writes map{n} and staidx{n}/statics{n} " +
+    "to the output folder.";
             this.copyToolStripMenuItem.Click += new System.EventHandler(this.OnClickCopy);
             // 
             // insertDiffDataToolStripMenuItem
@@ -710,6 +744,8 @@ namespace UoFiddler.Controls.UserControls
             this.insertDiffDataToolStripMenuItem.Name = "insertDiffDataToolStripMenuItem";
             this.insertDiffDataToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
             this.insertDiffDataToolStripMenuItem.Text = "Diff to Map Copy...";
+            this.insertDiffDataToolStripMenuItem.ToolTipText = "Applies the Use Map Diff patches to a copy of this map. Writes map{n} and staidx{n}/statics{n} " +
+    "to the output folder.";
             this.insertDiffDataToolStripMenuItem.Click += new System.EventHandler(this.OnClickInsertDiffData);
             // 
             // toolStripSeparator7
@@ -722,8 +758,66 @@ namespace UoFiddler.Controls.UserControls
             this.replaceTilesToolStripMenuItem.Name = "replaceTilesToolStripMenuItem";
             this.replaceTilesToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
             this.replaceTilesToolStripMenuItem.Text = "Replace Tiles...";
+            this.replaceTilesToolStripMenuItem.ToolTipText = "Replaces land tile and static ids from an XML replacement list. Writes map{n} and staidx{n}/statics{n} to the output folder.";
             this.replaceTilesToolStripMenuItem.Click += new System.EventHandler(this.OnClickReplaceTiles);
             // 
+            // reportsToolStripDropDownButton
+            // 
+            this.reportsToolStripDropDownButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            this.reportsToolStripDropDownButton.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.reportsCaptionToolStripMenuItem,
+            this.reportsCaptionToolStripSeparator,
+            this.reportStaticsUnderMapToolStripMenuItem,
+            this.toolStripMenuItem1});
+            this.reportsToolStripDropDownButton.ImageTransparentColor = System.Drawing.Color.Magenta;
+            this.reportsToolStripDropDownButton.Name = "reportsToolStripDropDownButton";
+            this.reportsToolStripDropDownButton.Size = new System.Drawing.Size(58, 25);
+            this.reportsToolStripDropDownButton.Text = "Reports";
+            this.reportsToolStripDropDownButton.DropDownClosed += new System.EventHandler(this.OnDropDownClosed);
+            // 
+            // reportsCaptionToolStripMenuItem
+            // 
+            this.reportsCaptionToolStripMenuItem.Enabled = false;
+            this.reportsCaptionToolStripMenuItem.Name = "reportsCaptionToolStripMenuItem";
+            this.reportsCaptionToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
+            this.reportsCaptionToolStripMenuItem.Text = "Writes a text report to the output folder";
+            // 
+            // reportsCaptionToolStripSeparator
+            // 
+            this.reportsCaptionToolStripSeparator.Name = "reportsCaptionToolStripSeparator";
+            this.reportsCaptionToolStripSeparator.Size = new System.Drawing.Size(305, 6);
+            // 
+            // reportStaticsUnderMapToolStripMenuItem
+            // 
+            this.reportStaticsUnderMapToolStripMenuItem.Name = "reportStaticsUnderMapToolStripMenuItem";
+            this.reportStaticsUnderMapToolStripMenuItem.Size = new System.Drawing.Size(308, 22);
+            this.reportStaticsUnderMapToolStripMenuItem.Text = "Statics Below Map (Possibly Invisible)";
+            this.reportStaticsUnderMapToolStripMenuItem.ToolTipText = "Writes a text report of the statics that lie below the map surface to the output folder. Changes no map or statics file.";
+            this.reportStaticsUnderMapToolStripMenuItem.Click += new System.EventHandler(this.OnClickReportInvisStatics);
+            // 
+            // toolStripMenuItem1
+            // 
+            this.toolStripMenuItem1.Name = "toolStripMenuItem1";
+            this.toolStripMenuItem1.Size = new System.Drawing.Size(308, 22);
+            this.toolStripMenuItem1.Text = "Invalid Map IDs";
+            this.toolStripMenuItem1.ToolTipText = "Writes a text report of the land tiles with ids above 0x3FFF to the output folder. Changes no map or statics file.";
+            this.toolStripMenuItem1.Click += new System.EventHandler(this.OnClickReportInvalidMapIDs);
+            // 
+            // helpToolStripButton
+            // 
+            this.helpToolStripButton.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
+            this.helpToolStripButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            this.helpToolStripButton.Name = "helpToolStripButton";
+            this.helpToolStripButton.Size = new System.Drawing.Size(36, 25);
+            this.helpToolStripButton.Text = "Help";
+            this.helpToolStripButton.ToolTipText = "Show what each command writes, keyboard shortcuts and controls";
+            this.helpToolStripButton.Click += new System.EventHandler(this.OnClickHelp);
+            // 
+            // toolStripSeparator11
+            // 
+            this.toolStripSeparator11.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
+            this.toolStripSeparator11.Name = "toolStripSeparator11";
+            this.toolStripSeparator11.Size = new System.Drawing.Size(6, 28);
             // saveToolStripButton
             // 
             this.saveToolStripButton.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
@@ -732,7 +826,8 @@ namespace UoFiddler.Controls.UserControls
             this.saveToolStripButton.Name = "saveToolStripButton";
             this.saveToolStripButton.Size = new System.Drawing.Size(35, 25);
             this.saveToolStripButton.Text = "Save";
-            this.saveToolStripButton.ToolTipText = "Save";
+            this.saveToolStripButton.ToolTipText = "Writes the statics you changed in memory (Freeze, Melt, Clear) to the output folder. " +
+    "The dialog lets you also write the map file.";
             this.saveToolStripButton.Click += new System.EventHandler(this.OnClickSave);
             // 
             // collapsibleSplitter2
@@ -861,11 +956,20 @@ namespace UoFiddler.Controls.UserControls
         private System.Windows.Forms.ToolStripDropDownButton toolStripDropDownButton1;
         private System.Windows.Forms.ToolStripDropDownButton toolStripDropDownButton2;
         private System.Windows.Forms.ToolStripDropDownButton toolStripDropDownButton3;
+        private System.Windows.Forms.ToolStripDropDownButton editStaticsToolStripDropDownButton;
+        private System.Windows.Forms.ToolStripMenuItem editStaticsCaptionToolStripMenuItem;
+        private System.Windows.Forms.ToolStripSeparator editStaticsCaptionToolStripSeparator;
+        private System.Windows.Forms.ToolStripMenuItem writeFilesCaptionToolStripMenuItem;
+        private System.Windows.Forms.ToolStripSeparator writeFilesCaptionToolStripSeparator;
+        private System.Windows.Forms.ToolStripDropDownButton reportsToolStripDropDownButton;
+        private System.Windows.Forms.ToolStripMenuItem reportsCaptionToolStripMenuItem;
+        private System.Windows.Forms.ToolStripSeparator reportsCaptionToolStripSeparator;
+        private System.Windows.Forms.ToolStripButton helpToolStripButton;
+        private System.Windows.Forms.ToolStripSeparator toolStripSeparator11;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem1;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator1;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator10;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator2;
-        private System.Windows.Forms.ToolStripSeparator toolStripSeparator3;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator4;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator5;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator6;

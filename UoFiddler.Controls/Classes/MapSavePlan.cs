@@ -135,7 +135,7 @@ namespace UoFiddler.Controls.Classes
 
                 if (row.Statics && row.HasDiffPatches)
                 {
-                    notes.Add($"{row.Name}: Use Map Diff patches are drawn but not saved; Misc > Diff to Map Copy... writes the same files, without these changes.");
+                    notes.Add($"{row.Name}: Use Map Diff patches are drawn but not saved; Write Files > Diff to Map Copy... writes the same files, without these changes.");
                 }
 
                 // The output is built from the client's files, never from an earlier save of the other map.
