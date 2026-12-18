@@ -10,7 +10,7 @@ namespace Ultima.Windows
         protected bool m_Open;
         protected ClientProcessHandle m_Process;
 
-        protected int m_Position;
+        protected long m_Position;
 
         public abstract int ProcessID { get; }
 
@@ -47,7 +47,7 @@ namespace Ultima.Windows
 
             int res = 0;
 
-            NativeMethods.ReadProcessMemory(m_Process, m_Position, buffer.AsSpan(offset, count), count, ref res);
+            NativeMethods.ReadProcessMemory(m_Process, (nint)m_Position, buffer.AsSpan(offset, count), count, ref res);
 
             m_Position += count;
 
@@ -63,7 +63,7 @@ namespace Ultima.Windows
         {
             bool end = !BeginAccess();
 
-            NativeMethods.WriteProcessMemory(m_Process, m_Position, buffer.AsSpan(offset, count), count, 0);
+            NativeMethods.WriteProcessMemory(m_Process, (nint)m_Position, buffer.AsSpan(offset, count), count, 0);
 
             m_Position += count;
 
@@ -77,7 +77,7 @@ namespace Ultima.Windows
         public override bool CanWrite { get { return true; } }
         public override bool CanSeek { get { return true; } }
         public override long Length { get { throw new NotSupportedException(); } }
-        public override long Position { get { return m_Position; } set { m_Position = (int)value; } }
+        public override long Position { get { return m_Position; } set { m_Position = value; } }
 
         public override void SetLength(long value)
         {
@@ -89,10 +89,10 @@ namespace Ultima.Windows
             switch (origin)
             {
                 case SeekOrigin.Begin:
-                    m_Position = (int)offset;
+                    m_Position = offset;
                     break;
                 case SeekOrigin.Current:
-                    m_Position += (int)offset;
+                    m_Position += offset;
                     break;
                 case SeekOrigin.End:
                     throw new NotSupportedException();

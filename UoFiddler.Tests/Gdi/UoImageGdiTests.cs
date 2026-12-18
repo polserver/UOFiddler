@@ -142,5 +142,26 @@ namespace UoFiddler.Tests.Gdi
             await Assert.That(image.Pixels16[1]).IsEqualTo((ushort)0x0000);
             await Assert.That(() => argb.ToUoImage(UoPixelFormat.Indexed8)).Throws<ArgumentException>();
         }
+
+        [Test]
+        public async Task ToUoImage_Indexed8_RejectsOtherIndexedDepths()
+        {
+            using Bitmap fourBit = new Bitmap(4, 4, PixelFormat.Format4bppIndexed);
+
+            await Assert.That(() => fourBit.ToUoImage(UoPixelFormat.Indexed8)).Throws<ArgumentException>();
+        }
+
+        [Test]
+        public async Task CopyTo_Indexed8_UpdatesPaletteWhenItChanges()
+        {
+            UoImage image = RandomImage(5, 3, UoPixelFormat.Indexed8, 7);
+            using Bitmap target = image.ToBitmap();
+
+            image.CopyTo(target);
+            image.Palette[9] = 0xFF123456u;
+            image.CopyTo(target);
+
+            await Assert.That((uint)target.Palette.Entries[9].ToArgb()).IsEqualTo(0xFF123456u);
+        }
     }
 }
