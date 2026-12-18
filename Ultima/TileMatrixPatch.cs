@@ -199,7 +199,7 @@ namespace Ultima
 
                     Tile[] tiles = new Tile[64];
                     Span<byte> destination = MemoryMarshal.AsBytes(tiles.AsSpan());
-                    data.GetSpan(position, destination.Length).CopyTo(destination);
+                    data.Read(position, destination);
                     position += destination.Length;
 
                     if (LandBlocks[x] == null)

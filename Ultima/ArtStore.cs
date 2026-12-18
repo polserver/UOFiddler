@@ -425,9 +425,11 @@ namespace Ultima
 
             using (data)
             {
+                Span<byte> header = stackalloc byte[8];
+
                 for (int i = 0; i < count; ++i)
                 {
-                    if (!data.TryGetSpan(offsets[i], 8, out ReadOnlySpan<byte> header))
+                    if (!data.TryRead(offsets[i], header))
                     {
                         // IsValidStatic fails on these the way it always has.
                         (perId ??= new List<int>()).Add(ids[i]);

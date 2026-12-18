@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using Ultima.Helpers;
 
@@ -22,19 +23,22 @@ namespace Ultima
     /// </summary>
     public struct LandData
     {
-        public unsafe LandData(NewLandTileDataMul mulStruct)
+        /// <summary>Size in bytes of one land record: 26 in the old layout, 30 in the High Seas one.</summary>
+        internal static int RecordSize(bool newFormat)
         {
-            TextureId = mulStruct.texID;
-            Flags = (TileFlag)mulStruct.flags;
-            RawName = new ReadOnlySpan<byte>(mulStruct.name, 20).ToArray();
-            Name = RawNameText = TileDataHelpers.DecodeName(RawName);
+            return newFormat ? 30 : 26;
         }
 
-        public unsafe LandData(OldLandTileDataMul mulStruct)
+        /// <summary>
+        /// Parses one land record of tiledata.mul: flags (4 bytes old, 8 new), the texture id and a 20 byte name.
+        /// </summary>
+        internal LandData(ReadOnlySpan<byte> record, bool newFormat)
         {
-            TextureId = mulStruct.texID;
-            Flags = (TileFlag)mulStruct.flags;
-            RawName = new ReadOnlySpan<byte>(mulStruct.name, 20).ToArray();
+            int flagsSize = newFormat ? 8 : 4;
+
+            Flags = (TileFlag)(newFormat ? BinaryPrimitives.ReadUInt64LittleEndian(record) : BinaryPrimitives.ReadUInt32LittleEndian(record));
+            TextureId = BinaryPrimitives.ReadUInt16LittleEndian(record.Slice(flagsSize));
+            RawName = record.Slice(flagsSize + 2, 20).ToArray();
             Name = RawNameText = TileDataHelpers.DecodeName(RawName);
         }
 

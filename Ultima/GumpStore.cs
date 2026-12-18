@@ -316,7 +316,7 @@ namespace Ultima
         /// Inflates just the head of a compressed entry to find out whether it has any pixels. Null means
         /// the entry could not be read, which is not the same answer as an empty gump and is not cached.
         /// </summary>
-        private unsafe bool? CompressedEntryHasContent(in FileIndex.EntryBytes bytes, int index)
+        private bool? CompressedEntryHasContent(in FileIndex.EntryBytes bytes, int index)
         {
             int length = bytes.Length;
             if (length <= 0)
@@ -326,15 +326,16 @@ namespace Ultima
 
             int toRead = Math.Min(length, _contentPeekWindow);
 
+            byte[] buffer = null;
             try
             {
                 ReadOnlySpan<byte> head = bytes.GetBytes(0, toRead);
 
-                fixed (byte* source = head)
-                {
-                    using var compressed = new UnmanagedMemoryStream(source, toRead);
-                    return HasContent(compressed, bytes.Entry.Flag, index);
-                }
+                buffer = ArrayPool<byte>.Shared.Rent(head.Length);
+                head.CopyTo(buffer);
+
+                using var compressed = new MemoryStream(buffer, 0, head.Length, writable: false);
+                return HasContent(compressed, bytes.Entry.Flag, index);
             }
             catch (EndOfStreamException)
             {
@@ -350,6 +351,13 @@ namespace Ultima
             {
                 // Corrupt payload - nothing drawable either way.
                 return false;
+            }
+            finally
+            {
+                if (buffer != null)
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                }
             }
         }
 
@@ -1368,23 +1376,31 @@ namespace Ultima
         /// Inflates the first <paramref name="head"/>.Length bytes of the zlib stream in
         /// <paramref name="compressed"/>. False when the stream is shorter or corrupt.
         /// </summary>
-        private static unsafe bool TryInflateHead(ReadOnlySpan<byte> compressed, Span<byte> head)
+        private static bool TryInflateHead(ReadOnlySpan<byte> compressed, Span<byte> head)
         {
+            // The head of a zlib stream is a few hundred bytes at most, so only a prefix is copied.
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(Math.Min(compressed.Length, InflateHeadWindow));
             try
             {
-                fixed (byte* source = compressed)
-                {
-                    using UnmanagedMemoryStream stream = new UnmanagedMemoryStream(source, compressed.Length);
-                    using ZLibStream zlib = new ZLibStream(stream, CompressionMode.Decompress);
-                    zlib.ReadExactly(head);
-                    return true;
-                }
+                int length = Math.Min(compressed.Length, InflateHeadWindow);
+                compressed[..length].CopyTo(buffer);
+
+                using MemoryStream stream = new MemoryStream(buffer, 0, length, writable: false);
+                using ZLibStream zlib = new ZLibStream(stream, CompressionMode.Decompress);
+                zlib.ReadExactly(head);
+                return true;
             }
             catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
             {
                 return false;
             }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
         }
+
+        private const int InflateHeadWindow = 16 * 1024;
 
         /// <summary>
         /// Gump <paramref name="index"/> encoded as <see cref="Save"/> writes it to gumpart.mul, with its size;

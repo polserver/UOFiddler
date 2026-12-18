@@ -35,8 +35,8 @@ namespace Ultima.Benchmarks.Harness
         private const int _gdiFormat32bppArgb = 2498570;
 
         /// <summary>
-        /// Hashes <paramref name="image"/> exactly as <see cref="AppendBitmap"/> hashes the bitmap of the same
-        /// pixels (header with the GDI pixel format, then the packed rows), so hashes stay comparable.
+        /// Hashes <paramref name="image"/> exactly as the former GDI bitmap hash did for the same pixels (header
+        /// with the GDI pixel format, then the packed rows), so hashes stay comparable with older runs.
         /// </summary>
         public static void AppendImage(XxHash64 hash, UoImage image)
         {
