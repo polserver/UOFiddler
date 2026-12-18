@@ -33,7 +33,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly AppEvents _events;
         private readonly UiMemory _uiMemory;
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         // The key UiMemory remembers this tab's export format under.
         private const string _exportFormatKey = "Light";
@@ -456,6 +456,12 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
+            // Nothing unsaved: nothing is written.
+            if (_saveButtonState.SkipUnchanged(_status))
+            {
+                return;
+            }
+
             Client.Light.Save(_settings.OutputPath);
             _changes.SetChanged(FileChangeTracker.Light, false);
             SaveFeedback.Saved(FindForm(), _settings.OutputPath, 2);

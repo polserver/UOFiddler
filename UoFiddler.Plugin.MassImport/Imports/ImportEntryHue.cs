@@ -57,10 +57,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
                 Client.Hues.List[Index].TableEnd = 0;
             }
 
+            // Marked unsaved even with direct save: a refused or failed save must not lose the import.
+            Changes.SetChanged(FileChangeTracker.Hues, true);
             if (!direct)
             {
                 Events.RaiseHueChanged();
-                Changes.SetChanged(FileChangeTracker.Hues, true);
             }
 
             changedClasses["Hues"] = true;

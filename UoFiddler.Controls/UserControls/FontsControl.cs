@@ -33,7 +33,7 @@ namespace UoFiddler.Controls.UserControls
         private readonly FileChangeTracker _changes;
         private readonly AppEvents _events;
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         public TabCommandTable Commands { get; }
 
@@ -350,6 +350,12 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickSave(object sender, EventArgs e)
         {
+            // Nothing unsaved: nothing is written.
+            if (_saveButtonState.SkipUnchanged(_status))
+            {
+                return;
+            }
+
             string path = _settings.OutputPath;
             string lastFileName = path;
             int written = 0;

@@ -34,7 +34,7 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         public TabCommandTable Commands { get; }
 
@@ -186,6 +186,12 @@ namespace UoFiddler.Controls.UserControls
         {
             // Keep a typed cell value; a value that fails validation stops the save
             if (dataGridView1.IsCurrentCellInEditMode && !dataGridView1.EndEdit())
+            {
+                return;
+            }
+
+            // Nothing unsaved: nothing is written.
+            if (_saveButtonState.SkipUnchanged(_status))
             {
                 return;
             }

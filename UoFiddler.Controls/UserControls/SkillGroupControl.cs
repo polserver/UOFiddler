@@ -42,7 +42,7 @@ namespace UoFiddler.Controls.UserControls
         public UltimaClient Client => _client;
 
         private readonly TabStatusLine _status;
-        private readonly IDisposable _saveButtonState;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         public TabCommandTable Commands { get; }
 
@@ -301,6 +301,12 @@ namespace UoFiddler.Controls.UserControls
         {
             // Keep the name being typed; a rejected name keeps the edit open and nothing is saved
             if (!CommitOpenEdit())
+            {
+                return;
+            }
+
+            // Nothing unsaved: nothing is written. Skills shown under Misc for a missing group still save.
+            if (_invalidGroupCount == 0 && _saveButtonState.SkipUnchanged(_status))
             {
                 return;
             }

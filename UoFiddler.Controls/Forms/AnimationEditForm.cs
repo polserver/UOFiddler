@@ -2067,7 +2067,7 @@ namespace UoFiddler.Controls.Forms
 
                 if (animType == AnimationEditStore.ActionVdType)
                 {
-                    MessageBox.Show("This .vd holds a single action. Use Import > Action from .vd on an action instead.",
+                    MessageBox.Show("This .vd holds a single action. Use Import > Action from .vd... on an action instead.",
                         "Import", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
@@ -2301,7 +2301,7 @@ namespace UoFiddler.Controls.Forms
 
                 if (animType != AnimationEditStore.ActionVdType)
                 {
-                    MessageBox.Show("This .vd holds a whole body. Use Import > Body from .vd on the body instead.",
+                    MessageBox.Show("This .vd holds a whole body. Use Import > Body from .vd... on the body instead.",
                         "Import", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }

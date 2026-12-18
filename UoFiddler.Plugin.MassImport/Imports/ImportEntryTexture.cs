@@ -47,10 +47,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
                 Client.Textures.Remove(Index);
             }
 
+            // Marked unsaved even with direct save: a refused or failed save must not lose the import.
+            Changes.SetChanged(FileChangeTracker.Texture, true);
             if (!direct)
             {
                 Events.RaiseTextureChanged(this, Index);
-                Changes.SetChanged(FileChangeTracker.Texture, true);
             }
 
             changedClasses["Texture"] = true;

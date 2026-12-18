@@ -47,10 +47,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
                 Client.Art.RemoveStatic(Index);
             }
 
+            // Marked unsaved even with direct save: a refused or failed save must not lose the import.
+            Changes.SetChanged(FileChangeTracker.Art, true);
             if (!direct)
             {
                 Events.RaiseItemChanged(this, Index);
-                Changes.SetChanged(FileChangeTracker.Art, true);
             }
 
             changedClasses["Art"] = true;

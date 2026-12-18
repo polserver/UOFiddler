@@ -60,6 +60,16 @@ namespace UoFiddler.Controls.Classes.TabCommands
         }
 
         /// <summary>
+        /// Shows a plain message (not a link).
+        /// </summary>
+        public void ShowMessage(string text)
+        {
+            _folder = null;
+            _messageLabel.Text = text;
+            _messageLabel.IsLink = false;
+        }
+
+        /// <summary>
         /// Empties the message; tabs call this when the selection changes so it never describes another entry.
         /// </summary>
         public void ClearMessage()

@@ -47,10 +47,11 @@ namespace UoFiddler.Plugin.MassImport.Imports
                 Client.Gumps.RemoveGump(Index);
             }
 
+            // Marked unsaved even with direct save: a refused or failed save must not lose the import.
+            Changes.SetChanged(FileChangeTracker.Gumps, true);
             if (!direct)
             {
                 Events.RaiseGumpChanged(this, Index);
-                Changes.SetChanged(FileChangeTracker.Gumps, true);
             }
 
             changedClasses["Gumps"] = true;
