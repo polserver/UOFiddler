@@ -68,7 +68,6 @@ namespace UoFiddler.Plugin.Compare.UserControls
             {
                 _session.Dispose();
                 _rowBrush.Dispose();
-                _comparer.Dispose();
             };
         }
 

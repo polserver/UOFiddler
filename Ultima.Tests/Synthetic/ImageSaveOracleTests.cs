@@ -11,8 +11,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Threading.Tasks;
 using Ultima.Imaging;
@@ -56,7 +54,7 @@ namespace Ultima.Tests.Synthetic
 
         // ---- Art ----
 
-        private static unsafe (byte[] Index, byte[] Data) OldArtSave(ArtStore art)
+        private static (byte[] Index, byte[] Data) OldArtSave(ArtStore art)
         {
             Dictionary<UInt128, ImageData> landImageData = new Dictionary<UInt128, ImageData>();
             Dictionary<(UInt128 Hash, int Width, int Height), ImageData> staticImageData =
@@ -73,9 +71,10 @@ namespace Ultima.Tests.Synthetic
                     UoImage image = index < 0x4000
                         ? art.GetLand(index)
                         : art.GetStatic(index - 0x4000, false);
-                    // The old save read GDI bitmaps: the oracle still does, from a copy of the image's pixels.
-                    using Bitmap bmp = image == null ? null : Pixels.Create(image.Width, image.Height, Pixels.Read(image));
-                    if (bmp == null)
+                    // The old save read a locked bitmap: the oracle reads a plain pixel grid copied from the image.
+                    PixelGrid grid = image == null ? null : new PixelGrid(image.Width, image.Height, Pixels.Read(image));
+                    ushort[] data = grid?.Data;
+                    if (grid == null)
                     {
                         binidx.Write(-1); // lookup
                         binidx.Write(0);  // Length
@@ -83,60 +82,50 @@ namespace Ultima.Tests.Synthetic
                     }
                     else if (index < 0x4000)
                     {
-                        BitmapData bd = bmp.LockBits(
-                            new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly,
-                            PixelFormat.Format16bppArgb1555);
-                        try
+                        UInt128 hash = grid.Hash128();
+                        if (landImageData.TryGetValue(hash, out ImageData existing))
                         {
-                            UInt128 hash = bd.Hash128();
-                            if (landImageData.TryGetValue(hash, out ImageData existing))
-                            {
-                                binidx.Write(existing.Position); // lookup
-                                binidx.Write(existing.Length);
-                                binidx.Write(0);
-                                continue;
-                            }
-
-                            ushort* line = (ushort*)bd.Scan0;
-                            int delta = bd.Stride >> 1;
-                            binidx.Write((int)binmul.BaseStream.Position); // lookup
-                            int length = (int)binmul.BaseStream.Position;
-                            int x = 22;
-                            int lineWidth = 2;
-                            for (int m = 0; m < 22; ++m, line += delta, lineWidth += 2)
-                            {
-                                --x;
-                                ushort* cur = line;
-                                for (int n = 0; n < lineWidth; ++n)
-                                {
-                                    binmul.Write((ushort)(cur[x + n] ^ 0x8000));
-                                }
-                            }
-
-                            x = 0;
-                            lineWidth = 44;
-                            line = (ushort*)bd.Scan0;
-                            line += delta * 22;
-                            for (int m = 0; m < 22; m++, line += delta, ++x, lineWidth -= 2)
-                            {
-                                ushort* cur = line;
-                                for (int n = 0; n < lineWidth; n++)
-                                {
-                                    binmul.Write((ushort)(cur[x + n] ^ 0x8000));
-                                }
-                            }
-
-                            int start = length;
-                            length = (int)binmul.BaseStream.Position - length;
-                            binidx.Write(length);
+                            binidx.Write(existing.Position); // lookup
+                            binidx.Write(existing.Length);
                             binidx.Write(0);
+                            continue;
+                        }
 
-                            landImageData[hash] = new ImageData { Position = start, Length = length };
-                        }
-                        finally
+                        int line = 0;
+                        int delta = grid.Width;
+                        binidx.Write((int)binmul.BaseStream.Position); // lookup
+                        int length = (int)binmul.BaseStream.Position;
+                        int x = 22;
+                        int lineWidth = 2;
+                        for (int m = 0; m < 22; ++m, line += delta, lineWidth += 2)
                         {
-                            bmp.UnlockBits(bd);
+                            --x;
+                            int cur = line;
+                            for (int n = 0; n < lineWidth; ++n)
+                            {
+                                binmul.Write((ushort)(data[cur + x + n] ^ 0x8000));
+                            }
                         }
+
+                        x = 0;
+                        lineWidth = 44;
+                        line = 0;
+                        line += delta * 22;
+                        for (int m = 0; m < 22; m++, line += delta, ++x, lineWidth -= 2)
+                        {
+                            int cur = line;
+                            for (int n = 0; n < lineWidth; n++)
+                            {
+                                binmul.Write((ushort)(data[cur + x + n] ^ 0x8000));
+                            }
+                        }
+
+                        int start = length;
+                        length = (int)binmul.BaseStream.Position - length;
+                        binidx.Write(length);
+                        binidx.Write(0);
+
+                        landImageData[hash] = new ImageData { Position = start, Length = length };
                     }
                     else
                     {
@@ -148,99 +137,91 @@ namespace Ultima.Tests.Synthetic
                             continue;
                         }
 
-                        BitmapData bd = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-                        try
+                        UInt128 hash = grid.Hash128();
+                        if (staticImageData.TryGetValue((hash, grid.Width, grid.Height), out ImageData existing))
                         {
-                            UInt128 hash = bd.Hash128();
-                            if (staticImageData.TryGetValue((hash, bmp.Width, bmp.Height), out ImageData existing))
-                            {
-                                binidx.Write(existing.Position); // lookup
-                                binidx.Write(existing.Length);
-                                binidx.Write(0);
-                                continue;
-                            }
+                            binidx.Write(existing.Position); // lookup
+                            binidx.Write(existing.Length);
+                            binidx.Write(0);
+                            continue;
+                        }
 
-                            ushort* line = (ushort*)bd.Scan0;
-                            int delta = bd.Stride >> 1;
-                            binidx.Write((int)binmul.BaseStream.Position); // lookup
-                            int length = (int)binmul.BaseStream.Position;
-                            binmul.Write(1234); // header
-                            binmul.Write((short)bmp.Width);
-                            binmul.Write((short)bmp.Height);
-                            int lookup = (int)binmul.BaseStream.Position;
-                            int streamLoc = lookup + (bmp.Height * 2);
-                            int width = 0;
-                            for (int i = 0; i < bmp.Height; ++i) // fill lookup
-                            {
-                                binmul.Write((ushort)width);
-                            }
+                        int line = 0;
+                        int delta = grid.Width;
+                        binidx.Write((int)binmul.BaseStream.Position); // lookup
+                        int length = (int)binmul.BaseStream.Position;
+                        binmul.Write(1234); // header
+                        binmul.Write((short)grid.Width);
+                        binmul.Write((short)grid.Height);
+                        int lookup = (int)binmul.BaseStream.Position;
+                        int streamLoc = lookup + (grid.Height * 2);
+                        int width = 0;
+                        for (int i = 0; i < grid.Height; ++i) // fill lookup
+                        {
+                            binmul.Write((ushort)width);
+                        }
 
-                            for (int y = 0; y < bmp.Height; ++y, line += delta)
+                        for (int y = 0; y < grid.Height; ++y, line += delta)
+                        {
+                            int cur = line;
+                            width = (int)(binmul.BaseStream.Position - streamLoc) / 2;
+                            binmul.BaseStream.Seek(lookup + (y * 2), SeekOrigin.Begin);
+                            binmul.Write((ushort)width);
+                            binmul.BaseStream.Seek(streamLoc + (width * 2), SeekOrigin.Begin);
+                            int i = 0;
+                            int x = 0;
+                            while (i < grid.Width)
                             {
-                                ushort* cur = line;
-                                width = (int)(binmul.BaseStream.Position - streamLoc) / 2;
-                                binmul.BaseStream.Seek(lookup + (y * 2), SeekOrigin.Begin);
-                                binmul.Write((ushort)width);
-                                binmul.BaseStream.Seek(streamLoc + (width * 2), SeekOrigin.Begin);
-                                int i = 0;
-                                int x = 0;
-                                while (i < bmp.Width)
+                                for (i = x; i <= grid.Width; ++i)
                                 {
-                                    for (i = x; i <= bmp.Width; ++i)
-                                    {
-                                        // first pixel set
-                                        if (i >= bmp.Width)
-                                        {
-                                            continue;
-                                        }
-
-                                        if ((cur[i] & 0x8000) != 0)
-                                        {
-                                            break;
-                                        }
-                                    }
-
-                                    if (i >= bmp.Width)
+                                    // first pixel set
+                                    if (i >= grid.Width)
                                     {
                                         continue;
                                     }
 
-                                    int j;
-                                    for (j = i + 1; j < bmp.Width; ++j)
+                                    if ((data[cur + i] & 0x8000) != 0)
                                     {
-                                        // next non set pixel
-                                        if ((cur[j] & 0x8000) == 0)
-                                        {
-                                            break;
-                                        }
+                                        break;
                                     }
-
-                                    binmul.Write((short)(i - x)); // xOffset
-                                    binmul.Write((short)(j - i)); // run
-
-                                    for (int p = i; p < j; ++p)
-                                    {
-                                        binmul.Write((ushort)(cur[p] ^ 0x8000));
-                                    }
-
-                                    x = j;
                                 }
 
-                                binmul.Write((short)0); // xOffset
-                                binmul.Write((short)0); // Run
+                                if (i >= grid.Width)
+                                {
+                                    continue;
+                                }
+
+                                int j;
+                                for (j = i + 1; j < grid.Width; ++j)
+                                {
+                                    // next non set pixel
+                                    if ((data[cur + j] & 0x8000) == 0)
+                                    {
+                                        break;
+                                    }
+                                }
+
+                                binmul.Write((short)(i - x)); // xOffset
+                                binmul.Write((short)(j - i)); // run
+
+                                for (int p = i; p < j; ++p)
+                                {
+                                    binmul.Write((ushort)(data[cur + p] ^ 0x8000));
+                                }
+
+                                x = j;
                             }
 
-                            int start = length;
-                            length = (int)binmul.BaseStream.Position - length;
-                            binidx.Write(length);
-                            binidx.Write(0);
+                            binmul.Write((short)0); // xOffset
+                            binmul.Write((short)0); // Run
+                        }
 
-                            staticImageData[(hash, bmp.Width, bmp.Height)] = new ImageData { Position = start, Length = length };
-                        }
-                        finally
-                        {
-                            bmp.UnlockBits(bd);
-                        }
+                        int start = length;
+                        length = (int)binmul.BaseStream.Position - length;
+                        binidx.Write(length);
+                        binidx.Write(0);
+
+                        staticImageData[(hash, grid.Width, grid.Height)] = new ImageData { Position = start, Length = length };
                     }
                 }
 
@@ -307,7 +288,7 @@ namespace Ultima.Tests.Synthetic
 
         // ---- Gumps ----
 
-        private static unsafe (byte[] Index, byte[] Data) OldGumpSave(GumpStore gumps)
+        private static (byte[] Index, byte[] Data) OldGumpSave(GumpStore gumps)
         {
             const int defaultIdxEntryCount = 0x10000;
             int indexLength = gumps.GetCount();
@@ -322,8 +303,9 @@ namespace Ultima.Tests.Synthetic
                 for (int index = 0; index < indexLength; index++)
                 {
                     UoImage image = gumps.GetGump(index);
-                    using Bitmap bmp = image == null ? null : Pixels.Create(image.Width, image.Height, Pixels.Read(image));
-                    if (bmp == null)
+                    PixelGrid grid = image == null ? null : new PixelGrid(image.Width, image.Height, Pixels.Read(image));
+                    ushort[] data = grid?.Data;
+                    if (grid == null)
                     {
                         binidx.Write(-1); // lookup
                         binidx.Write(0); // length
@@ -331,26 +313,23 @@ namespace Ultima.Tests.Synthetic
                     }
                     else
                     {
-                        BitmapData bd = bmp.LockBits(
-                            new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly,
-                            PixelFormat.Format16bppArgb1555);
 
-                        ushort* line = (ushort*)bd.Scan0;
-                        int delta = bd.Stride >> 1;
+                        int line = 0;
+                        int delta = grid.Width;
 
                         lastRealIndex = index;
 
                         binidx.Write((int)fsmul.Position); // lookup
                         int length = (int)fsmul.Position;
                         const int fill = 0;
-                        for (int i = 0; i < bmp.Height; ++i)
+                        for (int i = 0; i < grid.Height; ++i)
                         {
                             binmul.Write(fill);
                         }
 
-                        for (int y = 0; y < bmp.Height; ++y, line += delta)
+                        for (int y = 0; y < grid.Height; ++y, line += delta)
                         {
-                            ushort* cur = line;
+                            int cur = line;
 
                             int x = 0;
                             int current = (int)fsmul.Position;
@@ -359,13 +338,13 @@ namespace Ultima.Tests.Synthetic
                             binmul.Write(offset);
                             fsmul.Seek(length + (offset * 4), SeekOrigin.Begin);
 
-                            while (x < bd.Width)
+                            while (x < grid.Width)
                             {
                                 int run = 1;
-                                ushort c = cur[x];
-                                while ((x + run) < bd.Width)
+                                ushort c = data[cur + x];
+                                while ((x + run) < grid.Width)
                                 {
-                                    if (c != cur[x + run])
+                                    if (c != data[cur + x + run])
                                     {
                                         break;
                                     }
@@ -389,9 +368,8 @@ namespace Ultima.Tests.Synthetic
 
                         length = (int)fsmul.Position - length;
                         binidx.Write(length);
-                        binidx.Write((bmp.Width << 16) + bmp.Height);
+                        binidx.Write((grid.Width << 16) + grid.Height);
 
-                        bmp.UnlockBits(bd);
                     }
                 }
 
@@ -457,7 +435,7 @@ namespace Ultima.Tests.Synthetic
 
         // ---- Textures ----
 
-        private static unsafe (byte[] Index, byte[] Data) OldTextureSave(TextureStore textures)
+        private static (byte[] Index, byte[] Data) OldTextureSave(TextureStore textures)
         {
             Dictionary<UInt128, ImageData> checksums = new Dictionary<UInt128, ImageData>();
 
@@ -470,9 +448,10 @@ namespace Ultima.Tests.Synthetic
                 for (int index = 0; index < textures.GetIdxLength(); ++index)
                 {
                     UoImage image = textures.GetTexture(index);
-                    // The old save read GDI bitmaps: the oracle still does, from a copy of the image's pixels.
-                    using Bitmap bmp = image == null ? null : Pixels.Create(image.Width, image.Height, Pixels.Read(image));
-                    if (bmp == null)
+                    // The old save read a locked bitmap: the oracle reads a plain pixel grid copied from the image.
+                    PixelGrid grid = image == null ? null : new PixelGrid(image.Width, image.Height, Pixels.Read(image));
+                    ushort[] data = grid?.Data;
+                    if (grid == null)
                     {
                         binIdx.Write(0); // lookup
                         binIdx.Write(0); // length
@@ -480,47 +459,37 @@ namespace Ultima.Tests.Synthetic
                     }
                     else
                     {
-                        BitmapData bd = bmp.LockBits(
-                            new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly,
-                            PixelFormat.Format16bppArgb1555);
-                        try
+                        UInt128 hash = grid.Hash128();
+                        if (checksums.TryGetValue(hash, out ImageData existing))
                         {
-                            UInt128 hash = bd.Hash128();
-                            if (checksums.TryGetValue(hash, out ImageData existing))
-                            {
-                                binIdx.Write(existing.Position); // lookup
-                                binIdx.Write(existing.Length); // length
-                                binIdx.Write(existing.Extra); // extra
-                                continue;
-                            }
-
-                            ushort* line = (ushort*)bd.Scan0;
-                            int delta = bd.Stride >> 1;
-
-                            binIdx.Write((int)binMul.BaseStream.Position); // lookup
-                            int length = (int)binMul.BaseStream.Position;
-
-                            for (int y = 0; y < bmp.Height; ++y, line += delta)
-                            {
-                                ushort* cur = line;
-                                for (int x = 0; x < bmp.Width; ++x)
-                                {
-                                    binMul.Write((ushort)(cur[x] ^ 0x8000));
-                                }
-                            }
-
-                            int start = length;
-                            length = (int)binMul.BaseStream.Position - length;
-                            binIdx.Write(length);
-                            int extra = length == 0x8000 ? 1 : 0;
-                            binIdx.Write(extra);
-
-                            checksums[hash] = new ImageData { Position = start, Length = length, Extra = extra };
+                            binIdx.Write(existing.Position); // lookup
+                            binIdx.Write(existing.Length); // length
+                            binIdx.Write(existing.Extra); // extra
+                            continue;
                         }
-                        finally
+
+                        int line = 0;
+                        int delta = grid.Width;
+
+                        binIdx.Write((int)binMul.BaseStream.Position); // lookup
+                        int length = (int)binMul.BaseStream.Position;
+
+                        for (int y = 0; y < grid.Height; ++y, line += delta)
                         {
-                            bmp.UnlockBits(bd);
+                            int cur = line;
+                            for (int x = 0; x < grid.Width; ++x)
+                            {
+                                binMul.Write((ushort)(data[cur + x] ^ 0x8000));
+                            }
                         }
+
+                        int start = length;
+                        length = (int)binMul.BaseStream.Position - length;
+                        binIdx.Write(length);
+                        int extra = length == 0x8000 ? 1 : 0;
+                        binIdx.Write(extra);
+
+                        checksums[hash] = new ImageData { Position = start, Length = length, Extra = extra };
                     }
                 }
 
@@ -560,7 +529,7 @@ namespace Ultima.Tests.Synthetic
 
         // ---- Light ----
 
-        private static unsafe (byte[] Index, byte[] Data) OldLightSave(LightStore light)
+        private static (byte[] Index, byte[] Data) OldLightSave(LightStore light)
         {
             MemoryStream fsidx = new MemoryStream();
             MemoryStream fsmul = new MemoryStream();
@@ -570,9 +539,10 @@ namespace Ultima.Tests.Synthetic
                 for (int index = 0; index < 100; index++)
                 {
                     UoImage image = light.GetLight(index);
-                    using Bitmap bmp = image == null ? null : Pixels.Create(image.Width, image.Height, Pixels.Read(image));
+                    PixelGrid grid = image == null ? null : new PixelGrid(image.Width, image.Height, Pixels.Read(image));
+                    ushort[] data = grid?.Data;
 
-                    if (bmp == null)
+                    if (grid == null)
                     {
                         binidx.Write(-1); // lookup
                         binidx.Write(0); // length
@@ -580,22 +550,19 @@ namespace Ultima.Tests.Synthetic
                     }
                     else
                     {
-                        BitmapData bd = bmp.LockBits(
-                            new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly,
-                            PixelFormat.Format16bppArgb1555);
-                        ushort* line = (ushort*)bd.Scan0;
-                        int delta = bd.Stride >> 1;
+                        int line = 0;
+                        int delta = grid.Width;
 
                         binidx.Write((int)fsmul.Position); //lookup
                         int length = (int)fsmul.Position;
 
-                        for (int y = 0; y < bmp.Height; ++y, line += delta)
+                        for (int y = 0; y < grid.Height; ++y, line += delta)
                         {
-                            ushort* cur = line;
-                            ushort* end = cur + bmp.Width;
+                            int cur = line;
+                            int end = cur + grid.Width;
                             while (cur < end)
                             {
-                                ushort ccur = *cur++;
+                                ushort ccur = data[cur++];
                                 sbyte value = 0;
 
                                 if (ccur > 0)
@@ -614,8 +581,7 @@ namespace Ultima.Tests.Synthetic
 
                         length = (int)fsmul.Position - length;
                         binidx.Write(length);
-                        binidx.Write((bmp.Height << 16) + bmp.Width);
-                        bmp.UnlockBits(bd);
+                        binidx.Write((grid.Height << 16) + grid.Width);
                     }
                 }
 

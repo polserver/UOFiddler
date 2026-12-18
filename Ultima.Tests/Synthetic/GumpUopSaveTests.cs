@@ -92,8 +92,8 @@ namespace Ultima.Tests.Synthetic
             client.Gumps.Save(mulDirectory);
 
             string uop = Path.Combine(directory, _uopName);
-            new LegacyMulFileConverter(NullLogger.Instance).ToUop(Path.Combine(mulDirectory, "Gumpart.mul"),
-                Path.Combine(mulDirectory, "Gumpidx.mul"), uop, FileType.GumpartLegacyMul, 0,
+            new LegacyMulFileConverter(NullLogger.Instance).ToUop(Path.Combine(mulDirectory, "gumpart.mul"),
+                Path.Combine(mulDirectory, "gumpidx.mul"), uop, FileType.GumpartLegacyMul, 0,
                 UopFileNames.DefaultCompression(FileType.GumpartLegacyMul));
 
             return uop;

@@ -10,10 +10,7 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
-using System.Security.Cryptography;
 using Ultima;
 using Ultima.Imaging;
 
@@ -23,17 +20,13 @@ namespace UoFiddler.Plugin.Compare.Classes
     /// <summary>
     /// Tells whether two images are the same: missing on both sides counts as the same, missing on one
     /// side or a different size as different, otherwise the pixels decide. Art from the files is compared
-    /// as decoded 16-bit pixels, art edited in memory by its image's pixels; other bitmaps that are not both
-    /// 16bppArgb1555 are compared by their PNG encoding, which keeps the colour of transparent pixels as the
-    /// 16-bit comparison does.
+    /// as decoded 16-bit pixels, art edited in memory by its image's pixels.
     /// </summary>
-    internal sealed class ImageComparer : IDisposable
+    internal sealed class ImageComparer
     {
         // A static bigger than this is compared through its images.
         private const int MaxPixels = 1 << 24;
 
-        private readonly ImageConverter _converter = new ImageConverter();
-        private readonly SHA256 _sha256 = SHA256.Create();
         private ushort[] _first = new ushort[44 * 44];
         private ushort[] _second = new ushort[44 * 44];
 
@@ -106,83 +99,6 @@ namespace UoFiddler.Plugin.Compare.Classes
         }
 
         /// <summary>
-        /// Compares two bitmaps, either of which may be null: by their 16-bit pixels when both are
-        /// 16bppArgb1555, otherwise by their PNG encoding.
-        /// </summary>
-        public bool SameBitmaps(Bitmap first, Bitmap second)
-        {
-            if (first == null || second == null)
-            {
-                return first == null && second == null;
-            }
-
-            if (first.Size != second.Size)
-            {
-                return false;
-            }
-
-            if (first.PixelFormat != PixelFormat.Format16bppArgb1555 || second.PixelFormat != PixelFormat.Format16bppArgb1555)
-            {
-                return SameEncoded(first, second);
-            }
-
-            return SamePixels(first, second);
-        }
-
-        /// <summary>
-        /// The comparison of PNG encodings, for bitmaps of any pixel format.
-        /// </summary>
-        private bool SameEncoded(Bitmap first, Bitmap second)
-        {
-            if (first == null || second == null)
-            {
-                return first == null && second == null;
-            }
-
-            if (first.Size != second.Size)
-            {
-                return false;
-            }
-
-            byte[] bytes1 = (byte[])_converter.ConvertTo(first, typeof(byte[]));
-            byte[] bytes2 = (byte[])_converter.ConvertTo(second, typeof(byte[]));
-            return _sha256.ComputeHash(bytes1).AsSpan().SequenceEqual(_sha256.ComputeHash(bytes2));
-        }
-
-        private static unsafe bool SamePixels(Bitmap first, Bitmap second)
-        {
-            Rectangle rect = new Rectangle(0, 0, first.Width, first.Height);
-            BitmapData data1 = first.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-            try
-            {
-                BitmapData data2 = second.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-                try
-                {
-                    int rowBytes = first.Width * 2;
-                    for (int y = 0; y < first.Height; ++y)
-                    {
-                        ReadOnlySpan<byte> row1 = new ReadOnlySpan<byte>((byte*)data1.Scan0 + ((long)y * data1.Stride), rowBytes);
-                        ReadOnlySpan<byte> row2 = new ReadOnlySpan<byte>((byte*)data2.Scan0 + ((long)y * data2.Stride), rowBytes);
-                        if (!row1.SequenceEqual(row2))
-                        {
-                            return false;
-                        }
-                    }
-
-                    return true;
-                }
-                finally
-                {
-                    second.UnlockBits(data2);
-                }
-            }
-            finally
-            {
-                first.UnlockBits(data1);
-            }
-        }
-
-        /// <summary>
         /// Decodes a static into <paramref name="buffer"/> as <see cref="ArtStore.GetStatic(int, bool)"/>
         /// would: <paramref name="found"/> is false where that returns null. Returns false for a static too
         /// big for the buffer, which the caller compares through images.
@@ -244,11 +160,6 @@ namespace UoFiddler.Plugin.Compare.Classes
             {
                 return false;
             }
-        }
-
-        public void Dispose()
-        {
-            _sha256.Dispose();
         }
     }
 }

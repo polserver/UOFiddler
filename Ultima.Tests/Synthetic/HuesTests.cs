@@ -181,7 +181,7 @@ namespace Ultima.Tests.Synthetic
             }
         }
 
-        // Expected arrays were captured from the Bitmap based Hue.ApplyTo before it left the public API.
+        // Expected arrays were captured from the earlier GDI implementation of Hue.ApplyTo.
         // Pixels: transparent, gray, red, alpha-off black, mixed grays and colors; 4x4.
         [Test]
         [Arguments(false, new ushort[] { 0x0000, 0x8146, 0x81D9, 0x8100, 0x8146, 0x819A, 0x81D9, 0x8100, 0x8107, 0x81D9, 0x8100, 0x8107, 0x8131, 0x0000, 0x81D9, 0x8170 })]

@@ -1141,8 +1141,8 @@ namespace Ultima
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            string idx = Path.Combine(path, "Gumpidx.mul");
-            string mul = Path.Combine(path, "Gumpart.mul");
+            string idx = Path.Combine(path, "gumpidx.mul");
+            string mul = Path.Combine(path, "gumpart.mul");
 
             // Three ints per entry (lookup, length, extra), written in one call at the end.
             int[] idxRecords = new int[_indexLength * 3];
