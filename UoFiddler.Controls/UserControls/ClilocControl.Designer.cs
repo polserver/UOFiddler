@@ -169,6 +169,7 @@ namespace UoFiddler.Controls.UserControls
             // 
             // toolStrip1
             // 
+            toolStrip1.GripStyle = System.Windows.Forms.ToolStripGripStyle.Hidden;
             toolStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { LangComboBox, toolStripSeparator1, NumberToolStripLabel, GotoEntry, TextToolStripLabel, FindEntry, FindButton, RegexToolStripButton, toolStripSeparator2, toolStripDropDownButton1, toolStripButton1 });
             toolStrip1.Location = new System.Drawing.Point(0, 0);
             toolStrip1.Name = "toolStrip1";

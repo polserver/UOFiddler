@@ -169,6 +169,7 @@ namespace UoFiddler.Controls.UserControls
             searchToolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { searchToolStripLabel, searchToolStripTextBox, findNextToolStripButton, toolStripSeparator2, SettingsButton, miscToolStripDropDownButton });
             searchToolStrip.Location = new System.Drawing.Point(0, 0);
             searchToolStrip.Name = "searchToolStrip";
+            searchToolStrip.RenderMode = System.Windows.Forms.ToolStripRenderMode.System;
             searchToolStrip.Size = new System.Drawing.Size(740, 25);
             searchToolStrip.TabIndex = 2;
             //

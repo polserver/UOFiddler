@@ -63,6 +63,7 @@ namespace UoFiddler.Controls.UserControls
             //
             // toolStrip
             //
+            toolStrip.GripStyle = System.Windows.Forms.ToolStripGripStyle.Hidden;
             toolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
                 ReloadButton,
                 toolStripSeparator1,
@@ -70,6 +71,7 @@ namespace UoFiddler.Controls.UserControls
                 SaveButton});
             toolStrip.Location = new System.Drawing.Point(0, 0);
             toolStrip.Name = "toolStrip";
+            toolStrip.RenderMode = System.Windows.Forms.ToolStripRenderMode.System;
             toolStrip.Size = new System.Drawing.Size(800, 25);
             toolStrip.TabIndex = 0;
             //
