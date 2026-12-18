@@ -49,9 +49,8 @@ namespace Ultima
         private readonly Func<IBodyTableStore> _bodyTable;
         private readonly IMobTypeStore _mobTypes;
 
-        // LRU decode cache shared by the MUL and UOP paths. Bitmaps it returns
-        // are cache-owned and borrowed by callers — do NOT dispose them; clone
-        // first if you need an owned copy (e.g. to feed AnimatedPictureBox).
+        // LRU decode cache shared by the MUL and UOP paths. Frames it returns
+        // are shared and their images frozen; use CreateImage for an owned copy.
         private readonly LruAnimationCache _cache;
 
         private FileIndex _fileIndex;

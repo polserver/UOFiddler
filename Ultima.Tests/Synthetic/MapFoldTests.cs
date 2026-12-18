@@ -11,13 +11,12 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -330,29 +329,15 @@ namespace Ultima.Tests.Synthetic
         private static ushort[] Render(Map map, bool statics)
         {
             map.ResetCache();
-            using Bitmap bmp = map.GetImage(0, 0, _blocks, _blocks, statics);
-            return Pixels.Read(bmp).Select(p => (ushort)(p & 0x7FFF)).ToArray();
+            UoImage image = map.GetImage(0, 0, _blocks, _blocks, statics);
+            return Pixels.Read(image).Select(p => (ushort)(p & 0x7FFF)).ToArray();
         }
 
-        private static unsafe byte[] RenderAltitude(Map map, bool statics)
+        private static byte[] RenderAltitude(Map map, bool statics)
         {
             map.ResetCache();
-            using Bitmap bmp = map.GetImageWithAltitude(0, 0, _blocks, _blocks, statics, MapAltitudeMode.Altitude);
-            byte[] result = new byte[bmp.Width * bmp.Height];
-            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format8bppIndexed);
-            try
-            {
-                for (int y = 0; y < bmp.Height; ++y)
-                {
-                    new ReadOnlySpan<byte>((byte*)bd.Scan0 + (y * bd.Stride), bmp.Width).CopyTo(result.AsSpan(y * bmp.Width));
-                }
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
-            }
-
-            return result;
+            UoImage image = map.GetImageWithAltitude(0, 0, _blocks, _blocks, statics, MapAltitudeMode.Altitude);
+            return image.Bytes.ToArray();
         }
 
         /// <summary>
@@ -527,7 +512,7 @@ namespace Ultima.Tests.Synthetic
                 tiles.FoldStatics(last, last, true, ref folder);
             }).Throws<EndOfStreamException>();
             await Assert.That(() => tiles.ReadStaticBlock(last, last, true)).Throws<EndOfStreamException>();
-            await Assert.That(() => map.GetImage(0, 0, _blocks, _blocks, true).Dispose()).Throws<EndOfStreamException>();
+            await Assert.That(() => map.GetImage(0, 0, _blocks, _blocks, true)).Throws<EndOfStreamException>();
             await Assert.That(() => map.ReportInvisibleStatics(dir.Output)).Throws<EndOfStreamException>();
 
             // Land and the other blocks still read.

@@ -20,6 +20,8 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.UserControls;
@@ -640,7 +642,7 @@ namespace UoFiddler.Controls.Forms
                 e.Graphics.FillRectangle(_galleryBackgroundBrush, tileRect);
             }
 
-            Bitmap bmp = TryGetFirstFrame(body);
+            using Bitmap bmp = TryGetFirstFrame(body)?.ToBitmap();
             if (bmp != null)
             {
                 int maxW = tileRect.Width;
@@ -666,7 +668,7 @@ namespace UoFiddler.Controls.Forms
             e.Graphics.Clip = previousClip;
         }
 
-        private Bitmap TryGetFirstFrame(int body)
+        private UoImage TryGetFirstFrame(int body)
         {
             // Walk a few action slots — body 0 may not have action 0 defined,
             // but a later action may exist; pick the first that returns frames.
@@ -684,7 +686,7 @@ namespace UoFiddler.Controls.Forms
                     continue;
                 }
 
-                Bitmap[] frames = anim.GetFrames();
+                UoImage[] frames = anim.GetFrames();
                 if (frames != null && frames.Length > 0 && frames[0] != null)
                 {
                     return frames[0];
@@ -1462,7 +1464,7 @@ namespace UoFiddler.Controls.Forms
                     for (int i = 0; i < 5; ++i)
                     {
                         AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, body, a, i);
-                        Bitmap[] bits = edit?.GetFrames();
+                        UoImage[] bits = edit?.GetFrames();
                         if (bits == null)
                         {
                             continue;
@@ -1476,7 +1478,10 @@ namespace UoFiddler.Controls.Forms
                             }
 
                             string filename = string.Format("anim{5}_{0}_{1}_{2}_{3}{4}", body, a, i, j, menu.Tag, _fileType);
-                            SaveFrameImage(bits[j], Path.Combine(path, filename), format);
+                            using (Bitmap bit = bits[j].ToBitmap())
+                            {
+                                SaveFrameImage(bit, Path.Combine(path, filename), format);
+                            }
                         }
                     }
                 }
@@ -1486,7 +1491,7 @@ namespace UoFiddler.Controls.Forms
                 for (int i = 0; i < 5; ++i)
                 {
                     AnimIdx edit = _client.AnimationEdit.GetAnimation(_fileType, body, action, i);
-                    Bitmap[] bits = edit?.GetFrames();
+                    UoImage[] bits = edit?.GetFrames();
                     if (bits == null)
                     {
                         continue;
@@ -1500,7 +1505,10 @@ namespace UoFiddler.Controls.Forms
                         }
 
                         string filename = string.Format("anim{5}_{0}_{1}_{2}_{3}{4}", body, action, i, j, menu.Tag, _fileType);
-                        SaveFrameImage(bits[j], Path.Combine(path, filename), format);
+                        using (Bitmap bit = bits[j].ToBitmap())
+                        {
+                            SaveFrameImage(bit, Path.Combine(path, filename), format);
+                        }
                     }
                 }
             }
@@ -1703,7 +1711,7 @@ namespace UoFiddler.Controls.Forms
                         return;
                     }
 
-                    edit.ReplaceFrame(bitmap, frameIndex);
+                    edit.ReplaceFrame(ToFrameImage(bitmap), frameIndex);
 
                     InvalidateFrames();
 
@@ -1779,7 +1787,7 @@ namespace UoFiddler.Controls.Forms
                                     //End of Soulblighter Modifications
                                     else
                                     {
-                                        edit.AddFrame(bitmap);
+                                        edit.AddFrame(ToFrameImage(bitmap));
 
                                         VirtualTreeNode node = GetNode(_currentBody);
                                         if (node != null)
@@ -1845,11 +1853,11 @@ namespace UoFiddler.Controls.Forms
                 }
 
                 // One palette for all frames, not just the first
-                edit.FitPalette(bitBmp);
+                edit.FitPalette(ToFrameImages(bitBmp));
 
                 for (int index = 0; index < frameCount; index++)
                 {
-                    edit.AddFrame(bitBmp[index], bitBmp[index].Width / 2);
+                    edit.AddFrame(ToFrameImage(bitBmp[index]), bitBmp[index].Width / 2);
                     VirtualTreeNode node = GetNode(_currentBody);
                     if (node != null)
                     {
@@ -1927,12 +1935,12 @@ namespace UoFiddler.Controls.Forms
             if ((string)menu.Tag == "txt")
             {
                 string path = Path.Combine(_settings.OutputPath, name + ".txt");
-                edit.ExportPalette(path, 0);
+                edit.ExportPalette(path);
             }
             else
             {
                 string path = Path.Combine(_settings.OutputPath, name + "." + (string)menu.Tag);
-                edit.ExportPalette(path, (string)menu.Tag == "bmp" ? 1 : 2);
+                SavePaletteImage(edit, path, (string)menu.Tag == "bmp" ? ImageFormat.Bmp : ImageFormat.Tiff);
             }
 
             MessageBox.Show($"Palette saved to {_settings.OutputPath}", "Saved", MessageBoxButtons.OK,
@@ -2714,11 +2722,12 @@ namespace UoFiddler.Controls.Forms
 
                     edit.ClearFrames();
                     // One palette for the whole direction
-                    edit.FitPalette(bitmaps);
-                    for (int i = 0; i < bitmaps.Count; ++i)
+                    UoImage[] images = ToFrameImages(bitmaps);
+                    edit.FitPalette(images);
+                    for (int i = 0; i < images.Length; ++i)
                     {
-                        Point center = i < centers.Count ? centers[i] : new Point(bitmaps[i].Width / 2, 0);
-                        edit.AddFrame(bitmaps[i], center.X, center.Y);
+                        Point center = i < centers.Count ? centers[i] : new Point(images[i].Width / 2, 0);
+                        edit.AddFrame(images[i], center.X, center.Y);
                     }
                 }
                 finally
@@ -3036,7 +3045,7 @@ namespace UoFiddler.Controls.Forms
 
                 for (int index = 0; index < frameCount; index++)
                 {
-                    edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
+                    edit.AddFrame(ToFrameImage(bitBmp[index]), bitBmp[index].Width / 2);
                     VirtualTreeNode node = GetNode(_currentBody);
                     if (node != null)
                     {
@@ -3164,7 +3173,7 @@ namespace UoFiddler.Controls.Forms
                         }
                     }
 
-                    edit.SetPaletteFrom(images);
+                    edit.SetPaletteFrom(ToFrameImages(images));
                 }
                 finally
                 {
@@ -3510,7 +3519,7 @@ namespace UoFiddler.Controls.Forms
 
             for (int index = frameCount / 8 * 4; index < frameCount / 8 * 5; index++)
             {
-                edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
+                edit.AddFrame(ToFrameImage(bitBmp[index]), bitBmp[index].Width / 2);
                 VirtualTreeNode node = GetNode(_currentBody);
                 if (node != null)
                 {
@@ -3557,7 +3566,7 @@ namespace UoFiddler.Controls.Forms
 
             for (int index = 0; index < frameCount / 8; index++)
             {
-                edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
+                edit.AddFrame(ToFrameImage(bitBmp[index]), bitBmp[index].Width / 2);
                 VirtualTreeNode node = GetNode(_currentBody);
                 if (node != null)
                 {
@@ -3604,7 +3613,7 @@ namespace UoFiddler.Controls.Forms
 
             for (int index = frameCount / 8 * 5; index < frameCount / 8 * 6; index++)
             {
-                edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
+                edit.AddFrame(ToFrameImage(bitBmp[index]), bitBmp[index].Width / 2);
                 VirtualTreeNode node = GetNode(_currentBody);
                 if (node != null)
                 {
@@ -3651,7 +3660,7 @@ namespace UoFiddler.Controls.Forms
 
             for (int index = frameCount / 8 * 1; index < frameCount / 8 * 2; index++)
             {
-                edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
+                edit.AddFrame(ToFrameImage(bitBmp[index]), bitBmp[index].Width / 2);
                 VirtualTreeNode node = GetNode(_currentBody);
                 if (node != null)
                 {
@@ -3698,7 +3707,7 @@ namespace UoFiddler.Controls.Forms
 
             for (int index = frameCount / 8 * 6; index < frameCount / 8 * 7; index++)
             {
-                edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
+                edit.AddFrame(ToFrameImage(bitBmp[index]), bitBmp[index].Width / 2);
                 VirtualTreeNode node = GetNode(_currentBody);
                 if (node != null)
                 {
@@ -3904,7 +3913,7 @@ namespace UoFiddler.Controls.Forms
 
             for (int index = frameCount / 5 * 0; index < frameCount / 5 * 1; index++)
             {
-                edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
+                edit.AddFrame(ToFrameImage(bitBmp[index]), bitBmp[index].Width / 2);
                 VirtualTreeNode node = GetNode(_currentBody);
                 if (node != null)
                 {
@@ -3951,7 +3960,7 @@ namespace UoFiddler.Controls.Forms
 
             for (int index = frameCount / 5 * 1; index < frameCount / 5 * 2; index++)
             {
-                edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
+                edit.AddFrame(ToFrameImage(bitBmp[index]), bitBmp[index].Width / 2);
                 VirtualTreeNode node = GetNode(_currentBody);
                 if (node != null)
                 {
@@ -3998,7 +4007,7 @@ namespace UoFiddler.Controls.Forms
 
             for (int index = frameCount / 5 * 2; index < frameCount / 5 * 3; index++)
             {
-                edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
+                edit.AddFrame(ToFrameImage(bitBmp[index]), bitBmp[index].Width / 2);
                 VirtualTreeNode node = GetNode(_currentBody);
                 if (node != null)
                 {
@@ -4045,7 +4054,7 @@ namespace UoFiddler.Controls.Forms
 
             for (int index = frameCount / 5 * 3; index < frameCount / 5 * 4; index++)
             {
-                edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
+                edit.AddFrame(ToFrameImage(bitBmp[index]), bitBmp[index].Width / 2);
                 VirtualTreeNode node = GetNode(_currentBody);
                 if (node != null)
                 {
@@ -4092,7 +4101,7 @@ namespace UoFiddler.Controls.Forms
 
             for (int index = frameCount / 5 * 4; index < frameCount / 5 * 5; index++)
             {
-                edit.AddFrame(bitBmp[index], bitBmp[index].Width/2);
+                edit.AddFrame(ToFrameImage(bitBmp[index]), bitBmp[index].Width / 2);
                 VirtualTreeNode node = GetNode(_currentBody);
                 if (node != null)
                 {
@@ -4316,7 +4325,7 @@ namespace UoFiddler.Controls.Forms
                     frames[index] = ConvertBmpAnim(bit, (int)numericUpDownRed.Value, (int)numericUpDownGreen.Value, (int)numericUpDownBlue.Value);
                 }
 
-                animIdx.SetPaletteFrom(frames);
+                animIdx.SetPaletteFrom(ToFrameImages(frames));
             }
             finally
             {
@@ -4348,7 +4357,32 @@ namespace UoFiddler.Controls.Forms
                 }
             }
 
-            edit.FitPalette(bitBmp[start..end]);
+            edit.FitPalette(ToFrameImages(bitBmp[start..end]));
+        }
+
+        /// <summary>
+        /// The SDK encodes Argb1555 images; GDI converts the bitmap the way the encoder's own LockBits used to.
+        /// </summary>
+        private static UoImage ToFrameImage(Bitmap bitmap)
+        {
+            return bitmap.ToUoImage(UoPixelFormat.Argb1555);
+        }
+
+        private static UoImage[] ToFrameImages(IEnumerable<Bitmap> bitmaps)
+        {
+            return bitmaps.Select(ToFrameImage).ToArray();
+        }
+
+        /// <summary>
+        /// Saves the palette as a strip, one column per entry, through a 32bpp copy as before.
+        /// </summary>
+        private static void SavePaletteImage(AnimIdx edit, string path, ImageFormat format)
+        {
+            using (Bitmap strip = edit.GetPaletteImage().ToBitmap())
+            using (Bitmap copy = new Bitmap(strip))
+            {
+                copy.Save(path, format);
+            }
         }
 
         public void PaletteConverter(int selector, AnimIdx animIdx)
@@ -4505,7 +4539,7 @@ namespace UoFiddler.Controls.Forms
                 if (!_filled || !Matches(animation))
                 {
                     Release();
-                    _bitmaps = animation.GetFrames();
+                    _bitmaps = animation.GetFrames()?.Select(image => image?.ToBitmap()).ToArray();
                     _owner = animation;
                     _frameList = animation.Frames;
                     _frames = animation.Frames?.ToArray() ?? [];

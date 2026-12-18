@@ -13,6 +13,7 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -51,23 +52,13 @@ namespace Ultima.Tests.Synthetic
 
         private static async Task AssertFrames(AnimIdx anim, ushort[] palette, params FixtureFrame[] expected)
         {
-            Bitmap[] bitmaps = anim.GetFrames();
-            try
+            UoImage[] images = anim.GetFrames();
+            await Assert.That(images.Length).IsEqualTo(expected.Length);
+            for (int i = 0; i < expected.Length; ++i)
             {
-                await Assert.That(bitmaps.Length).IsEqualTo(expected.Length);
-                for (int i = 0; i < expected.Length; ++i)
-                {
-                    await Assert.That(anim.Frames[i].Center).IsEqualTo(new Point(expected[i].CenterX, expected[i].CenterY));
-                    await Assert.That(Pixels.Format(Pixels.Read(bitmaps[i])))
-                        .IsEqualTo(Pixels.Format(AnimationFixture.Pixels(expected[i], palette, false)));
-                }
-            }
-            finally
-            {
-                foreach (Bitmap bitmap in bitmaps)
-                {
-                    bitmap?.Dispose();
-                }
+                await Assert.That(anim.Frames[i].Center).IsEqualTo(new Point(expected[i].CenterX, expected[i].CenterY));
+                await Assert.That(Pixels.Format(Pixels.Read(images[i])))
+                    .IsEqualTo(Pixels.Format(AnimationFixture.Pixels(expected[i], palette, false)));
             }
         }
 
@@ -130,11 +121,9 @@ namespace Ultima.Tests.Synthetic
             AnimIdx reloaded = saved.AnimationEdit.GetAnimation(1, 1, 0, 0);
             await Assert.That(reloaded.Frames.Count).IsEqualTo(1);
             await Assert.That(reloaded.Frames[0].Center).IsEqualTo(new Point(2, -1));
-            using (Bitmap before = walk.GetFrames()[0])
-            using (Bitmap after = reloaded.GetFrames()[0])
-            {
-                await Assert.That(Pixels.Format(Pixels.Read(after))).IsEqualTo(Pixels.Format(Pixels.Read(before)));
-            }
+            UoImage before = walk.GetFrames()[0];
+            UoImage after = reloaded.GetFrames()[0];
+            await Assert.That(Pixels.Format(Pixels.Read(after))).IsEqualTo(Pixels.Format(Pixels.Read(before)));
 
             await Assert.That(saved.AnimationEdit.IsActionDefined(1, 1, 2)).IsFalse();
             await Assert.That(saved.AnimationEdit.GetAnimation(1, 2, 4, 3).Frames.Count).IsEqualTo(1);

@@ -270,10 +270,7 @@ namespace Ultima.GoldenTests
 
             s.Hash("edited.render", h =>
             {
-                using (System.Drawing.Bitmap image = map.GetImage(cx - 2, cy - 2, 8, 8, true))
-                {
-                    h.Add(image);
-                }
+                h.Add(map.GetImage(cx - 2, cy - 2, 8, 8, true));
             });
 
             object editedResult = null;

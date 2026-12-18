@@ -9,9 +9,9 @@
  *
  ***************************************************************************/
 
-using System.Drawing;
-using System.Drawing.Imaging;
+using System;
 using System.IO;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -21,31 +21,30 @@ namespace Ultima
     public static class MultiMapCodec
     {
         /// <summary>
-        /// Saves Bitmap to rle Format
+        /// Saves an Argb1555 image to rle Format
         /// </summary>
         /// <param name="image"></param>
         /// <param name="bin"></param>
-        public static unsafe void SaveMultiMap(Bitmap image, BinaryWriter bin)
+        public static void SaveMultiMap(UoImage image, BinaryWriter bin)
         {
+            RequireArgb1555(image);
+
             bin.Write(2560); // width
             bin.Write(2048); // height
 
             byte data = 0;
             byte mask;
 
-            BitmapData bd = image.LockBits(new Rectangle(0, 0, image.Width, image.Height), ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
+            ReadOnlySpan<ushort> pixels = image.Pixels16;
+            int width = image.Width;
 
-            var line = (ushort*)bd.Scan0;
-            int delta = bd.Stride >> 1;
-            ushort* cur = line;
+            ushort curColor = pixels[0];
 
-            ushort curColor = cur[0];
-
-            for (int y = 0; y < image.Height; ++y, line += delta)
+            for (int y = 0; y < image.Height; ++y)
             {
-                cur = line;
+                ReadOnlySpan<ushort> cur = pixels.Slice(y * width, width);
 
-                for (int x = 0; x < image.Width; ++x)
+                for (int x = 0; x < width; ++x)
                 {
                     ushort c = cur[x];
 
@@ -87,31 +86,39 @@ namespace Ultima
                 data |= mask;
                 bin.Write(data);
             }
+        }
 
-            image.UnlockBits(bd);
+        private static void RequireArgb1555(UoImage image)
+        {
+            ArgumentNullException.ThrowIfNull(image);
+
+            if (image.Format != UoPixelFormat.Argb1555)
+            {
+                throw new ArgumentException("The image must be Argb1555.", nameof(image));
+            }
         }
 
         /// <summary>
-        /// Stores Image into facet.mul format
+        /// Stores an Argb1555 image into facet.mul format
         /// </summary>
         /// <param name="path"></param>
         /// <param name="sourceBitmap"></param>
-        public static unsafe void SaveFacetImage(string path, Bitmap sourceBitmap)
+        public static void SaveFacetImage(string path, UoImage sourceBitmap)
         {
+            RequireArgb1555(sourceBitmap);
+
             int width = sourceBitmap.Width;
             int height = sourceBitmap.Height;
+            ReadOnlySpan<ushort> pixels = sourceBitmap.Pixels16;
 
             using (
                 var writer = new BinaryWriter(new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite)))
             {
                 writer.Write((short)width);
                 writer.Write((short)height);
-                BitmapData bd = sourceBitmap.LockBits(
-                    new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-                var line = (ushort*)bd.Scan0;
-                int delta = bd.Stride >> 1;
-                for (int y = 0; y < height; y++, line += delta)
+                for (int y = 0; y < height; y++)
                 {
+                    ReadOnlySpan<ushort> line = pixels.Slice(y * width, width);
                     long pos = writer.BaseStream.Position;
                     writer.Write(0);//bytes count for current line
 

@@ -12,11 +12,11 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Maps;
 using Ultima.Statics;
 using Ultima.Tests.Fixtures;
@@ -152,8 +152,8 @@ namespace Ultima.Tests.Synthetic
 
         internal static ushort[] Render(Map map, bool statics)
         {
-            using Bitmap bmp = map.GetImage(0, 0, _blocks, _blocks, statics);
-            return Pixels.Read(bmp).Select(p => (ushort)(p & 0x7FFF)).ToArray();
+            UoImage image = map.GetImage(0, 0, _blocks, _blocks, statics);
+            return Pixels.Read(image).Select(p => (ushort)(p & 0x7FFF)).ToArray();
         }
 
         [Test]
@@ -728,8 +728,8 @@ namespace Ultima.Tests.Synthetic
 
         internal static ushort[] Lit(Map map)
         {
-            using Bitmap bmp = map.GetImageWithAltitude(0, 0, _blocks, _blocks, false, MapAltitudeMode.NormalWithAltitude);
-            return Pixels.Read(bmp);
+            UoImage image = map.GetImageWithAltitude(0, 0, _blocks, _blocks, false, MapAltitudeMode.NormalWithAltitude);
+            return Pixels.Read(image);
         }
 
         private static readonly (MapAltitudeMode Mode, int MipShift)[] _drawModes =
@@ -743,35 +743,12 @@ namespace Ultima.Tests.Synthetic
         // A region one block wider than the facet on every side, so out-of-range blocks are drawn too.
         private const int _regionBlocks = _blocks + 2;
 
-        private static Bitmap NewTarget(MapAltitudeMode mode, int mipShift)
+        private static UoImage NewTarget(MapAltitudeMode mode, int mipShift)
         {
-            PixelFormat format = mode == MapAltitudeMode.Altitude
-                ? PixelFormat.Format8bppIndexed
-                : PixelFormat.Format16bppRgb555;
-            return new Bitmap(_regionBlocks << mipShift, _regionBlocks << mipShift, format);
-        }
-
-        /// <summary>
-        /// The bitmap's pixel bytes, row by row without the stride padding.
-        /// </summary>
-        private static unsafe byte[] RawBytes(Bitmap bmp)
-        {
-            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, bmp.PixelFormat);
-            try
-            {
-                int rowBytes = bmp.Width * (Image.GetPixelFormatSize(bmp.PixelFormat) / 8);
-                byte[] result = new byte[rowBytes * bmp.Height];
-                for (int y = 0; y < bmp.Height; ++y)
-                {
-                    new ReadOnlySpan<byte>((byte*)bd.Scan0 + ((long)y * bd.Stride), rowBytes).CopyTo(result.AsSpan(y * rowBytes));
-                }
-
-                return result;
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
-            }
+            UoPixelFormat format = mode == MapAltitudeMode.Altitude
+                ? UoPixelFormat.Indexed8
+                : UoPixelFormat.Rgb555;
+            return new UoImage(_regionBlocks << mipShift, _regionBlocks << mipShift, format);
         }
 
         /// <summary>
@@ -779,7 +756,7 @@ namespace Ultima.Tests.Synthetic
         /// </summary>
         private static byte[] DrawSynchronously(Map map, bool statics, MapAltitudeMode mode, int mipShift)
         {
-            using Bitmap bmp = NewTarget(mode, mipShift);
+            UoImage bmp = NewTarget(mode, mipShift);
             switch (mipShift)
             {
                 case 3 when mode == MapAltitudeMode.Normal:
@@ -796,14 +773,14 @@ namespace Ultima.Tests.Synthetic
                     break;
             }
 
-            return RawBytes(bmp);
+            return bmp.Bytes.ToArray();
         }
 
         private static byte[] DrawCached(Map map, bool statics, MapAltitudeMode mode, int mipShift, List<Point> missing)
         {
-            using Bitmap bmp = NewTarget(mode, mipShift);
+            UoImage bmp = NewTarget(mode, mipShift);
             map.DrawCached(-1, -1, _regionBlocks, _regionBlocks, bmp, statics, mode, mipShift, missing);
-            return RawBytes(bmp);
+            return bmp.Bytes.ToArray();
         }
 
         private static void EnsureAll(Map map, bool statics, MapAltitudeMode mode, int mipShift)
@@ -928,7 +905,7 @@ namespace Ultima.Tests.Synthetic
             Write(dir, 33);
             using UltimaClient client = Open(dir);
             Map map = client.Maps.Felucca;
-            using Bitmap bmp = new Bitmap(_blocks << 2, _blocks << 2, PixelFormat.Format8bppIndexed);
+            UoImage bmp = new UoImage(_blocks << 2, _blocks << 2, UoPixelFormat.Indexed8);
 
             await Assert.That(() => map.EnsureBlock(0, 0, true, MapAltitudeMode.Altitude, 2)).Throws<ArgumentException>();
             await Assert.That(() => map.DrawCached(0, 0, _blocks, _blocks, bmp, true, MapAltitudeMode.Altitude, 2, null))
@@ -1023,6 +1000,94 @@ namespace Ultima.Tests.Synthetic
             }
 
             await Assert.That(stale).IsEqualTo(0);
+        }
+
+        [Test]
+        public async Task GetImage_TargetFormatChecked()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 36);
+            using UltimaClient client = Open(dir);
+            Map map = client.Maps.Felucca;
+            int size = _blocks << 3;
+
+            UoImage indexed = new UoImage(size, size, UoPixelFormat.Indexed8);
+            UoImage argb = new UoImage(size, size, UoPixelFormat.Argb1555);
+            UoImage small = new UoImage(size - 1, size, UoPixelFormat.Rgb555);
+            UoImage rgb = new UoImage(size, size, UoPixelFormat.Rgb555);
+            UoImage frozen = new UoImage(size, size, UoPixelFormat.Rgb555).Freeze();
+
+            await Assert.That(() => map.GetImage(0, 0, _blocks, _blocks, indexed, true)).Throws<ArgumentException>();
+            await Assert.That(() => map.GetImage(0, 0, _blocks, _blocks, argb, true)).Throws<ArgumentException>();
+            await Assert.That(() => map.GetImage(0, 0, _blocks, _blocks, small, true)).Throws<ArgumentException>();
+            await Assert.That(() => map.GetImage(0, 0, _blocks, _blocks, frozen, true)).Throws<InvalidOperationException>();
+            await Assert.That(() => map.GetImage(0, 0, _blocks, _blocks, null, true)).Throws<ArgumentNullException>();
+            await Assert.That(() => map.GetImageHalf(0, 0, _blocks, _blocks, indexed, true)).Throws<ArgumentException>();
+            await Assert.That(() => map.GetImageQuarter(0, 0, _blocks, _blocks, argb, true)).Throws<ArgumentException>();
+            await Assert.That(() => map.GetImageWithAltitude(0, 0, _blocks, _blocks, rgb, true, MapAltitudeMode.Altitude))
+                .Throws<ArgumentException>();
+            await Assert.That(() => map.GetImageWithAltitude(0, 0, _blocks, _blocks, indexed, true, MapAltitudeMode.NormalWithAltitude))
+                .Throws<ArgumentException>();
+            await Assert.That(() => map.DrawCached(0, 0, _blocks, _blocks, indexed, true, MapAltitudeMode.Normal, 3, null))
+                .Throws<ArgumentException>();
+            await Assert.That(() => map.DrawCached(0, 0, _blocks, _blocks, rgb, true, MapAltitudeMode.Altitude, 3, null))
+                .Throws<ArgumentException>();
+            await Assert.That(() => map.DrawCached(0, 0, _blocks, _blocks, frozen, true, MapAltitudeMode.Normal, 3, null))
+                .Throws<InvalidOperationException>();
+        }
+
+        [Test]
+        public async Task GetImage_returns_rgb555_and_altitude_returns_a_grey_indexed8()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 37);
+            using UltimaClient client = Open(dir);
+            Map map = client.Maps.Felucca;
+
+            UoImage color = map.GetImage(0, 0, _blocks, _blocks, true);
+            UoImage lit = map.GetImageWithAltitude(0, 0, _blocks, _blocks, true, MapAltitudeMode.NormalWithAltitude);
+            UoImage altitude = map.GetImageWithAltitude(0, 0, _blocks, _blocks, true, MapAltitudeMode.Altitude);
+
+            await Assert.That(color.Format).IsEqualTo(UoPixelFormat.Rgb555);
+            await Assert.That(color.Width).IsEqualTo(_blocks << 3);
+            await Assert.That(color.IsFrozen).IsFalse();
+            await Assert.That(lit.Format).IsEqualTo(UoPixelFormat.Rgb555);
+            await Assert.That(altitude.Format).IsEqualTo(UoPixelFormat.Indexed8);
+            await Assert.That(altitude.Height).IsEqualTo(_blocks << 3);
+            for (int i = 0; i < 256; ++i)
+            {
+                await Assert.That(altitude.Palette[i]).IsEqualTo(0xFF000000u | (uint)(i * 0x010101));
+            }
+        }
+
+        [Test]
+        public async Task A_larger_target_gets_the_region_in_its_top_left_corner()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            Write(dir, 38);
+            using UltimaClient client = Open(dir);
+            Map map = client.Maps.Felucca;
+            int size = _blocks << 3;
+
+            UoImage exact = map.GetImage(0, 0, _blocks, _blocks, true);
+            UoImage larger = new UoImage(size + 5, size + 3, UoPixelFormat.Rgb555);
+            larger.GetWritablePixels16().Fill(0x1234);
+            map.GetImage(0, 0, _blocks, _blocks, larger, true);
+
+            int wrong = 0;
+            for (int y = 0; y < larger.Height; ++y)
+            {
+                for (int x = 0; x < larger.Width; ++x)
+                {
+                    ushort expected = x < size && y < size ? exact.Pixels16[(y * size) + x] : (ushort)0x1234;
+                    if (larger.Pixels16[(y * larger.Width) + x] != expected)
+                    {
+                        ++wrong;
+                    }
+                }
+            }
+
+            await Assert.That(wrong).IsEqualTo(0);
         }
     }
 }

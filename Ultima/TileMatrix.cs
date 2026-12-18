@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Ultima.Uop;
 
@@ -811,7 +812,7 @@ namespace Ultima
         /// The span is only valid under <see cref="_sync"/>.
         /// </summary>
         /// <exception cref="EndOfStreamException">The block runs past the end of the statics file.</exception>
-        private unsafe bool TryGetStaticSpan(int x, int y, out ReadOnlySpan<StaticTile> tiles)
+        private bool TryGetStaticSpan(int x, int y, out ReadOnlySpan<StaticTile> tiles)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -845,7 +846,7 @@ namespace Ultima
             // A block running past the end of the file throws EndOfStreamException, as ReadExactly did.
             ReadOnlySpan<byte> data = _statics.GetSpan(lookup, length);
 
-            tiles = MemoryMarshal.Cast<byte, StaticTile>(data.Slice(0, count * sizeof(StaticTile)));
+            tiles = MemoryMarshal.Cast<byte, StaticTile>(data.Slice(0, count * Unsafe.SizeOf<StaticTile>()));
             return true;
         }
 

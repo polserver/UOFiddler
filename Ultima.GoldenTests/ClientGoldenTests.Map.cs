@@ -9,7 +9,6 @@
  *
  ***************************************************************************/
 
-using System.Drawing;
 using System.Threading.Tasks;
 using TUnit.Core;
 
@@ -108,10 +107,7 @@ namespace Ultima.GoldenTests
                     {
                         s.Hash($"{name}.image {regionName} {(statics ? "statics" : "land")}", h =>
                         {
-                            using (Bitmap image = map.GetImage(x, y, _regionBlocks, _regionBlocks, statics))
-                            {
-                                h.Add(image);
-                            }
+                            h.Add(map.GetImage(x, y, _regionBlocks, _regionBlocks, statics));
                         });
                     }
                 }

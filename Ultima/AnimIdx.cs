@@ -3,9 +3,9 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using Ultima.Helpers;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -108,15 +108,19 @@ namespace Ultima
             }
         }
 
-        public unsafe Bitmap[] GetFrames()
+        /// <summary>
+        /// Draws every frame with the palette as a new unfrozen Argb1555 image the caller owns; a frame
+        /// without size gives null. Null when there are no frames.
+        /// </summary>
+        public UoImage[] GetFrames()
         {
             if ((Frames == null) || (Frames.Count == 0))
             {
                 return null;
             }
 
-            var bits = new Bitmap[Frames.Count];
-            for (int i = 0; i < bits.Length; ++i)
+            var images = new UoImage[Frames.Count];
+            for (int i = 0; i < images.Length; ++i)
             {
                 FrameEdit frame = Frames[i];
                 int width = frame.Width;
@@ -126,15 +130,13 @@ namespace Ultima
                     continue;
                 }
 
-                var bmp = new Bitmap(width, height, PixelFormat.Format16bppArgb1555);
-                BitmapData bd = bmp.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-                var pixels = (ushort*)bd.Scan0;
-                int delta = bd.Stride >> 1;
+                var image = new UoImage(width, height, UoPixelFormat.Argb1555);
+                Span<ushort> pixels = image.GetWritablePixels16();
 
                 int xBase = frame.Center.X - 0x200;
                 int yBase = frame.Center.Y + height - 0x200;
 
-                // Runs are clipped to the frame, so a bad header cannot write outside the bitmap.
+                // Runs are clipped to the frame, so a bad header cannot write outside the image.
                 for (int j = 0; j < frame.RawData.Length; ++j)
                 {
                     FrameEdit.Raw raw = frame.RawData[j];
@@ -145,7 +147,7 @@ namespace Ultima
                         continue;
                     }
 
-                    ushort* row = pixels + (y * delta);
+                    Span<ushort> row = pixels.Slice(y * width, width);
                     int x = xBase + (raw.offsetX & 0x3FF);
                     for (int k = 0; k < raw.run; ++k, ++x)
                     {
@@ -156,25 +158,31 @@ namespace Ultima
                     }
                 }
 
-                bmp.UnlockBits(bd);
-                bits[i] = bmp;
+                images[i] = image;
             }
 
-            return bits;
+            return images;
         }
 
-        public void AddFrame(Bitmap bit, int centerX = 0, int centerY = 0 )
+        /// <summary>
+        /// Fits the palette to <paramref name="image"/> (Argb1555) and adds it as a frame.
+        /// </summary>
+        public void AddFrame(UoImage image, int centerX = 0, int centerY = 0)
         {
             if (Frames == null)
             {
                 Frames = new List<FrameEdit>();
             }
 
-            FitPalette(new[] { bit });
-            Frames.Add(new FrameEdit(bit, Palette, centerX, centerY));
+            FitPalette(new[] { image });
+            Frames.Add(new FrameEdit(image, Palette, centerX, centerY));
         }
 
-        public void ReplaceFrame(Bitmap bit, int index)
+        /// <summary>
+        /// Fits the palette to <paramref name="image"/> (Argb1555) and puts it in place of frame
+        /// <paramref name="index"/>, keeping that frame's center.
+        /// </summary>
+        public void ReplaceFrame(UoImage image, int index)
         {
             if ((Frames == null) || (Frames.Count == 0))
             {
@@ -186,21 +194,21 @@ namespace Ultima
                 return;
             }
 
-            FitPalette(new[] { bit }, index);
-            Frames[index] = new FrameEdit(bit, Palette, Frames[index].Center.X, Frames[index].Center.Y);
+            FitPalette(new[] { image }, index);
+            Frames[index] = new FrameEdit(image, Palette, Frames[index].Center.X, Frames[index].Center.Y);
         }
 
         /// <summary>
-        /// Makes the palette hold the colours of <paramref name="bitmaps"/> next to those of the current frames,
+        /// Makes the palette hold the colours of <paramref name="images"/> (Argb1555) next to those of the current frames,
         /// so they can be added without losing colours. New colours go into entries no frame uses; past 256
         /// colours the palette is reduced over all frames and the current frames are remapped to it.
         /// Fitting all frames of an import at once gives a better reduction than adding them one by one.
         /// </summary>
-        /// <param name="bitmaps">Frames about to be added or replaced.</param>
+        /// <param name="images">Frames about to be added or replaced.</param>
         /// <param name="replacedFrame">Index of the frame being replaced, whose colours no longer count.</param>
-        public void FitPalette(IEnumerable<Bitmap> bitmaps, int replacedFrame = -1)
+        public void FitPalette(IEnumerable<UoImage> images, int replacedFrame = -1)
         {
-            Dictionary<ushort, int> newColors = CountColors(bitmaps);
+            Dictionary<ushort, int> newColors = CountColors(images);
             if (newColors.Count == 0)
             {
                 return;
@@ -318,12 +326,12 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Replaces the palette with the colours of <paramref name="bitmaps"/>, reduced to 256 when there are more.
+        /// Replaces the palette with the colours of <paramref name="images"/> (Argb1555), reduced to 256 when there are more.
         /// Frames keep their palette indexes.
         /// </summary>
-        public void SetPaletteFrom(IEnumerable<Bitmap> bitmaps)
+        public void SetPaletteFrom(IEnumerable<UoImage> images)
         {
-            Dictionary<ushort, int> colors = CountColors(bitmaps);
+            Dictionary<ushort, int> colors = CountColors(images);
             if (colors.Count == 0)
             {
                 return;
@@ -344,38 +352,31 @@ namespace Ultima
             Array.Copy(palette, Palette, PaletteCapacity);
         }
 
-        private static unsafe Dictionary<ushort, int> CountColors(IEnumerable<Bitmap> bitmaps)
+        private static Dictionary<ushort, int> CountColors(IEnumerable<UoImage> images)
         {
             var counts = new Dictionary<ushort, int>();
-            foreach (Bitmap bit in bitmaps)
+            foreach (UoImage image in images)
             {
-                if (bit == null)
+                if (image == null)
                 {
                     continue;
                 }
 
-                BitmapData bd = bit.LockBits(new Rectangle(0, 0, bit.Width, bit.Height), ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-                try
+                if (image.Format != UoPixelFormat.Argb1555)
                 {
-                    for (int y = 0; y < bit.Height; ++y)
-                    {
-                        var line = (ushort*)((byte*)bd.Scan0 + (y * bd.Stride));
-                        for (int x = 0; x < bit.Width; ++x)
-                        {
-                            if ((line[x] & 0x8000) == 0)
-                            {
-                                continue;
-                            }
-
-                            ushort color = FrameEdit.VisibleColor(line[x]);
-                            counts.TryGetValue(color, out int count);
-                            counts[color] = count + 1;
-                        }
-                    }
+                    throw new ArgumentException("Frames are fitted from Argb1555 images.", nameof(images));
                 }
-                finally
+
+                foreach (ushort pixel in image.Pixels16)
                 {
-                    bit.UnlockBits(bd);
+                    if ((pixel & 0x8000) == 0)
+                    {
+                        continue;
+                    }
+
+                    ushort color = FrameEdit.VisibleColor(pixel);
+                    counts.TryGetValue(color, out int count);
+                    counts[color] = count + 1;
                 }
             }
 
@@ -550,7 +551,7 @@ namespace Ultima
         /// neighbour, so no colours outside the palette appear. Centers scale with the frame, measured
         /// from the frame's bottom so the feet stay on the same point.
         /// </summary>
-        public unsafe AnimIdx ScaledCopy(double scale)
+        public AnimIdx ScaledCopy(double scale)
         {
             if (!(scale > 0))
             {
@@ -566,116 +567,68 @@ namespace Ultima
             }
 
             copy.Frames = new List<FrameEdit>(Frames.Count);
-            Bitmap[] bits = GetFrames();
-            try
+            UoImage[] images = GetFrames();
+            for (int i = 0; i < Frames.Count; ++i)
             {
-                for (int i = 0; i < Frames.Count; ++i)
+                FrameEdit frame = Frames[i];
+                UoImage source = images?[i];
+                if (source == null)
                 {
-                    FrameEdit frame = Frames[i];
-                    Bitmap source = bits?[i];
-                    if (source == null)
+                    copy.Frames.Add(new FrameEdit(frame));
+                    continue;
+                }
+
+                int width = ScaledLength(source.Width, scale);
+                int height = ScaledLength(source.Height, scale);
+                Point center = ScaleCenter(frame.Center, source.Height, height, scale);
+
+                var target = new UoImage(width, height, UoPixelFormat.Argb1555);
+                ReadOnlySpan<ushort> sourcePixels = source.Pixels16;
+                Span<ushort> targetPixels = target.GetWritablePixels16();
+                for (int y = 0; y < height; ++y)
+                {
+                    int sy = Math.Min(source.Height - 1, (int)(y / scale));
+                    ReadOnlySpan<ushort> sRow = sourcePixels.Slice(sy * source.Width, source.Width);
+                    Span<ushort> tRow = targetPixels.Slice(y * width, width);
+                    for (int x = 0; x < width; ++x)
                     {
-                        copy.Frames.Add(new FrameEdit(frame));
-                        continue;
-                    }
-
-                    int width = ScaledLength(source.Width, scale);
-                    int height = ScaledLength(source.Height, scale);
-                    Point center = ScaleCenter(frame.Center, source.Height, height, scale);
-                    int centerX = center.X;
-                    int centerY = center.Y;
-
-                    using (var target = new Bitmap(width, height, PixelFormat.Format16bppArgb1555))
-                    {
-                        BitmapData sd = source.LockBits(new Rectangle(0, 0, source.Width, source.Height), ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-                        BitmapData td = target.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-                        try
-                        {
-                            var sp = (ushort*)sd.Scan0;
-                            var tp = (ushort*)td.Scan0;
-                            int sStride = sd.Stride >> 1;
-                            int tStride = td.Stride >> 1;
-                            for (int y = 0; y < height; ++y)
-                            {
-                                int sy = Math.Min(source.Height - 1, (int)(y / scale));
-                                ushort* sRow = sp + (sy * sStride);
-                                ushort* tRow = tp + (y * tStride);
-                                for (int x = 0; x < width; ++x)
-                                {
-                                    tRow[x] = sRow[Math.Min(source.Width - 1, (int)(x / scale))];
-                                }
-                            }
-                        }
-                        finally
-                        {
-                            target.UnlockBits(td);
-                            source.UnlockBits(sd);
-                        }
-
-                        copy.Frames.Add(new FrameEdit(target, copy.Palette, centerX, centerY));
+                        tRow[x] = sRow[Math.Min(source.Width - 1, (int)(x / scale))];
                     }
                 }
-            }
-            finally
-            {
-                if (bits != null)
-                {
-                    foreach (Bitmap bit in bits)
-                    {
-                        bit?.Dispose();
-                    }
-                }
+
+                copy.Frames.Add(new FrameEdit(target, copy.Palette, center.X, center.Y));
             }
 
             return copy;
         }
 
-        public void ExportPalette(string filename, int type)
+        /// <summary>
+        /// Writes the palette as text, one colour value per line.
+        /// </summary>
+        public void ExportPalette(string filename)
         {
-            switch (type)
+            using (var tex = new StreamWriter(new FileStream(filename, FileMode.Create, FileAccess.ReadWrite)))
             {
-                case 0:
-                    using (var tex = new StreamWriter(new FileStream(filename, FileMode.Create, FileAccess.ReadWrite)))
-                    {
-                        for (int i = 0; i < PaletteCapacity; ++i)
-                        {
-                            tex.WriteLine(Palette[i]);
-                        }
-                    }
-                    break;
-                case 1:
-                    SavePaletteImage(filename, ImageFormat.Bmp);
-                    break;
-                case 2:
-                    SavePaletteImage(filename, ImageFormat.Tiff);
-                    break;
+                for (int i = 0; i < PaletteCapacity; ++i)
+                {
+                    tex.WriteLine(Palette[i]);
+                }
             }
         }
 
-        private unsafe void SavePaletteImage(string filename, ImageFormat imageFormat)
+        /// <summary>
+        /// The palette as a new Argb1555 strip, one column per entry and <paramref name="height"/> rows.
+        /// </summary>
+        public UoImage GetPaletteImage(int height = 20)
         {
-            using (var bmp = new Bitmap(PaletteCapacity, 20, PixelFormat.Format16bppArgb1555))
+            var image = new UoImage(PaletteCapacity, height, UoPixelFormat.Argb1555);
+            Span<ushort> pixels = image.GetWritablePixels16();
+            for (int y = 0; y < height; ++y)
             {
-                BitmapData bd = bmp.LockBits(
-                    new Rectangle(0, 0, PaletteCapacity, 20), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-                var line = (ushort*) bd.Scan0;
-                int delta = bd.Stride >> 1;
-
-                for (int y = 0; y < bd.Height; ++y, line += delta)
-                {
-                    ushort* cur = line;
-                    for (int i = 0; i < PaletteCapacity; ++i)
-                    {
-                        *cur++ = Palette[i];
-                    }
-                }
-
-                bmp.UnlockBits(bd);
-                using (var b = new Bitmap(bmp))
-                {
-                    b.Save(filename, imageFormat);
-                }
+                Palette.AsSpan(0, PaletteCapacity).CopyTo(pixels.Slice(y * PaletteCapacity, PaletteCapacity));
             }
+
+            return image;
         }
 
         /// <summary>

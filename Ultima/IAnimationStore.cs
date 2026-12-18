@@ -15,7 +15,7 @@ namespace Ultima
 {
     /// <summary>
     /// The mobile animations of one client (anim.mul .. anim6.mul and AnimationFrame*.uop). Frames come
-    /// from a decode cache: callers borrow their bitmaps and must not dispose them.
+    /// from a decode cache: they are shared and their images are frozen.
     /// </summary>
     public interface IAnimationStore
     {

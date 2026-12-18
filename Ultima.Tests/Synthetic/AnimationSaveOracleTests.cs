@@ -239,7 +239,7 @@ namespace Ultima.Tests.Synthetic
 
         /// <summary>
         /// Every shape the writers meet: no frames, one frame, many frames, long runs, few runs, an
-        /// animation without a frame list, and one edited through the bitmap path.
+        /// animation without a frame list, and one edited through the image path.
         /// </summary>
         private static List<AnimIdx> Animations()
         {
@@ -260,10 +260,7 @@ namespace Ultima.Tests.Synthetic
                 pixels[i] = i % 3 == 0 ? (ushort)0 : (ushort)(0x8000 | (i * 997));
             }
 
-            using (System.Drawing.Bitmap bitmap = Pixels.Create(7, 4, pixels))
-            {
-                edited.AddFrame(bitmap, 3, -2);
-            }
+            edited.AddFrame(Pixels.Image(7, 4, pixels), 3, -2);
 
             edited.Frames[^1].ChangeCenter(1, 1);
             anims.Add(edited);

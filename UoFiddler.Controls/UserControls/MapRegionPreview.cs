@@ -20,6 +20,8 @@ using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using Ultima.Maps;
 using UoFiddler.Controls.Classes;
 
@@ -76,11 +78,14 @@ namespace UoFiddler.Controls.UserControls
         private MapBlockLoader _loader;
         private MapBlockLoader _overlayLoader;
 
+        // Each buffer is a bitmap and the image DrawCached fills, copied into it; the same size, UI thread only.
         private Bitmap _buffer;
+        private UoImage _bufferImage;
         private BufferKey _bufferKey;
         private bool _bufferDirty = true;
 
         private Bitmap _overlayBuffer;
+        private UoImage _overlayImage;
         private BufferKey _overlayKey;
         private bool _overlayDirty = true;
 
@@ -437,10 +442,10 @@ namespace UoFiddler.Controls.UserControls
         }
 
         /// <summary>
-        /// Makes sure <paramref name="bitmap"/> holds at least <paramref name="width"/> x
-        /// <paramref name="height"/> pixels, replacing it when too small or far too large.
+        /// Makes sure <paramref name="bitmap"/> and <paramref name="image"/> hold at least <paramref name="width"/> x
+        /// <paramref name="height"/> pixels, replacing both when too small or far too large.
         /// </summary>
-        private static void EnsureBitmap(ref Bitmap bitmap, int width, int height)
+        private static void EnsureBitmap(ref Bitmap bitmap, ref UoImage image, int width, int height)
         {
             if (bitmap != null && bitmap.Width >= width && bitmap.Height >= height &&
                 (long)bitmap.Width * bitmap.Height <= 4L * width * height)
@@ -449,6 +454,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             bitmap?.Dispose();
+            image = Map.CreateTarget(width, height, MapAltitudeMode.Normal);
             bitmap = new Bitmap(width, height, PixelFormat.Format16bppRgb555);
         }
 
@@ -463,13 +469,13 @@ namespace UoFiddler.Controls.UserControls
                 return true;
             }
 
-            EnsureBitmap(ref _buffer, blocks.BlockWidth << mipShift, blocks.BlockHeight << mipShift);
+            EnsureBitmap(ref _buffer, ref _bufferImage, blocks.BlockWidth << mipShift, blocks.BlockHeight << mipShift);
 
             _missing.Clear();
 
             try
             {
-                _map.DrawCached(blocks.BlockX1, blocks.BlockY1, blocks.BlockWidth, blocks.BlockHeight, _buffer,
+                _map.DrawCached(blocks.BlockX1, blocks.BlockY1, blocks.BlockWidth, blocks.BlockHeight, _bufferImage,
                     _showStatics, MapAltitudeMode.Normal, mipShift, _missing);
             }
             catch (ObjectDisposedException)
@@ -478,6 +484,7 @@ namespace UoFiddler.Controls.UserControls
                 return false;
             }
 
+            _bufferImage.CopyTo(_buffer);
             _bufferKey = key;
             _bufferDirty = false;
 
@@ -514,20 +521,21 @@ namespace UoFiddler.Controls.UserControls
                 return true;
             }
 
-            EnsureBitmap(ref _overlayBuffer, blocks.BlockWidth << mipShift, blocks.BlockHeight << mipShift);
+            EnsureBitmap(ref _overlayBuffer, ref _overlayImage, blocks.BlockWidth << mipShift, blocks.BlockHeight << mipShift);
 
             _overlayMissing.Clear();
 
             try
             {
                 _overlayMap.DrawCached(blocks.BlockX1, blocks.BlockY1, blocks.BlockWidth, blocks.BlockHeight,
-                    _overlayBuffer, _showStatics, MapAltitudeMode.Normal, mipShift, _overlayMissing);
+                    _overlayImage, _showStatics, MapAltitudeMode.Normal, mipShift, _overlayMissing);
             }
             catch (ObjectDisposedException)
             {
                 return false;
             }
 
+            _overlayImage.CopyTo(_overlayBuffer);
             _overlayKey = key;
             _overlayDirty = false;
 
@@ -934,8 +942,10 @@ namespace UoFiddler.Controls.UserControls
 
                 _buffer?.Dispose();
                 _buffer = null;
+                _bufferImage = null;
                 _overlayBuffer?.Dispose();
                 _overlayBuffer = null;
+                _overlayImage = null;
 
                 _highlightBrush?.Dispose();
                 _noteBrush?.Dispose();

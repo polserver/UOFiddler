@@ -11,12 +11,11 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Ultima.Benchmarks.Harness;
+using Ultima.Imaging;
 using Ultima.Uop;
 
 namespace Ultima.Benchmarks.Workloads
@@ -37,7 +36,7 @@ namespace Ultima.Benchmarks.Workloads
             yield return new Workload("map-land-raw", "ReadLandBlockBytes of every Felucca block.", LandRaw);
             yield return new Workload("map-sweep-decode", "GetLandBlock + GetStaticBlock (uncached) of every Felucca block.", SweepDecode);
             yield return new Workload("map-window-decode", "GetLandBlock + GetStaticBlock (uncached) of 200 random 64x64-block windows.", WindowDecode);
-            yield return new Workload("map-render-full-s", "GetImage of all of Felucca with statics into a 7168x4096 bitmap.", map => Render(map, true));
+            yield return new Workload("map-render-full-s", "GetImage of all of Felucca with statics into a 7168x4096 image.", map => Render(map, true));
             yield return new Workload("map-render-full-n", "GetImage of all of Felucca without statics.", map => Render(map, false));
             yield return new Workload("map-render-windows", "GetImage of 200 random 64x64-block windows with statics.", RenderWindows);
             yield return new Workload("map-altitude-full", "GetImageWithAltitude (NormalWithAltitude) of all of Felucca.", AltitudeFull);
@@ -173,11 +172,9 @@ namespace Ultima.Benchmarks.Workloads
         {
             return WithMap(session, (context, map) =>
             {
-                using (Bitmap bitmap = new Bitmap(_width, _height, PixelFormat.Format16bppRgb555))
-                {
-                    map.GetImage(0, 0, _blockWidth, _blockHeight, bitmap, statics);
-                    context.AddBitmap(bitmap);
-                }
+                UoImage image = new UoImage(_width, _height, UoPixelFormat.Rgb555);
+                map.GetImage(0, 0, _blockWidth, _blockHeight, image, statics);
+                context.AddImage(image);
             });
         }
 
@@ -186,13 +183,11 @@ namespace Ultima.Benchmarks.Workloads
             List<(int X, int Y)> windows = RandomWindows(64, 4);
             return WithMap(session, (context, map) =>
             {
-                using (Bitmap bitmap = new Bitmap(64 << 3, 64 << 3, PixelFormat.Format16bppRgb555))
+                UoImage image = new UoImage(64 << 3, 64 << 3, UoPixelFormat.Rgb555);
+                foreach ((int x, int y) in windows)
                 {
-                    foreach ((int x, int y) in windows)
-                    {
-                        map.GetImage(x, y, 64, 64, bitmap, true);
-                        context.AddBitmap(bitmap);
-                    }
+                    map.GetImage(x, y, 64, 64, image, true);
+                    context.AddImage(image);
                 }
             });
         }
@@ -201,11 +196,9 @@ namespace Ultima.Benchmarks.Workloads
         {
             return WithMap(session, (context, map) =>
             {
-                using (Bitmap bitmap = new Bitmap(_width, _height, PixelFormat.Format16bppRgb555))
-                {
-                    map.GetImageWithAltitude(0, 0, _blockWidth, _blockHeight, bitmap, true, MapAltitudeMode.NormalWithAltitude);
-                    context.AddBitmap(bitmap);
-                }
+                UoImage image = new UoImage(_width, _height, UoPixelFormat.Rgb555);
+                map.GetImageWithAltitude(0, 0, _blockWidth, _blockHeight, image, true, MapAltitudeMode.NormalWithAltitude);
+                context.AddImage(image);
             });
         }
 
@@ -227,9 +220,8 @@ namespace Ultima.Benchmarks.Workloads
 
                 // EnsureBlock fills a cache and returns nothing: draw the region from it for the hash.
                 using (context.Untimed())
-                using (Bitmap bitmap = map.GetImage(left, top, regionWidth, regionHeight, true))
                 {
-                    context.AddBitmap(bitmap);
+                    context.AddImage(map.GetImage(left, top, regionWidth, regionHeight, true));
                 }
             });
         }
@@ -353,14 +345,10 @@ namespace Ultima.Benchmarks.Workloads
             UltimaClient client = session.OpenClient(false);
             return new Prepared(context =>
             {
-                Bitmap multiMap = client.MultiMaps.GetMultiMap();
-                context.AddBitmap(multiMap);
-                multiMap?.Dispose();
+                context.AddImage(client.MultiMaps.GetMultiMap());
                 for (int facet = 0; facet < 6; facet++)
                 {
-                    Bitmap image = client.MultiMaps.GetFacetImage(facet);
-                    context.AddBitmap(image);
-                    image?.Dispose();
+                    context.AddImage(client.MultiMaps.GetFacetImage(facet));
                 }
             }, client.Dispose);
         }

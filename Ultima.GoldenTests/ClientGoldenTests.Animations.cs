@@ -11,10 +11,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using TUnit.Core;
+using Ultima.Imaging;
 
 namespace Ultima.GoldenTests
 {
@@ -204,8 +204,8 @@ namespace Ultima.GoldenTests
         });
 
         /// <summary>
-        /// Feeds frames; returns true when any has a bitmap. Owned frames (not from the cache) are
-        /// disposed after hashing.
+        /// Feeds frames; returns true when any has an image. Owned frames (not from the cache) have
+        /// their images released after hashing.
         /// </summary>
         private static bool FeedFrames(GoldenHasher h, AnimationFrame[] frames, bool owned)
         {
@@ -226,12 +226,14 @@ namespace Ultima.GoldenTests
                 }
 
                 h.Add(frame.Center);
-                h.Add(frame.Bitmap);
+
+                // The baselines hold Empty as the 1x1 32bppArgb bitmap the SDK used to return.
+                h.Add(ReferenceEquals(frame, AnimationFrame.Empty) ? ToArgb32(frame.Image) : frame.Image);
                 any |= frame.HasImage;
 
                 if (owned && !ReferenceEquals(frame, AnimationFrame.Empty))
                 {
-                    frame.ReleaseBitmap();
+                    frame.ReleaseImage();
                 }
             }
 
@@ -354,12 +356,11 @@ namespace Ultima.GoldenTests
                 h.Add(frame.Height);
             }
 
-            Bitmap[] bitmaps = anim.GetFrames();
-            h.Add(bitmaps?.Length ?? -1);
-            foreach (Bitmap bitmap in bitmaps ?? Array.Empty<Bitmap>())
+            UoImage[] images = anim.GetFrames();
+            h.Add(images?.Length ?? -1);
+            foreach (UoImage image in images ?? Array.Empty<UoImage>())
             {
-                h.Add(bitmap);
-                bitmap?.Dispose();
+                h.Add(image);
             }
 
             return (anim.Frames?.Count ?? 0) > 0;

@@ -17,15 +17,14 @@ namespace Ultima.Caching
     /// Bounded LRU cache for decoded animation frame sets. The sibling of
     /// <see cref="LruImageCache"/>, but keyed by a packed <see cref="long"/>
     /// (body/action/direction/hue/firstFrame) and storing whole
-    /// <see cref="AnimationFrame"/> arrays instead of a single bitmap, since
+    /// <see cref="AnimationFrame"/> arrays instead of a single image, since
     /// <c>AnimationStore.GetAnimation</c> returns all frames of a direction at once.
     ///
-    /// Eviction policy mirrors <see cref="LruImageCache"/>: by default the
-    /// evicted array's bitmaps are NOT disposed — the SDK cannot know whether
-    /// the UI still holds a reference, and disposing an in-use GDI handle
-    /// crashes the renderer. Consumers borrow the returned bitmaps and must not
-    /// dispose them. <see cref="Dispose"/> always disposes every owned bitmap;
-    /// <see cref="AnimationFrame.Empty"/> is never disposed (shared singleton).
+    /// Frames hold frozen images, so a reader cannot change what the cache holds. By
+    /// default evicted frames are left alone; with <see cref="DisposeOnEvict"/> their
+    /// shared images are released (<see cref="AnimationFrame.ReleaseImage"/>), and
+    /// <see cref="Dispose"/> always releases them; <see cref="AnimationFrame.Empty"/>
+    /// is never released (shared singleton).
     ///
     /// Thread safety: every public member is guarded by a single lock.
     /// </summary>
@@ -62,7 +61,7 @@ namespace Ultima.Caching
 
         /// <summary>
         /// If true, frame arrays evicted by the LRU policy or by <see cref="Clear"/>
-        /// have their bitmaps disposed before being dropped. Off by default —
+        /// have their shared images released before being dropped. Off by default —
         /// see class remarks.
         /// </summary>
         public bool DisposeOnEvict { get; set; }
@@ -149,7 +148,7 @@ namespace Ultima.Caching
         }
 
         /// <summary>
-        /// Drops every entry. Disposes the bitmaps iff <see cref="DisposeOnEvict"/>
+        /// Drops every entry. Releases the shared images iff <see cref="DisposeOnEvict"/>
         /// is true. Use for soft resets where consumers may still hold references.
         /// </summary>
         public void Clear()
@@ -228,7 +227,7 @@ namespace Ultima.Caching
             {
                 if (frame != null && !ReferenceEquals(frame, AnimationFrame.Empty))
                 {
-                    frame.ReleaseBitmap();
+                    frame.ReleaseImage();
                 }
             }
         }

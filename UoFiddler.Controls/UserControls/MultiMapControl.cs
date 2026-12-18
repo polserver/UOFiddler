@@ -17,6 +17,8 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -352,9 +354,10 @@ namespace UoFiddler.Controls.UserControls
 
                 try
                 {
-                    pictureBox.Image = (int)strip.Tag == -1
+                    UoImage shown = (int)strip.Tag == -1
                         ? Client.MultiMaps.GetMultiMap()
                         : Client.MultiMaps.GetFacetImage((int)strip.Tag);
+                    pictureBox.Image = shown.ToBitmap();
 
                     if (pictureBox.Image != null)
                     {
@@ -388,15 +391,16 @@ namespace UoFiddler.Controls.UserControls
                         string fileName = Path.Combine(path, "MultiMap.rle");
 
                         // Disposed before the dialogs, which also releases the lock on the image file.
-                        using (Bitmap image = new Bitmap(dialog.FileName))
+                        using (Bitmap bitmap = new Bitmap(dialog.FileName))
                         {
-                            if (image.Height != 2048 || image.Width != 2560)
+                            if (bitmap.Height != 2048 || bitmap.Width != 2560)
                             {
-                                image.Dispose();
+                                bitmap.Dispose();
                                 MessageBox.Show("Invalid image height or width", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error, MessageBoxDefaultButton.Button1);
                                 return;
                             }
 
+                            UoImage image = bitmap.ToUoImage(UoPixelFormat.Argb1555);
                             using (FileStream fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.Write))
                             {
                                 BinaryWriter bin = new BinaryWriter(fs, Encoding.Unicode);
@@ -431,9 +435,9 @@ namespace UoFiddler.Controls.UserControls
                     {
                         string path = _settings.OutputPath;
                         string fileName = Path.Combine(path, "facet.mul");
-                        using (Bitmap image = new Bitmap(dialog.FileName))
+                        using (Bitmap bitmap = new Bitmap(dialog.FileName))
                         {
-                            MultiMapCodec.SaveFacetImage(fileName, image);
+                            MultiMapCodec.SaveFacetImage(fileName, bitmap.ToUoImage(UoPixelFormat.Argb1555));
                         }
 
                         SaveFeedback.Saved(FindForm(), fileName);
@@ -462,7 +466,7 @@ namespace UoFiddler.Controls.UserControls
             multiMapToolStripMenuItem.Checked = true;
             try
             {
-                pictureBox.Image = Client.MultiMaps.GetMultiMap();
+                pictureBox.Image = Client.MultiMaps.GetMultiMap().ToBitmap();
                 if (pictureBox.Image != null)
                 {
                     DisplayScrollBars();

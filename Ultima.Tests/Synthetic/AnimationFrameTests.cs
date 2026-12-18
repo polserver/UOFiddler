@@ -65,65 +65,90 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
-        public async Task Decoding_creates_no_bitmap()
+        public async Task Decoding_creates_no_image()
         {
             ushort[] palette = AnimationFixture.Palette(1);
             FixtureFrame fixture = AnimationFixture.Frame(3, 6, 4, 2, -1);
             AnimationFrame frame = Decode(palette, fixture);
 
-            await Assert.That(frame.IsBitmapCreated).IsFalse();
+            await Assert.That(frame.IsImageCreated).IsFalse();
             await Assert.That(frame.HasImage).IsTrue();
             await Assert.That(frame.Width).IsEqualTo(6);
             await Assert.That(frame.Height).IsEqualTo(4);
             await Assert.That(Pixels.Format(frame.Pixels.ToArray()))
                 .IsEqualTo(Pixels.Format(AnimationFixture.Pixels(fixture, palette, false)));
 
-            using Bitmap copy = frame.CreateBitmap();
-            await Assert.That(frame.IsBitmapCreated).IsFalse();
+            UoImage copy = frame.CreateImage();
+            await Assert.That(copy).IsNotNull();
+            await Assert.That(frame.IsImageCreated).IsFalse();
 
-            await Assert.That(frame.Bitmap).IsNotNull();
-            await Assert.That(frame.IsBitmapCreated).IsTrue();
+            await Assert.That(frame.Image).IsNotNull();
+            await Assert.That(frame.IsImageCreated).IsTrue();
         }
 
         [Test]
-        public async Task A_released_bitmap_is_built_again_with_the_same_pixels()
+        public async Task A_released_image_is_built_again_with_the_same_pixels()
         {
             ushort[] palette = AnimationFixture.Palette(2);
             FixtureFrame fixture = AnimationFixture.Frame(4, 7, 3, 3, -2);
             AnimationFrame frame = Decode(palette, fixture, flip: true);
 
-            Bitmap first = frame.Bitmap;
+            UoImage first = frame.Image;
             string before = Pixels.Format(Pixels.Read(first));
 
-            frame.ReleaseBitmap();
-            await Assert.That(frame.IsBitmapCreated).IsFalse();
+            frame.ReleaseImage();
+            await Assert.That(frame.IsImageCreated).IsFalse();
 
-            Bitmap second = frame.Bitmap;
+            UoImage second = frame.Image;
             await Assert.That(second).IsNotSameReferenceAs(first);
             await Assert.That(Pixels.Format(Pixels.Read(second))).IsEqualTo(before);
             await Assert.That(before).IsEqualTo(Pixels.Format(AnimationFixture.Pixels(fixture, palette, true)));
 
-            // releasing a frame that never built a bitmap does not build one
+            // releasing a frame that never built an image does not build one
             AnimationFrame fresh = Decode(palette, fixture);
-            fresh.ReleaseBitmap();
-            await Assert.That(fresh.IsBitmapCreated).IsFalse();
+            fresh.ReleaseImage();
+            await Assert.That(fresh.IsImageCreated).IsFalse();
         }
 
         [Test]
-        public async Task CreateBitmap_returns_a_new_bitmap_with_the_same_pixels()
+        public async Task Image_is_frozen_argb1555()
+        {
+            ushort[] palette = AnimationFixture.Palette(3);
+            AnimationFrame frame = Decode(palette, AnimationFixture.Frame(5, 6, 4, 2, -1));
+
+            UoImage image = frame.Image;
+            await Assert.That(image.Format).IsEqualTo(UoPixelFormat.Argb1555);
+            await Assert.That(image.IsFrozen).IsTrue();
+            await Assert.That(frame.Image).IsSameReferenceAs(image);
+            await Assert.That(() => image.GetWritablePixels16()).Throws<InvalidOperationException>();
+        }
+
+        [Test]
+        public async Task CreateImage_MatchesDecodedPixels()
         {
             ushort[] palette = AnimationFixture.Palette(5);
             FixtureFrame fixture = AnimationFixture.Frame(6, 5, 5, 1, 0);
             AnimationFrame frame = Decode(palette, fixture);
 
-            Bitmap shared = frame.Bitmap;
-            using Bitmap copy = frame.CreateBitmap();
-            using Bitmap another = frame.CreateBitmap();
+            UoImage shared = frame.Image;
+            UoImage copy = frame.CreateImage();
+            UoImage another = frame.CreateImage();
 
             await Assert.That(copy).IsNotSameReferenceAs(shared);
             await Assert.That(another).IsNotSameReferenceAs(copy);
-            await Assert.That(frame.Bitmap).IsSameReferenceAs(shared);
-            await Assert.That(Pixels.Format(Pixels.Read(copy))).IsEqualTo(Pixels.Format(Pixels.Read(shared)));
+            await Assert.That(copy.IsFrozen).IsFalse();
+            await Assert.That(copy.Format).IsEqualTo(UoPixelFormat.Argb1555);
+            await Assert.That(copy.Width).IsEqualTo(5);
+            await Assert.That(copy.Height).IsEqualTo(5);
+            await Assert.That(frame.Image).IsSameReferenceAs(shared);
+
+            string expected = Pixels.Format(AnimationFixture.Pixels(fixture, palette, false));
+            await Assert.That(Pixels.Format(Pixels.Read(copy))).IsEqualTo(expected);
+            await Assert.That(Pixels.Format(Pixels.Read(shared))).IsEqualTo(expected);
+
+            // writing into the copy leaves the frame alone
+            copy.GetWritablePixels16()[0] ^= 0x7FFF;
+            await Assert.That(Pixels.Format(frame.Pixels.ToArray())).IsEqualTo(expected);
         }
 
         [Test]
@@ -144,13 +169,13 @@ namespace Ultima.Tests.Synthetic
 
             string expected = Pixels.Format(plainImage.Pixels16.ToArray());
             await Assert.That(Pixels.Format(hued.Pixels.ToArray())).IsEqualTo(expected);
-            await Assert.That(Pixels.Format(Pixels.Read(hued.Bitmap))).IsEqualTo(expected);
+            await Assert.That(Pixels.Format(Pixels.Read(hued.Image))).IsEqualTo(expected);
             await Assert.That(expected)
                 .IsNotEqualTo(Pixels.Format(AnimationFixture.Pixels(fixture, palette, false)));
         }
 
         [Test]
-        public async Task Concurrent_first_reads_share_one_bitmap()
+        public async Task Concurrent_first_reads_share_one_image()
         {
             ushort[] palette = AnimationFixture.Palette(9);
             FixtureFrame fixture = AnimationFixture.Frame(10, 40, 30, 4, -1);
@@ -158,7 +183,7 @@ namespace Ultima.Tests.Synthetic
             for (int round = 0; round < 20; ++round)
             {
                 AnimationFrame frame = Decode(palette, fixture);
-                Bitmap[] seen = new Bitmap[8];
+                UoImage[] seen = new UoImage[8];
                 using (Barrier barrier = new Barrier(seen.Length))
                 {
                     Thread[] threads = new Thread[seen.Length];
@@ -168,7 +193,7 @@ namespace Ultima.Tests.Synthetic
                         threads[t] = new Thread(() =>
                         {
                             barrier.SignalAndWait();
-                            seen[slot] = frame.Bitmap;
+                            seen[slot] = frame.Image;
                         });
                         threads[t].Start();
                     }
@@ -180,7 +205,7 @@ namespace Ultima.Tests.Synthetic
                 }
 
                 await Assert.That(seen.Distinct().Count()).IsEqualTo(1);
-                await Assert.That(seen[0]).IsSameReferenceAs(frame.Bitmap);
+                await Assert.That(seen[0]).IsSameReferenceAs(frame.Image);
                 await Assert.That(Pixels.Format(Pixels.Read(seen[0])))
                     .IsEqualTo(Pixels.Format(AnimationFixture.Pixels(fixture, palette, false)));
             }
@@ -202,12 +227,12 @@ namespace Ultima.Tests.Synthetic
 
             AnimationFrame frame = new AnimationFrame(AnimationFixture.Palette(1), ms.ToArray(), 0, true);
 
-            await Assert.That(frame.Bitmap).IsNull();
-            await Assert.That(frame.CreateBitmap()).IsNull();
+            await Assert.That(frame.Image).IsNull();
+            await Assert.That(frame.CreateImage()).IsNull();
             await Assert.That(frame.HasImage).IsFalse();
             await Assert.That(frame.Pixels.Length).IsEqualTo(0);
             await Assert.That(frame.Center).IsEqualTo(Point.Empty);
-            await Assert.That(frame.IsBitmapCreated).IsFalse();
+            await Assert.That(frame.IsImageCreated).IsFalse();
         }
 
         [Test]
@@ -228,7 +253,7 @@ namespace Ultima.Tests.Synthetic
             AnimationFrame frame = new AnimationFrame(AnimationFixture.Palette(1), ms.ToArray(), 0, false);
 
             await Assert.That(frame.HasImage).IsFalse();
-            await Assert.That(frame.Bitmap).IsNull();
+            await Assert.That(frame.Image).IsNull();
             await Assert.That(frame.Pixels.Length).IsEqualTo(0);
         }
 
@@ -239,12 +264,14 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(AnimationFrame.Empty.Height).IsEqualTo(1);
             await Assert.That(AnimationFrame.Empty.Pixels.ToArray()).IsEquivalentTo(new ushort[] { 0 });
 
-            Bitmap bitmap = AnimationFrame.Empty.Bitmap;
-            await Assert.That(bitmap.Size).IsEqualTo(new Size(1, 1));
-            await Assert.That(bitmap.GetPixel(0, 0).A).IsEqualTo((byte)0);
+            UoImage image = AnimationFrame.Empty.Image;
+            await Assert.That(image.Width).IsEqualTo(1);
+            await Assert.That(image.Height).IsEqualTo(1);
+            await Assert.That(image.IsFrozen).IsTrue();
+            await Assert.That(Pixels.Read(image)).IsEquivalentTo(new ushort[] { 0 });
 
-            AnimationFrame.Empty.ReleaseBitmap();
-            await Assert.That(AnimationFrame.Empty.Bitmap).IsSameReferenceAs(bitmap);
+            AnimationFrame.Empty.ReleaseImage();
+            await Assert.That(AnimationFrame.Empty.Image).IsSameReferenceAs(image);
         }
     }
 }

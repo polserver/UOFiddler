@@ -14,9 +14,9 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using Ultima.Helpers;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -117,15 +117,24 @@ namespace Ultima
             Pixels = (byte[])source.Pixels.Clone();
         }
 
-        public unsafe FrameEdit(Bitmap bit, ushort[] palette, int centerX, int centerY)
+        /// <summary>
+        /// Encodes <paramref name="image"/>, which must be <see cref="UoPixelFormat.Argb1555"/>: pixels with
+        /// bit 15 set become runs, their colours the nearest entries of <paramref name="palette"/>.
+        /// </summary>
+        /// <exception cref="ArgumentException">The image is not Argb1555.</exception>
+        public FrameEdit(UoImage image, ushort[] palette, int centerX, int centerY)
         {
-            Center = new Point(centerX, centerY);
-            Width = bit.Width;
-            Height = bit.Height;
+            ArgumentNullException.ThrowIfNull(image);
+            if (image.Format != UoPixelFormat.Argb1555)
+            {
+                throw new ArgumentException("A frame is encoded from an Argb1555 image.", nameof(image));
+            }
 
-            BitmapData bd = bit.LockBits(new Rectangle(0, 0, Width, Height), ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-            var line = (ushort*)bd.Scan0;
-            int delta = bd.Stride >> 1;
+            Center = new Point(centerX, centerY);
+            Width = image.Width;
+            Height = image.Height;
+
+            ReadOnlySpan<ushort> source = image.Pixels16;
             var tmp = new List<Raw>();
             var indexCache = new Dictionary<ushort, byte>();
 
@@ -134,31 +143,31 @@ namespace Ultima
             byte[] scratch = ArrayPool<byte>.Shared.Rent(Width * Height);
             int position = 0;
 
-            for (int y = 0; y < bit.Height; ++y, line += delta)
+            for (int y = 0; y < Height; ++y)
             {
-                ushort* cur = line;
+                ReadOnlySpan<ushort> cur = source.Slice(y * Width, Width);
 
                 int i = 0;
                 int x = 0;
 
-                while (i < bit.Width)
+                while (i < Width)
                 {
-                    for (i = x; i <= bit.Width; ++i)
+                    for (i = x; i <= Width; ++i)
                     {
                         // first pixel set
-                        if (i < bit.Width && (cur[i] & 0x8000) != 0)
+                        if (i < Width && (cur[i] & 0x8000) != 0)
                         {
                             break;
                         }
                     }
 
-                    if (i >= bit.Width)
+                    if (i >= Width)
                     {
                         continue;
                     }
 
                     int j;
-                    for (j = (i + 1); j < bit.Width; ++j)
+                    for (j = (i + 1); j < Width; ++j)
                     {
                         // next non set pixel
                         if ((cur[j] & 0x8000) == 0)
@@ -173,7 +182,7 @@ namespace Ultima
                     };
                     raw.offsetX = j - raw.run - centerX;
                     raw.offsetX += 512;
-                    raw.offsetY = y - centerY - bit.Height;
+                    raw.offsetY = y - centerY - Height;
                     raw.offsetY += 512;
 
                     int r = 0;
@@ -199,7 +208,6 @@ namespace Ultima
             RawData = tmp.ToArray();
             Pixels = scratch.AsSpan(0, position).ToArray();
             ArrayPool<byte>.Shared.Return(scratch);
-            bit.UnlockBits(bd);
         }
 
         // A run header stores each offset in 10 bits, biased by 512 (so -512..511 around the center),
