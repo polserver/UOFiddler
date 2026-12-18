@@ -98,20 +98,18 @@ namespace UoFiddler.Controls.Forms
                             {
                                 foreach (HuedTile tile in tiles[ix][iy])
                                 {
-                                    tex.WriteLine("SECTION WORLDITEM {0}", count);
-                                    tex.WriteLine("{");
-                                    tex.WriteLine("  NAME #");
-                                    tex.WriteLine("  ID {0}", tile.Id);
-                                    tex.WriteLine("  X {0}", (x << 3) + ix);
-                                    tex.WriteLine("  Y {0}", (y << 3) + iy);
-                                    tex.WriteLine("  Z {0}", tile.Z);
-                                    tex.WriteLine("  COLOR {0}", tile.Hue);
-                                    tex.WriteLine("  CONT -1");
-                                    tex.WriteLine("  TYPE 255");
-                                    tex.WriteLine("}");
-
-                                    ++count;
+                                    WriteWorldItem(tex, count++, tile.Id, (x << 3) + ix, (y << 3) + iy, tile.Z, tile.Hue);
                                 }
+                            }
+                        }
+
+                        // Statics frozen into the block and not saved yet go too: removing the block drops them.
+                        StaticTile[] pending = _map.Tiles.GetPendingStatics(x, y);
+                        if (pending != null)
+                        {
+                            foreach (StaticTile tile in pending)
+                            {
+                                WriteWorldItem(tex, count++, tile.Id, (x << 3) + tile.X, (y << 3) + tile.Y, tile.Z, tile.Hue);
                             }
                         }
 
@@ -128,6 +126,21 @@ namespace UoFiddler.Controls.Forms
             SaveFeedback.Saved(this, fileName);
 
             _refreshMap();
+        }
+
+        private static void WriteWorldItem(StreamWriter tex, int count, int id, int x, int y, int z, int hue)
+        {
+            tex.WriteLine("SECTION WORLDITEM {0}", count);
+            tex.WriteLine("{");
+            tex.WriteLine("  NAME #");
+            tex.WriteLine("  ID {0}", id);
+            tex.WriteLine("  X {0}", x);
+            tex.WriteLine("  Y {0}", y);
+            tex.WriteLine("  Z {0}", z);
+            tex.WriteLine("  COLOR {0}", hue);
+            tex.WriteLine("  CONT -1");
+            tex.WriteLine("  TYPE 255");
+            tex.WriteLine("}");
         }
     }
 }

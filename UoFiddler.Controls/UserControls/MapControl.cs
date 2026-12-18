@@ -22,6 +22,7 @@ using System.Windows.Forms;
 using System.Xml;
 using Microsoft.Extensions.Logging;
 using Ultima;
+using Ultima.Statics;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -76,7 +77,10 @@ namespace UoFiddler.Controls.UserControls
             _resizeSettle = new InputDebouncer(this, OnResizeSettled, _resizeSettleDelay);
 
             _status = new TabStatusLine(statusStrip, MessageLabel);
+            _saveButtonState = SaveButtonState.Bind(saveToolStripButton, _changes, FileChangeTracker.Map);
+            Disposed += (_, _) => _saveButtonState.Dispose();
             Commands = new TabCommandTable(() => pictureBox.Focused);
+            Commands.Add(StandardCommands.Save, () => OnClickSave(this, EventArgs.Empty), () => _loaded, saveToolStripButton);
             Commands.Add(StandardCommands.GoToIndex, OpenGoto, () => _loaded && CurrentMap != null, gotoToolStripMenuItem);
 
             _changes.Changed += OnFileChanged;
@@ -84,9 +88,10 @@ namespace UoFiddler.Controls.UserControls
 
         public TabCommandTable Commands { get; }
 
-        public bool SavesFiles => false;
+        public bool SavesFiles => true;
 
         private readonly TabStatusLine _status;
+        private readonly SaveButtonState.Binding _saveButtonState;
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
@@ -283,6 +288,7 @@ namespace UoFiddler.Controls.UserControls
             _zoom = 1;
             _moving = false;
             OnLoad(this, EventArgs.Empty);
+            DropReplacedMaps();
         }
 
         private void OnLoad(object sender, EventArgs e)
@@ -319,8 +325,10 @@ namespace UoFiddler.Controls.UserControls
             _loaded = true;
         }
 
+        // Use Map Diff reloaded the maps, which dropped their in-memory statics changes.
         private void OnMapDiffChangeEvent()
         {
+            DropReplacedMaps();
             pictureBox.Invalidate();
         }
 
@@ -1763,10 +1771,10 @@ namespace UoFiddler.Controls.UserControls
 
             ip.Close();
 
-            // The statics wait in memory until Defrag Statics writes them.
+            // The statics wait in memory until Save or Defrag Statics writes them.
             if (added > 0)
             {
-                MarkStaticsChanged(_currentMapId);
+                MarkStaticsChanged(_currentMapId, CurrentMap);
             }
 
             MessageBox.Show("Done", "Freeze Static", MessageBoxButtons.OK, MessageBoxIcon.Information,
@@ -1785,7 +1793,8 @@ namespace UoFiddler.Controls.UserControls
             }
 
             int mapId = _currentMapId;
-            _showMeltStaticsForm = new MapMeltStaticsForm(() => OnStaticsRemovedInMemory(mapId), CurrentMap)
+            Map map = CurrentMap;
+            _showMeltStaticsForm = new MapMeltStaticsForm(() => OnStaticsRemovedInMemory(mapId, map), map)
             {
                 TopMost = true
             };
@@ -1802,7 +1811,8 @@ namespace UoFiddler.Controls.UserControls
             }
 
             int mapId = _currentMapId;
-            _showClearStaticsForm = new MapClearStaticsForm(() => OnStaticsRemovedInMemory(mapId), CurrentMap)
+            Map map = CurrentMap;
+            _showClearStaticsForm = new MapClearStaticsForm(() => OnStaticsRemovedInMemory(mapId, map), map)
             {
                 TopMost = true
             };
@@ -1810,27 +1820,36 @@ namespace UoFiddler.Controls.UserControls
         }
 
         /// <summary>
-        /// Melt and Clear Statics removed blocks in memory; they stay removed until Defrag Statics writes the statics.
+        /// Melt and Clear Statics removed blocks in memory; they stay removed until Save or Defrag Statics writes the statics.
         /// </summary>
-        private void OnStaticsRemovedInMemory(int mapId)
+        private void OnStaticsRemovedInMemory(int mapId, Map map)
         {
-            MarkStaticsChanged(mapId);
+            MarkStaticsChanged(mapId, map);
             RefreshMap();
         }
 
-        // The numbers of the maps whose statics were changed in memory and not yet written by Defrag Statics.
-        // Numbers, not map objects: a reload may replace the objects.
-        private readonly HashSet<int> _unwrittenStatics = new HashSet<int>();
+        // The maps whose statics were changed in memory and not yet written by Save or Defrag Statics, by number, with
+        // the map object and the tile matrix that hold the changes: Path Settings replaces the map objects, and a
+        // reload of the maps (Use Map Diff, a new map size) drops their matrices, changes and all.
+        private readonly Dictionary<int, (Map Map, TileMatrix Tiles)> _unwrittenStatics = new Dictionary<int, (Map, TileMatrix)>();
 
-        private void MarkStaticsChanged(int mapId)
+        /// <param name="mapId">The tab's map number.</param>
+        /// <param name="map">The map object the edit went into, which a form left open may hold after the client replaced it.</param>
+        private void MarkStaticsChanged(int mapId, Map map)
         {
-            _unwrittenStatics.Add(mapId);
+            // An edit into a map the client replaced cannot be saved, and must not displace the entry of the current one.
+            if (!ReferenceEquals(GetMap(mapId), map))
+            {
+                return;
+            }
+
+            _unwrittenStatics[mapId] = (map, map.Tiles);
             _changes.SetChanged(FileChangeTracker.Map, true);
         }
 
         /// <summary>
-        /// Defrag Statics wrote every pending change of map <paramref name="mapId"/>; the marker goes once no map has
-        /// any left.
+        /// Save or Defrag Statics wrote every pending change of map <paramref name="mapId"/>; the marker goes once no map
+        /// has any left.
         /// </summary>
         private void OnStaticsWritten(int mapId)
         {
@@ -1838,6 +1857,184 @@ namespace UoFiddler.Controls.UserControls
             if (_unwrittenStatics.Count == 0)
             {
                 _changes.SetChanged(FileChangeTracker.Map, false);
+            }
+        }
+
+        /// <summary>
+        /// Forgets the maps whose in-memory changes are gone: the client replaced the map object (Path Settings), or a
+        /// reload of the maps dropped its tile matrix (Use Map Diff, a new map size).
+        /// </summary>
+        private void DropReplacedMaps()
+        {
+            List<int> replaced = new List<int>();
+            foreach (KeyValuePair<int, (Map Map, TileMatrix Tiles)> entry in _unwrittenStatics)
+            {
+                Map current = GetMap(entry.Key);
+                if (!ReferenceEquals(current, entry.Value.Map) || !ReferenceEquals(current.Tiles, entry.Value.Tiles))
+                {
+                    replaced.Add(entry.Key);
+                }
+            }
+
+            foreach (int mapId in replaced)
+            {
+                OnStaticsWritten(mapId);
+            }
+        }
+
+        /// <summary>
+        /// Asks which files to write for each map with unsaved statics, then writes them to the output folder.
+        /// </summary>
+        private async void OnClickSave(object sender, EventArgs e)
+        {
+            DropReplacedMaps();
+
+            // Nothing unsaved: nothing is written.
+            if (_saveButtonState.SkipUnchanged(_status))
+            {
+                return;
+            }
+
+            List<int> mapIds = new List<int>(_unwrittenStatics.Keys);
+            mapIds.Sort();
+
+            List<MapSaveRow> rows = new List<MapSaveRow>();
+            foreach (int mapId in mapIds)
+            {
+                Map map = GetMap(mapId);
+                if (map != null)
+                {
+                    rows.Add(CreateSaveRow(mapId, map));
+                }
+            }
+
+            if (rows.Count == 0)
+            {
+                _status.ShowMessage(SaveButtonState.NoChangesMessage);
+                return;
+            }
+
+            MapSavePlan.TickDefaults(rows);
+
+            string outputPath = _settings.OutputPath;
+            using (MapSaveForm form = new MapSaveForm(rows, outputPath))
+            {
+                if (form.ShowDialog(FindForm()) != DialogResult.OK)
+                {
+                    return;
+                }
+            }
+
+            await SaveMaps(rows, outputPath);
+        }
+
+        /// <summary>
+        /// A Save row for map <paramref name="mapId"/>, with what the client offers for it: the map file Map copies, an
+        /// override pair the client reads instead, statics patches that Use Map Diff draws.
+        /// </summary>
+        private MapSaveRow CreateSaveRow(int mapId, Map map)
+        {
+            string indexPath = Client.Files.GetFilePath($"staidx{map.FileIndex}.mul");
+
+            // Every facet on the same statics files, whether or not it has unsaved changes of its own.
+            List<string> sharesFileWith = new List<string>();
+            for (int other = 0; other < 6; ++other)
+            {
+                if (other != mapId && GetMap(other)?.FileIndex == map.FileIndex)
+                {
+                    sharesFileWith.Add(_settings.MapNames[other]);
+                }
+            }
+
+            return new MapSaveRow(mapId, map.FileIndex, _settings.MapNames[mapId],
+                Client.Files.GetFilePath($"map{mapId}.mul") != null)
+            {
+                HasOverride = indexPath != null && StaticsDefragmenter.FindOverrideIndex(indexPath, map.FileIndex) != null,
+                HasDiffPatches = Client.Maps.UseDiff && map.Tiles.Patch?.StaticBlocksCount > 0,
+                SharesFileWith = sharesFileWith
+            };
+        }
+
+        /// <summary>
+        /// Writes what the Save dialog ticked, one job per statics pair or map file (statics first, so a map failure
+        /// cannot hold them back), on a worker with the forms locked. Map writes the copy Rewrite Map writes; Statics
+        /// runs Defrag Statics' engine with nothing filtered.
+        /// </summary>
+        private async Task SaveMaps(IReadOnlyList<MapSaveRow> rows, string outputPath)
+        {
+            // Filled on the worker, read after it finished. A failed job stops the rest; its error is shown.
+            List<string> written = new List<string>();
+            List<int> staticsWritten = new List<int>();
+            List<string> warnings = new List<string>();
+
+            // Everything the worker reads, taken on the UI thread. A job's map number is set when it writes statics.
+            List<(IReadOnlyList<string> Files, int StaticsOf, Action Write)> jobs = new List<(IReadOnlyList<string>, int, Action)>();
+            MapStore maps = Client.Maps;
+            foreach (MapSaveRow row in rows)
+            {
+                Map map = GetMap(row.MapId);
+                if (map == null)
+                {
+                    continue;
+                }
+
+                if (row.Statics)
+                {
+                    StaticsDefragOptions options = StaticsDefragOptions.PendingChangesOnly(map, Client, outputPath);
+                    string name = row.Name;
+                    jobs.Add((MapSavePlan.StaticsFileNames(row), row.MapId, () =>
+                    {
+                        StaticsDefragResult result = StaticsDefragmenter.Defrag(options);
+                        foreach (string warning in result.Warnings)
+                        {
+                            warnings.Add($"{name}: {warning}");
+                        }
+                    }));
+                }
+
+                if (row.Map)
+                {
+                    int mapId = row.MapId;
+                    int width = map.Width;
+                    int height = map.Height;
+                    jobs.Add((new[] { MapSavePlan.MapFileName(row) }, -1, () => maps.RewriteMap(outputPath, mapId, width, height)));
+                }
+            }
+
+            await _facetWorkRunner.RunAsync(this, "Save", jobs.Count, i =>
+            {
+                jobs[i].Write();
+                written.AddRange(jobs[i].Files);
+                if (jobs[i].StaticsOf >= 0)
+                {
+                    staticsWritten.Add(jobs[i].StaticsOf);
+                }
+            });
+
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            foreach (int mapId in staticsWritten)
+            {
+                OnStaticsWritten(mapId);
+            }
+
+            if (written.Count == 0)
+            {
+                return;
+            }
+
+            MessageLabel.ForeColor = SystemColors.ControlText;
+            _status.ShowMessage(MapSavePlan.SavedMessage(written, outputPath));
+            SaveFeedback.Saved(FindForm(), written.Count == 1 ? Path.Combine(outputPath, written[0]) : outputPath, written.Count);
+
+            // What Defrag Statics lists in its result: override pairs, size mismatches, damaged records.
+            if (warnings.Count > 0)
+            {
+                MessageBox.Show(FindForm(), string.Join(Environment.NewLine + Environment.NewLine, warnings), "Save",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

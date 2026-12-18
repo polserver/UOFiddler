@@ -169,5 +169,36 @@ namespace Ultima.Statics
                 RemoveDuplicates = removeDuplicates
             };
         }
+
+        /// <summary>
+        /// The settings of the Map tab's Save: the map's pending in-memory changes (frozen statics, melted or
+        /// cleared blocks) go in and every static read keeps its id, offset, z, hue and order. Only the layout
+        /// changes: blocks are compacted and empty blocks written as -1.
+        /// </summary>
+        public static StaticsDefragOptions PendingChangesOnly(Map map, UltimaClient client, string outputDirectory)
+        {
+            ArgumentNullException.ThrowIfNull(map);
+
+            return new StaticsDefragOptions
+            {
+                FileIndex = map.FileIndex,
+                Map = map,
+                Client = client,
+                BlockWidth = map.Width >> 3,
+                BlockHeight = map.Height >> 3,
+                OutputDirectory = outputDirectory,
+                AllowGeometryTruncation = false,
+                DropInvalidItemIds = false,
+                OutOfBlockTiles = OutOfBlockAction.Keep,
+                DropInvalidZ = false,
+                NormalizeNegativeHue = false,
+                DropBelowTerrain = false,
+                RemoveDuplicates = false,
+                CollapseStacks = false,
+                SortTiles = false,
+                PreserveExtra = true,
+                EmptyBlocks = EmptyBlockStyle.NegativeOne
+            };
+        }
     }
 }
