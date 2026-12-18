@@ -312,7 +312,8 @@ namespace UoFiddler.Controls.UserControls
         }
 
         /// <summary>
-        /// Finds the next entry whose text matches, after the selected row (from the first row with none selected).
+        /// Finds the next entry whose text matches, after the selected row (from the first row with none selected),
+        /// wrapping at the end.
         /// </summary>
         private void FindNextEntry()
         {
@@ -329,8 +330,10 @@ namespace UoFiddler.Controls.UserControls
             bool hasErrors = false;
 
             int count = RowCount;
-            for (int i = dataGridView1.Rows.GetFirstRow(DataGridViewElementStates.Selected) + 1; i < count; ++i)
+            int selectedRow = dataGridView1.Rows.GetFirstRow(DataGridViewElementStates.Selected);
+            for (int step = 0; step < count; ++step)
             {
+                int i = SearchHelper.WrapPosition(selectedRow, step, count, true);
                 SearchResult searchResult = searchMethod(_cliloc.Entries[i].Text);
                 if (searchResult.HasErrors)
                 {
@@ -378,13 +381,12 @@ namespace UoFiddler.Controls.UserControls
 
             bool hasErrors = false;
 
-            // Stops at the top like Find next stops at the bottom; with nothing selected it starts at the last row.
+            // Wraps at the top like Find next wraps at the bottom; with nothing selected it starts at the last row.
+            int count = RowCount;
             int selectedRow = dataGridView1.Rows.GetFirstRow(DataGridViewElementStates.Selected);
-            int startRow = selectedRow < 0 ? dataGridView1.Rows.Count - 1 : selectedRow - 1;
-
-            startRow = Math.Min(startRow, RowCount - 1);
-            for (int i = startRow; i >= 0; --i)
+            for (int step = 0; step < count; ++step)
             {
+                int i = SearchHelper.WrapPosition(selectedRow, step, count, false);
                 SearchResult searchResult = searchMethod(_cliloc.Entries[i].Text);
                 if (searchResult.HasErrors)
                 {

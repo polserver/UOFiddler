@@ -228,8 +228,11 @@ namespace UoFiddler.Controls.UserControls
         {
             if (short.TryParse(IDEntry.Text, NumberStyles.Integer, null, out short nr))
             {
-                for (int i = index; i < dataGridView1.Rows.Count; ++i)
+                // From the row at index on, wrapping past the last row.
+                int count = dataGridView1.Rows.Count;
+                for (int step = 0; step < count; ++step)
                 {
+                    int i = (index + step) % count;
                     if ((short)dataGridView1.Rows[i].Cells[0].Value != nr)
                     {
                         continue;
@@ -248,8 +251,11 @@ namespace UoFiddler.Controls.UserControls
         {
             string toFind = KeyWordEntry.Text;
 
-            for (int i = index; i < dataGridView1.Rows.Count; ++i)
+            // From the row at index on, wrapping past the last row.
+            int count = dataGridView1.Rows.Count;
+            for (int step = 0; step < count; ++step)
             {
+                int i = (index + step) % count;
                 if (!dataGridView1.Rows[i].Cells[1].Value.ToString().Contains(toFind))
                 {
                     continue;
@@ -330,13 +336,13 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            // Stops at the top like Find next stops at the bottom; with nothing selected it starts at the last row.
-            int startRow = dataGridView1.SelectedRows.Count > 0
-                ? dataGridView1.SelectedRows[0].Index - 1
-                : dataGridView1.Rows.Count - 1;
+            // Wraps at the top like Find next wraps at the bottom; with nothing selected it starts at the last row.
+            int selectedRow = dataGridView1.SelectedRows.Count > 0 ? dataGridView1.SelectedRows[0].Index : -1;
+            int count = dataGridView1.Rows.Count;
 
-            for (int i = startRow; i >= 0; --i)
+            for (int step = 0; step < count; ++step)
             {
+                int i = SearchHelper.WrapPosition(selectedRow, step, count, false);
                 if ((short)dataGridView1.Rows[i].Cells[0].Value != nr)
                 {
                     continue;
@@ -359,13 +365,13 @@ namespace UoFiddler.Controls.UserControls
 
             string toFind = KeyWordEntry.Text;
 
-            // Stops at the top like Find next stops at the bottom; with nothing selected it starts at the last row.
-            int startRow = dataGridView1.SelectedRows.Count > 0
-                ? dataGridView1.SelectedRows[0].Index - 1
-                : dataGridView1.Rows.Count - 1;
+            // Wraps at the top like Find next wraps at the bottom; with nothing selected it starts at the last row.
+            int selectedRow = dataGridView1.SelectedRows.Count > 0 ? dataGridView1.SelectedRows[0].Index : -1;
+            int count = dataGridView1.Rows.Count;
 
-            for (int i = startRow; i >= 0; --i)
+            for (int step = 0; step < count; ++step)
             {
+                int i = SearchHelper.WrapPosition(selectedRow, step, count, false);
                 if (!dataGridView1.Rows[i].Cells[1].Value.ToString().Contains(toFind))
                 {
                     continue;
