@@ -96,6 +96,11 @@ namespace Ultima.Maps
             {
                 throw new ArgumentException("The image must be Argb1555.", nameof(image));
             }
+
+            if (image.Width <= 0 || image.Height <= 0)
+            {
+                throw new ArgumentException("The image must not be empty.", nameof(image));
+            }
         }
 
         /// <summary>

@@ -40,7 +40,7 @@ namespace Ultima.Art
         void Remove(int index);
 
         /// <summary>
-        /// Replaces Light
+        /// Replaces Light. The store freezes the image: the caller gives up write access.
         /// </summary>
         void Replace(int index, UoImage image);
 

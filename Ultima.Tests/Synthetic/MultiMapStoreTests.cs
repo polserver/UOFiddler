@@ -156,6 +156,16 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task Saving_an_empty_image_throws_ArgumentException()
+        {
+            UoImage image = new UoImage(0, 0, UoPixelFormat.Argb1555);
+            using MemoryStream ms = new MemoryStream();
+            using BinaryWriter bin = new BinaryWriter(ms);
+
+            await Assert.That(() => MultiMapCodec.SaveMultiMap(image, bin)).Throws<ArgumentException>();
+        }
+
+        [Test]
         public async Task The_multimap_files_are_not_held_open()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();

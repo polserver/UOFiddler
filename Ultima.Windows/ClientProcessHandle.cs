@@ -20,7 +20,7 @@ namespace Ultima.Windows
 
         protected override bool ReleaseHandle()
         {
-            return CloseHandle(handle) == 0;
+            return CloseHandle(handle) != 0;
         }
 
         [LibraryImport("Kernel32")]

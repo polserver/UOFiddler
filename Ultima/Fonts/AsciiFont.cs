@@ -45,9 +45,12 @@ namespace Ultima.Fonts
             return width;
         }
 
+        /// <summary>
+        /// Replaces a character image. Frozen by this call: the caller gives up write access.
+        /// </summary>
         public void ReplaceCharacter(int character, UoImage import)
         {
-            Characters[character] = import.IsFrozen ? import : import.Clone().Freeze();
+            Characters[character] = import.Freeze();
             Height = import.Height;
         }
 
