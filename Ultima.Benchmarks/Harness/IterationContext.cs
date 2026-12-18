@@ -14,7 +14,6 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO.Hashing;
 using System.Runtime.InteropServices;
 using System.Text;

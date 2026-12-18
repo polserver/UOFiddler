@@ -24,13 +24,21 @@ namespace Ultima
     /// A zero-length file cannot be mapped: it is held open as a stream and every read finds nothing.
     /// </summary>
     /// <remarks>
-    /// <see cref="TryGetSpan"/>, <see cref="GetSpan"/> and <see cref="CreateStream"/> are not guarded: their
-    /// owner serializes them against <see cref="Dispose"/>, and no span may be used after it.
+    /// <see cref="TryGetSpan"/>, <see cref="GetSpan"/>, <see cref="TryRead"/>, <see cref="Read"/> and
+    /// <see cref="CreateStream"/> are not guarded: their owner serializes them against <see cref="Dispose"/>,
+    /// and no span may be used after it.
     /// <para>
     /// Readers that the owner does not serialize take a <see cref="Lease"/> with <see cref="TryAcquire"/>
     /// instead. A lease holds a reference on the view's handle, so a <see cref="Dispose"/> on another thread
     /// closes the file but defers the unmap until the last lease is released: a span read under a lease
     /// never points at unmapped memory. Once disposed, no new lease is handed out.
+    /// </para>
+    /// <para>
+    /// The one deliberate <c>unsafe</c> exception in the core, kept for read performance: the pointer never
+    /// leaves this class, callers get spans. Measured 2026-12-18 (Ultima.Benchmarks steady ms, 7.0.114.4,
+    /// interleaved runs) against a safe version copying out through SafeBuffer.ReadSpan into new or pooled
+    /// arrays: art-raw +71-101%, art-pixels +87-98%, map-land-raw +61-66%, anim-mul +19-47%,
+    /// map-sweep-decode +19-24%. RandomAccess.Read was slower still (map-land-raw 48 -> 716 ms).
     /// </para>
     /// </remarks>
     internal sealed unsafe class MappedFile : IDisposable
@@ -98,6 +106,30 @@ namespace Ultima
         public bool Contains(long offset, int length)
         {
             return offset >= 0 && length >= 0 && offset <= Length - length;
+        }
+
+        /// <summary>
+        /// Copies the bytes from <paramref name="offset"/> into <paramref name="destination"/>, or returns
+        /// false (and copies nothing) when any of them lie outside the file.
+        /// </summary>
+        public bool TryRead(long offset, Span<byte> destination)
+        {
+            if (!TryGetSpan(offset, destination.Length, out ReadOnlySpan<byte> source))
+            {
+                return false;
+            }
+
+            source.CopyTo(destination);
+            return true;
+        }
+
+        /// <summary>
+        /// Copies the bytes from <paramref name="offset"/> into <paramref name="destination"/>. A range
+        /// running past the end of the file throws <see cref="EndOfStreamException"/>.
+        /// </summary>
+        public void Read(long offset, Span<byte> destination)
+        {
+            GetSpan(offset, destination.Length).CopyTo(destination);
         }
 
         /// <summary>
@@ -234,6 +266,21 @@ namespace Ultima
             /// The file's length in bytes when it was opened.
             /// </summary>
             public long Length { get; }
+
+            /// <summary>
+            /// Copies the bytes from <paramref name="offset"/> into <paramref name="destination"/>, or
+            /// returns false (and copies nothing) when any of them lie outside the file.
+            /// </summary>
+            public readonly bool TryRead(long offset, Span<byte> destination)
+            {
+                if (!TryGetSpan(offset, destination.Length, out ReadOnlySpan<byte> source))
+                {
+                    return false;
+                }
+
+                source.CopyTo(destination);
+                return true;
+            }
 
             /// <summary>
             /// The <paramref name="length"/> bytes from <paramref name="offset"/>, or false when any of them

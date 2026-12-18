@@ -236,7 +236,7 @@ namespace Ultima.Helpers
         /// <see cref="TryDecompressInto(byte[], int, int, byte[], out int)"/> reading the compressed bytes
         /// straight from <paramref name="compressedData"/>, e.g. a memory-mapped entry, without copying them.
         /// </summary>
-        internal static unsafe bool TryDecompressInto(ReadOnlySpan<byte> compressedData, byte[] destinationBuffer, out int decompressedLength)
+        internal static bool TryDecompressInto(ReadOnlySpan<byte> compressedData, byte[] destinationBuffer, out int decompressedLength)
         {
             decompressedLength = 0;
             if (compressedData.IsEmpty || destinationBuffer == null)
@@ -249,10 +249,16 @@ namespace Ultima.Helpers
                 return true;
             }
 
-            fixed (byte* source = compressedData)
+            byte[] copy = ArrayPool<byte>.Shared.Rent(compressedData.Length);
+            try
             {
-                using var compressedStream = new UnmanagedMemoryStream(source, compressedData.Length);
+                compressedData.CopyTo(copy);
+                using var compressedStream = new MemoryStream(copy, 0, compressedData.Length, writable: false);
                 return TryDecompressInto(compressedStream, destinationBuffer, out decompressedLength);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(copy);
             }
         }
 

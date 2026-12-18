@@ -71,6 +71,95 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task GetSpan_OutOfRangeThrows()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            dir.Write("data.mul", Bytes(100));
+            using MappedFile file = new MappedFile(dir.FilePath("data.mul"));
+
+            if (!file.TryAcquire(out MappedFile.Lease lease))
+            {
+                throw new InvalidOperationException("No lease on an open file.");
+            }
+
+            bool leasePastEndThrows;
+            bool leaseNegativeThrows;
+            using (lease)
+            {
+                leasePastEndThrows = ThrowsOn(lease, 97, 4) is EndOfStreamException;
+                leaseNegativeThrows = ThrowsOn(lease, -1, 4) is ArgumentOutOfRangeException;
+            }
+
+            await Assert.That(() => file.GetSpan(100, 1).Length).Throws<EndOfStreamException>();
+            await Assert.That(() => file.GetSpan(long.MaxValue, 1).Length).Throws<EndOfStreamException>();
+            await Assert.That(() => file.GetSpan(0, 101).Length).Throws<EndOfStreamException>();
+            await Assert.That(() => file.GetSpan(long.MinValue, 1).Length).Throws<ArgumentOutOfRangeException>();
+            await Assert.That(file.GetSpan(100, 0).Length).IsEqualTo(0);
+            await Assert.That(leasePastEndThrows).IsTrue();
+            await Assert.That(leaseNegativeThrows).IsTrue();
+        }
+
+        private static Exception ThrowsOn(MappedFile.Lease lease, long offset, int length)
+        {
+            try
+            {
+                _ = lease.GetSpan(offset, length).Length;
+                return null;
+            }
+            catch (Exception e)
+            {
+                return e;
+            }
+        }
+
+        [Test]
+        public async Task TryRead_copies_into_the_callers_buffer_or_nothing_past_the_end()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            byte[] data = Bytes(100);
+            dir.Write("data.mul", data);
+            using MappedFile file = new MappedFile(dir.FilePath("data.mul"));
+
+            byte[] inside = new byte[10];
+            bool readInside = file.TryRead(90, inside);
+            byte[] outside = new byte[10];
+            bool readOutside = file.TryRead(91, outside);
+
+            await Assert.That(readInside).IsTrue();
+            await Assert.That(inside).IsEquivalentTo(data.AsSpan(90, 10).ToArray());
+            await Assert.That(readOutside).IsFalse();
+            await Assert.That(outside).IsEquivalentTo(new byte[10]);
+            await Assert.That(() => file.Read(91, new byte[10])).Throws<EndOfStreamException>();
+        }
+
+        [Test]
+        public async Task Spans_read_under_one_lease_do_not_overwrite_each_other()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            byte[] data = Bytes(1000);
+            dir.Write("data.mul", data);
+            using MappedFile file = new MappedFile(dir.FilePath("data.mul"));
+
+            if (!file.TryAcquire(out MappedFile.Lease lease))
+            {
+                throw new InvalidOperationException("No lease on an open file.");
+            }
+
+            byte[] first;
+            byte[] second;
+            using (lease)
+            {
+                ReadOnlySpan<byte> a = lease.GetSpan(0, 100);
+                ReadOnlySpan<byte> b = lease.GetSpan(500, 100);
+                first = a.ToArray();
+                second = b.ToArray();
+            }
+
+            await Assert.That(first).IsEquivalentTo(data.AsSpan(0, 100).ToArray());
+            await Assert.That(second).IsEquivalentTo(data.AsSpan(500, 100).ToArray());
+        }
+
+        [Test]
         public async Task A_zero_length_file_opens_and_reads_nothing()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();

@@ -17,19 +17,6 @@ namespace Ultima.Helpers
 {
     public static class TileDataHelpers
     {
-        private static readonly byte[] _stringBuffer = new byte[20];
-
-        public static unsafe string ReadNameString(byte* buffer)
-        {
-            int count;
-            for (count = 0; count < 20 && *buffer != 0; ++count)
-            {
-                _stringBuffer[count] = *buffer++;
-            }
-
-            return Encoding.ASCII.GetString(_stringBuffer, 0, count);
-        }
-
         public static string ReadNameString(byte[] buffer, int len)
         {
             int count;

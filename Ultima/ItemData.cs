@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using Ultima.Helpers;
 
@@ -13,40 +14,35 @@ namespace Ultima
     /// </summary>
     public struct ItemData
     {
-        public unsafe ItemData(NewItemTileDataMul mulStruct)
+        /// <summary>Size in bytes of one item record: 37 in the old layout, 41 in the High Seas one.</summary>
+        internal static int RecordSize(bool newFormat)
         {
-            RawName = new ReadOnlySpan<byte>(mulStruct.name, 20).ToArray();
-            Name = RawNameText = TileDataHelpers.DecodeName(RawName);
-            Flags = (TileFlag)mulStruct.flags;
-            Weight = mulStruct.weight;
-            Quality = mulStruct.quality;
-            Quantity = mulStruct.quantity;
-            Value = mulStruct.value;
-            Height = mulStruct.height;
-            Animation = mulStruct.anim;
-            Hue = mulStruct.hue;
-            StackingOffset = mulStruct.stackingOffset;
-            MiscData = mulStruct.miscData;
-            Unk2 = mulStruct.unk2;
-            Unk3 = mulStruct.unk3;
+            return newFormat ? 41 : 37;
         }
 
-        public unsafe ItemData(OldItemTileDataMul mulStruct)
+        /// <summary>
+        /// Parses one item record of tiledata.mul: flags (4 bytes old, 8 new), then weight, quality, misc data,
+        /// unknown 2, quantity, animation, unknown 3, hue, stacking offset, value, height and a 20 byte name.
+        /// </summary>
+        internal ItemData(ReadOnlySpan<byte> record, bool newFormat)
         {
-            RawName = new ReadOnlySpan<byte>(mulStruct.name, 20).ToArray();
+            int flagsSize = newFormat ? 8 : 4;
+            ReadOnlySpan<byte> rest = record.Slice(flagsSize, 33);
+
+            RawName = rest.Slice(13, 20).ToArray();
             Name = RawNameText = TileDataHelpers.DecodeName(RawName);
-            Flags = (TileFlag)mulStruct.flags;
-            Weight = mulStruct.weight;
-            Quality = mulStruct.quality;
-            Quantity = mulStruct.quantity;
-            Value = mulStruct.value;
-            Height = mulStruct.height;
-            Animation = mulStruct.anim;
-            Hue = mulStruct.hue;
-            StackingOffset = mulStruct.stackingOffset;
-            MiscData = mulStruct.miscData;
-            Unk2 = mulStruct.unk2;
-            Unk3 = mulStruct.unk3;
+            Flags = (TileFlag)(newFormat ? BinaryPrimitives.ReadUInt64LittleEndian(record) : BinaryPrimitives.ReadUInt32LittleEndian(record));
+            Weight = rest[0];
+            Quality = rest[1];
+            MiscData = BinaryPrimitives.ReadInt16LittleEndian(rest.Slice(2));
+            Unk2 = rest[4];
+            Quantity = rest[5];
+            Animation = BinaryPrimitives.ReadInt16LittleEndian(rest.Slice(6));
+            Unk3 = rest[8];
+            Hue = rest[9];
+            StackingOffset = rest[10];
+            Value = rest[11];
+            Height = rest[12];
         }
 
         // The name field as loaded and its decoded text. While Name is unchanged, Save writes these

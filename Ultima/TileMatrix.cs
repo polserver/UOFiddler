@@ -960,10 +960,7 @@ namespace Ultima
                     offset = CalculateOffsetFromUOP(offset);
                 }
 
-                if (_map.TryGetSpan(offset, destination.Length, out ReadOnlySpan<byte> source))
-                {
-                    source.CopyTo(destination);
-                }
+                _map.TryRead(offset, destination);
             }
         }
 
@@ -1024,10 +1021,7 @@ namespace Ultima
             // whose map0 is the pre-T2A 6144 wide one read as the modern 7168 grid, say - and the
             // tail blocks are then simply absent. Reading them as empty is what the statics index
             // already does with a short staidx, and it beats throwing at whoever asked to draw them.
-            if (_map.TryGetSpan(offset, destination.Length, out ReadOnlySpan<byte> source))
-            {
-                source.CopyTo(destination);
-            }
+            _map.TryRead(offset, destination);
         }
 
         /// <summary>

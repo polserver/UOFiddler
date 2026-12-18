@@ -92,8 +92,8 @@ namespace Ultima.Benchmarks.Workloads
                 using (context.Stage("mul+pack"))
                 {
                     client.Gumps.Save(mulDirectory);
-                    new LegacyMulFileConverter(NullLogger.Instance).ToUop(Path.Combine(mulDirectory, "Gumpart.mul"),
-                        Path.Combine(mulDirectory, "Gumpidx.mul"), oldUop, FileType.GumpartLegacyMul, 0,
+                    new LegacyMulFileConverter(NullLogger.Instance).ToUop(Path.Combine(mulDirectory, "gumpart.mul"),
+                        Path.Combine(mulDirectory, "gumpidx.mul"), oldUop, FileType.GumpartLegacyMul, 0,
                         UopFileNames.DefaultCompression(FileType.GumpartLegacyMul));
                 }
             }

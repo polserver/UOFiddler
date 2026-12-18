@@ -13,7 +13,6 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Text;
 using Ultima.Helpers;
 
@@ -59,7 +58,7 @@ namespace Ultima
 
         public int[] HeightTable { get; private set; }
 
-        public unsafe void Initialize()
+        public void Initialize()
         {
             string filePath = _files.GetFilePath("tiledata.mul");
             if (filePath == null)
@@ -79,9 +78,9 @@ namespace Ultima
                 ReadOnlySpan<byte> buffer = file.GetSpan(0, checked((int)file.Length));
                 int currentPos = 0;
 
-                int landStructSize = useNeWTileDataFormat ? sizeof(NewLandTileDataMul) : sizeof(OldLandTileDataMul);
+                int landStructSize = LandData.RecordSize(useNeWTileDataFormat);
 
-                // ReadUnaligned isn't bounds-checked, so reject a file shorter than the land section.
+                // Reject a file shorter than the land section with a clear message rather than a slice error.
                 long landSectionSize = 512L * (4 + (32L * landStructSize));
                 if (buffer.Length < landSectionSize)
                 {
@@ -95,23 +94,14 @@ namespace Ultima
                     currentPos += 4;
                     for (int count = 0; count < 32; ++count)
                     {
-                        if (useNeWTileDataFormat)
-                        {
-                            NewLandTileDataMul cur = Unsafe.ReadUnaligned<NewLandTileDataMul>(in buffer[currentPos]);
-                            LandTable[i + count] = new LandData(cur);
-                        }
-                        else
-                        {
-                            OldLandTileDataMul cur = Unsafe.ReadUnaligned<OldLandTileDataMul>(in buffer[currentPos]);
-                            LandTable[i + count] = new LandData(cur);
-                        }
+                        LandTable[i + count] = new LandData(buffer.Slice(currentPos, landStructSize), useNeWTileDataFormat);
                         currentPos += landStructSize;
                     }
                 }
 
                 long remaining = buffer.Length - currentPos;
 
-                int structSize = useNeWTileDataFormat ? sizeof(NewItemTileDataMul) : sizeof(OldItemTileDataMul);
+                int structSize = ItemData.RecordSize(useNeWTileDataFormat);
 
                 _itemHeader = new int[remaining / ((structSize * 32) + 4)];
                 int itemLength = _itemHeader.Length * 32;
@@ -126,18 +116,9 @@ namespace Ultima
                     currentPos += 4;
                     for (int count = 0; count < 32; ++count)
                     {
-                        if (useNeWTileDataFormat)
-                        {
-                            NewItemTileDataMul cur = Unsafe.ReadUnaligned<NewItemTileDataMul>(in buffer[currentPos]);
-                            ItemTable[i + count] = new ItemData(cur);
-                            HeightTable[i + count] = cur.height;
-                        }
-                        else
-                        {
-                            OldItemTileDataMul cur = Unsafe.ReadUnaligned<OldItemTileDataMul>(in buffer[currentPos]);
-                            ItemTable[i + count] = new ItemData(cur);
-                            HeightTable[i + count] = cur.height;
-                        }
+                        ItemData item = new ItemData(buffer.Slice(currentPos, structSize), useNeWTileDataFormat);
+                        ItemTable[i + count] = item;
+                        HeightTable[i + count] = item.Height;
                         currentPos += structSize;
                     }
                 }
