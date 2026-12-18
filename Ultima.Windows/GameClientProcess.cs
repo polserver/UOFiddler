@@ -510,23 +510,23 @@ namespace Ultima.Windows
         {
             ClientWindowHandle hWnd;
 
-            if (NativeMethods.IsWindow(hWnd = NativeMethods.FindWindowA("SDL_app", null)) != 0)
+            if (NativeMethods.IsWindow(hWnd = NativeMethods.FindWindow("SDL_app", null)) != 0)
             {
                 IsAlternativeClient = true;
                 return hWnd;
             }
 
-            if (NativeMethods.IsWindow(hWnd = NativeMethods.FindWindowA("Ultima Online", null)) != 0)
+            if (NativeMethods.IsWindow(hWnd = NativeMethods.FindWindow("Ultima Online", null)) != 0)
             {
                 return hWnd;
             }
 
-            if (NativeMethods.IsWindow(hWnd = NativeMethods.FindWindowA("Ultima Online Third Dawn", null)) != 0)
+            if (NativeMethods.IsWindow(hWnd = NativeMethods.FindWindow("Ultima Online Third Dawn", null)) != 0)
             {
                 return hWnd;
             }
 
-            if (NativeMethods.IsWindow(hWnd = NativeMethods.FindWindowA("OgreGLWindow", null)) != 0)
+            if (NativeMethods.IsWindow(hWnd = NativeMethods.FindWindow("OgreGLWindow", null)) != 0)
             {
                 IsIris2 = true;
                 return hWnd;

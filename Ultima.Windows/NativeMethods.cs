@@ -28,7 +28,7 @@ namespace Ultima.Windows
         }
 
         public static int ReadProcessMemory(
-            ClientProcessHandle process, int baseAddress, Span<byte> buffer, int size, ref int op)
+            ClientProcessHandle process, nint baseAddress, Span<byte> buffer, int size, ref int op)
         {
             int result = Interop.ReadProcessMemory(process.RawHandle, baseAddress, buffer, size, out nint bytesRead);
             op = (int)bytesRead;
@@ -37,7 +37,7 @@ namespace Ultima.Windows
         }
 
         public static int WriteProcessMemory(
-            ClientProcessHandle process, int baseAddress, ReadOnlySpan<byte> buffer, int size, int nullMe)
+            ClientProcessHandle process, nint baseAddress, ReadOnlySpan<byte> buffer, int size, int nullMe)
         {
             return Interop.WriteProcessMemory(process.RawHandle, baseAddress, buffer, size, nullMe);
         }
@@ -52,12 +52,12 @@ namespace Ultima.Windows
             return Interop.ShowWindow(handle.RawHandle, nCmdShow);
         }
 
-        public static int SendMessage(ClientWindowHandle hWnd, int wMsg, int wParam, int lParam)
+        public static nint SendMessage(ClientWindowHandle hWnd, int wMsg, nint wParam, nint lParam)
         {
             return Interop.SendMessage(hWnd.RawHandle, wMsg, wParam, lParam);
         }
 
-        public static bool PostMessage(ClientWindowHandle hWnd, int wMsg, int wParam, int lParam)
+        public static bool PostMessage(ClientWindowHandle hWnd, int wMsg, nint wParam, nint lParam)
         {
             return Interop.PostMessage(hWnd.RawHandle, wMsg, wParam, lParam);
         }
@@ -67,9 +67,9 @@ namespace Ultima.Windows
             return Interop.OemKeyScan(wOemChar);
         }
 
-        public static ClientWindowHandle FindWindowA(string lpClassName, string lpWindowName)
+        public static ClientWindowHandle FindWindow(string lpClassName, string lpWindowName)
         {
-            return new ClientWindowHandle(Interop.FindWindowA(lpClassName, lpWindowName));
+            return new ClientWindowHandle(Interop.FindWindow(lpClassName, lpWindowName));
         }
 
         public static int GetWindowText(IntPtr hWnd, Span<char> text)
@@ -124,17 +124,17 @@ namespace Ultima.Windows
             public static partial bool ShowWindow(IntPtr handle, int nCmdShow);
 
             [LibraryImport("User32", EntryPoint = "SendMessageW")]
-            public static partial int SendMessage(IntPtr hWnd, int wMsg, int wParam, int lParam);
+            public static partial nint SendMessage(IntPtr hWnd, int wMsg, nint wParam, nint lParam);
 
             [LibraryImport("User32", EntryPoint = "PostMessageW")]
             [return: MarshalAs(UnmanagedType.Bool)]
-            public static partial bool PostMessage(IntPtr hWnd, int wMsg, int wParam, int lParam);
+            public static partial bool PostMessage(IntPtr hWnd, int wMsg, nint wParam, nint lParam);
 
             [LibraryImport("User32")]
             public static partial int OemKeyScan(int wOemChar);
 
-            [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf8)]
-            public static partial IntPtr FindWindowA(string lpClassName, string lpWindowName);
+            [LibraryImport("user32", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
+            public static partial IntPtr FindWindow(string lpClassName, string lpWindowName);
 
             [LibraryImport("user32.dll", EntryPoint = "GetWindowTextW", StringMarshalling = StringMarshalling.Utf16)]
             public static partial int GetWindowText(IntPtr hWnd, Span<char> strText, int maxCount);

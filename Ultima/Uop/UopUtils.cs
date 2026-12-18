@@ -234,7 +234,8 @@ namespace Ultima.Uop
 
         /// <summary>
         /// <see cref="TryDecompressInto(byte[], int, int, byte[], out int)"/> reading the compressed bytes
-        /// straight from <paramref name="compressedData"/>, e.g. a memory-mapped entry, without copying them.
+        /// straight from <paramref name="compressedData"/>, e.g. a memory-mapped entry. Raw deflate reads the span
+        /// in place; only the zlib-stream fallback copies it into a pooled buffer first.
         /// </summary>
         internal static bool TryDecompressInto(ReadOnlySpan<byte> compressedData, byte[] destinationBuffer, out int decompressedLength)
         {

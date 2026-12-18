@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using System.Buffers;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.CompilerServices;
@@ -21,7 +22,10 @@ namespace Ultima.Gdi
     /// <summary>Conversions between <see cref="UoImage"/> and GDI+ <see cref="Bitmap"/>.</summary>
     public static class UoImageGdiExtensions
     {
-        private static readonly ConditionalWeakTable<UoImage, Bitmap> _sharedBitmaps = new();
+        private static readonly ConditionalWeakTable<UoImage, SharedBitmap> _sharedBitmaps = new();
+
+        // Palette last written by CopyTo, so a repaint with the same palette skips the GDI+ palette round trip.
+        private static readonly ConditionalWeakTable<Bitmap, uint[]> _copiedPalettes = new();
 
         public static PixelFormat ToGdiPixelFormat(this UoPixelFormat format)
         {
@@ -81,10 +85,14 @@ namespace Ultima.Gdi
                 throw new InvalidOperationException("Only frozen images can have a shared bitmap.");
             }
 
-            return _sharedBitmaps.GetValue(image, static key => key.ToBitmap());
+            // A losing racer's holder is never published and frees its bitmap from its finalizer.
+            return _sharedBitmaps.GetValue(image, static key => new SharedBitmap(key.ToBitmap())).Bitmap;
         }
 
-        /// <summary>Copies the pixels (and palette) into <paramref name="target"/>, which must match in size and format.</summary>
+        /// <summary>
+        /// Copies the pixels (and palette) into <paramref name="target"/>, which must match in size and format.
+        /// An indexed target's palette is only rewritten when it differs from the one the last call wrote.
+        /// </summary>
         public static void CopyTo(this UoImage image, Bitmap target)
         {
             ArgumentNullException.ThrowIfNull(image);
@@ -102,13 +110,20 @@ namespace Ultima.Gdi
 
             if (image.Format == UoPixelFormat.Indexed8)
             {
-                SetPalette(target, image.Palette);
+                if (!_copiedPalettes.TryGetValue(target, out uint[] copied) || !copied.AsSpan().SequenceEqual(image.Palette))
+                {
+                    SetPalette(target, image.Palette);
+                    _copiedPalettes.AddOrUpdate(target, (uint[])image.Palette.Clone());
+                }
             }
 
             CopyPixels(image, target);
         }
 
-        /// <summary>Reads the bitmap in <paramref name="format"/>; GDI converts when the formats differ.</summary>
+        /// <summary>
+        /// Reads the bitmap in <paramref name="format"/>; GDI converts between the non-indexed formats.
+        /// <see cref="UoPixelFormat.Indexed8"/> needs a <see cref="PixelFormat.Format8bppIndexed"/> source.
+        /// </summary>
         public static UoImage ToUoImage(this Bitmap bitmap, UoPixelFormat format)
         {
             if (bitmap == null)
@@ -117,9 +132,9 @@ namespace Ultima.Gdi
             }
 
             PixelFormat gdiFormat = format.ToGdiPixelFormat();
-            if (format == UoPixelFormat.Indexed8 && (bitmap.PixelFormat & PixelFormat.Indexed) == 0)
+            if (format == UoPixelFormat.Indexed8 && bitmap.PixelFormat != PixelFormat.Format8bppIndexed)
             {
-                throw new ArgumentException("An indexed image needs an indexed source bitmap.", nameof(bitmap));
+                throw new ArgumentException("An indexed image needs an 8 bpp indexed source bitmap.", nameof(bitmap));
             }
 
             UoImage image = new UoImage(bitmap.Width, bitmap.Height, format);
@@ -134,18 +149,19 @@ namespace Ultima.Gdi
             }
 
             BitmapData data = bitmap.LockBits(new Rectangle(0, 0, image.Width, image.Height), ImageLockMode.ReadOnly, gdiFormat);
+            byte[] row = ArrayPool<byte>.Shared.Rent(image.Stride);
             try
             {
                 Span<byte> destination = image.GetWritableBytes();
-                byte[] row = new byte[image.Stride];
                 for (int y = 0; y < image.Height; ++y)
                 {
-                    Marshal.Copy(data.Scan0 + (y * data.Stride), row, 0, row.Length);
-                    row.CopyTo(destination.Slice(y * image.Stride, image.Stride));
+                    Marshal.Copy(data.Scan0 + (y * data.Stride), row, 0, image.Stride);
+                    row.AsSpan(0, image.Stride).CopyTo(destination.Slice(y * image.Stride, image.Stride));
                 }
             }
             finally
             {
+                ArrayPool<byte>.Shared.Return(row);
                 bitmap.UnlockBits(data);
             }
 
@@ -155,18 +171,19 @@ namespace Ultima.Gdi
         private static void CopyPixels(UoImage image, Bitmap bitmap)
         {
             BitmapData data = bitmap.LockBits(new Rectangle(0, 0, image.Width, image.Height), ImageLockMode.WriteOnly, bitmap.PixelFormat);
+            byte[] row = ArrayPool<byte>.Shared.Rent(image.Stride);
             try
             {
                 ReadOnlySpan<byte> source = image.Bytes;
-                byte[] row = new byte[image.Stride];
                 for (int y = 0; y < image.Height; ++y)
                 {
                     source.Slice(y * image.Stride, image.Stride).CopyTo(row);
-                    Marshal.Copy(row, 0, data.Scan0 + (y * data.Stride), row.Length);
+                    Marshal.Copy(row, 0, data.Scan0 + (y * data.Stride), image.Stride);
                 }
             }
             finally
             {
+                ArrayPool<byte>.Shared.Return(row);
                 bitmap.UnlockBits(data);
             }
         }
@@ -182,6 +199,31 @@ namespace Ultima.Gdi
             }
 
             bitmap.Palette = colorPalette;
+        }
+
+        /// <summary>
+        /// Owns a shared bitmap for as long as its image lives. GDI+ memory is invisible to the GC, so the holder
+        /// reports it as memory pressure: evicted images are then collected, and their bitmaps freed, in step with
+        /// how much native memory they hold rather than only when managed memory runs low.
+        /// </summary>
+        private sealed class SharedBitmap
+        {
+            private readonly long _bytes;
+
+            public SharedBitmap(Bitmap bitmap)
+            {
+                Bitmap = bitmap;
+                _bytes = (long)bitmap.Width * bitmap.Height * Image.GetPixelFormatSize(bitmap.PixelFormat) / 8;
+                GC.AddMemoryPressure(_bytes);
+            }
+
+            public Bitmap Bitmap { get; }
+
+            ~SharedBitmap()
+            {
+                Bitmap.Dispose();
+                GC.RemoveMemoryPressure(_bytes);
+            }
         }
     }
 }
