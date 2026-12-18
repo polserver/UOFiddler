@@ -10,6 +10,8 @@
  ***************************************************************************/
 
 using System;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
 namespace Ultima
@@ -19,6 +21,49 @@ namespace Ultima
     /// </summary>
     public static class GumpCodec
     {
+        /// <summary>
+        /// Decodes a gumpart.mul entry, or a verdata gump patch, whose index extra packs the size as
+        /// (width &lt;&lt; 16) | height. See <see cref="DecodeBitmap"/>.
+        /// </summary>
+        public static Bitmap DecodeEntryBitmap(ReadOnlySpan<byte> src, int extra)
+        {
+            return DecodeBitmap(src, (extra >> 16) & 0xFFFF, extra & 0xFFFF);
+        }
+
+        /// <summary>
+        /// Decodes uncompressed gump RLE into a new bitmap. Returns null for a size outside 1..0xFFFF or
+        /// data that does not decode.
+        /// </summary>
+        public static unsafe Bitmap DecodeBitmap(ReadOnlySpan<byte> src, int width, int height)
+        {
+            if (width <= 0 || height <= 0 || width > 0xFFFF || height > 0xFFFF)
+            {
+                return null;
+            }
+
+            Bitmap bmp = new Bitmap(width, height, PixelFormat.Format16bppArgb1555);
+            BitmapData bd = bmp.LockBits(
+                new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
+
+            bool decoded;
+            try
+            {
+                decoded = DecodeRle(src, (ushort*)bd.Scan0, width, height, bd.Stride >> 1);
+            }
+            finally
+            {
+                bmp.UnlockBits(bd);
+            }
+
+            if (!decoded)
+            {
+                bmp.Dispose();
+                return null;
+            }
+
+            return bmp;
+        }
+
         /// <summary>
         /// Decodes gump RLE into a 16bpp buffer, clipping runs to their row. Returns false if a row
         /// offset or run falls outside <paramref name="src"/>.

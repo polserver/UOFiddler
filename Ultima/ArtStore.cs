@@ -838,58 +838,14 @@ namespace Ultima
             }
         }
 
-        private static unsafe Bitmap LoadLand(in FileIndex.EntryBytes entry)
+        private static Bitmap LoadLand(in FileIndex.EntryBytes entry)
         {
             if (entry.Length < ArtCodec.LandTileBytes)
             {
                 return null;
             }
 
-            Bitmap bmp = new Bitmap(44, 44, PixelFormat.Format16bppArgb1555);
-            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, 44, 44), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-            try
-            {
-                fixed (byte* binData = entry.GetBytes())
-                {
-                    ushort* bdata = (ushort*)binData;
-                    int xOffset = 21;
-                    int xRun = 2;
-
-                    ushort* line = (ushort*)bd.Scan0;
-                    int delta = bd.Stride >> 1;
-
-                    for (int y = 0; y < 22; ++y, --xOffset, xRun += 2, line += delta)
-                    {
-                        ushort* cur = line + xOffset;
-                        ushort* end = cur + xRun;
-
-                        while (cur < end)
-                        {
-                            *cur++ = (ushort)(*bdata++ | 0x8000);
-                        }
-                    }
-
-                    xOffset = 0;
-                    xRun = 44;
-
-                    for (int y = 0; y < 22; ++y, ++xOffset, xRun -= 2, line += delta)
-                    {
-                        ushort* cur = line + xOffset;
-                        ushort* end = cur + xRun;
-
-                        while (cur < end)
-                        {
-                            *cur++ = (ushort)(*bdata++ | 0x8000);
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
-            }
-
-            return bmp;
+            return ArtCodec.DecodeLandBitmap(entry.GetBytes());
         }
 
         /// <summary>

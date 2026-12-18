@@ -202,22 +202,42 @@ namespace Ultima
                 {
                     // Cut short where the file or the patch ends, as a stream read is: the list then fails
                     // to read its last tiles and the multi comes back empty.
-                    ReadOnlySpan<byte> data = entry.GetAvailableBytes();
-
-                    if (_art().IsUOAHS())
-                    {
-                        return new MultiComponentList(_sources, data, entry.Length / 16, true);
-                    }
-                    else
-                    {
-                        return new MultiComponentList(_sources, data, entry.Length / 12, false);
-                    }
+                    return Decode(entry.GetAvailableBytes(), entry.Length);
                 }
             }
             catch
             {
                 return MultiComponentList.Empty;
             }
+        }
+
+        /// <summary>
+        /// Decodes a multi.mul entry, or a verdata multi patch, of <paramref name="data"/>.Length bytes with
+        /// this client's art and tiledata: 16-byte tiles when the art index is the High Seas one, else 12-byte
+        /// tiles. <see cref="MultiComponentList.Empty"/> when the data does not decode.
+        /// </summary>
+        public MultiComponentList DecodeEntry(ReadOnlySpan<byte> data)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            try
+            {
+                return Decode(data, data.Length);
+            }
+            catch
+            {
+                return MultiComponentList.Empty;
+            }
+        }
+
+        private MultiComponentList Decode(ReadOnlySpan<byte> data, int length)
+        {
+            if (_art().IsUOAHS())
+            {
+                return new MultiComponentList(_sources, data, length / 16, true);
+            }
+
+            return new MultiComponentList(_sources, data, length / 12, false);
         }
 
         public void Remove(int index)

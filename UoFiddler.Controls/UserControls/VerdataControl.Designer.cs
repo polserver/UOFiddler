@@ -265,7 +265,6 @@ namespace UoFiddler.Controls.UserControls
             // 
             labelDecoded.AutoSize = true;
             labelDecoded.Font = new System.Drawing.Font("Consolas", 9F);
-            labelDecoded.ForeColor = System.Drawing.Color.DarkBlue;
             labelDecoded.Location = new System.Drawing.Point(8, 98);
             labelDecoded.Name = "labelDecoded";
             labelDecoded.Size = new System.Drawing.Size(0, 14);

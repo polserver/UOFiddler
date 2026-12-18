@@ -224,9 +224,7 @@ namespace Ultima
                     _patched[index] = true;
                 }
 
-                int size = extra == 0 ? 64 : 128;
-
-                int max = size * size * 2;
+                int max = GetEntryByteCount(extra);
 
                 // An entry that claims fewer bytes than the size flag implies is truncated - reading
                 // the full tile off it would run past the end of the stream, and this is called from a
@@ -236,8 +234,34 @@ namespace Ultima
                     return null;
                 }
 
-                return DecodeTexture(entry.GetBytes(0, max), size);
+                return DecodeEntry(entry.GetBytes(0, max), extra);
             }
+        }
+
+        /// <summary>
+        /// Bytes of a texmaps.mul entry whose index extra is <paramref name="extra"/>: 64x64 pixels when it
+        /// is 0, else 128x128.
+        /// </summary>
+        private static int GetEntryByteCount(int extra)
+        {
+            int size = extra == 0 ? 64 : 128;
+            return size * size * 2;
+        }
+
+        /// <summary>
+        /// Decodes a texmaps.mul entry, or a verdata texture patch, whose index extra is
+        /// <paramref name="extra"/> (0 for 64x64, else 128x128) into a new bitmap. Returns null when
+        /// <paramref name="data"/> is shorter than that size needs.
+        /// </summary>
+        public static Bitmap DecodeEntry(ReadOnlySpan<byte> data, int extra)
+        {
+            int max = GetEntryByteCount(extra);
+            if (data.Length < max)
+            {
+                return null;
+            }
+
+            return DecodeTexture(data.Slice(0, max), extra == 0 ? 64 : 128);
         }
 
         /// <summary>

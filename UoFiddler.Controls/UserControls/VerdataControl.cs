@@ -54,7 +54,11 @@ namespace UoFiddler.Controls.UserControls
             _reload = new DeferredReload(this, ReloadFromClient);
             _status = new TabStatusLine(statusStrip, MessageLabel);
             Commands = new TabCommandTable(() => false);
-            Disposed += (_, _) => pictureBoxMulti.Image?.Dispose();
+            Disposed += (_, _) =>
+            {
+                pictureBoxMulti.Image?.Dispose();
+                _ownedPreview?.Dispose();
+            };
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
         }
 
@@ -278,6 +282,14 @@ namespace UoFiddler.Controls.UserControls
             labelLength.Text = $"Length: {patch.Length}";
             labelExtra.Text = $"Extra:  0x{patch.Extra:X}";
 
+            // The client's stores apply the client's own verdata only: a loaded file's patch is read from
+            // that file and decoded on its own, never looked up in the client.
+            if (_customFile != null)
+            {
+                ShowLoadedPatch(patch);
+                return;
+            }
+
             int fileId = patch.File;
             int index = patch.Index;
 
@@ -321,7 +333,10 @@ namespace UoFiddler.Controls.UserControls
 
         private void ShowAnimationPreview(int index)
         {
-            _changes.SetLoaded(FileChangeTracker.Animations, true);
+            if (_customFile == null)
+            {
+                _changes.SetLoaded(FileChangeTracker.Animations, true);
+            }
 
             var (body, action, direction) = DecodeAnimIndex(index);
             labelDecoded.Text = $"Body: {body}  Action: {action}  Dir: {direction}";
@@ -379,10 +394,20 @@ namespace UoFiddler.Controls.UserControls
             int action = listBoxActions.SelectedIndex >= 0 ? listBoxActions.SelectedIndex : 0;
             int dir = trackBarDirection.Value;
 
-            int hue = 0;
+            AnimationFrame[] decoded;
+            if (_customFile != null)
+            {
+                decoded = LoadPatchFrames(action, dir);
+            }
+            else
+            {
+                int hue = 0;
+                decoded = Client.Animations.GetAnimation(_currentAnimBody, action, dir, ref hue, false, false);
+            }
+
             // The picture box owns and disposes its frames, so each gets its own bitmap built from
             // the frame's pixels; the cache's bitmaps are never created here.
-            var frames = Client.Animations.GetAnimation(_currentAnimBody, action, dir, ref hue, false, false)
+            var frames = decoded
                 ?.Where(f => f?.HasImage == true)
                 .Select(f => new AnimatedFrame(f.CreateBitmap(), f.Center)).ToList();
 
@@ -501,6 +526,11 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
+            ShowMulti(multi);
+        }
+
+        private void ShowMulti(MultiComponentList multi)
+        {
             // Preview tab — original-size image in scrollable panel
             SetMultiImage(multi.GetImage());
 
@@ -531,7 +561,11 @@ namespace UoFiddler.Controls.UserControls
         private void ShowSkillDetails(int index)
         {
             _changes.SetLoaded(FileChangeTracker.Skills, true);
+            ShowSkill(index, Client.Skills.GetSkill(index));
+        }
 
+        private void ShowSkill(int index, SkillInfo skill)
+        {
             labelDecoded.Text = string.Empty;
             panelAnimation.Visible = false;
             animatedPictureBox.Animate = false;
@@ -540,7 +574,6 @@ namespace UoFiddler.Controls.UserControls
             richTextBoxDetails.Visible = true;
 
             var sb = new StringBuilder();
-            var skill = Client.Skills.GetSkill(index);
 
             if (skill != null)
             {
@@ -660,12 +693,22 @@ namespace UoFiddler.Controls.UserControls
 
         private void ShowImage(Bitmap bmp, string info)
         {
+            ShowImage(bmp, info, false);
+        }
+
+        /// <summary>
+        /// Shows <paramref name="bmp"/>; <paramref name="owned"/> marks a bitmap this tab decoded, which it
+        /// disposes when the preview changes, unlike the store bitmaps it shows for the client's verdata.
+        /// </summary>
+        private void ShowImage(Bitmap bmp, string info, bool owned)
+        {
             panelAnimation.Visible = false;
             animatedPictureBox.Animate = false;
             panelMulti.Visible = false;
 
             if (bmp == null)
             {
+                SetPreviewImage(null, false);
                 pictureBoxPreview.Visible = false;
                 richTextBoxDetails.Visible = true;
                 richTextBoxDetails.Text = $"{info}\n\nNo image available.";
@@ -674,8 +717,22 @@ namespace UoFiddler.Controls.UserControls
             {
                 richTextBoxDetails.Visible = false;
                 pictureBoxPreview.Visible = true;
-                pictureBoxPreview.Image = bmp;
+                SetPreviewImage(bmp, owned);
                 pictureBoxPreview.BackColor = _settings.PreviewBackgroundColor;
+            }
+        }
+
+        // The preview bitmap this tab decoded from a loaded file, or null when the preview shows a store's.
+        private Bitmap _ownedPreview;
+
+        private void SetPreviewImage(Bitmap bmp, bool owned)
+        {
+            Bitmap old = _ownedPreview;
+            pictureBoxPreview.Image = bmp;
+            _ownedPreview = owned ? bmp : null;
+            if (old != null && !ReferenceEquals(old, bmp))
+            {
+                old.Dispose();
             }
         }
 
@@ -717,11 +774,209 @@ namespace UoFiddler.Controls.UserControls
             panelMulti.Visible = false;
             SetMultiImage(null);
             richTextBoxMultiComponents.Text = string.Empty;
-            pictureBoxPreview.Image = null;
+            SetPreviewImage(null, false);
             pictureBoxPreview.Visible = false;
             richTextBoxDetails.Text = string.Empty;
             richTextBoxDetails.Visible = true;
         }
+
+        /// <summary>
+        /// The preview of a patch in a loaded file, decoded from that file's own bytes.
+        /// </summary>
+        private void ShowLoadedPatch(Entry5D patch)
+        {
+            int fileId = patch.File;
+
+            switch (fileId)
+            {
+                case 6:
+                    // Every action and direction is read from the loaded file as it is picked.
+                    ShowAnimationPreview(patch.Index);
+                    return;
+                case 3 or 5 or 9 or 11 or 13 or 15:
+                    ShowLoadedNoPreview(patch, $"the client applies only patches of the data file, not of {GetFileName(fileId)}");
+                    return;
+                case 30 or 31:
+                    ShowLoadedNoPreview(patch, $"the SDK reads {GetFileName(fileId)} without verdata and has no decoder for its patches");
+                    return;
+                case not (4 or 10 or 12 or 14 or 16):
+                    ShowNoPreview(fileId);
+                    return;
+            }
+
+            if (!TryReadLoadedPatch(patch, out byte[] data, out string problem))
+            {
+                ShowLoadedNoPreview(patch, problem);
+                return;
+            }
+
+            try
+            {
+                ShowDecodedPatch(patch, data);
+            }
+            catch (Exception ex)
+            {
+                ShowLoadedNoPreview(patch, $"the patch data does not decode ({ex.Message})");
+            }
+        }
+
+        private void ShowDecodedPatch(Entry5D patch, byte[] data)
+        {
+            int index = patch.Index;
+
+            switch (patch.File)
+            {
+                case 4:
+                {
+                    bool land = index < 0x4000;
+                    Bitmap bmp = land ? ArtCodec.DecodeLandBitmap(data) : ArtCodec.DecodeStaticBitmap(data);
+                    string info = land ? $"Land Tile  ID: 0x{index:X4}" : $"Static Item  ID: 0x{index - 0x4000:X4}";
+                    ShowDecodedImage(patch, bmp, info);
+                    break;
+                }
+                case 10:
+                    ShowDecodedImage(patch, TextureStore.DecodeEntry(data, patch.Extra), $"Texture  ID: 0x{index:X4}");
+                    break;
+                case 12:
+                    ShowDecodedImage(patch, GumpCodec.DecodeEntryBitmap(data, patch.Extra), $"Gump  ID: 0x{index:X4}");
+                    break;
+                case 14:
+                {
+                    // The tiles come from the patch; the picture draws them with the client's art.
+                    _changes.SetLoaded(FileChangeTracker.Multis, true);
+                    MultiComponentList multi = Client.Multis.DecodeEntry(data);
+                    if (multi == MultiComponentList.Empty || multi.Width == 0)
+                    {
+                        ShowLoadedNoPreview(patch, "the patch data does not decode as a multi");
+                        return;
+                    }
+
+                    ShowMulti(multi);
+                    break;
+                }
+                case 16:
+                    ShowSkill(index, SkillStore.DecodeEntry(index, data, patch.Extra));
+                    break;
+            }
+        }
+
+        private void ShowDecodedImage(Entry5D patch, Bitmap bmp, string info)
+        {
+            if (bmp == null)
+            {
+                ShowLoadedNoPreview(patch, $"the patch data does not decode ({info})");
+                return;
+            }
+
+            ShowImage(bmp, info, true);
+        }
+
+        /// <summary>
+        /// The frames of the loaded file's patch for the current body and the given action and direction,
+        /// or null with the reason in the decoded line.
+        /// </summary>
+        private AnimationFrame[] LoadPatchFrames(int action, int direction)
+        {
+            string selection = $"Body: {_currentAnimBody}  Action: {action}  Dir: {direction}";
+            labelDecoded.Text = selection;
+
+            int index = AnimationStore.GetMulIndex(_currentAnimBody, action, direction);
+            Entry5D? found = null;
+            foreach (Entry5D candidate in _customPatches)
+            {
+                // A later patch of the same entry wins, as the client applies them in order.
+                if (candidate.File == 6 && candidate.Index == index)
+                {
+                    found = candidate;
+                }
+            }
+
+            if (found == null)
+            {
+                labelDecoded.Text = $"{selection}  -  no patch for this action and direction in the loaded file";
+                return null;
+            }
+
+            if (!TryReadLoadedPatch(found.Value, out byte[] data, out string problem))
+            {
+                labelDecoded.Text = $"{selection}  -  preview not available for a loaded file (animation patch): {problem}";
+                return null;
+            }
+
+            try
+            {
+                AnimationFrame[] frames = AnimationStore.DecodeMulEntry(data, false);
+                if (frames == null)
+                {
+                    labelDecoded.Text = $"{selection}  -  preview not available for a loaded file (animation patch): the patch data does not decode";
+                }
+
+                return frames;
+            }
+            catch (Exception ex)
+            {
+                labelDecoded.Text = $"{selection}  -  preview not available for a loaded file (animation patch): the patch data does not decode ({ex.Message})";
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Reads <paramref name="patch"/>'s bytes from the loaded file; false with the reason, for the
+        /// "no preview" line, when the patch is empty, lies outside the file or the file cannot be read.
+        /// </summary>
+        private bool TryReadLoadedPatch(Entry5D patch, out byte[] data, out string problem)
+        {
+            data = null;
+            VerdataPatchExtent extent;
+            try
+            {
+                extent = VerdataPatchReader.TryRead(_customFile, patch, out data);
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+            {
+                problem = $"the loaded file could not be read ({ex.Message})";
+                return false;
+            }
+
+            switch (extent)
+            {
+                case VerdataPatchExtent.Empty:
+                    problem = "the patch has no data";
+                    return false;
+                case VerdataPatchExtent.OutsideFile:
+                    problem = "the patch data is outside the file";
+                    return false;
+                default:
+                    problem = null;
+                    return true;
+            }
+        }
+
+        private void ShowLoadedNoPreview(Entry5D patch, string reason)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine($"Preview not available for a loaded file ({GetPatchKind(patch.File)} patch): {reason}.");
+            sb.AppendLine();
+            sb.AppendLine($"File:   {patch.File}  ({GetFileName(patch.File)})");
+            sb.AppendLine($"Index:  0x{patch.Index:X4}  ({patch.Index})");
+            sb.AppendLine($"Offset: 0x{patch.Lookup:X}");
+            sb.AppendLine($"Length: {patch.Length}");
+            sb.AppendLine($"Extra:  0x{patch.Extra:X}");
+            ShowNoPreview(-1, sb.ToString());
+        }
+
+        private static string GetPatchKind(int fileId) => fileId switch
+        {
+            3 or 4 => "art",
+            5 or 6 => "animation",
+            9 or 10 => "texture",
+            11 or 12 => "gump",
+            13 or 14 => "multi",
+            15 or 16 => "skill",
+            30 => "tiledata",
+            31 => "animdata",
+            _ => GetFileName(fileId)
+        };
 
         private void OnClickLoadFile(object sender, EventArgs e)
         {

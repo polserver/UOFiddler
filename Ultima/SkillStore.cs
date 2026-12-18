@@ -109,11 +109,21 @@ namespace Ultima
                 }
 
                 // What the entry's stream holds: an entry the file cuts short reads as far as the file goes.
-                SpanReader reader = new SpanReader(entry.GetAvailableBytes());
-                bool action = reader.ReadBoolean();
-                string name = ReadNameString(reader.ReadBytesUpTo(length - 1));
-                return new SkillInfo(index, name, action, entry.Entry.Extra);
+                return DecodeEntry(index, entry.GetAvailableBytes(), entry.Entry.Extra);
             }
+        }
+
+        /// <summary>
+        /// Decodes a skills.mul entry, or a verdata skill patch, for skill <paramref name="index"/>: an
+        /// action byte and a name that ends at the first null byte or the end of <paramref name="data"/>.
+        /// <paramref name="extra"/> is the entry's index extra. Throws when <paramref name="data"/> is empty.
+        /// </summary>
+        public static SkillInfo DecodeEntry(int index, ReadOnlySpan<byte> data, int extra)
+        {
+            SpanReader reader = new SpanReader(data);
+            bool action = reader.ReadBoolean();
+            string name = ReadNameString(reader.ReadBytesUpTo(data.Length - 1));
+            return new SkillInfo(index, name, action, extra);
         }
 
         private static string ReadNameString(ReadOnlySpan<byte> bytes)
