@@ -23,6 +23,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
 using Ultima;
+using Ultima.Gdi;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
@@ -519,7 +520,7 @@ namespace UoFiddler.Controls.UserControls
             if (multi != MultiComponentList.Empty)
             {
                 int h = HeightChangeMulti.Maximum - HeightChangeMulti.Value;
-                _mulBitmap = multi.GetImage(h);
+                _mulBitmap = multi.GetImage(h).ToBitmap();
             }
         }
 
@@ -990,7 +991,7 @@ namespace UoFiddler.Controls.UserControls
                 const int maximumMultiHeight = 127;
                 string fileName = Path.Combine(folder, $"Multi {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
-                using (Bitmap multiBitmap = Client.Multis.GetComponents(index)?.GetImage(maximumMultiHeight))
+                using (Bitmap multiBitmap = Client.Multis.GetComponents(index)?.GetImage(maximumMultiHeight).ToBitmap())
                 {
                     if (multiBitmap == null)
                     {
@@ -1217,7 +1218,7 @@ namespace UoFiddler.Controls.UserControls
                 if (multi != MultiComponentList.Empty)
                 {
                     int h = HeightChangeUop.Maximum - HeightChangeUop.Value;
-                    _uopBitmap = multi.GetImage(h);
+                    _uopBitmap = multi.GetImage(h).ToBitmap();
                 }
             }
         }
@@ -1603,7 +1604,7 @@ namespace UoFiddler.Controls.UserControls
                     return false;
                 }
 
-                using Bitmap bitmap = multi.GetImage(maxHeight);
+                using Bitmap bitmap = multi.GetImage(maxHeight).ToBitmap();
                 if (bitmap == null)
                 {
                     return false;

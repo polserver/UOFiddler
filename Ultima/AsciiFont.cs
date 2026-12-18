@@ -1,4 +1,4 @@
-using System.Drawing;
+using Ultima.Imaging;
 
 // ascii text support written by arul
 namespace Ultima
@@ -7,7 +7,7 @@ namespace Ultima
     {
         public byte Header { get; }
         public byte[] Unk { get; set; }
-        public Bitmap[] Characters { get; set; }
+        public UoImage[] Characters { get; set; }
         public int Height { get; set; }
 
         public AsciiFont(byte header)
@@ -15,15 +15,15 @@ namespace Ultima
             Header = header;
             Height = 0;
             Unk = new byte[224];
-            Characters = new Bitmap[224];
+            Characters = new UoImage[224];
         }
 
         /// <summary>
-        /// Gets Bitmap of given character
+        /// Gets the image of the given character
         /// </summary>
         /// <param name="character"></param>
         /// <returns></returns>
-        public Bitmap GetBitmap(char character)
+        public UoImage GetImage(char character)
         {
             return Characters[((character - 0x20) & 0x7FFFFFFF) % 224];
         }
@@ -39,15 +39,15 @@ namespace Ultima
 
             foreach (var character in text)
             {
-                width += GetBitmap(character).Width;
+                width += GetImage(character).Width;
             }
 
             return width;
         }
 
-        public void ReplaceCharacter(int character, Bitmap import)
+        public void ReplaceCharacter(int character, UoImage import)
         {
-            Characters[character] = import;
+            Characters[character] = import.IsFrozen ? import : import.Clone().Freeze();
             Height = import.Height;
         }
 

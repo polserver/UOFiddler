@@ -12,12 +12,10 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
 using Ultima.Caching;
-using Ultima.Helpers;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -32,13 +30,13 @@ namespace Ultima
         private readonly ClientOptions _options;
 
         private FileIndex _fileIndex;
-        // LRU read cache replaces the old Bitmap[0x14000]. Sized via
-        // ClientOptions.CacheCapacityArt so the host can tune for low-RAM machines.
-        // User edits go in _replaced (below) — they are NOT subject to eviction.
-        private readonly LruBitmapCache _cache;
-        // User-edited bitmaps. Pinned (no eviction) so a Replace+Save round
+        // LRU read cache, sized via ClientOptions.CacheCapacityArt so the host can tune for low-RAM
+        // machines. Every image in it is frozen. User edits go in _replaced (below) — they are NOT
+        // subject to eviction.
+        private readonly LruImageCache _cache;
+        // User-edited images, frozen. Pinned (no eviction) so a Replace+Save round
         // trip can never lose modifications regardless of LRU pressure.
-        private readonly Dictionary<int, Bitmap> _replaced = new Dictionary<int, Bitmap>();
+        private readonly Dictionary<int, UoImage> _replaced = new Dictionary<int, UoImage>();
         private bool[] _removed;
         private readonly Dictionary<int, bool> _patched = new Dictionary<int, bool>();
         // Indexes edited since load or since the last save, in the same combined index space the
@@ -64,7 +62,7 @@ namespace Ultima
             _verdata = verdata;
             _options = options;
             _fileIndex = CreateIndex();
-            _cache = new LruBitmapCache(options.CacheCapacityArt);
+            _cache = new LruImageCache(options.CacheCapacityArt);
             _removed = new bool[0x14000];
         }
 
@@ -156,25 +154,29 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Sets bmp of index in <see cref="_cache"/> of Static
+        /// Replaces the Static at <paramref name="index"/> with <paramref name="image"/>
+        /// (<see cref="UoPixelFormat.Argb1555"/>). The store freezes the image: the caller gives up write
+        /// access to it and must <see cref="UoImage.Clone"/> it to edit further.
         /// </summary>
-        /// <param name="index"></param>
-        /// <param name="bmp"></param>
-        /// <exception cref="ArgumentException">Thrown when the bitmap is too large for the MUL format</exception>
-        public void ReplaceStatic(int index, Bitmap bmp)
+        /// <exception cref="ArgumentException">Thrown when the image is not Argb1555 or too large for the MUL format</exception>
+        public void ReplaceStatic(int index, UoImage image)
         {
             index = GetLegalItemId(index);
             index += 0x4000;
 
-            if (bmp != null && !ArtCodec.ValidateStaticSize(bmp, out int estimatedSize))
+            if (image != null)
             {
-                throw new ArgumentException(
-                    $"Image is too large for MUL format. Estimated size: {estimatedSize} ushorts (max: 65535). " +
-                    $"Image dimensions: {bmp.Width}x{bmp.Height}. " +
-                    "Consider using a smaller image or one with more transparent pixels.");
+                ThrowIfNotArgb1555(image);
+                if (!ArtCodec.ValidateStaticSize(image, out int estimatedSize))
+                {
+                    throw new ArgumentException(
+                        $"Image is too large for MUL format. Estimated size: {estimatedSize} ushorts (max: 65535). " +
+                        $"Image dimensions: {image.Width}x{image.Height}. " +
+                        "Consider using a smaller image or one with more transparent pixels.");
+                }
             }
 
-            _replaced[index] = bmp;
+            _replaced[index] = image?.Freeze();
             _cache.Remove(index);
             _removed[index] = false;
 
@@ -185,21 +187,26 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Sets bmp of index in <see cref="_replaced"/> of Land
+        /// Replaces the Land tile at <paramref name="index"/> with <paramref name="image"/> (44x44
+        /// <see cref="UoPixelFormat.Argb1555"/>). The store freezes the image: the caller gives up write
+        /// access to it and must <see cref="UoImage.Clone"/> it to edit further.
         /// </summary>
-        /// <param name="index"></param>
-        /// <param name="bmp"></param>
-        /// <exception cref="ArgumentException">Thrown when the bitmap is not 44x44</exception>
-        public void ReplaceLand(int index, Bitmap bmp)
+        /// <exception cref="ArgumentException">Thrown when the image is not 44x44 Argb1555</exception>
+        public void ReplaceLand(int index, UoImage image)
         {
-            // Save encodes land as a fixed 44x44 block straight from the bitmap's memory.
-            if (bmp != null && (bmp.Width != 44 || bmp.Height != 44))
+            if (image != null)
             {
-                throw new ArgumentException($"Land tiles must be 44x44 pixels, got {bmp.Width}x{bmp.Height}.", nameof(bmp));
+                // Save encodes land as a fixed 44x44 block.
+                if (image.Width != 44 || image.Height != 44)
+                {
+                    throw new ArgumentException($"Land tiles must be 44x44 pixels, got {image.Width}x{image.Height}.", nameof(image));
+                }
+
+                ThrowIfNotArgb1555(image);
             }
 
             index &= 0x3FFF;
-            _replaced[index] = bmp;
+            _replaced[index] = image?.Freeze();
             _cache.Remove(index);
             _removed[index] = false;
 
@@ -207,6 +214,14 @@ namespace Ultima
 
             _modified.Mark(index);
             Modified = true;
+        }
+
+        private static void ThrowIfNotArgb1555(UoImage image)
+        {
+            if (image.Format != UoPixelFormat.Argb1555)
+            {
+                throw new ArgumentException($"Art images must be {UoPixelFormat.Argb1555}, got {image.Format}.", nameof(image));
+            }
         }
 
         /// <summary>
@@ -448,22 +463,22 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Returns Bitmap of LandTile (with Cache)
+        /// Returns the frozen image of LandTile (with Cache)
         /// </summary>
         /// <param name="index"></param>
         /// <returns></returns>
-        public Bitmap GetLand(int index)
+        public UoImage GetLand(int index)
         {
             return GetLand(index, out bool _);
         }
 
         /// <summary>
-        /// Returns Bitmap of LandTile (with Cache) and verdata bool
+        /// Returns the frozen image of LandTile (with Cache) and verdata bool
         /// </summary>
         /// <param name="index"></param>
         /// <param name="patched"></param>
         /// <returns></returns>
-        public Bitmap GetLand(int index, out bool patched)
+        public UoImage GetLand(int index, out bool patched)
         {
             index &= 0x3FFF;
             patched = _patched.ContainsKey(index) && _patched[index];
@@ -473,30 +488,30 @@ namespace Ultima
                 return null;
             }
 
-            if (_replaced.TryGetValue(index, out Bitmap replaced))
+            if (_replaced.TryGetValue(index, out UoImage replaced))
             {
                 return replaced;
             }
 
-            if (_cache.TryGet(index, out Bitmap cached))
+            if (_cache.TryGet(index, out UoImage cached))
             {
                 return cached;
             }
 
-            Bitmap bmp = ReadLand(index, ref patched);
-            if (_options.CacheData && bmp != null)
+            UoImage image = ReadLand(index, ref patched)?.Freeze();
+            if (_options.CacheData && image != null)
             {
-                _cache.Set(index, bmp);
+                _cache.Set(index, image);
             }
 
-            return bmp;
+            return image;
         }
 
         /// <summary>
         /// Decodes land tile <paramref name="index"/> (already masked) from the file, without looking at or
         /// filling the cache. <paramref name="patched"/> is set as <see cref="GetLand(int, out bool)"/> sets it.
         /// </summary>
-        private Bitmap ReadLand(int index, ref bool patched)
+        private UoImage ReadLand(int index, ref bool patched)
         {
             // The file stream is shared; seek and read must not interleave with another thread.
             lock (_readLock)
@@ -545,24 +560,24 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Returns Bitmap of Static (with Cache)
+        /// Returns the frozen image of Static (with Cache)
         /// </summary>
         /// <param name="index"></param>
         /// <param name="checkMaxId"></param>
         /// <returns></returns>
-        public Bitmap GetStatic(int index, bool checkMaxId = true)
+        public UoImage GetStatic(int index, bool checkMaxId = true)
         {
             return GetStatic(index, out bool _, checkMaxId);
         }
 
         /// <summary>
-        /// Returns Bitmap of Static (with Cache) and verdata bool
+        /// Returns the frozen image of Static (with Cache) and verdata bool
         /// </summary>
         /// <param name="index"></param>
         /// <param name="patched"></param>
         /// <param name="checkMaxId"></param>
         /// <returns></returns>
-        public Bitmap GetStatic(int index, out bool patched, bool checkMaxId = true)
+        public UoImage GetStatic(int index, out bool patched, bool checkMaxId = true)
         {
             index = GetLegalItemId(index, checkMaxId);
             index += 0x4000;
@@ -574,23 +589,23 @@ namespace Ultima
                 return null;
             }
 
-            if (_replaced.TryGetValue(index, out Bitmap replaced))
+            if (_replaced.TryGetValue(index, out UoImage replaced))
             {
                 return replaced;
             }
 
-            if (_cache.TryGet(index, out Bitmap cached))
+            if (_cache.TryGet(index, out UoImage cached))
             {
                 return cached;
             }
 
-            Bitmap bmp = ReadStatic(index, ref patched);
-            if (_options.CacheData && bmp != null)
+            UoImage image = ReadStatic(index, ref patched)?.Freeze();
+            if (_options.CacheData && image != null)
             {
-                _cache.Set(index, bmp);
+                _cache.Set(index, image);
             }
 
-            return bmp;
+            return image;
         }
 
         /// <summary>
@@ -598,7 +613,7 @@ namespace Ultima
         /// file, without looking at or filling the cache. <paramref name="patched"/> is set as
         /// <see cref="GetStatic(int, out bool, bool)"/> sets it.
         /// </summary>
-        private Bitmap ReadStatic(int index, ref bool patched)
+        private UoImage ReadStatic(int index, ref bool patched)
         {
             // The file stream is shared; seek and read must not interleave with another thread.
             lock (_readLock)
@@ -619,7 +634,7 @@ namespace Ultima
                         _patched[index] = true;
                     }
 
-                    return ArtCodec.DecodeStaticBitmap(entry.GetBytes());
+                    return ArtCodec.DecodeStatic(entry.GetBytes());
                 }
             }
         }
@@ -650,8 +665,7 @@ namespace Ultima
         /// <summary>
         /// Decodes a static into a caller-supplied pixel buffer (16bppArgb1555).
         /// Lets the caller reuse one buffer across many decodes instead of
-        /// paying the per-call `new Bitmap(...)` + GDI handle + LockBits cost
-        /// that `GetStatic` does.
+        /// allocating a new image per call as `GetStatic` does.
         ///
         /// `destination` must be at least <paramref name="width"/> *
         /// <paramref name="height"/> ushorts. Dimensions are populated in
@@ -662,7 +676,7 @@ namespace Ultima
         /// disk. Pair with TryGetStaticDimensions if you need to size the
         /// buffer first.
         /// </summary>
-        public unsafe bool TryGetStaticPixels(int index, Span<ushort> destination, out int width, out int height, out bool patched, bool checkMaxId = true)
+        public bool TryGetStaticPixels(int index, Span<ushort> destination, out int width, out int height, out bool patched, bool checkMaxId = true)
         {
             width = 0;
             height = 0;
@@ -705,10 +719,7 @@ namespace Ultima
                         return false;
                     }
 
-                    fixed (ushort* destPtr = destination)
-                    {
-                        return ArtCodec.DecodeStatic(data, destPtr, width, height, width);
-                    }
+                    return ArtCodec.DecodeStatic(data, destination, width, height, width);
                 }
             }
         }
@@ -718,7 +729,7 @@ namespace Ultima
         /// (16bppArgb1555). All land tiles are 44x44 so dimensions are fixed.
         /// `destination` must be at least 44*44 = 1936 ushorts.
         /// </summary>
-        public unsafe bool TryGetLandPixels(int index, Span<ushort> destination, out bool patched)
+        public bool TryGetLandPixels(int index, Span<ushort> destination, out bool patched)
         {
             patched = false;
             index &= 0x3FFF;
@@ -759,37 +770,7 @@ namespace Ultima
                     ReadOnlySpan<byte> data = entry.GetBytes();
 
                     destination.Slice(0, 44 * 44).Clear();
-
-                    fixed (byte* binData = data)
-                    fixed (ushort* destPtr = destination)
-                    {
-                        ushort* bdata = (ushort*)binData;
-                        int xOffset = 21;
-                        int xRun = 2;
-                        ushort* line = destPtr;
-
-                        for (int y = 0; y < 22; ++y, --xOffset, xRun += 2, line += 44)
-                        {
-                            ushort* cur = line + xOffset;
-                            ushort* end = cur + xRun;
-                            while (cur < end)
-                            {
-                                *cur++ = (ushort)(*bdata++ | 0x8000);
-                            }
-                        }
-
-                        xOffset = 0;
-                        xRun = 44;
-                        for (int y = 0; y < 22; ++y, ++xOffset, xRun -= 2, line += 44)
-                        {
-                            ushort* cur = line + xOffset;
-                            ushort* end = cur + xRun;
-                            while (cur < end)
-                            {
-                                *cur++ = (ushort)(*bdata++ | 0x8000);
-                            }
-                        }
-                    }
+                    ArtCodec.DecodeLand(data, destination);
 
                     return true;
                 }
@@ -838,14 +819,14 @@ namespace Ultima
             }
         }
 
-        private static Bitmap LoadLand(in FileIndex.EntryBytes entry)
+        private static UoImage LoadLand(in FileIndex.EntryBytes entry)
         {
             if (entry.Length < ArtCodec.LandTileBytes)
             {
                 return null;
             }
 
-            return ArtCodec.DecodeLandBitmap(entry.GetBytes());
+            return ArtCodec.DecodeLand(entry.GetBytes());
         }
 
         /// <summary>
@@ -853,15 +834,11 @@ namespace Ultima
         /// </summary>
         /// <param name="path"></param>
         /// <param name="progress">Told the running count as each entry is written, on the saving thread.</param>
-        public unsafe void Save(string path, IProgress<int> progress = null)
+        public void Save(string path, IProgress<int> progress = null)
         {
-            // M3.5: dedup index keyed by xxHash128 of the bitmap pixels. Replaces
-            // the previous List<ImageData> + SHA256-bytes-in-each-entry layout,
-            // which made CompareSaveImages an O(n²) linear scan.
+            // Dedup index keyed by the image's xxHash128 (which covers its size as well).
             Dictionary<UInt128, ImageData> landImageData = new Dictionary<UInt128, ImageData>();
-            // Keyed by size as well: the pixel hash alone matches images of different sizes with the same bytes.
-            Dictionary<(UInt128 Hash, int Width, int Height), ImageData> staticImageData =
-                new Dictionary<(UInt128 Hash, int Width, int Height), ImageData>();
+            Dictionary<UInt128, ImageData> staticImageData = new Dictionary<UInt128, ImageData>();
 
             string idx = Path.Combine(path, "artidx.mul");
             string mul = Path.Combine(path, "art.mul");
@@ -885,102 +862,59 @@ namespace Ultima
                         int record = index * 3;
 
                         // As GetLand / GetStatic (checkMaxId: false): removed, then replaced, then cached. An
-                        // entry in neither is decoded for the save only and disposed once written; caching it
-                        // would flush the read cache and leave every evicted bitmap undisposed.
-                        Bitmap bmp = null;
-                        Bitmap decoded = null;
-                        if (!_removed[index] && !_replaced.TryGetValue(index, out bmp) && !_cache.TryGet(index, out bmp))
+                        // entry in neither is decoded for the save only; caching it would flush the read cache.
+                        UoImage image = null;
+                        if (!_removed[index] && !_replaced.TryGetValue(index, out image) && !_cache.TryGet(index, out image))
                         {
                             bool patched = false;
-                            decoded = index < 0x4000 ? ReadLand(index, ref patched) : ReadStatic(index, ref patched);
-                            bmp = decoded;
+                            image = index < 0x4000 ? ReadLand(index, ref patched) : ReadStatic(index, ref patched);
                         }
 
-                        try
+                        if (image == null)
                         {
-                            if (bmp == null)
-                            {
-                                idxRecords[record] = -1;    // lookup
-                                idxRecords[record + 1] = 0;  // Length
-                                idxRecords[record + 2] = -1; // extra
-                                continue;
-                            }
-
-                            int width = bmp.Width;
-                            int height = bmp.Height;
-                            bool tooLarge = false;
-
-                            // Lock once: used for both hashing (dedup) and encoding.
-                            BitmapData bd = bmp.LockBits(
-                                new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
-                                PixelFormat.Format16bppArgb1555);
-                            try
-                            {
-                                UInt128 hash = bd.Hash128();
-                                ImageData existing;
-                                bool duplicate = index < 0x4000
-                                    ? landImageData.TryGetValue(hash, out existing)
-                                    : staticImageData.TryGetValue((hash, width, height), out existing);
-                                if (duplicate)
-                                {
-                                    idxRecords[record] = existing.Position; // lookup
-                                    idxRecords[record + 1] = existing.Length;
-                                    idxRecords[record + 2] = 0;
-                                    continue;
-                                }
-
-                                int words = index < 0x4000
-                                    ? EncodeLand(bd, entry)
-                                    : EncodeStatic(bd, width, height, ref entry);
-                                if (words < 0)
-                                {
-                                    // More than the 16-bit row offsets can address: written as empty below.
-                                    tooLarge = true;
-                                }
-                                else
-                                {
-                                    int length = words * 2;
-                                    fsmul.Write(MemoryMarshal.AsBytes(entry.AsSpan(0, words)));
-
-                                    idxRecords[record] = position; // lookup
-                                    idxRecords[record + 1] = length;
-                                    idxRecords[record + 2] = 0;
-
-                                    ImageData data = new ImageData
-                                    {
-                                        Position = position,
-                                        Length = length,
-                                    };
-                                    if (index < 0x4000)
-                                    {
-                                        landImageData[hash] = data;
-                                    }
-                                    else
-                                    {
-                                        staticImageData[(hash, width, height)] = data;
-                                    }
-
-                                    position += length;
-                                }
-                            }
-                            finally
-                            {
-                                bmp.UnlockBits(bd);
-                            }
-
-                            if (tooLarge)
-                            {
-                                // Skip this image and write empty entry
-                                idxRecords[record] = -1;    // lookup
-                                idxRecords[record + 1] = 0;  // Length
-                                idxRecords[record + 2] = -1; // extra
-                                ReportOversizedStatic(bmp, index - 0x4000);
-                            }
+                            idxRecords[record] = -1;    // lookup
+                            idxRecords[record + 1] = 0;  // Length
+                            idxRecords[record + 2] = -1; // extra
+                            continue;
                         }
-                        finally
+
+                        UInt128 hash = image.Hash128();
+                        Dictionary<UInt128, ImageData> imageData = index < 0x4000 ? landImageData : staticImageData;
+                        if (imageData.TryGetValue(hash, out ImageData existing))
                         {
-                            decoded?.Dispose();
+                            idxRecords[record] = existing.Position; // lookup
+                            idxRecords[record + 1] = existing.Length;
+                            idxRecords[record + 2] = 0;
+                            continue;
                         }
+
+                        int words = index < 0x4000
+                            ? EncodeLand(image.Pixels16, entry)
+                            : EncodeStatic(image.Pixels16, image.Width, image.Height, ref entry);
+                        if (words < 0)
+                        {
+                            // More than the 16-bit row offsets can address: skip this image and write an empty entry.
+                            idxRecords[record] = -1;    // lookup
+                            idxRecords[record + 1] = 0;  // Length
+                            idxRecords[record + 2] = -1; // extra
+                            ReportOversizedStatic(image, index - 0x4000);
+                            continue;
+                        }
+
+                        int length = words * 2;
+                        fsmul.Write(MemoryMarshal.AsBytes(entry.AsSpan(0, words)));
+
+                        idxRecords[record] = position; // lookup
+                        idxRecords[record + 1] = length;
+                        idxRecords[record + 2] = 0;
+
+                        imageData[hash] = new ImageData
+                        {
+                            Position = position,
+                            Length = length,
+                        };
+
+                        position += length;
                     }
 
                     fsidx.Write(MemoryMarshal.AsBytes(idxRecords.AsSpan()));
@@ -1009,31 +943,29 @@ namespace Ultima
         private const int MaxStaticDataWords = 65535;
 
         [System.Diagnostics.Conditional("DEBUG")]
-        private static void ReportOversizedStatic(Bitmap bmp, int staticIndex)
+        private static void ReportOversizedStatic(UoImage image, int staticIndex)
         {
-            ArtCodec.ValidateStaticSize(bmp, out int estimatedSize);
+            ArtCodec.ValidateStaticSize(image, out int estimatedSize);
             System.Diagnostics.Debug.WriteLine(
                 $"Warning: Skipping static art at index {staticIndex} - " +
-                $"image too large ({bmp.Width}x{bmp.Height}, estimated {estimatedSize} ushorts, max 65535)");
+                $"image too large ({image.Width}x{image.Height}, estimated {estimatedSize} ushorts, max 65535)");
         }
 
         /// <summary>
-        /// Encodes a locked 44x44 land tile into <paramref name="dest"/>: the diamond's 1012 pixels top
+        /// Encodes a 44x44 land tile into <paramref name="dest"/>: the diamond's 1012 pixels top
         /// to bottom, bit 15 flipped. Returns the word count.
         /// </summary>
-        private static unsafe int EncodeLand(BitmapData bd, ushort[] dest)
+        private static int EncodeLand(ReadOnlySpan<ushort> pixels, ushort[] dest)
         {
-            ushort* line = (ushort*)bd.Scan0;
-            int delta = bd.Stride >> 1;
             int count = 0;
 
             int x = 22;
             int lineWidth = 2;
-            for (int m = 0; m < 22; ++m, line += delta, lineWidth += 2)
+            for (int m = 0; m < 22; ++m, lineWidth += 2)
             {
                 --x;
-                ushort* cur = line + x;
-                for (int n = 0; n < lineWidth; ++n)
+                ReadOnlySpan<ushort> cur = pixels.Slice((m * 44) + x, lineWidth);
+                for (int n = 0; n < cur.Length; ++n)
                 {
                     dest[count++] = (ushort)(cur[n] ^ 0x8000);
                 }
@@ -1041,11 +973,10 @@ namespace Ultima
 
             x = 0;
             lineWidth = 44;
-            line = (ushort*)bd.Scan0 + (delta * 22);
-            for (int m = 0; m < 22; ++m, line += delta, ++x, lineWidth -= 2)
+            for (int m = 22; m < 44; ++m, ++x, lineWidth -= 2)
             {
-                ushort* cur = line + x;
-                for (int n = 0; n < lineWidth; ++n)
+                ReadOnlySpan<ushort> cur = pixels.Slice((m * 44) + x, lineWidth);
+                for (int n = 0; n < cur.Length; ++n)
                 {
                     dest[count++] = (ushort)(cur[n] ^ 0x8000);
                 }
@@ -1055,12 +986,12 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Encodes a locked static into <paramref name="buffer"/> (grown from the pool as needed): header
+        /// Encodes a static into <paramref name="buffer"/> (grown from the pool as needed): header
         /// 1234, width, height, a row offset table, then per row (skip, run, colors...) runs of opaque
         /// pixels ended by (0, 0), colors with bit 15 flipped. Returns the word count, or -1 when the
         /// runs exceed <see cref="MaxStaticDataWords"/>.
         /// </summary>
-        private static unsafe int EncodeStatic(BitmapData bd, int width, int height, ref ushort[] buffer)
+        private static int EncodeStatic(ReadOnlySpan<ushort> pixels, int width, int height, ref ushort[] buffer)
         {
             // A row costs at most 2 * width + 3 words: every other pixel opaque, plus the row end.
             long rowBound = (2L * width) + 3;
@@ -1080,10 +1011,8 @@ namespace Ultima
             dest[2] = (ushort)width;
             dest[3] = (ushort)height;
 
-            ushort* line = (ushort*)bd.Scan0;
-            int delta = bd.Stride >> 1;
             int count = dataStart;
-            for (int y = 0; y < height; ++y, line += delta)
+            for (int y = 0; y < height; ++y)
             {
                 int dataWords = count - dataStart;
                 if (dataWords > MaxStaticDataWords)
@@ -1093,7 +1022,7 @@ namespace Ultima
 
                 dest[4 + y] = (ushort)dataWords;
 
-                ushort* cur = line;
+                ReadOnlySpan<ushort> cur = pixels.Slice(y * width, width);
                 int x = 0;
                 while (true)
                 {
@@ -1139,8 +1068,8 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Closes the art file and drops the read cache, disposing its bitmaps. Bitmaps handed to
-        /// <see cref="ReplaceLand"/> or <see cref="ReplaceStatic"/> belong to the caller and are kept.
+        /// Closes the art file and drops the read cache. Images handed to <see cref="ReplaceLand"/> or
+        /// <see cref="ReplaceStatic"/> stay frozen.
         /// </summary>
         public void Dispose()
         {

@@ -15,6 +15,7 @@ using System.Drawing.Imaging;
 using System.Windows.Forms;
 using OpenTK.Graphics.OpenGL4;
 using Ultima;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MapPreview.Scene;
 using UoFiddler.Rendering;
@@ -547,8 +548,8 @@ namespace UoFiddler.Plugin.MapPreview.Rendering
 
             if (edited || (long)width * height > _maxOpaqueTestPixels)
             {
-                Bitmap art = Client.Art.GetStatic(id);
-                return art != null && x < art.Width && y < art.Height && art.GetPixel(x, y).A != 0;
+                UoImage art = Client.Art.GetStatic(id);
+                return art != null && x < art.Width && y < art.Height && (art.Pixels16[(y * art.Width) + x] & 0x8000) != 0;
             }
 
             if (x >= width || y >= height)

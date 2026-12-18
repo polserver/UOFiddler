@@ -13,6 +13,7 @@ using System;
 using System.Drawing;
 using System.IO;
 using Ultima;
+using Ultima.Imaging;
 
 namespace UoFiddler.Plugin.Compare.Classes
 {
@@ -23,7 +24,8 @@ namespace UoFiddler.Plugin.Compare.Classes
     /// </summary>
     /// <remarks>
     /// The bitmaps returned are the stores' cached instances: callers must not dispose them, and must
-    /// copy (<c>new Bitmap(source)</c>) before handing one to the first client.
+    /// copy (<c>new Bitmap(source)</c>) before handing one to the first client. Art images are frozen
+    /// and can be handed over as they are.
     /// </remarks>
     internal static class CompareClientAccess
     {
@@ -56,7 +58,7 @@ namespace UoFiddler.Plugin.Compare.Classes
             }
         }
 
-        public static Bitmap GetStaticOrNull(this ArtStore art, int id)
+        public static UoImage GetStaticOrNull(this ArtStore art, int id)
         {
             if (!art.HasStaticSlot(id))
             {
@@ -73,7 +75,7 @@ namespace UoFiddler.Plugin.Compare.Classes
             }
         }
 
-        public static Bitmap GetLandOrNull(this ArtStore art, int id)
+        public static UoImage GetLandOrNull(this ArtStore art, int id)
         {
             try
             {
@@ -93,7 +95,7 @@ namespace UoFiddler.Plugin.Compare.Classes
         /// <summary>
         /// A texture entry shorter than its size flag implies decodes to nothing, and is not valid either.
         /// </summary>
-        public static Bitmap GetTextureOrNull(this TextureStore textures, int id)
+        public static UoImage GetTextureOrNull(this TextureStore textures, int id)
         {
             id &= 0x3FFF;
 
@@ -107,7 +109,7 @@ namespace UoFiddler.Plugin.Compare.Classes
             }
         }
 
-        public static Bitmap GetGumpOrNull(this GumpStore gumps, int id)
+        public static UoImage GetGumpOrNull(this GumpStore gumps, int id)
         {
             try
             {
@@ -132,13 +134,5 @@ namespace UoFiddler.Plugin.Compare.Classes
             }
         }
 
-        /// <summary>
-        /// Same as <see cref="GetGumpOrNull"/> but a private bitmap the caller owns.
-        /// </summary>
-        public static Bitmap GetGumpCopy(this GumpStore gumps, int id)
-        {
-            Bitmap gump = gumps.GetGumpOrNull(id);
-            return gump == null ? null : new Bitmap(gump);
-        }
     }
 }

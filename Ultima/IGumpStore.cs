@@ -10,7 +10,7 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -28,7 +28,10 @@ namespace Ultima
 
         int GetCount();
 
-        void ReplaceGump(int index, Bitmap bmp);
+        /// <summary>
+        /// Replaces a Gump with an Argb1555 image. The store freezes it: the caller gives up write access.
+        /// </summary>
+        void ReplaceGump(int index, UoImage image);
 
         void RemoveGump(int index);
 
@@ -55,11 +58,18 @@ namespace Ultima
 
         byte[] GetRawGump(int index, out int width, out int height);
 
-        Bitmap GetGump(int index, Hue hue, bool onlyHueGrayPixels, out bool patched);
+        /// <summary>
+        /// The gump with <paramref name="hue"/> applied: an unfrozen private copy, the cached image stays
+        /// untouched. With a null hue, the frozen plain image.
+        /// </summary>
+        UoImage GetGump(int index, Hue hue, bool onlyHueGrayPixels, out bool patched);
 
-        Bitmap GetGump(int index);
+        /// <summary>
+        /// The frozen Argb1555 image of a Gump, or null. Edit a <see cref="UoImage.Clone"/>.
+        /// </summary>
+        UoImage GetGump(int index);
 
-        Bitmap GetGump(int index, out bool patched);
+        UoImage GetGump(int index, out bool patched);
 
         /// <summary>
         /// Decodes a gump into a caller-supplied pixel buffer without using the read cache.

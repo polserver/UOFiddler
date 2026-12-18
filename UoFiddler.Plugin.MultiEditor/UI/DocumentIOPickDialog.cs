@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
@@ -252,7 +253,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             _ok.Text = _list.SelectedItems.Count > 1 ? $"Open {_list.SelectedItems.Count}" : "Open";
             try
             {
-                _preview.Image = comp.GetImage();
+                _preview.Image = comp.GetImage().ToBitmap();
             }
             catch (Exception)
             {

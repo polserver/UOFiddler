@@ -15,6 +15,8 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using TUnit.Core;
+using Ultima.Gdi;
+using Ultima.Imaging;
 
 namespace Ultima.GoldenTests
 {
@@ -40,7 +42,7 @@ namespace Ultima.GoldenTests
             {
                 bool valid = _client.Art.IsValidLand(id);
                 h.Add(valid);
-                Bitmap bmp = _client.Art.GetLand(id, out bool patched);
+                UoImage bmp = _client.Art.GetLand(id, out bool patched);
                 h.Add(patched);
                 h.Add(bmp);
                 return valid;
@@ -50,7 +52,7 @@ namespace Ultima.GoldenTests
             {
                 bool valid = _client.Art.IsValidStatic(id);
                 h.Add(valid);
-                Bitmap bmp = _client.Art.GetStatic(id, out bool patched);
+                UoImage bmp = _client.Art.GetStatic(id, out bool patched);
                 h.Add(patched);
                 h.Add(bmp);
                 return valid;
@@ -69,7 +71,7 @@ namespace Ultima.GoldenTests
             {
                 bool valid = _client.Gumps.IsValidIndex(id);
                 h.Add(valid);
-                Bitmap bmp = _client.Gumps.GetGump(id, out bool patched);
+                UoImage bmp = _client.Gumps.GetGump(id, out bool patched);
                 h.Add(patched);
                 h.Add(bmp);
                 return valid;
@@ -88,7 +90,7 @@ namespace Ultima.GoldenTests
             {
                 bool valid = _client.Textures.TestTexture(id);
                 h.Add(valid);
-                Bitmap bmp = _client.Textures.GetTexture(id, out bool patched);
+                UoImage bmp = _client.Textures.GetTexture(id, out bool patched);
                 h.Add(patched);
                 h.Add(bmp);
                 return valid;
@@ -153,9 +155,14 @@ namespace Ultima.GoldenTests
 
         private static void HueSample(GoldenSection s, string key, Func<Bitmap> source)
         {
+            HueSample(s, key, () => source()?.ToUoImage(UoPixelFormat.Argb1555));
+        }
+
+        private static void HueSample(GoldenSection s, string key, Func<UoImage> source)
+        {
             s.Hash(key, h =>
             {
-                Bitmap original = source();
+                UoImage original = source();
                 if (original == null)
                 {
                     h.AddMarker("absent");
@@ -168,15 +175,13 @@ namespace Ultima.GoldenTests
                     {
                         h.Add(hueIndex);
                         h.Add(onlyGray);
-                        // ApplyTo works in place and the source is a cached bitmap.
-                        using (var copy = (Bitmap)original.Clone(new Rectangle(0, 0, original.Width, original.Height), original.PixelFormat))
+                        // ApplyTo works in place, so it runs on a private copy of the cached image.
+                        UoImage copy = original.Clone();
+                        s.Try(h, key, () =>
                         {
-                            s.Try(h, key, () =>
-                            {
-                                _client.Hues.List[hueIndex].ApplyTo(copy, onlyGray);
-                                h.Add(copy);
-                            });
-                        }
+                            _client.Hues.List[hueIndex].ApplyTo(copy, onlyGray);
+                            BitmapHasher.Add(h, copy);
+                        });
                     }
                 }
             });
@@ -376,9 +381,10 @@ namespace Ultima.GoldenTests
                     h.Add(font.Height);
                     h.Add(font.Unk);
                     h.Add(font.Characters?.Length ?? -1);
-                    foreach (Bitmap character in font.Characters ?? Array.Empty<Bitmap>())
+                    foreach (UoImage character in font.Characters ?? Array.Empty<UoImage>())
                     {
-                        h.Add(character);
+                        // The baselines hold the glyphs as the 32bppArgb bitmaps the SDK used to return.
+                        h.Add(ToArgb32(character));
                     }
                 });
             }
@@ -425,10 +431,7 @@ namespace Ultima.GoldenTests
                         UnicodeChar ch = font.Chars[c];
                         s.Try(h, $"font {i} image 0x{c:X4}", () =>
                         {
-                            using (Bitmap image = ch?.GetImage())
-                            {
-                                h.Add(image);
-                            }
+                            h.Add(ch?.GetImage());
                         });
                     }
                 });
@@ -468,11 +471,9 @@ namespace Ultima.GoldenTests
                     return false;
                 }
 
-                using (Bitmap image = multi.GetImage())
-                {
-                    h.Add(image);
-                    return image != null;
-                }
+                UoImage image = multi.GetImage();
+                h.Add(image);
+                return image != null;
             });
 
             if (_client.Multis.HasUopFile)
@@ -602,5 +603,17 @@ namespace Ultima.GoldenTests
             // Sorts the entries in place, so it runs after the decode.
             Save(s, "enu", dir => list.SaveStringList(Path.Combine(dir, "cliloc.enu")));
         });
+
+        private static UoImage ToArgb32(UoImage image)
+        {
+            if (image == null)
+            {
+                return null;
+            }
+
+            UoImage result = new UoImage(image.Width, image.Height, UoPixelFormat.Argb32);
+            result.DrawImage(image, 0, 0);
+            return result;
+        }
     }
 }

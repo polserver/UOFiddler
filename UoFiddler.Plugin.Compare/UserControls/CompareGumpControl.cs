@@ -20,6 +20,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -101,7 +103,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private bool SecValid(int i) => _session.Client?.Gumps.IsValidIndex(i) ?? false;
 
-        private Bitmap SecGet(int i) => _session.Client?.Gumps.GetGumpOrNull(i);
+        private UoImage SecGet(int i) => _session.Client?.Gumps.GetGumpOrNull(i);
 
         // GumpStore swallows a bad index and falls back to an empty one. Build the index once more here
         // so a corrupt gump file is reported on load, as it was before the store took over.
@@ -287,17 +289,17 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
             if (valid)
             {
-                Bitmap bmp = isSecondary ? SecGet(i) : Primary.Gumps.GetGump(i);
-                if (bmp != null)
+                UoImage image = isSecondary ? SecGet(i) : Primary.Gumps.GetGump(i);
+                if (image != null)
                 {
                     if (tileView2.VirtualListSize > 0 && !Compare(i))
                     {
                         fontBrush = _appSettings.DarkMode ? Brushes.CornflowerBlue : Brushes.Blue;
                     }
 
-                    int width  = bmp.Width  > 80 ? 80 : bmp.Width;
-                    int height = bmp.Height > 54 ? 54 : bmp.Height;
-                    e.Graphics.DrawImage(bmp, new Rectangle(e.Bounds.X + e.ContentLeft + 3, e.Bounds.Y + 3, width, height));
+                    int width  = image.Width  > 80 ? 80 : image.Width;
+                    int height = image.Height > 54 ? 54 : image.Height;
+                    e.Graphics.DrawImage(image.ToSharedBitmap(), new Rectangle(e.Bounds.X + e.ContentLeft + 3, e.Bounds.Y + 3, width, height));
                 }
                 else
                 {
@@ -371,8 +373,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
             bool valid = isSecondary ? SecValid(i) : Primary.Gumps.IsValidIndex(i);
             if (valid)
             {
-                Bitmap bmp = isSecondary ? SecGet(i) : Primary.Gumps.GetGump(i);
-                box.BackgroundImage = bmp;
+                UoImage image = isSecondary ? SecGet(i) : Primary.Gumps.GetGump(i);
+                box.BackgroundImage = image.ToSharedBitmap();
             }
             else
             {
@@ -471,7 +473,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             // GetRawGump reads the file and doesn't see in-memory edits.
             if (Primary.Gumps.IsEditedInMemory(index))
             {
-                bool same = SamePixels(Primary.Gumps.GetGump(index), SecGet(index));
+                bool same = ImageComparer.SameImages(Primary.Gumps.GetGump(index), SecGet(index));
                 _compare[index] = same;
                 return same;
             }
@@ -509,49 +511,6 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             return org.AsSpan().SequenceEqual(sec);
-        }
-
-        private static unsafe bool SamePixels(Bitmap a, Bitmap b)
-        {
-            if (a == null || b == null)
-            {
-                return a == null && b == null;
-            }
-
-            if (a.Size != b.Size)
-            {
-                return false;
-            }
-
-            var rect = new Rectangle(0, 0, a.Width, a.Height);
-            BitmapData da = a.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-            try
-            {
-                BitmapData db = b.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-                try
-                {
-                    int rowBytes = a.Width * 2;
-                    for (int y = 0; y < a.Height; y++)
-                    {
-                        var ra = new ReadOnlySpan<byte>((byte*)da.Scan0 + ((long)y * da.Stride), rowBytes);
-                        var rb = new ReadOnlySpan<byte>((byte*)db.Scan0 + ((long)y * db.Stride), rowBytes);
-                        if (!ra.SequenceEqual(rb))
-                        {
-                            return false;
-                        }
-                    }
-
-                    return true;
-                }
-                finally
-                {
-                    b.UnlockBits(db);
-                }
-            }
-            finally
-            {
-                a.UnlockBits(da);
-            }
         }
 
         private void ShowDiff_OnClick(object sender, EventArgs e)
@@ -792,7 +751,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i).ToSharedBitmap() : null;
             if (bmp == null)
             {
                 return;
@@ -814,7 +773,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i).ToSharedBitmap() : null;
             if (bmp == null)
             {
                 return;
@@ -836,7 +795,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i).ToSharedBitmap() : null;
             if (bmp == null)
             {
                 return;
@@ -858,7 +817,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i).ToSharedBitmap() : null;
             if (bmp == null)
             {
                 return;
@@ -916,12 +875,13 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 foreach (int i in ids)
                 {
                     // Uncached copy; null if the decode fails.
-                    Bitmap copy = _session.Client?.Gumps.GetGumpCopy(i);
+                    UoImage copy = _session.Client?.Gumps.GetGumpOrNull(i);
                     if (copy == null)
                     {
                         continue;
                     }
 
+                    // The image is frozen, so both clients can share it.
                     Primary.Gumps.ReplaceGump(i, copy);
                     _events.RaiseGumpChanged(this, i);
                     _compare[i] = true;
@@ -984,14 +944,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     // IsValidIndex only probes compressed entries, so decoding can still fail.
-                    Bitmap source = SecGet(i);
+                    UoImage source = SecGet(i);
                     if (source == null)
                     {
                         continue;
                     }
 
-                    Bitmap copy = new Bitmap(source);
-                    Primary.Gumps.ReplaceGump(i, copy);
+                    // The image is frozen, so both clients can share it.
+                    Primary.Gumps.ReplaceGump(i, source);
                     _events.RaiseGumpChanged(this, i);
                     _compare[i] = true;
                     lastCopiedId = i;

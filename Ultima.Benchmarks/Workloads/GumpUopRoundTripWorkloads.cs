@@ -11,12 +11,12 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
 using System.IO.Hashing;
 using System.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
 using Ultima.Benchmarks.Harness;
+using Ultima.Imaging;
 using Ultima.Uop;
 
 namespace Ultima.Benchmarks.Workloads
@@ -169,14 +169,14 @@ namespace Ultima.Benchmarks.Workloads
 
         private static ulong? PixelHash(UltimaClient client, int id)
         {
-            using Bitmap bitmap = client.Gumps.GetGump(id);
+            UoImage bitmap = client.Gumps.GetGump(id);
             if (bitmap == null)
             {
                 return null;
             }
 
             XxHash64 hash = new XxHash64();
-            Hashing.AppendBitmap(hash, bitmap);
+            Hashing.AppendImage(hash, bitmap);
             return hash.GetCurrentHashAsUInt64();
         }
 

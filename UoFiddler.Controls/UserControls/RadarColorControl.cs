@@ -18,7 +18,9 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
 using Ultima.Helpers;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -902,7 +904,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (Client.Art.IsValidStatic(_selectedIndex))
             {
-                Bitmap bitmap = Client.Art.GetStatic(_selectedIndex);
+                Bitmap bitmap = Client.Art.GetStatic(_selectedIndex).ToSharedBitmap();
                 Bitmap newBitmap = new Bitmap(pictureBoxArt.Size.Width, pictureBoxArt.Size.Height);
                 using (Graphics newGraphic = Graphics.FromImage(newBitmap))
                 {
@@ -933,7 +935,7 @@ namespace UoFiddler.Controls.UserControls
 
             if (Client.Art.IsValidLand(_selectedIndex))
             {
-                Bitmap bitmap = Client.Art.GetLand(_selectedIndex);
+                Bitmap bitmap = Client.Art.GetLand(_selectedIndex).ToSharedBitmap();
                 Bitmap newBitmap = new Bitmap(pictureBoxArt.Size.Width, pictureBoxArt.Size.Height);
                 using (Graphics newGraphic = Graphics.FromImage(newBitmap))
                 {
@@ -957,7 +959,7 @@ namespace UoFiddler.Controls.UserControls
 
         private void OnClickMeanColor(object sender, EventArgs e)
         {
-            Bitmap image = tabControl2.SelectedIndex == 0 ? Client.Art.GetStatic(_selectedIndex) : Client.Art.GetLand(_selectedIndex);
+            UoImage image = tabControl2.SelectedIndex == 0 ? Client.Art.GetStatic(_selectedIndex) : Client.Art.GetLand(_selectedIndex);
             if (image == null)
             {
                 return;
@@ -1311,11 +1313,11 @@ namespace UoFiddler.Controls.UserControls
             // tiles and biases the result; pooling is what you'd expect "average over a range"
             // to mean.
             bool isItem = tabControl2.SelectedIndex == 0;
-            IEnumerable<Bitmap> Images()
+            IEnumerable<UoImage> Images()
             {
                 foreach (int i in sequence)
                 {
-                    Bitmap image = isItem ? Client.Art.GetStatic(i) : Client.Art.GetLand(i);
+                    UoImage image = isItem ? Client.Art.GetStatic(i) : Client.Art.GetLand(i);
                     if (image != null)
                     {
                         yield return image;
@@ -1401,7 +1403,7 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (int i in sequence)
             {
-                Bitmap image = isItemTile ? Client.Art.GetStatic(i) : Client.Art.GetLand(i);
+                UoImage image = isItemTile ? Client.Art.GetStatic(i) : Client.Art.GetLand(i);
                 if (image == null)
                 {
                     continue;
@@ -1578,7 +1580,7 @@ namespace UoFiddler.Controls.UserControls
                             continue;
                         }
 
-                        Bitmap image = Client.Art.GetStatic(i);
+                        UoImage image = Client.Art.GetStatic(i);
                         if (image == null)
                         {
                             continue;
@@ -1610,7 +1612,7 @@ namespace UoFiddler.Controls.UserControls
                             continue;
                         }
 
-                        Bitmap image = Client.Art.GetLand(i);
+                        UoImage image = Client.Art.GetLand(i);
                         if (image == null)
                         {
                             continue;
@@ -1809,7 +1811,7 @@ namespace UoFiddler.Controls.UserControls
                     continue;
                 }
                 landUnique.Add(target);
-                Bitmap image;
+                UoImage image;
                 try { image = Client.Art.GetLand(i); }
                 catch { continue; }
                 if (image == null)
@@ -1835,7 +1837,7 @@ namespace UoFiddler.Controls.UserControls
                 {
                     continue;
                 }
-                Bitmap image;
+                UoImage image;
                 try { image = Client.Art.GetStatic(i); }
                 catch { continue; }
                 if (image == null)

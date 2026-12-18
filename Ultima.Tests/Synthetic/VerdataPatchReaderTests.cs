@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -51,6 +52,11 @@ namespace Ultima.Tests.Synthetic
             }
 
             return data;
+        }
+
+        private static string Format(UoImage image)
+        {
+            return Pixels.Format(Pixels.Read(image));
         }
 
         private static string Format(Bitmap bmp)
@@ -100,8 +106,8 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory loose = new SyntheticDirectory();
             Entry5D[] table = WriteLoose(loose, patches);
 
-            using Bitmap land = ArtCodec.DecodeLandBitmap(Read(loose, table[0]));
-            using Bitmap item = ArtCodec.DecodeStaticBitmap(Read(loose, table[1]));
+            UoImage land = ArtCodec.DecodeLand(Read(loose, table[0]));
+            UoImage item = ArtCodec.DecodeStatic(Read(loose, table[1]));
             await Assert.That(Format(land)).IsEqualTo(Pixels.Format(ArtFixture.LandPixels(ArtFixture.LandRaw(8))));
             await Assert.That(Format(item)).IsEqualTo(Pixels.Format(ArtFixture.StaticPixels(9)));
 
@@ -124,7 +130,7 @@ namespace Ultima.Tests.Synthetic
         [Test]
         public async Task A_short_land_patch_decodes_to_nothing()
         {
-            await Assert.That(ArtCodec.DecodeLandBitmap(new byte[ArtCodec.LandTileBytes - 1])).IsNull();
+            await Assert.That(ArtCodec.DecodeLand(new byte[ArtCodec.LandTileBytes - 1])).IsNull();
         }
 
         [Test]
@@ -140,8 +146,8 @@ namespace Ultima.Tests.Synthetic
             using SyntheticDirectory loose = new SyntheticDirectory();
             Entry5D[] table = WriteLoose(loose, patches);
 
-            using Bitmap texture = TextureStore.DecodeEntry(Read(loose, table[0]), table[0].Extra);
-            using Bitmap gump = GumpCodec.DecodeEntryBitmap(Read(loose, table[1]), table[1].Extra);
+            UoImage texture = TextureStore.DecodeEntry(Read(loose, table[0]), table[0].Extra);
+            UoImage gump = GumpCodec.DecodeEntry(Read(loose, table[1]), table[1].Extra);
             await Assert.That(texture.Width).IsEqualTo(128);
             await Assert.That(Format(texture)).IsEqualTo(Pixels.Format(TextureFixture.Decoded(textureRaw)));
             await Assert.That(gump.Width).IsEqualTo(6);
@@ -166,8 +172,8 @@ namespace Ultima.Tests.Synthetic
         {
             await Assert.That(TextureStore.DecodeEntry(new byte[(64 * 64 * 2) - 1], 0)).IsNull();
             await Assert.That(TextureStore.DecodeEntry(new byte[64 * 64 * 2], 1)).IsNull();
-            await Assert.That(GumpCodec.DecodeEntryBitmap(GumpFixture.Encode(6, 3, GumpFixture.Pixels6x3(3)), 0)).IsNull();
-            await Assert.That(GumpCodec.DecodeEntryBitmap(new byte[2], GumpFixture.Extra(6, 3))).IsNull();
+            await Assert.That(GumpCodec.DecodeEntry(GumpFixture.Encode(6, 3, GumpFixture.Pixels6x3(3)), 0)).IsNull();
+            await Assert.That(GumpCodec.DecodeEntry(new byte[2], GumpFixture.Extra(6, 3))).IsNull();
         }
 
         [Test]

@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using Ultima.Benchmarks.Harness;
+using Ultima.Imaging;
 
 namespace Ultima.Benchmarks.Workloads
 {
@@ -91,9 +92,8 @@ namespace Ultima.Benchmarks.Workloads
             {
                 foreach (int id in ids)
                 {
-                    Bitmap bitmap = id < 0x4000 ? art.GetLand(id) : art.GetStatic(id - 0x4000, false);
-                    context.AddBitmap(bitmap);
-                    bitmap?.Dispose();
+                    UoImage image = id < 0x4000 ? art.GetLand(id) : art.GetStatic(id - 0x4000, false);
+                    context.AddImage(image);
                 }
             }, client.Dispose);
         }

@@ -23,6 +23,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
@@ -486,7 +488,7 @@ namespace UoFiddler.Controls.UserControls
             }
 
             ItemData item = Client.TileData.ItemTable[graphic];
-            Bitmap bit = Client.Art.GetStatic(graphic);
+            UoImage bit = Client.Art.GetStatic(graphic);
 
             int xMin = 0;
             int xMax = 0;
@@ -507,14 +509,14 @@ namespace UoFiddler.Controls.UserControls
             }
             else
             {
-                var distance = bit.Size.Height + 10;
+                var distance = bit.Height + 10;
                 splitContainer2.SplitterDistance = distance < defaultSplitterDistance ? defaultSplitterDistance : distance;
 
                 Bitmap detail = GetDetailBuffer();
                 using (Graphics newGraph = Graphics.FromImage(detail))
                 {
                     newGraph.Clear(_settings.PreviewBackgroundColor);
-                    newGraph.DrawImage(bit, (DetailPictureBox.Size.Width - bit.Width) / 2, 5);
+                    newGraph.DrawImage(bit.ToSharedBitmap(), (DetailPictureBox.Size.Width - bit.Width) / 2, 5);
                 }
 
                 DetailPictureBox.Invalidate();
@@ -612,7 +614,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!ImageClipboard.TryCopy(Client.Art.GetStatic(id), out string error))
+            if (!ImageClipboard.TryCopy(Client.Art.GetStatic(id).ToSharedBitmap(), out string error))
             {
                 MessageBox.Show(error, "Copy Image", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -651,12 +653,14 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            Bitmap converted = Utils.ToUoBitmap(pasted);
+            UoImage converted;
+            using (Bitmap uoBitmap = Utils.ToUoBitmap(pasted))
+            {
+                converted = uoBitmap.ToUoImage(UoPixelFormat.Argb1555);
+            }
 
             if (!ArtCodec.ValidateStaticSize(converted, out int estimatedSize))
             {
-                converted.Dispose();
-
                 MessageBox.Show(
                     $"Image is too large for MUL format!\n\n" +
                     $"Image dimensions: {pasted.Width}x{pasted.Height}\n" +
@@ -669,14 +673,9 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (int id in ids)
             {
-                // Each slot needs its own bitmap: the SDK keeps the instance it is handed.
-                Client.Art.ReplaceStatic(id, ids.Count == 1 ? converted : (Bitmap)converted.Clone());
+                // The SDK freezes the image it is handed, so every slot can share it.
+                Client.Art.ReplaceStatic(id, converted);
                 _events.RaiseItemChanged(this, id);
-            }
-
-            if (ids.Count > 1)
-            {
-                converted.Dispose();
             }
 
             ItemsTileView.Invalidate();
@@ -714,42 +713,34 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                using (var bmpTemp = new Bitmap(dialog.FileName))
+                UoImage image = Utils.LoadArtImage(dialog.FileName);
+
+                // Validate image size before replacing
+                if (!ArtCodec.ValidateStaticSize(image, out int estimatedSize))
                 {
-                    Bitmap bitmap = new Bitmap(bmpTemp);
-
-                    if (dialog.FileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                    }
-
-                    // Validate image size before replacing
-                    if (!ArtCodec.ValidateStaticSize(bitmap, out int estimatedSize))
-                    {
-                        MessageBox.Show(
-                            $"Image is too large for MUL format!\n\n" +
-                            $"Image dimensions: {bitmap.Width}x{bitmap.Height}\n" +
-                            $"Encoded size: {estimatedSize:N0} ushorts\n" +
-                            $"Maximum allowed: 65,535 ushorts\n\n" +
-                            $"The static art format encodes opaque pixel runs only; cost per row is\n" +
-                            $"2 ushorts per run + 1 ushort per opaque pixel + 2 end markers.\n" +
-                            $"Reduce the image size or the amount of opaque content.",
-                            "Image Too Large",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Warning);
-                        return;
-                    }
-
-                    Client.Art.ReplaceStatic(_selectedGraphicId, bitmap);
-
-                    _events.RaiseItemChanged(this, _selectedGraphicId);
-
-                    ItemsTileView.Invalidate();
-                    UpdateToolStripLabels(_selectedGraphicId);
-                    UpdateDetail(_selectedGraphicId);
-
-                    _changes.SetChanged(FileChangeTracker.Art, true);
+                    MessageBox.Show(
+                        $"Image is too large for MUL format!\n\n" +
+                        $"Image dimensions: {image.Width}x{image.Height}\n" +
+                        $"Encoded size: {estimatedSize:N0} ushorts\n" +
+                        $"Maximum allowed: 65,535 ushorts\n\n" +
+                        $"The static art format encodes opaque pixel runs only; cost per row is\n" +
+                        $"2 ushorts per run + 1 ushort per opaque pixel + 2 end markers.\n" +
+                        $"Reduce the image size or the amount of opaque content.",
+                        "Image Too Large",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
                 }
+
+                Client.Art.ReplaceStatic(_selectedGraphicId, image);
+
+                _events.RaiseItemChanged(this, _selectedGraphicId);
+
+                ItemsTileView.Invalidate();
+                UpdateToolStripLabels(_selectedGraphicId);
+                UpdateDetail(_selectedGraphicId);
+
+                _changes.SetChanged(FileChangeTracker.Art, true);
             }
         }
 
@@ -786,51 +777,31 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 // Load and validate all images first; abort the whole batch on any failure so no partial writes happen.
-                var bitmaps = new List<Bitmap>(ids.Count);
-                try
+                List<UoImage> images = new List<UoImage>(ids.Count);
+                for (int i = 0; i < ids.Count; ++i)
                 {
-                    for (int i = 0; i < ids.Count; ++i)
+                    UoImage image = Utils.LoadArtImage(files[i]);
+
+                    if (!ArtCodec.ValidateStaticSize(image, out int estimatedSize))
                     {
-                        using (var bmpTemp = new Bitmap(files[i]))
-                        {
-                            Bitmap bitmap = new Bitmap(bmpTemp);
-
-                            if (files[i].EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                            {
-                                bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                            }
-
-                            if (!ArtCodec.ValidateStaticSize(bitmap, out int estimatedSize))
-                            {
-                                bitmap.Dispose();
-                                MessageBox.Show(
-                                    $"Image is too large for MUL format!\n\n" +
-                                    $"File: {Path.GetFileName(files[i])}\n" +
-                                    $"Encoded size: {estimatedSize:N0} ushorts\n" +
-                                    $"Maximum allowed: 65,535 ushorts\n\n" +
-                                    $"No changes made.",
-                                    "Image Too Large",
-                                    MessageBoxButtons.OK,
-                                    MessageBoxIcon.Warning);
-                                return;
-                            }
-
-                            bitmaps.Add(bitmap);
-                        }
+                        MessageBox.Show(
+                            $"Image is too large for MUL format!\n\n" +
+                            $"File: {Path.GetFileName(files[i])}\n" +
+                            $"Encoded size: {estimatedSize:N0} ushorts\n" +
+                            $"Maximum allowed: 65,535 ushorts\n\n" +
+                            $"No changes made.",
+                            "Image Too Large",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning);
+                        return;
                     }
-                }
-                catch
-                {
-                    foreach (var bmp in bitmaps)
-                    {
-                        bmp.Dispose();
-                    }
-                    throw;
+
+                    images.Add(image);
                 }
 
                 for (int i = 0; i < ids.Count; ++i)
                 {
-                    Client.Art.ReplaceStatic(ids[i], bitmaps[i]);
+                    Client.Art.ReplaceStatic(ids[i], images[i]);
                     _events.RaiseItemChanged(this, ids[i]);
                 }
 
@@ -1232,14 +1203,15 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (int index in ids)
             {
-                var artBitmap = Client.Art.GetStatic(index);
-                if (artBitmap is null)
+                UoImage artImage = Client.Art.GetStatic(index);
+                if (artImage is null)
                 {
                     continue;
                 }
 
                 string fileName = Path.Combine(_settings.OutputPath, $"Item {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
-                using (Bitmap bit = new Bitmap(artBitmap))
+                using (Bitmap art = artImage.ToBitmap())
+                using (Bitmap bit = new Bitmap(art))
                 {
                     bit.Save(fileName, imageFormat);
                 }
@@ -1260,7 +1232,8 @@ namespace UoFiddler.Controls.UserControls
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string fileName = Path.Combine(_settings.OutputPath, $"Item {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
-            using (Bitmap bit = new Bitmap(Client.Art.GetStatic(index)))
+            using (Bitmap art = Client.Art.GetStatic(index).ToBitmap())
+            using (Bitmap bit = new Bitmap(art))
             {
                 bit.Save(fileName, imageFormat);
             }
@@ -1351,16 +1324,17 @@ namespace UoFiddler.Controls.UserControls
                         return;
                     }
 
-                    Bitmap artBitmap = Client.Art.GetStatic(index);
-                    if (artBitmap is null)
+                    UoImage artImage = Client.Art.GetStatic(index);
+                    if (artImage is null)
                     {
                         return;
                     }
 
                     string fileName = Path.Combine(folder, $"Item {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
-                    // The copy is 32bpp ARGB, which is what the encoders write; the cached art is 16bpp.
-                    using (Bitmap bit = new Bitmap(artBitmap))
+                    // The copy is 32bpp ARGB, which is what the encoders write; the art is 16bpp.
+                    using (Bitmap art = artImage.ToBitmap())
+                    using (Bitmap bit = new Bitmap(art))
                     {
                         bit.Save(fileName, imageFormat);
                     }
@@ -1453,16 +1427,19 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    Bitmap bitmap = Client.Art.GetStatic(id);
-                    if (bitmap == null)
+                    UoImage image = Client.Art.GetStatic(id);
+                    if (image == null)
                     {
                         continue;
                     }
 
-                    entries.Add(new PackedItemEntry { Index = id, Frame = layout.Place(bitmap.Width, bitmap.Height) });
+                    entries.Add(new PackedItemEntry { Index = id, Frame = layout.Place(image.Width, image.Height) });
 
-                    // Art bitmaps are cache-owned
-                    images.Add(new Bitmap(bitmap));
+                    using (Bitmap art = image.ToBitmap())
+                    {
+                        images.Add(new Bitmap(art));
+                    }
+
                 }
 
                 if (entries.Count == 0)
@@ -1517,60 +1494,47 @@ namespace UoFiddler.Controls.UserControls
             _uiMemory.SpriteSheetFolder = Path.GetDirectoryName(fileDialog.FileName);
 
             // Read and check the whole sheet before anything is replaced
-            var items = new List<(int Id, Bitmap Bitmap)>();
+            List<(int Id, UoImage Image)> items = new List<(int Id, UoImage Image)>();
             var skipped = new List<string>();
-            int handedOver = 0;
             try
             {
-                try
+                using (new WaitCursorScope(this))
                 {
-                    using (new WaitCursorScope(this))
-                    {
-                        ReadPackedItems(fileDialog.FileName, items, skipped);
-                    }
-                }
-                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
-                                           ArgumentException or OutOfMemoryException or System.Runtime.InteropServices.ExternalException)
-                {
-                    MessageBox.Show($"Failed to read the sheet: {ex.Message}", title, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    return;
-                }
-
-                string skippedText = FormatSkipped(skipped);
-                if (items.Count == 0)
-                {
-                    MessageBox.Show($"No item of {Path.GetFileName(fileDialog.FileName)} could be imported.{skippedText}",
-                        title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                int existing = items.Count(item => Client.Art.IsValidStatic(item.Id));
-                if (MessageBox.Show(
-                        $"Import {items.Count} items (0x{items[0].Id:X4}-0x{items[^1].Id:X4}), replacing {existing} existing item(s)?{skippedText}",
-                        title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-                {
-                    return;
-                }
-
-                foreach (var (id, bitmap) in items)
-                {
-                    Client.Art.ReplaceStatic(id, bitmap);
-                    handedOver++;
-                    _events.RaiseItemChanged(this, id);
-
-                    // Ids that were free slots join the list when only valid items are shown
-                    if (!_showFreeSlots)
-                    {
-                        InsertIntoList(id);
-                    }
+                    ReadPackedItems(fileDialog.FileName, items, skipped);
                 }
             }
-            finally
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
+                                       ArgumentException or OutOfMemoryException or System.Runtime.InteropServices.ExternalException)
             {
-                // Art owns the bitmaps it was given
-                foreach (var (_, bitmap) in items.Skip(handedOver))
+                MessageBox.Show($"Failed to read the sheet: {ex.Message}", title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            string skippedText = FormatSkipped(skipped);
+            if (items.Count == 0)
+            {
+                MessageBox.Show($"No item of {Path.GetFileName(fileDialog.FileName)} could be imported.{skippedText}",
+                    title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            int existing = items.Count(item => Client.Art.IsValidStatic(item.Id));
+            if (MessageBox.Show(
+                    $"Import {items.Count} items (0x{items[0].Id:X4}-0x{items[^1].Id:X4}), replacing {existing} existing item(s)?{skippedText}",
+                    title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            foreach ((int id, UoImage image) in items)
+            {
+                Client.Art.ReplaceStatic(id, image);
+                _events.RaiseItemChanged(this, id);
+
+                // Ids that were free slots join the list when only valid items are shown
+                if (!_showFreeSlots)
                 {
-                    bitmap.Dispose();
+                    InsertIntoList(id);
                 }
             }
 
@@ -1589,7 +1553,7 @@ namespace UoFiddler.Controls.UserControls
         /// Reads every importable item of a packed item sheet into <paramref name="items"/>, sorted by id,
         /// and describes the ones it leaves out in <paramref name="skipped"/>.
         /// </summary>
-        private void ReadPackedItems(string jsonFile, List<(int Id, Bitmap Bitmap)> items, List<string> skipped)
+        private void ReadPackedItems(string jsonFile, List<(int Id, UoImage Image)> items, List<string> skipped)
         {
             PackedItems packed = SpriteSheetPacker.ReadJson<PackedItems>(jsonFile);
             if (packed.Items == null || packed.Items.Count == 0)
@@ -1624,25 +1588,24 @@ namespace UoFiddler.Controls.UserControls
                             continue;
                         }
 
-                        Bitmap bitmap = SpriteSheetPacker.Crop(sheet, entry.Frame);
-                        if (!ArtCodec.ValidateStaticSize(bitmap, out int estimatedSize))
+                        UoImage image;
+                        using (Bitmap bitmap = SpriteSheetPacker.Crop(sheet, entry.Frame))
                         {
-                            bitmap.Dispose();
+                            image = bitmap.ToUoImage(UoPixelFormat.Argb1555);
+                        }
+
+                        if (!ArtCodec.ValidateStaticSize(image, out int estimatedSize))
+                        {
                             skipped.Add($"{id}: too large for the MUL format ({estimatedSize:N0} of 65,535 ushorts)");
                             continue;
                         }
 
-                        items.Add((entry.Index, bitmap));
+                        items.Add((entry.Index, image));
                     }
                 }
             }
             catch
             {
-                foreach (var (_, bitmap) in items)
-                {
-                    bitmap.Dispose();
-                }
-
                 items.Clear();
                 throw;
             }
@@ -1751,8 +1714,10 @@ namespace UoFiddler.Controls.UserControls
                 e.Graphics.Clear(_settings.PreviewBackgroundColor);
             }
 
-            var bitmap = Client.Art.GetStatic(_itemList[e.Index], out bool patched);
+            UoImage image = Client.Art.GetStatic(_itemList[e.Index], out bool patched);
+            Bitmap bitmap = image.ToSharedBitmap();
             if (bitmap == null)
+
             {
                 rect.X += 5;
                 rect.Y += 5;
@@ -2040,55 +2005,45 @@ namespace UoFiddler.Controls.UserControls
         /// <exception cref="ArgumentException">Thrown when the image is too large for the MUL format</exception>
         private void AddSingleItem(string fileName, int index)
         {
-            using (var bmpTemp = new Bitmap(fileName))
+            UoImage image = Utils.LoadArtImage(fileName);
+
+            // Checked before anything changes, so a failed file leaves the list as it was.
+            if (!ArtCodec.ValidateStaticSize(image, out int estimatedSize))
             {
-                Bitmap bitmap = new Bitmap(bmpTemp);
+                throw new ArgumentException($"image too large: {image.Width}x{image.Height}, {estimatedSize:N0} of 65,535 ushorts");
+            }
 
-                if (fileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
+            Client.Art.ReplaceStatic(index, image);
+
+            _events.RaiseItemChanged(this, index);
+
+            _changes.SetChanged(FileChangeTracker.Art, true);
+
+            if (_showFreeSlots)
+            {
+                // An id hidden by the name filter is replaced but not selected
+                if (_itemList.BinarySearch(index) >= 0)
                 {
-                    bitmap = Utils.ConvertBmpAndDispose(bitmap);
+                    SelectedGraphicId = index;
+
+                    UpdateToolStripLabels(index);
+                    UpdateDetail(index);
                 }
+            }
+            else
+            {
+                bool listed = InsertIntoList(index);
 
-                // Checked before anything changes, so a failed file leaves the list as it was.
-                if (!ArtCodec.ValidateStaticSize(bitmap, out int estimatedSize))
+                ItemsTileView.VirtualListSize = _itemList.Count;
+                ItemsTileView.Invalidate();
+
+                // An id hidden by the name filter is replaced but not selected
+                if (listed)
                 {
-                    string size = $"{bitmap.Width}x{bitmap.Height}";
-                    bitmap.Dispose();
-                    throw new ArgumentException($"image too large: {size}, {estimatedSize:N0} of 65,535 ushorts");
-                }
+                    SelectedGraphicId = index;
 
-                Client.Art.ReplaceStatic(index, bitmap);
-
-                _events.RaiseItemChanged(this, index);
-
-                _changes.SetChanged(FileChangeTracker.Art, true);
-
-                if (_showFreeSlots)
-                {
-                    // An id hidden by the name filter is replaced but not selected
-                    if (_itemList.BinarySearch(index) >= 0)
-                    {
-                        SelectedGraphicId = index;
-
-                        UpdateToolStripLabels(index);
-                        UpdateDetail(index);
-                    }
-                }
-                else
-                {
-                    bool listed = InsertIntoList(index);
-
-                    ItemsTileView.VirtualListSize = _itemList.Count;
-                    ItemsTileView.Invalidate();
-
-                    // An id hidden by the name filter is replaced but not selected
-                    if (listed)
-                    {
-                        SelectedGraphicId = index;
-
-                        UpdateToolStripLabels(index);
-                        UpdateDetail(index);
-                    }
+                    UpdateToolStripLabels(index);
+                    UpdateDetail(index);
                 }
             }
         }

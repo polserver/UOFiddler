@@ -14,6 +14,7 @@ using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
 using Ultima.Helpers;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -140,25 +141,25 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
-        public async Task Hue_applied_to_a_bitmap_recolors_every_opaque_pixel_by_its_red_level()
+        public async Task Hue_applied_to_an_image_recolors_every_opaque_pixel_by_its_red_level()
         {
-            Bitmap bmp = Pixels.Create(3, 2, SamplePixels());
+            UoImage image = UoImage.FromArgb1555(3, 2, SamplePixels());
 
-            SampleHue().ApplyTo(bmp, false);
+            SampleHue().ApplyTo(image, false);
 
             // Colors[i] = 0x0100 + i, chosen by the 5 bit red channel, bit 15 set; transparent stays.
-            await Assert.That(Pixels.Format(Pixels.Read(bmp)))
+            await Assert.That(Pixels.Format(image.Pixels16.ToArray()))
                 .IsEqualTo(Pixels.Format(new ushort[] { 0x0000, 0x810A, 0x811F, 0x8100, 0x811F, 0x8100 }));
         }
 
         [Test]
         public async Task Hue_applied_to_gray_pixels_only_leaves_colored_pixels_alone()
         {
-            Bitmap bmp = Pixels.Create(3, 2, SamplePixels());
+            UoImage image = UoImage.FromArgb1555(3, 2, SamplePixels());
 
-            SampleHue().ApplyTo(bmp, true);
+            SampleHue().ApplyTo(image, true);
 
-            await Assert.That(Pixels.Format(Pixels.Read(bmp)))
+            await Assert.That(Pixels.Format(image.Pixels16.ToArray()))
                 .IsEqualTo(Pixels.Format(new ushort[] { 0x0000, 0x810A, 0xFC00, 0x8100, 0x811F, 0x83E0 }));
         }
 
@@ -169,15 +170,46 @@ namespace Ultima.Tests.Synthetic
 
             foreach (bool grayOnly in new[] { false, true })
             {
-                Bitmap viaInstance = Pixels.Create(3, 2, SamplePixels());
-                Bitmap viaTable = Pixels.Create(3, 2, SamplePixels());
+                UoImage viaInstance = UoImage.FromArgb1555(3, 2, SamplePixels());
+                UoImage viaTable = UoImage.FromArgb1555(3, 2, SamplePixels());
 
                 hue.ApplyTo(viaInstance, grayOnly);
                 HueHelpers.ApplyTo(viaTable, hue.Colors, grayOnly);
 
-                await Assert.That(Pixels.Format(Pixels.Read(viaTable)))
-                    .IsEqualTo(Pixels.Format(Pixels.Read(viaInstance)));
+                await Assert.That(Pixels.Format(viaTable.Pixels16.ToArray()))
+                    .IsEqualTo(Pixels.Format(viaInstance.Pixels16.ToArray()));
             }
+        }
+
+        // Expected arrays were captured from the Bitmap based Hue.ApplyTo before it left the public API.
+        // Pixels: transparent, gray, red, alpha-off black, mixed grays and colors; 4x4.
+        [Test]
+        [Arguments(false, new ushort[] { 0x0000, 0x8146, 0x81D9, 0x8100, 0x8146, 0x819A, 0x81D9, 0x8100, 0x8107, 0x81D9, 0x8100, 0x8107, 0x8131, 0x0000, 0x81D9, 0x8170 })]
+        [Arguments(true, new ushort[] { 0x0000, 0x8146, 0xFC00, 0x8100, 0x8146, 0x819A, 0x81D9, 0x83E0, 0x8107, 0x81D9, 0x0001, 0x8107, 0x8131, 0x0000, 0x7C00, 0x8170 })]
+        public async Task ApplyTo_MatchesLegacyGdiOutput(bool onlyHueGrayPixels, ushort[] expected)
+        {
+            ushort[] source = { 0x0000, 0xA94A, 0xFC00, 0x8000, 0x294A, 0x5AD6, 0xFFFF, 0x83E0, 0x0421, 0x7FFF, 0x0001, 0x8421, 0x1CE7, 0x0000, 0x7C00, 0x4210 };
+            Hue hue = new Hue(1);
+            for (int i = 0; i < 32; ++i)
+            {
+                hue.Colors[i] = (ushort)(0x0100 + (i * 7));
+            }
+
+            UoImage image = UoImage.FromArgb1555(4, 4, source);
+            hue.ApplyTo(image, onlyHueGrayPixels);
+
+            await Assert.That(Pixels.Format(image.Pixels16.ToArray())).IsEqualTo(Pixels.Format(expected));
+        }
+
+        [Test]
+        public async Task ApplyTo_RejectsFrozenAndNonArgb1555Images()
+        {
+            Hue hue = SampleHue();
+            UoImage frozen = UoImage.FromArgb1555(3, 2, SamplePixels());
+            frozen.Freeze();
+
+            await Assert.That(() => hue.ApplyTo(frozen, false)).Throws<InvalidOperationException>();
+            await Assert.That(() => hue.ApplyTo(new UoImage(2, 2, UoPixelFormat.Argb32), false)).Throws<ArgumentException>();
         }
 
         [Test]

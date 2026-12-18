@@ -17,6 +17,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
 using Ultima.Helpers;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
@@ -488,13 +489,13 @@ namespace UoFiddler.Controls.UserControls
 
             if (index < 0x4000)
             {
-                bmp = Client.Art.GetLand(index);
+                bmp = Client.Art.GetLand(index).ToSharedBitmap();
                 info = $"Land Tile  ID: 0x{index:X4}";
             }
             else
             {
                 int staticIndex = index - 0x4000;
-                bmp = Client.Art.GetStatic(staticIndex);
+                bmp = Client.Art.GetStatic(staticIndex).ToSharedBitmap();
                 info = $"Static Item  ID: 0x{staticIndex:X4}";
             }
 
@@ -504,14 +505,14 @@ namespace UoFiddler.Controls.UserControls
         private void ShowGumpPreview(int index)
         {
             _changes.SetLoaded(FileChangeTracker.Gumps, true);
-            var bmp = Client.Gumps.GetGump(index);
+            Bitmap bmp = Client.Gumps.GetGump(index).ToSharedBitmap();
             ShowImage(bmp, $"Gump  ID: 0x{index:X4}");
         }
 
         private void ShowTexturePreview(int index)
         {
             _changes.SetLoaded(FileChangeTracker.Texture, true);
-            var bmp = Client.Textures.GetTexture(index);
+            Bitmap bmp = Client.Textures.GetTexture(index).ToSharedBitmap();
             ShowImage(bmp, $"Texture  ID: 0x{index:X4}");
         }
 
@@ -532,7 +533,7 @@ namespace UoFiddler.Controls.UserControls
         private void ShowMulti(MultiComponentList multi)
         {
             // Preview tab — original-size image in scrollable panel
-            SetMultiImage(multi.GetImage());
+            SetMultiImage(multi.GetImage().ToBitmap());
 
             // Components tab — same format as MultisControl.ChangeComponentList
             richTextBoxMultiComponents.Clear();
@@ -829,16 +830,16 @@ namespace UoFiddler.Controls.UserControls
                 case 4:
                 {
                     bool land = index < 0x4000;
-                    Bitmap bmp = land ? ArtCodec.DecodeLandBitmap(data) : ArtCodec.DecodeStaticBitmap(data);
+                    Bitmap bmp = (land ? ArtCodec.DecodeLand(data) : ArtCodec.DecodeStatic(data)).ToBitmap();
                     string info = land ? $"Land Tile  ID: 0x{index:X4}" : $"Static Item  ID: 0x{index - 0x4000:X4}";
                     ShowDecodedImage(patch, bmp, info);
                     break;
                 }
                 case 10:
-                    ShowDecodedImage(patch, TextureStore.DecodeEntry(data, patch.Extra), $"Texture  ID: 0x{index:X4}");
+                    ShowDecodedImage(patch, TextureStore.DecodeEntry(data, patch.Extra).ToBitmap(), $"Texture  ID: 0x{index:X4}");
                     break;
                 case 12:
-                    ShowDecodedImage(patch, GumpCodec.DecodeEntryBitmap(data, patch.Extra), $"Gump  ID: 0x{index:X4}");
+                    ShowDecodedImage(patch, GumpCodec.DecodeEntry(data, patch.Extra).ToBitmap(), $"Gump  ID: 0x{index:X4}");
                     break;
                 case 14:
                 {

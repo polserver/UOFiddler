@@ -20,6 +20,8 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using AnimatedGif;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -437,21 +439,23 @@ namespace UoFiddler.Controls.UserControls
 
                     if (backgroundGump >= 0)
                     {
-                        // A copy, so the hue never touches the client's cached gump.
-                        using (Bitmap background = new Bitmap(Client.Gumps.GetGump(backgroundGump)))
+                        UoImage background = Client.Gumps.GetGump(backgroundGump);
+                        if (background != null)
                         {
+                            Hue backgroundHue = null;
+                            bool gray = false;
                             if (_hues[0] > 0)
                             {
                                 int hue = _hues[0];
-                                bool gray = false;
                                 if ((hue & 0x8000) != 0)
                                 {
                                     hue ^= 0x8000;
                                     gray = true;
                                 }
-                                Client.Hues.List[hue].ApplyTo(background, gray);
+                                backgroundHue = Client.Hues.List[hue];
                             }
-                            graphPic.DrawImage(background, _drawPoint);
+
+                            DrawHuedGump(graphPic, background, backgroundHue, gray);
                         }
                     }
                 }
@@ -497,7 +501,12 @@ namespace UoFiddler.Controls.UserControls
                         continue;
                     }
 
-                    using Bitmap bmp = new Bitmap(Client.Gumps.GetGump(gump));
+                    UoImage gumpImage = Client.Gumps.GetGump(gump);
+                    if (gumpImage == null)
+                    {
+                        continue;
+                    }
+
                     if (_hues[_drawOrder[i]] > 0)
                     {
                         hue = _hues[_drawOrder[i]];
@@ -505,15 +514,29 @@ namespace UoFiddler.Controls.UserControls
 
                     bool onlyHueGrayPixels = (hue & 0x8000) != 0;
                     hue = (hue & 0x3FFF) - 1;
-                    if (hue >= 0 && hue < Client.Hues.List.Length)
-                    {
-                        Hue hueObject = Client.Hues.List[hue];
-                        hueObject.ApplyTo(bmp, onlyHueGrayPixels);
-                    }
-                    graphPic.DrawImage(bmp, _drawPoint);
+                    Hue hueObject = hue >= 0 && hue < Client.Hues.List.Length ? Client.Hues.List[hue] : null;
+                    DrawHuedGump(graphPic, gumpImage, hueObject, onlyHueGrayPixels);
                 }
             }
             DressPic.Invalidate();
+        }
+
+        /// <summary>
+        /// Draws a gump at the draw point, hued when <paramref name="hue"/> is given. The hue goes on a copy,
+        /// never on the client's cached gump.
+        /// </summary>
+        private void DrawHuedGump(Graphics graphics, UoImage gump, Hue hue, bool onlyHueGrayPixels)
+        {
+            if (hue == null)
+            {
+                graphics.DrawImage(gump.ToSharedBitmap(), _drawPoint);
+                return;
+            }
+
+            UoImage hued = gump.Clone();
+            hue.ApplyTo(hued, onlyHueGrayPixels);
+            using Bitmap bitmap = hued.ToBitmap();
+            graphics.DrawImage(bitmap, _drawPoint);
         }
 
         private void DrawAnimation()
@@ -913,9 +936,9 @@ namespace UoFiddler.Controls.UserControls
             {
                 graph.Clear(Color.Transparent);
 
-                Bitmap bmp = Client.Gumps.GetGump(gump);
+                UoImage image = Client.Gumps.GetGump(gump);
 
-                if (bmp != null)
+                if (image != null)
                 {
                     bool onlyHueGrayPixels = (hue & 0x8000) != 0;
 
@@ -923,15 +946,15 @@ namespace UoFiddler.Controls.UserControls
 
                     if (hue >= 0 && hue < Client.Hues.List.Length)
                     {
-                        // Hue a copy: the gump is the client's cached bitmap.
-                        using Bitmap hued = new Bitmap(bmp);
-                        Hue hueObject = Client.Hues.List[hue];
-                        hueObject.ApplyTo(hued, onlyHueGrayPixels);
+                        // Hue a copy: the gump is the client's cached image.
+                        UoImage huedImage = image.Clone();
+                        Client.Hues.List[hue].ApplyTo(huedImage, onlyHueGrayPixels);
+                        using Bitmap hued = huedImage.ToBitmap();
                         graph.DrawImage(hued, new Rectangle(0, 0, hued.Width, hued.Height));
                     }
                     else
                     {
-                        graph.DrawImage(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
+                        graph.DrawImage(image.ToSharedBitmap(), new Rectangle(0, 0, image.Width, image.Height));
                     }
                 }
             }

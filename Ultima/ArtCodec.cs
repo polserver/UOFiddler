@@ -10,9 +10,8 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -27,61 +26,53 @@ namespace Ultima
         public const int LandTileBytes = 2024;
 
         /// <summary>
-        /// Validates if a static bitmap will fit within the MUL format limits by computing
+        /// Validates if a static image will fit within the MUL format limits by computing
         /// the exact encoded size. The format uses 16-bit lookup table offsets, limiting total
         /// encoded data to 65,535 ushorts. A pixel is considered opaque when its alpha bit
-        /// (0x8000) is set in 16bppArgb1555 — callers that want pure-black/white treated as
-        /// transparent must run the bitmap through Utils.ConvertBmp first (mirrors the save path).
+        /// (0x8000) is set — callers that want pure-black/white treated as
+        /// transparent must run the image through Utils.ConvertBmp first (mirrors the save path).
         /// Per-row encoded cost: 2 ushorts header per opaque run + 1 ushort per opaque pixel + 2 end markers.
         /// </summary>
-        /// <param name="bmp">The bitmap to validate</param>
+        /// <param name="image">The 16 bit image to validate</param>
         /// <param name="estimatedSize">Encoded size in ushorts (output)</param>
         /// <returns>True if the image fits, false if it exceeds limits</returns>
-        public static unsafe bool ValidateStaticSize(Bitmap bmp, out int estimatedSize)
+        public static bool ValidateStaticSize(UoImage image, out int estimatedSize)
         {
             estimatedSize = 0;
-            if (bmp == null || bmp.Width <= 0 || bmp.Height <= 0)
+            if (image == null || image.Width <= 0 || image.Height <= 0)
             {
                 return true;
             }
 
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-
+            ReadOnlySpan<ushort> pixels = image.Pixels16;
+            int width = image.Width;
             int total = 0;
-            try
+            for (int y = 0; y < image.Height; ++y)
             {
-                ushort* line = (ushort*)bd.Scan0;
-                int delta = bd.Stride >> 1;
-
-                for (int y = 0; y < bmp.Height; ++y, line += delta)
+                ReadOnlySpan<ushort> cur = pixels.Slice(y * width, width);
+                int x = 0;
+                while (x < width)
                 {
-                    ushort* cur = line;
-                    int x = 0;
-                    while (x < bmp.Width)
+                    while (x < width && (cur[x] & 0x8000) == 0)
                     {
-                        while (x < bmp.Width && (cur[x] & 0x8000) == 0)
-                        {
-                            ++x;
-                        }
-                        if (x >= bmp.Width)
-                        {
-                            break;
-                        }
-
-                        int runStart = x;
-                        while (x < bmp.Width && (cur[x] & 0x8000) != 0)
-                        {
-                            ++x;
-                        }
-                        total += 2 + (x - runStart);
+                        ++x;
                     }
-                    total += 2;
+
+                    if (x >= width)
+                    {
+                        break;
+                    }
+
+                    int runStart = x;
+                    while (x < width && (cur[x] & 0x8000) != 0)
+                    {
+                        ++x;
+                    }
+
+                    total += 2 + (x - runStart);
                 }
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
+
+                total += 2;
             }
 
             estimatedSize = total;
@@ -90,77 +81,62 @@ namespace Ultima
             return estimatedSize <= maxUshorts;
         }
 
-        public static unsafe void Measure(Bitmap bmp, out int xMin, out int yMin, out int xMax, out int yMax)
+        /// <summary>
+        /// Bounds of the opaque pixels (0x8000 set) of a 16 bit image; (0, 0, -1, -1) when there are none.
+        /// </summary>
+        public static void Measure(UoImage image, out int xMin, out int yMin, out int xMax, out int yMax)
         {
             xMin = yMin = 0;
             xMax = yMax = -1;
 
-            if (bmp == null || bmp.Width <= 0 || bmp.Height <= 0)
+            if (image == null || image.Width <= 0 || image.Height <= 0)
             {
                 return;
             }
 
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-
-            int delta = (bd.Stride >> 1) - bd.Width;
-            int lineDelta = bd.Stride >> 1;
-
-            ushort* pBuffer = (ushort*)bd.Scan0;
-            ushort* pLineEnd = pBuffer + bd.Width;
-            ushort* pEnd = pBuffer + (bd.Height * lineDelta);
-
+            ReadOnlySpan<ushort> pixels = image.Pixels16;
+            int width = image.Width;
             bool foundPixel = false;
 
-            int x = 0, y = 0;
-
-            while (pBuffer < pEnd)
+            for (int y = 0; y < image.Height; ++y)
             {
-                while (pBuffer < pLineEnd)
+                ReadOnlySpan<ushort> row = pixels.Slice(y * width, width);
+                for (int x = 0; x < width; ++x)
                 {
-                    ushort c = *pBuffer++;
-
-                    if ((c & 0x8000) != 0)
+                    if ((row[x] & 0x8000) == 0)
                     {
-                        if (!foundPixel)
-                        {
-                            foundPixel = true;
-                            xMin = xMax = x;
-                            yMin = yMax = y;
-                        }
-                        else
-                        {
-                            if (x < xMin)
-                            {
-                                xMin = x;
-                            }
-
-                            if (y < yMin)
-                            {
-                                yMin = y;
-                            }
-
-                            if (x > xMax)
-                            {
-                                xMax = x;
-                            }
-
-                            if (y > yMax)
-                            {
-                                yMax = y;
-                            }
-                        }
+                        continue;
                     }
-                    ++x;
+
+                    if (!foundPixel)
+                    {
+                        foundPixel = true;
+                        xMin = xMax = x;
+                        yMin = yMax = y;
+                        continue;
+                    }
+
+                    if (x < xMin)
+                    {
+                        xMin = x;
+                    }
+
+                    if (y < yMin)
+                    {
+                        yMin = y;
+                    }
+
+                    if (x > xMax)
+                    {
+                        xMax = x;
+                    }
+
+                    if (y > yMax)
+                    {
+                        yMax = y;
+                    }
                 }
-
-                pBuffer += delta;
-                pLineEnd += lineDelta;
-                ++y;
-                x = 0;
             }
-
-            bmp.UnlockBits(bd);
         }
 
         /// <summary>
@@ -180,101 +156,72 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Decodes a land tile entry into a new 44x44 bitmap, or returns null when
-        /// <paramref name="entry"/> is shorter than <see cref="LandTileBytes"/>.
+        /// Decodes a land tile entry into a new 44x44 <see cref="UoPixelFormat.Argb1555"/> image, or returns
+        /// null when <paramref name="entry"/> is shorter than <see cref="LandTileBytes"/>.
         /// </summary>
-        public static unsafe Bitmap DecodeLandBitmap(ReadOnlySpan<byte> entry)
+        public static UoImage DecodeLand(ReadOnlySpan<byte> entry)
         {
             if (entry.Length < LandTileBytes)
             {
                 return null;
             }
 
-            Bitmap bmp = new Bitmap(44, 44, PixelFormat.Format16bppArgb1555);
-            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, 44, 44), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-            try
-            {
-                fixed (byte* binData = entry)
-                {
-                    ushort* bdata = (ushort*)binData;
-                    int xOffset = 21;
-                    int xRun = 2;
-
-                    ushort* line = (ushort*)bd.Scan0;
-                    int delta = bd.Stride >> 1;
-
-                    for (int y = 0; y < 22; ++y, --xOffset, xRun += 2, line += delta)
-                    {
-                        ushort* cur = line + xOffset;
-                        ushort* end = cur + xRun;
-
-                        while (cur < end)
-                        {
-                            *cur++ = (ushort)(*bdata++ | 0x8000);
-                        }
-                    }
-
-                    xOffset = 0;
-                    xRun = 44;
-
-                    for (int y = 0; y < 22; ++y, ++xOffset, xRun -= 2, line += delta)
-                    {
-                        ushort* cur = line + xOffset;
-                        ushort* end = cur + xRun;
-
-                        while (cur < end)
-                        {
-                            *cur++ = (ushort)(*bdata++ | 0x8000);
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
-            }
-
-            return bmp;
+            UoImage image = new UoImage(44, 44, UoPixelFormat.Argb1555);
+            DecodeLand(entry, image.GetWritablePixels16());
+            return image;
         }
 
         /// <summary>
-        /// Decodes a static art entry, or returns null if it is empty or invalid.
+        /// Decodes a land tile entry (at least <see cref="LandTileBytes"/> long) into a 44x44 row-major
+        /// buffer; the pixels outside the diamond are left as they are.
         /// </summary>
-        public static unsafe Bitmap DecodeStaticBitmap(ReadOnlySpan<byte> entry)
+        public static void DecodeLand(ReadOnlySpan<byte> entry, Span<ushort> destination)
+        {
+            ReadOnlySpan<ushort> words = MemoryMarshal.Cast<byte, ushort>(entry.Slice(0, LandTileBytes));
+            int w = 0;
+            int xOffset = 21;
+            int xRun = 2;
+            for (int y = 0; y < 22; ++y, --xOffset, xRun += 2)
+            {
+                Span<ushort> line = destination.Slice((y * 44) + xOffset, xRun);
+                for (int x = 0; x < line.Length; ++x)
+                {
+                    line[x] = (ushort)(words[w++] | 0x8000);
+                }
+            }
+
+            xOffset = 0;
+            xRun = 44;
+            for (int y = 22; y < 44; ++y, ++xOffset, xRun -= 2)
+            {
+                Span<ushort> line = destination.Slice((y * 44) + xOffset, xRun);
+                for (int x = 0; x < line.Length; ++x)
+                {
+                    line[x] = (ushort)(words[w++] | 0x8000);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Decodes a static art entry into a new <see cref="UoPixelFormat.Argb1555"/> image, or returns null
+        /// if it is empty or invalid.
+        /// </summary>
+        public static UoImage DecodeStatic(ReadOnlySpan<byte> entry)
         {
             if (!TryReadStaticSize(entry, out int width, out int height))
             {
                 return null;
             }
 
-            Bitmap bmp = new Bitmap(width, height, PixelFormat.Format16bppArgb1555);
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-
-            bool decoded;
-            try
-            {
-                decoded = DecodeStatic(entry, (ushort*)bd.Scan0, width, height, bd.Stride >> 1);
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
-            }
-
-            if (!decoded)
-            {
-                bmp.Dispose();
-                return null;
-            }
-
-            return bmp;
+            UoImage image = new UoImage(width, height, UoPixelFormat.Argb1555);
+            return DecodeStatic(entry, image.GetWritablePixels16(), width, height, width) ? image : null;
         }
 
         /// <summary>
-        /// Decodes static art RLE into a 16bpp buffer. A run that would leave its row ends the row;
+        /// Decodes static art RLE into a cleared 16bpp buffer. A run that would leave its row ends the row;
         /// returns false if a read falls outside <paramref name="entry"/>.
         /// </summary>
-        public static unsafe bool DecodeStatic(ReadOnlySpan<byte> entry, ushort* dest, int width, int height, int strideInPixels)
+        public static bool DecodeStatic(ReadOnlySpan<byte> entry, Span<ushort> destination, int width, int height, int strideInPixels)
         {
             ReadOnlySpan<ushort> dat = MemoryMarshal.Cast<byte, ushort>(entry);
             int start = 4 + height;
@@ -286,7 +233,7 @@ namespace Ultima
             for (int y = 0; y < height; ++y)
             {
                 int count = start + dat[4 + y];
-                ushort* line = dest + (long)y * strideInPixels;
+                Span<ushort> line = destination.Slice(y * strideInPixels, width);
                 int x = 0;
 
                 while (true)
@@ -316,9 +263,11 @@ namespace Ultima
                     }
 
                     x += xOffset;
-                    for (int i = 0; i < xRun; ++i)
+                    ReadOnlySpan<ushort> source = dat.Slice(count, xRun);
+                    Span<ushort> target = line.Slice(x, xRun);
+                    for (int i = 0; i < source.Length; ++i)
                     {
-                        line[x + i] = (ushort)(dat[count + i] ^ 0x8000);
+                        target[i] = (ushort)(source[i] ^ 0x8000);
                     }
 
                     count += xRun;

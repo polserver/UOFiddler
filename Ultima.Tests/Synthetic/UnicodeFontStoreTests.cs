@@ -73,7 +73,7 @@ namespace Ultima.Tests.Synthetic
             using UltimaClient second = new UltimaClient(ClientFiles.FromDirectory(secondDir.Path));
 
             first.UnicodeFonts.Fonts[0].Chars[0x41].XOffset = 7;
-            first.UnicodeFonts.Fonts[0].Chars[0x42].SetBuffer(Pixels.Create(2, 2, new ushort[] { 0x8000, 0, 0, 0x8000 }));
+            first.UnicodeFonts.Fonts[0].Chars[0x42].SetBuffer(Pixels.Image(2, 2, new ushort[] { 0x8000, 0, 0, 0x8000 }));
             string saved = first.UnicodeFonts.Save(firstDir.Output, 0);
 
             await Assert.That(second.UnicodeFonts.Fonts[0].Chars[0x41].XOffset).IsEqualTo(UnicodeFontFixture.XOffset(1, 0x41));

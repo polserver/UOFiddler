@@ -1,5 +1,5 @@
-using System.Drawing;
-using System.Drawing.Imaging;
+using System;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -12,39 +12,36 @@ namespace Ultima
         public int Width { get; set; }
 
         /// <summary>
-        /// Gets Bitmap of Char with Background -1
+        /// Gets the image of the char; unset pixels are transparent, or white when <paramref name="fill"/> is set.
+        /// Null for an empty char.
         /// </summary>
         /// <param name="fill"></param>
         /// <returns></returns>
-        public unsafe Bitmap GetImage(bool fill = false)
+        public UoImage GetImage(bool fill = false)
         {
             if ((Width == 0) || (Height == 0))
             {
                 return null;
             }
 
-            var bmp = new Bitmap(Width, Height, PixelFormat.Format16bppArgb1555);
-            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-            var line = (ushort*)bd.Scan0;
-            int delta = bd.Stride >> 1;
-            for (int y = 0; y < Height; ++y, line += delta)
+            UoImage image = new UoImage(Width, Height, UoPixelFormat.Argb1555);
+            Span<ushort> pixels = image.GetWritablePixels16();
+            for (int y = 0; y < Height; ++y)
             {
-                ushort* cur = line;
                 for (int x = 0; x < Width; ++x)
                 {
                     if (IsPixelSet(Bytes, Width, x, y))
                     {
-                        cur[x] = 0x8000;
+                        pixels[(y * Width) + x] = 0x8000;
                     }
                     else if (fill)
                     {
-                        cur[x] = 0xffff;
+                        pixels[(y * Width) + x] = 0xffff;
                     }
                 }
             }
-            bmp.UnlockBits(bd);
 
-            return bmp;
+            return image;
         }
 
         private static bool IsPixelSet(byte[] data, int width, int x, int y)
@@ -59,39 +56,39 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Resets Buffer with Bitmap
+        /// Resets Buffer with an Argb1555 image; a pixel counts as set when it is exactly 0x8000.
         /// </summary>
-        /// <param name="bmp"></param>
-        public unsafe void SetBuffer(Bitmap bmp)
+        /// <param name="image"></param>
+        public void SetBuffer(UoImage image)
         {
-            Bytes = new byte[bmp.Height * (((bmp.Width - 1) / 8) + 1)];
+            ArgumentNullException.ThrowIfNull(image);
+            if (image.Format != UoPixelFormat.Argb1555)
+            {
+                throw new ArgumentException("The image must be Argb1555.", nameof(image));
+            }
+
+            Bytes = new byte[image.Height * (((image.Width - 1) / 8) + 1)];
 
             XOffset = 0;
             YOffset = 0;
 
-            Width = bmp.Width;
-            Height = bmp.Height;
+            Width = image.Width;
+            Height = image.Height;
 
-            var bd = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-            var line = (ushort*)bd.Scan0;
-            int delta = bd.Stride >> 1;
-
-            for (int y = 0; y < bmp.Height; ++y, line += delta)
+            ReadOnlySpan<ushort> pixels = image.Pixels16;
+            for (int y = 0; y < image.Height; ++y)
             {
-                ushort* cur = line;
-                for (int x = 0; x < bmp.Width; ++x)
+                for (int x = 0; x < image.Width; ++x)
                 {
-                    if (cur[x] != 0x8000)
+                    if (pixels[(y * image.Width) + x] != 0x8000)
                     {
                         continue;
                     }
 
-                    int offset = (x / 8) + (y * ((bmp.Width + 7) / 8));
+                    int offset = (x / 8) + (y * ((image.Width + 7) / 8));
                     Bytes[offset] |= (byte)(1 << (7 - (x % 8)));
                 }
             }
-
-            bmp.UnlockBits(bd);
         }
     }
 }

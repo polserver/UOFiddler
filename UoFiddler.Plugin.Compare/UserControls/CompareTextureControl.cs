@@ -18,6 +18,8 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -77,7 +79,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private bool SecValid(int i) => _session.Client?.Textures.IsValidTexture(i) ?? false;
 
-        private Bitmap SecGet(int i) => _session.Client?.Textures.GetTextureOrNull(i);
+        private UoImage SecGet(int i) => _session.Client?.Textures.GetTextureOrNull(i);
 
         private readonly Dictionary<int, bool> _compare = new Dictionary<int, bool>();
         private readonly ImageComparer _comparer = new ImageComparer();
@@ -260,8 +262,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 finally { _syncingSelection = false; }
             }
 
-            pictureBoxOrg.BackgroundImage = Primary.Textures.TestTexture(i) ? Primary.Textures.GetTexture(i) : null;
-            pictureBoxSec.BackgroundImage = SecGet(i);
+            pictureBoxOrg.BackgroundImage = Primary.Textures.TestTexture(i) ? Primary.Textures.GetTexture(i)?.ToSharedBitmap() : null;
+            pictureBoxSec.BackgroundImage = SecGet(i)?.ToSharedBitmap();
             tileViewOrg.Invalidate();
         }
 
@@ -283,8 +285,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
             try { tileViewOrg.FocusIndex = e.FocusedItemIndex; }
             finally { _syncingSelection = false; }
 
-            pictureBoxOrg.BackgroundImage = Primary.Textures.TestTexture(i) ? Primary.Textures.GetTexture(i) : null;
-            pictureBoxSec.BackgroundImage = SecGet(i);
+            pictureBoxOrg.BackgroundImage = Primary.Textures.TestTexture(i) ? Primary.Textures.GetTexture(i)?.ToSharedBitmap() : null;
+            pictureBoxSec.BackgroundImage = SecGet(i)?.ToSharedBitmap();
             tileViewSec.Invalidate();
         }
 
@@ -337,7 +339,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 return _compare[index];
             }
 
-            bool res = _comparer.SameBitmaps(Primary.Textures.GetTexture(index), SecGet(index));
+            bool res = ImageComparer.SameImages(Primary.Textures.GetTexture(index), SecGet(index));
             _compare[index] = res;
             return res;
         }
@@ -389,7 +391,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecGet(i);
+            Bitmap bmp = SecGet(i)?.ToSharedBitmap();
             if (bmp == null)
             {
                 return;
@@ -409,7 +411,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecGet(i);
+            Bitmap bmp = SecGet(i)?.ToSharedBitmap();
             if (bmp == null)
             {
                 return;
@@ -429,7 +431,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecGet(i);
+            Bitmap bmp = SecGet(i)?.ToSharedBitmap();
             if (bmp == null)
             {
                 return;
@@ -449,7 +451,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecGet(i);
+            Bitmap bmp = SecGet(i)?.ToSharedBitmap();
             if (bmp == null)
             {
                 return;
@@ -501,14 +503,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
                         continue;
                     }
 
-                    Bitmap source = SecGet(i);
+                    UoImage source = SecGet(i);
                     if (source == null)
                     {
                         continue;
                     }
 
-                    Bitmap copy = new Bitmap(source);
-                    Primary.Textures.Replace(i, copy);
+                    // The image is frozen, so both clients can share it.
+                    Primary.Textures.Replace(i, source);
                     _events.RaiseTextureChanged(this, i);
                     _compare[i] = true;
                     lastCopiedId = i;
@@ -545,7 +547,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 tileViewSec.Invalidate();
                 if (lastCopiedId >= 0)
                 {
-                    pictureBoxOrg.BackgroundImage = Primary.Textures.TestTexture(lastCopiedId) ? Primary.Textures.GetTexture(lastCopiedId) : null;
+                    pictureBoxOrg.BackgroundImage = Primary.Textures.TestTexture(lastCopiedId) ? Primary.Textures.GetTexture(lastCopiedId)?.ToSharedBitmap() : null;
                 }
             }
         }
@@ -574,14 +576,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     continue;
                 }
 
-                Bitmap source = SecGet(i);
+                UoImage source = SecGet(i);
                 if (source == null)
                 {
                     continue;
                 }
 
-                Bitmap copy = new Bitmap(source);
-                Primary.Textures.Replace(i, copy);
+                // The image is frozen, so both clients can share it.
+                Primary.Textures.Replace(i, source);
                 _events.RaiseTextureChanged(this, i);
                 changed = true;
             }
@@ -631,14 +633,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     continue;
                 }
 
-                Bitmap source = SecGet(i);
+                UoImage source = SecGet(i);
                 if (source == null)
                 {
                     continue;
                 }
 
-                Bitmap copy = new Bitmap(source);
-                Primary.Textures.Replace(i, copy);
+                // The image is frozen, so both clients can share it.
+                Primary.Textures.Replace(i, source);
                 _events.RaiseTextureChanged(this, i);
                 changed = true;
             }

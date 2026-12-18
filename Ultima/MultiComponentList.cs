@@ -19,6 +19,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using Ultima.Helpers;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -59,11 +60,12 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Returns Bitmap of Multi to maximumHeight
+        /// Returns an <see cref="UoPixelFormat.Argb32"/> image of the Multi up to maximumHeight, transparent
+        /// where no tile is drawn.
         /// </summary>
         /// <param name="maximumHeight"></param>
         /// <returns></returns>
-        public Bitmap GetImage(int maximumHeight = 300)
+        public UoImage GetImage(int maximumHeight = 300)
         {
             if (Width == 0 || Height == 0)
             {
@@ -74,7 +76,7 @@ namespace Ultima
             int xMax = -1000, yMax = -1000;
 
             // One pass fetches each tile's art once: it measures the bounds and keeps the tiles to draw.
-            List<(Bitmap Bitmap, int X, int Y)> draws = new List<(Bitmap Bitmap, int X, int Y)>(SortedTiles.Length);
+            List<(UoImage Image, int X, int Y)> draws = new List<(UoImage Image, int X, int Y)>(SortedTiles.Length);
 
             for (int x = 0; x < Width; ++x)
             {
@@ -82,7 +84,7 @@ namespace Ultima
                 {
                     foreach (var mTile in Tiles[x][y])
                     {
-                        Bitmap bmp = Sources.Art.GetStatic(mTile.Id);
+                        UoImage bmp = Sources.Art.GetStatic(mTile.Id);
 
                         if (bmp == null)
                         {
@@ -128,16 +130,12 @@ namespace Ultima
                 }
             }
 
-            var canvas = new Bitmap(xMax - xMin, yMax - yMin);
-            Graphics gfx = Graphics.FromImage(canvas);
-            gfx.Clear(Color.Transparent);
+            UoImage canvas = new UoImage(xMax - xMin, yMax - yMin, UoPixelFormat.Argb32);
 
-            foreach ((Bitmap bmp, int px, int py) in draws)
+            foreach ((UoImage bmp, int px, int py) in draws)
             {
-                gfx.DrawImageUnscaled(bmp, px - xMin, py - yMin, bmp.Width, bmp.Height);
+                canvas.DrawImage(bmp, px - xMin, py - yMin);
             }
-
-            gfx.Dispose();
 
             return canvas;
         }

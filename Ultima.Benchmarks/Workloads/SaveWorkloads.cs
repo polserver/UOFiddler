@@ -74,8 +74,7 @@ namespace Ultima.Benchmarks.Workloads
                     int length = c.Art.GetIdxLength();
                     for (int i = 0; i < length; i++)
                     {
-                        Bitmap bitmap = i < 0x4000 ? c.Art.GetLand(i) : c.Art.GetStatic(i - 0x4000, false);
-                        bitmap?.Dispose();
+                        _ = i < 0x4000 ? c.Art.GetLand(i) : c.Art.GetStatic(i - 0x4000, false);
                     }
                 },
                 Save = (c, _, dir) => c.Art.Save(dir),
@@ -91,7 +90,7 @@ namespace Ultima.Benchmarks.Workloads
                     int count = c.Gumps.GetCount();
                     for (int i = 0; i < count; i++)
                     {
-                        c.Gumps.GetGump(i)?.Dispose();
+                        c.Gumps.GetGump(i);
                     }
                 },
                 Save = (c, _, dir) => c.Gumps.Save(dir),
@@ -107,7 +106,7 @@ namespace Ultima.Benchmarks.Workloads
                     int length = c.Textures.GetIdxLength();
                     for (int i = 0; i < length; i++)
                     {
-                        c.Textures.GetTexture(i)?.Dispose();
+                        c.Textures.GetTexture(i);
                     }
                 },
                 Save = (c, _, dir) => c.Textures.Save(dir),
@@ -123,7 +122,7 @@ namespace Ultima.Benchmarks.Workloads
                     int count = c.Light.GetCount();
                     for (int i = 0; i < count; i++)
                     {
-                        c.Light.GetLight(i)?.Dispose();
+                        c.Light.GetLight(i);
                     }
                 },
                 Save = (c, _, dir) => c.Light.Save(dir),

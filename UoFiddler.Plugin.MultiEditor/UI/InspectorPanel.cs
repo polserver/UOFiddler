@@ -15,6 +15,7 @@ using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Editing;
 using UoFiddler.Plugin.MultiEditor.Model;
@@ -506,7 +507,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
 
         private void ShowSingle(MultiTile tile)
         {
-            _thumb.Image = Client.Art.GetStatic(tile.Id);
+            _thumb.Image = Client.Art.GetStatic(tile.Id).ToSharedBitmap();
             if (TileBrowserThumbnails.HasItemData(Client.TileData, tile.Id))
             {
                 ItemData data = Client.TileData.ItemTable[tile.Id];
@@ -698,7 +699,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
             }
 
             var icon = new Bitmap(_iconSize, _iconSize);
-            Bitmap art = Client.Art.GetStatic(id);
+            Bitmap art = Client.Art.GetStatic(id).ToSharedBitmap();
             if (art != null)
             {
                 using Graphics g = Graphics.FromImage(icon);

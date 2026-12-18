@@ -23,7 +23,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using Ultima.Uop;
+
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -454,7 +457,7 @@ namespace UoFiddler.Controls.UserControls
                 return;
             }
 
-            if (!ImageClipboard.TryCopy(Client.Art.GetLand(id), out string error))
+            if (!ImageClipboard.TryCopy(Client.Art.GetLand(id).ToSharedBitmap(), out string error))
             {
                 MessageBox.Show(error, "Copy Image", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -505,18 +508,17 @@ namespace UoFiddler.Controls.UserControls
                 }
             }
 
-            Bitmap converted = Utils.ToUoBitmap(pasted);
+            UoImage converted;
+            using (Bitmap uoBitmap = Utils.ToUoBitmap(pasted))
+            {
+                converted = uoBitmap.ToUoImage(UoPixelFormat.Argb1555);
+            }
 
             foreach (int id in ids)
             {
-                // Each slot needs its own bitmap: the SDK keeps the instance it is handed.
-                Client.Art.ReplaceLand(id, ids.Count == 1 ? converted : (Bitmap)converted.Clone());
+                // The SDK freezes the image it is handed, so every slot can share it.
+                Client.Art.ReplaceLand(id, converted);
                 _events.RaiseLandTileChanged(this, id);
-            }
-
-            if (ids.Count > 1)
-            {
-                converted.Dispose();
             }
 
             LandTilesTileView.Invalidate();
@@ -553,29 +555,19 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                using (var bmpTemp = new Bitmap(dialog.FileName))
+                UoImage image = Utils.LoadArtImage(dialog.FileName);
+                if (!CheckLandTileSize(image, Path.GetFileName(dialog.FileName)))
                 {
-                    Bitmap bitmap = new Bitmap(bmpTemp);
-
-                    if (dialog.FileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                    }
-
-                    if (!CheckLandTileSize(bitmap, Path.GetFileName(dialog.FileName)))
-                    {
-                        bitmap.Dispose();
-                        return;
-                    }
-
-                    Client.Art.ReplaceLand(_selectedGraphicId, bitmap);
-
-                    _events.RaiseLandTileChanged(this, _selectedGraphicId);
-
-                    LandTilesTileView.Invalidate();
-
-                    _changes.SetChanged(FileChangeTracker.Art, true);
+                    return;
                 }
+
+                Client.Art.ReplaceLand(_selectedGraphicId, image);
+
+                _events.RaiseLandTileChanged(this, _selectedGraphicId);
+
+                LandTilesTileView.Invalidate();
+
+                _changes.SetChanged(FileChangeTracker.Art, true);
             }
         }
 
@@ -612,47 +604,21 @@ namespace UoFiddler.Controls.UserControls
                 }
 
                 // Load and validate all images first; abort the whole batch on any failure so no partial writes happen.
-                var bitmaps = new List<Bitmap>(ids.Count);
-                try
+                List<UoImage> images = new List<UoImage>(ids.Count);
+                for (int i = 0; i < ids.Count; ++i)
                 {
-                    for (int i = 0; i < ids.Count; ++i)
+                    UoImage image = Utils.LoadArtImage(files[i]);
+                    if (!CheckLandTileSize(image, Path.GetFileName(files[i])))
                     {
-                        using (var bmpTemp = new Bitmap(files[i]))
-                        {
-                            Bitmap bitmap = new Bitmap(bmpTemp);
-
-                            if (files[i].EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                            {
-                                bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                            }
-
-                            if (!CheckLandTileSize(bitmap, Path.GetFileName(files[i])))
-                            {
-                                bitmap.Dispose();
-                                foreach (var loaded in bitmaps)
-                                {
-                                    loaded.Dispose();
-                                }
-
-                                return;
-                            }
-
-                            bitmaps.Add(bitmap);
-                        }
+                        return;
                     }
-                }
-                catch
-                {
-                    foreach (var bmp in bitmaps)
-                    {
-                        bmp.Dispose();
-                    }
-                    throw;
+
+                    images.Add(image);
                 }
 
                 for (int i = 0; i < ids.Count; ++i)
                 {
-                    Client.Art.ReplaceLand(ids[i], bitmaps[i]);
+                    Client.Art.ReplaceLand(ids[i], images[i]);
                     _events.RaiseLandTileChanged(this, ids[i]);
                 }
 
@@ -710,46 +676,36 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                using (var bmpTemp = new Bitmap(dialog.FileName))
+                UoImage image = Utils.LoadArtImage(dialog.FileName);
+                if (!CheckLandTileSize(image, Path.GetFileName(dialog.FileName)))
                 {
-                    Bitmap bitmap = new Bitmap(bmpTemp);
+                    return;
+                }
 
-                    if (dialog.FileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
+                Client.Art.ReplaceLand(index, image);
+
+                _events.RaiseLandTileChanged(this, index);
+
+                _changes.SetChanged(FileChangeTracker.Art, true);
+
+                if (_showFreeSlots)
+                {
+                    // A slot hidden by the name filter is filled but not selected
+                    if (_tileList.BinarySearch(index) >= 0)
                     {
-                        bitmap = Utils.ConvertBmpAndDispose(bitmap);
+                        SelectedGraphicId = index;
+                        UpdateToolStripLabels(index);
                     }
+                }
+                else
+                {
+                    bool listed = InsertIntoList(index);
 
-                    if (!CheckLandTileSize(bitmap, Path.GetFileName(dialog.FileName)))
+                    LandTilesTileView.VirtualListSize = _tileList.Count;
+                    LandTilesTileView.Invalidate();
+                    if (listed)
                     {
-                        bitmap.Dispose();
-                        return;
-                    }
-
-                    Client.Art.ReplaceLand(index, bitmap);
-
-                    _events.RaiseLandTileChanged(this, index);
-
-                    _changes.SetChanged(FileChangeTracker.Art, true);
-
-                    if (_showFreeSlots)
-                    {
-                        // A slot hidden by the name filter is filled but not selected
-                        if (_tileList.BinarySearch(index) >= 0)
-                        {
-                            SelectedGraphicId = index;
-                            UpdateToolStripLabels(index);
-                        }
-                    }
-                    else
-                    {
-                        bool listed = InsertIntoList(index);
-
-                        LandTilesTileView.VirtualListSize = _tileList.Count;
-                        LandTilesTileView.Invalidate();
-                        if (listed)
-                        {
-                            SelectedGraphicId = index;
-                        }
+                        SelectedGraphicId = index;
                     }
                 }
             }
@@ -843,14 +799,15 @@ namespace UoFiddler.Controls.UserControls
 
             foreach (int index in ids)
             {
-                var landTile = Client.Art.GetLand(index);
+                UoImage landTile = Client.Art.GetLand(index);
                 if (landTile is null)
                 {
                     continue;
                 }
 
                 string fileName = Path.Combine(_settings.OutputPath, $"Landtile {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
-                using (Bitmap bit = new Bitmap(landTile))
+                using (Bitmap art = landTile.ToBitmap())
+                using (Bitmap bit = new Bitmap(art))
                 {
                     bit.Save(fileName, imageFormat);
                 }
@@ -871,7 +828,8 @@ namespace UoFiddler.Controls.UserControls
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string fileName = Path.Combine(_settings.OutputPath, $"Landtile {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
-            using (Bitmap bit = new Bitmap(Client.Art.GetLand(index)))
+            using (Bitmap art = Client.Art.GetLand(index).ToBitmap())
+            using (Bitmap bit = new Bitmap(art))
             {
                 bit.Save(fileName, imageFormat);
             }
@@ -993,7 +951,7 @@ namespace UoFiddler.Controls.UserControls
                         return;
                     }
 
-                    Bitmap landTile = Client.Art.GetLand(index);
+                    UoImage landTile = Client.Art.GetLand(index);
                     if (landTile is null)
                     {
                         return;
@@ -1001,8 +959,9 @@ namespace UoFiddler.Controls.UserControls
 
                     string fileName = Path.Combine(folder, $"Landtile {Utils.FormatExportId(index, _appSettings)}.{fileExtension}");
 
-                    // The copy is 32bpp ARGB, which is what the encoders write; the cached art is 16bpp.
-                    using (Bitmap bit = new Bitmap(landTile))
+                    // The copy is 32bpp ARGB, which is what the encoders write; the art is 16bpp.
+                    using (Bitmap art = landTile.ToBitmap())
+                    using (Bitmap bit = new Bitmap(art))
                     {
                         bit.Save(fileName, imageFormat);
                     }
@@ -1062,7 +1021,7 @@ namespace UoFiddler.Controls.UserControls
                 e.Graphics.Clear(_settings.PreviewBackgroundColor);
             }
 
-            Bitmap bitmap = Client.Art.GetLand(_tileList[e.Index], out bool patched);
+            Bitmap bitmap = Client.Art.GetLand(_tileList[e.Index], out bool patched).ToSharedBitmap();
 
             if (bitmap == null)
             {
@@ -1288,43 +1247,32 @@ namespace UoFiddler.Controls.UserControls
         /// <param name="index">Index where the land tile will be added.</param>
         private void AddSingleLandTile(string fileName, int index)
         {
-            using (var bmpTemp = new Bitmap(fileName))
+            UoImage image = Utils.LoadArtImage(fileName);
+            if (image.Width != LandTileSize || image.Height != LandTileSize)
             {
-                Bitmap bitmap = new Bitmap(bmpTemp);
-
-                if (fileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
-                {
-                    bitmap = Utils.ConvertBmpAndDispose(bitmap);
-                }
-
-                if (bitmap.Width != LandTileSize || bitmap.Height != LandTileSize)
-                {
-                    string size = $"{bitmap.Width}x{bitmap.Height}";
-                    bitmap.Dispose();
-                    throw new ArgumentException($"{size}, land tiles must be {LandTileSize}x{LandTileSize}");
-                }
-
-                Client.Art.ReplaceLand(index, bitmap);
-
-                _events.RaiseLandTileChanged(this, index);
-
-                InsertIntoList(index);
+                throw new ArgumentException($"{image.Width}x{image.Height}, land tiles must be {LandTileSize}x{LandTileSize}");
             }
+
+            Client.Art.ReplaceLand(index, image);
+
+            _events.RaiseLandTileChanged(this, index);
+
+            InsertIntoList(index);
         }
 
         /// <summary>
         /// Land art is a fixed 44x44 block; anything else would be written out as garbage.
         /// </summary>
-        private bool CheckLandTileSize(Bitmap bitmap, string source)
+        private bool CheckLandTileSize(UoImage image, string source)
         {
-            if (bitmap.Width == LandTileSize && bitmap.Height == LandTileSize)
+            if (image.Width == LandTileSize && image.Height == LandTileSize)
             {
                 return true;
             }
 
             MessageBox.Show(
                 $"Invalid land tile dimensions!\n\n" +
-                $"{source}: {bitmap.Width}x{bitmap.Height}\n" +
+                $"{source}: {image.Width}x{image.Height}\n" +
                 $"Land tiles must be {LandTileSize}x{LandTileSize} pixels.\n\n" +
                 "No changes made.",
                 "Invalid Size", MessageBoxButtons.OK, MessageBoxIcon.Warning);

@@ -18,6 +18,7 @@ using System.Drawing;
 using System.IO.Hashing;
 using System.Runtime.InteropServices;
 using System.Text;
+using Ultima.Imaging;
 
 namespace Ultima.Benchmarks.Harness
 {
@@ -172,6 +173,14 @@ namespace Ultima.Benchmarks.Harness
             using (Untimed())
             {
                 Hashing.AppendBitmap(_hash, bitmap);
+            }
+        }
+
+        public void AddImage(UoImage image)
+        {
+            using (Untimed())
+            {
+                Hashing.AppendImage(_hash, image);
             }
         }
 

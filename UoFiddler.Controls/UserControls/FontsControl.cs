@@ -17,6 +17,8 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -280,18 +282,20 @@ namespace UoFiddler.Controls.UserControls
 
             if ((int)treeView.SelectedNode.Parent.Tag == 1)
             {
-                Bitmap bmp = Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[FontsTileView.SelectedIndices[0]].GetImage(true)
-                             ?? new Bitmap(10, 10);
-
-                bmp.Save(fileName, ImageFormat.Tiff);
+                using (Bitmap bmp = Client.UnicodeFonts.Fonts[(int)treeView.SelectedNode.Tag].Chars[FontsTileView.SelectedIndices[0]].GetImage(true).ToBitmap()
+                             ?? new Bitmap(10, 10))
+                {
+                    bmp.Save(fileName, ImageFormat.Tiff);
+                }
             }
             else
             {
                 var font = (int)treeView.SelectedNode.Tag;
-                Bitmap bmp = Client.AsciiFonts.Fonts[font].Characters[_fonts[FontsTileView.SelectedIndices[0]]]
-                             ?? new Bitmap(10, 10);
-
-                bmp.Save(fileName, ImageFormat.Tiff);
+                using (Bitmap bmp = Client.AsciiFonts.Fonts[font].Characters[_fonts[FontsTileView.SelectedIndices[0]]].ToBitmap()
+                             ?? new Bitmap(10, 10))
+                {
+                    bmp.Save(fileName, ImageFormat.Tiff);
+                }
             }
 
             SaveFeedback.Exported(_status, fileName);
@@ -317,11 +321,9 @@ namespace UoFiddler.Controls.UserControls
                     return;
                 }
 
-                Bitmap import = new Bitmap(dialog.FileName);
+                using Bitmap import = new Bitmap(dialog.FileName);
                 if (import.Height > 255 || import.Width > 255)
                 {
-                    import.Dispose();
-
                     MessageBox.Show("Image Height or Width exceeds 255", "Import", MessageBoxButtons.OK, MessageBoxIcon.Error, MessageBoxDefaultButton.Button1);
 
                     return;
@@ -331,7 +333,7 @@ namespace UoFiddler.Controls.UserControls
 
                 if ((int)treeView.SelectedNode.Parent.Tag == 1)
                 {
-                    Client.UnicodeFonts.Fonts[font].Chars[FontsTileView.SelectedIndices[0]].SetBuffer(import);
+                    Client.UnicodeFonts.Fonts[font].Chars[FontsTileView.SelectedIndices[0]].SetBuffer(import.ToUoImage(UoPixelFormat.Argb1555));
                     _changedUnicodeFonts.Add(font);
                     _changes.SetChanged(FileChangeTracker.UnicodeFont, true);
 
@@ -340,7 +342,7 @@ namespace UoFiddler.Controls.UserControls
                 }
                 else
                 {
-                    Client.AsciiFonts.Fonts[font].ReplaceCharacter(FontsTileView.SelectedIndices[0], import);
+                    Client.AsciiFonts.Fonts[font].ReplaceCharacter(FontsTileView.SelectedIndices[0], import.ToUoImage(UoPixelFormat.Argb1555));
                     _changes.SetChanged(FileChangeTracker.AsciiFont, true);
                 }
 
@@ -497,7 +499,7 @@ namespace UoFiddler.Controls.UserControls
 
                 // draw using font from uo if character exists
                 var font = (int)treeView.SelectedNode.Tag;
-                e.Graphics.DrawImage(Client.AsciiFonts.Fonts[font].Characters[_fonts[i]], new Point(e.Bounds.X + 2, e.Bounds.Y + 2));
+                e.Graphics.DrawImage(Client.AsciiFonts.Fonts[font].Characters[_fonts[i]].ToSharedBitmap(), new Point(e.Bounds.X + 2, e.Bounds.Y + 2));
             }
         }
 
@@ -525,7 +527,7 @@ namespace UoFiddler.Controls.UserControls
                 ClearGlyphCache();
             }
 
-            Bitmap image = character.GetImage();
+            Bitmap image = character.GetImage().ToBitmap();
             _glyphCache[index] = new GlyphImage(character, character.Bytes, character.Width, character.Height, image);
 
             return image;

@@ -13,8 +13,6 @@ using System;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
@@ -22,6 +20,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Ultima.Caching;
 using Ultima.Helpers;
+using Ultima.Imaging;
 using Ultima.Uop;
 
 namespace Ultima
@@ -50,10 +49,10 @@ namespace Ultima
         private FileIndex _fileIndex;
         private bool _disposed;
 
-        // LRU read cache replaces the old Bitmap[_fileIndex.IndexLength].
+        // LRU read cache replaces the old image array of _fileIndex.IndexLength. Cached images are frozen.
         // User edits go in _replaced (below) and are never evicted.
-        private readonly LruBitmapCache _cache;
-        private readonly Dictionary<int, Bitmap> _replaced = new Dictionary<int, Bitmap>();
+        private readonly LruImageCache _cache;
+        private readonly Dictionary<int, UoImage> _replaced = new Dictionary<int, UoImage>();
         private bool[] _removed;
         private readonly Dictionary<int, bool> _patched = new Dictionary<int, bool>();
         // Indexes edited since load or since the last save.
@@ -95,7 +94,7 @@ namespace Ultima
             _files = files;
             _verdata = verdata;
             _options = options;
-            _cache = new LruBitmapCache(options.CacheCapacityGumps);
+            _cache = new LruImageCache(options.CacheCapacityGumps);
             LoadIndex();
         }
 
@@ -151,13 +150,20 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Replaces Gump <see cref="_replaced"/>
+        /// Replaces Gump <see cref="_replaced"/> with an <see cref="UoPixelFormat.Argb1555"/> image. The store
+        /// freezes it: the caller gives up write access and must <see cref="UoImage.Clone"/> it to edit further.
         /// </summary>
         /// <param name="index"></param>
-        /// <param name="bmp"></param>
-        public void ReplaceGump(int index, Bitmap bmp)
+        /// <param name="image"></param>
+        /// <exception cref="ArgumentException">Thrown when the image is not Argb1555</exception>
+        public void ReplaceGump(int index, UoImage image)
         {
-            _replaced[index] = bmp;
+            if (image != null && image.Format != UoPixelFormat.Argb1555)
+            {
+                throw new ArgumentException($"Gump images must be {UoPixelFormat.Argb1555}, got {image.Format}.", nameof(image));
+            }
+
+            _replaced[index] = image?.Freeze();
             _cache.Remove(index);
             _removed[index] = false;
             _patched.Remove(index);
@@ -504,20 +510,21 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Returns Bitmap of index and applies Hue
+        /// Returns the image of index with the hue applied: an unfrozen private copy, or the frozen
+        /// plain image when <paramref name="hue"/> is null.
         /// </summary>
         /// <param name="index"></param>
         /// <param name="hue"></param>
         /// <param name="onlyHueGrayPixels"></param>
         /// <param name="patched"></param>
         /// <returns></returns>
-        public Bitmap GetGump(int index, Hue hue, bool onlyHueGrayPixels, out bool patched)
+        public UoImage GetGump(int index, Hue hue, bool onlyHueGrayPixels, out bool patched)
         {
             // Decode through the regular path so this overload inherits the index/removed/
             // replaced checks and the UOP (zlib / Mythic) handling. The previous hand-rolled
             // RLE decoder here still used the legacy Seek overload, so it walked compressed
             // UOP bytes as if they were raw RLE and ran the pixel pointer off the buffer.
-            Bitmap gump = GetGump(index, out patched);
+            UoImage gump = GetGump(index, out patched);
 
             if (gump == null)
             {
@@ -529,8 +536,8 @@ namespace Ultima
                 return gump;
             }
 
-            // GetGump can hand back a cached or replaced instance, so hue a private copy.
-            var hued = gump.Clone(new Rectangle(0, 0, gump.Width, gump.Height), gump.PixelFormat);
+            // GetGump hands back a frozen cached or replaced instance, so hue a private copy.
+            UoImage hued = gump.Clone();
 
             hue.ApplyTo(hued, onlyHueGrayPixels);
 
@@ -538,11 +545,11 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Returns Bitmap of index
+        /// Returns the frozen Argb1555 image of index, or null. Edit a <see cref="UoImage.Clone"/>.
         /// </summary>
         /// <param name="index"></param>
         /// <returns></returns>
-        public Bitmap GetGump(int index)
+        public UoImage GetGump(int index)
         {
             return GetGump(index, out bool _);
         }
@@ -551,7 +558,7 @@ namespace Ultima
         /// Decodes a gump into a caller-supplied pixel buffer. Lets the caller
         /// reuse a single shared destination across many decodes (e.g. a
         /// listview rendering thumbnails) instead of paying the per-call
-        /// `new Bitmap(...)` + GDI handle + LockBits cost.
+        /// `new UoImage(...)` allocation cost.
         ///
         /// `destination` must be at least <paramref name="width"/> *
         /// <paramref name="height"/> ushorts; the buffer is filled with
@@ -562,9 +569,9 @@ namespace Ultima
         ///
         /// Cache semantics: this method does not write to or read from
         /// _cache — every call decodes from disk. Use GetGump when you want
-        /// the standard bitmap cache.
+        /// the standard image cache.
         /// </summary>
-        public unsafe bool TryGetGumpPixels(int index, Span<ushort> destination, out int width, out int height, out bool patched)
+        public bool TryGetGumpPixels(int index, Span<ushort> destination, out int width, out int height, out bool patched)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -595,7 +602,7 @@ namespace Ultima
             }
         }
 
-        private unsafe bool TryGetGumpPixels(in FileIndex.EntryBytes bytes, int index, Span<ushort> destination,
+        private bool TryGetGumpPixels(in FileIndex.EntryBytes bytes, int index, Span<ushort> destination,
             out int width, out int height)
         {
             width = 0;
@@ -683,10 +690,7 @@ namespace Ultima
                     return false;
                 }
 
-                fixed (ushort* destPtr = destination)
-                {
-                    return GumpCodec.DecodeRle(data, destPtr, width, height, width);
-                }
+                return GumpCodec.DecodeRle(data, destination, width, height, width);
             }
             finally
             {
@@ -739,12 +743,13 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Returns Bitmap of index and if verdata patched
+        /// Returns the frozen Argb1555 image of index and if verdata patched, or null. Edit a
+        /// <see cref="UoImage.Clone"/>.
         /// </summary>
         /// <param name="index"></param>
         /// <param name="patched"></param>
         /// <returns></returns>
-        public unsafe Bitmap GetGump(int index, out bool patched)
+        public UoImage GetGump(int index, out bool patched)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -760,24 +765,24 @@ namespace Ultima
                 return null;
             }
 
-            if (_replaced.TryGetValue(index, out Bitmap replaced))
+            if (_replaced.TryGetValue(index, out UoImage replaced))
             {
                 return replaced;
             }
 
-            if (_cache.TryGet(index, out Bitmap cached))
+            if (_cache.TryGet(index, out UoImage cached))
             {
                 return cached;
             }
 
-            return ReadGump(index, _options.CacheData, ref patched);
+            return ReadGump(index, _options.CacheData, ref patched)?.Freeze();
         }
 
         /// <summary>
         /// Decodes gump <paramref name="index"/> from the file, caching it only when <paramref name="cache"/>
         /// is true. <paramref name="patched"/> is set as <see cref="GetGump(int, out bool)"/> sets it.
         /// </summary>
-        private Bitmap ReadGump(int index, bool cache, ref bool patched)
+        private UoImage ReadGump(int index, bool cache, ref bool patched)
         {
             if (!_fileIndex.TryRead(index, out FileIndex.EntryBytes bytes))
             {
@@ -793,31 +798,27 @@ namespace Ultima
         }
 
         /// <summary>
-        /// The bitmap a save writes for gump <paramref name="index"/> (in range), as <see cref="GetGump(int)"/>
+        /// The image a save writes for gump <paramref name="index"/> (in range), as <see cref="GetGump(int)"/>
         /// returns it: null when removed, else the replaced or cached instance. Any other gump is decoded
-        /// without caching it and also returned in <paramref name="decoded"/>, which the caller disposes;
-        /// caching every gump a save reads would flush the read cache and leave each evicted bitmap undisposed.
+        /// without caching it, since caching every gump a save reads would flush the read cache.
         /// </summary>
-        private Bitmap GetForSave(int index, out Bitmap decoded)
+        private UoImage GetForSave(int index)
         {
-            decoded = null;
-
             if (_removed[index])
             {
                 return null;
             }
 
-            if (_replaced.TryGetValue(index, out Bitmap bmp) || _cache.TryGet(index, out bmp))
+            if (_replaced.TryGetValue(index, out UoImage image) || _cache.TryGet(index, out image))
             {
-                return bmp;
+                return image;
             }
 
             bool patched = false;
-            decoded = ReadGump(index, false, ref patched);
-            return decoded;
+            return ReadGump(index, false, ref patched);
         }
 
-        private Bitmap DecodeGump(in FileIndex.EntryBytes bytes, int index, bool cache)
+        private UoImage DecodeGump(in FileIndex.EntryBytes bytes, int index, bool cache)
         {
             Entry6D entry = bytes.Entry;
             if (entry.Extra1 == -1)
@@ -909,18 +910,18 @@ namespace Ultima
 
                 try
                 {
-                    Bitmap bmp = GumpCodec.DecodeBitmap(data, (int)width, (int)height);
-                    if (bmp == null)
+                    UoImage image = GumpCodec.Decode(data, (int)width, (int)height);
+                    if (image == null)
                     {
                         return null;
                     }
 
                     if (cache)
                     {
-                        _cache.Set(index, bmp);
+                        _cache.Set(index, image);
                     }
 
-                    return bmp;
+                    return image;
                 }
                 catch (Exception)
                 {
@@ -1002,7 +1003,7 @@ namespace Ultima
             progressCallback?.Invoke(total);
         }
 
-        private unsafe void DecodeAndCacheOne(int index)
+        private void DecodeAndCacheOne(int index)
         {
             if (_removed[index] || _replaced.ContainsKey(index))
             {
@@ -1096,37 +1097,24 @@ namespace Ultima
                     return;
                 }
 
-                Bitmap bmp;
+                UoImage image;
                 try
                 {
-                    bmp = new Bitmap((int)width, (int)height, PixelFormat.Format16bppArgb1555);
+                    image = new UoImage((int)width, (int)height, UoPixelFormat.Argb1555);
                 }
                 catch
                 {
                     return;
                 }
 
-                BitmapData bd = bmp.LockBits(
-                    new Rectangle(0, 0, (int)width, (int)height), ImageLockMode.WriteOnly, PixelFormat.Format16bppArgb1555);
-                bool decoded;
-                try
+                if (!GumpCodec.DecodeRle(data, image.GetWritablePixels16(), (int)width, (int)height, (int)width))
                 {
-                    decoded = GumpCodec.DecodeRle(data, (ushort*)bd.Scan0, (int)width, (int)height, bd.Stride >> 1);
-                }
-                finally
-                {
-                    bmp.UnlockBits(bd);
-                }
-
-                if (!decoded)
-                {
-                    bmp.Dispose();
                     return;
                 }
 
                 if (_options.CacheData)
                 {
-                    _cache.Set(index, bmp);
+                    _cache.Set(index, image);
                 }
             }
             catch
@@ -1149,7 +1137,7 @@ namespace Ultima
             }
         }
 
-        public unsafe void Save(string path, IProgress<int> progress = null)
+        public void Save(string path, IProgress<int> progress = null)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -1173,9 +1161,9 @@ namespace Ultima
                     for (int index = 0; index < _indexLength; index++)
                     {
                         progress?.Report(index + 1);
-                        Bitmap bmp = GetForSave(index, out Bitmap decoded);
+                        UoImage image = GetForSave(index);
                         int record = index * 3;
-                        if (bmp == null)
+                        if (image == null)
                         {
                             idxRecords[record] = -1; // lookup
                             idxRecords[record + 1] = 0; // length
@@ -1183,27 +1171,9 @@ namespace Ultima
                             continue;
                         }
 
-                        int width = bmp.Width;
-                        int height = bmp.Height;
-                        int words;
-                        try
-                        {
-                            BitmapData bd = bmp.LockBits(
-                                new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
-                                PixelFormat.Format16bppArgb1555);
-                            try
-                            {
-                                words = EncodeGump(bd, width, height, ref entry);
-                            }
-                            finally
-                            {
-                                bmp.UnlockBits(bd);
-                            }
-                        }
-                        finally
-                        {
-                            decoded?.Dispose();
-                        }
+                        int width = image.Width;
+                        int height = image.Height;
+                        int words = EncodeGump(image.Pixels16, width, height, ref entry);
 
                         lastRealIndex = index;
 
@@ -1258,7 +1228,7 @@ namespace Ultima
                 return GumpSaveSource.Absent;
             }
 
-            if (_replaced.TryGetValue(index, out Bitmap replaced))
+            if (_replaced.TryGetValue(index, out UoImage replaced))
             {
                 return replaced == null ? GumpSaveSource.Absent : GumpSaveSource.Encoded;
             }
@@ -1269,9 +1239,8 @@ namespace Ultima
                 return GumpSaveSource.Stored;
             }
 
-            Bitmap bmp = GetForSave(index, out Bitmap decoded);
-            decoded?.Dispose();
-            return bmp == null ? GumpSaveSource.Absent : GumpSaveSource.Encoded;
+            UoImage image = GetForSave(index);
+            return image == null ? GumpSaveSource.Absent : GumpSaveSource.Encoded;
         }
 
         /// <summary>
@@ -1421,7 +1390,7 @@ namespace Ultima
         /// Gump <paramref name="index"/> encoded as <see cref="Save"/> writes it to gumpart.mul, with its size;
         /// null where Save writes nothing.
         /// </summary>
-        internal unsafe byte[] EncodeForSave(int index, out int width, out int height)
+        internal byte[] EncodeForSave(int index, out int width, out int height)
         {
             width = 0;
             height = 0;
@@ -1431,36 +1400,25 @@ namespace Ultima
                 return null;
             }
 
-            Bitmap bmp = GetForSave(index, out Bitmap decoded);
-            if (bmp == null)
+            UoImage image = GetForSave(index);
+            if (image == null)
             {
                 return null;
             }
 
-            width = bmp.Width;
-            height = bmp.Height;
+            width = image.Width;
+            height = image.Height;
 
             uint[] buffer = ArrayPool<uint>.Shared.Rent(4096);
             try
             {
-                BitmapData bd = bmp.LockBits(
-                    new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format16bppArgb1555);
-                int words;
-                try
-                {
-                    words = EncodeGump(bd, width, height, ref buffer);
-                }
-                finally
-                {
-                    bmp.UnlockBits(bd);
-                }
+                int words = EncodeGump(image.Pixels16, width, height, ref buffer);
 
                 return MemoryMarshal.AsBytes(buffer.AsSpan(0, words)).ToArray();
             }
             finally
             {
                 ArrayPool<uint>.Shared.Return(buffer);
-                decoded?.Dispose();
             }
         }
 
@@ -1470,25 +1428,23 @@ namespace Ultima
         private const int SaveBufferSize = 1 << 20;
 
         /// <summary>
-        /// Encodes a locked gump into <paramref name="buffer"/> (grown from the pool as needed): a table
+        /// Encodes gump pixels into <paramref name="buffer"/> (grown from the pool as needed): a table
         /// of row offsets in dwords from the entry start, then per row the (color, run) pairs of equal
         /// pixels, colors other than 0 with bit 15 flipped. Returns the dword count.
         /// </summary>
-        private static unsafe int EncodeGump(BitmapData bd, int width, int height, ref uint[] buffer)
+        private static int EncodeGump(ReadOnlySpan<ushort> pixels, int width, int height, ref uint[] buffer)
         {
             EnsureCapacity(ref buffer, 0, height);
 
-            ushort* line = (ushort*)bd.Scan0;
-            int delta = bd.Stride >> 1;
             int count = height;
-            for (int y = 0; y < height; ++y, line += delta)
+            for (int y = 0; y < height; ++y)
             {
                 // A row is at most one run per pixel.
                 EnsureCapacity(ref buffer, count, width);
                 uint[] dest = buffer;
                 dest[y] = (uint)count;
 
-                ushort* cur = line;
+                ReadOnlySpan<ushort> cur = pixels.Slice(y * width, width);
                 int x = 0;
                 while (x < width)
                 {

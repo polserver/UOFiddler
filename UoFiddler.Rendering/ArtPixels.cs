@@ -12,6 +12,7 @@ using System.Buffers;
 using System.Drawing;
 using System.Drawing.Imaging;
 using Ultima;
+using Ultima.Imaging;
 
 namespace UoFiddler.Rendering
 {
@@ -23,19 +24,22 @@ namespace UoFiddler.Rendering
     {
         public const int FloorSize = 44;
 
-        // A static bigger than this goes through its bitmap.
+        // A static bigger than this goes through its image.
+
         private const int _maxDecodePixels = 1 << 24;
 
         /// <summary>Top-down RGBA8 pixels of a static, or null when it has no art.</summary>
         /// <remarks>
-        /// Art not edited in memory is decoded straight from the file, without a bitmap; the pixels are
-        /// the ones its bitmap would hold.
+        /// Art not edited in memory is decoded straight from the file, without an image; the pixels are
+        /// the ones its image would hold.
         /// </remarks>
         public static byte[] LoadStatic(IArtStore art, ushort id, out int width, out int height)
         {
             if (id == 0xFFFF)
             {
-                return ToRgba(null, out width, out height);
+                width = 0;
+                height = 0;
+                return null;
             }
 
             if (art.IsStaticEditedInMemory(id))
@@ -122,6 +126,20 @@ namespace UoFiddler.Rendering
         public static byte[] LoadTexmap(ITextureStore textures, int id, out int width, out int height)
         {
             return ToRgba(textures.GetTexture(id), out width, out height);
+        }
+
+        private static byte[] ToRgba(UoImage image, out int width, out int height)
+        {
+            width = 0;
+            height = 0;
+            if (image == null)
+            {
+                return null;
+            }
+
+            width = image.Width;
+            height = image.Height;
+            return ToRgba(image.Pixels16, width * height);
         }
 
         private static unsafe byte[] ToRgba(Bitmap bitmap, out int width, out int height)

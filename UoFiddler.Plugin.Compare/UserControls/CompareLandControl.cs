@@ -18,6 +18,8 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -77,7 +79,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
 
         private bool SecValid(int i) => _session.Client?.Art.IsValidLand(i) ?? false;
 
-        private Bitmap SecGet(int i) => _session.Client?.Art.GetLandOrNull(i);
+        private UoImage SecGet(int i) => _session.Client?.Art.GetLandOrNull(i);
 
         private readonly Dictionary<int, bool> _compare = new Dictionary<int, bool>();
         private readonly ImageComparer _comparer = new ImageComparer();
@@ -265,8 +267,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 finally { _syncingSelection = false; }
             }
 
-            pictureBoxOrg.BackgroundImage = Primary.Art.IsValidLand(i) ? Primary.Art.GetLand(i) : null;
-            pictureBoxSec.BackgroundImage = _secondLoaded && SecValid(i) ? SecGet(i) : null;
+            pictureBoxOrg.BackgroundImage = Primary.Art.IsValidLand(i) ? Primary.Art.GetLand(i).ToSharedBitmap() : null;
+            pictureBoxSec.BackgroundImage = _secondLoaded && SecValid(i) ? SecGet(i).ToSharedBitmap() : null;
             tileViewOrg.Invalidate();
         }
 
@@ -288,8 +290,8 @@ namespace UoFiddler.Plugin.Compare.UserControls
             try { tileViewOrg.FocusIndex = e.FocusedItemIndex; }
             finally { _syncingSelection = false; }
 
-            pictureBoxOrg.BackgroundImage = Primary.Art.IsValidLand(i) ? Primary.Art.GetLand(i) : null;
-            pictureBoxSec.BackgroundImage = SecValid(i) ? SecGet(i) : null;
+            pictureBoxOrg.BackgroundImage = Primary.Art.IsValidLand(i) ? Primary.Art.GetLand(i).ToSharedBitmap() : null;
+            pictureBoxSec.BackgroundImage = SecValid(i) ? SecGet(i).ToSharedBitmap() : null;
             tileViewSec.Invalidate();
         }
 
@@ -394,7 +396,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i).ToSharedBitmap() : null;
             if (bmp == null)
             {
                 return;
@@ -415,7 +417,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i).ToSharedBitmap() : null;
             if (bmp == null)
             {
                 return;
@@ -435,7 +437,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i).ToSharedBitmap() : null;
             if (bmp == null)
             {
                 return;
@@ -455,7 +457,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
             }
 
             int i = _displayIndices[focusIdx];
-            Bitmap bmp = SecValid(i) ? SecGet(i) : null;
+            Bitmap bmp = SecValid(i) ? SecGet(i).ToSharedBitmap() : null;
             if (bmp == null)
             {
                 return;
@@ -508,14 +510,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     // Can still fail to decode.
-                    Bitmap source = SecGet(i);
+                    UoImage source = SecGet(i);
                     if (source == null)
                     {
                         continue;
                     }
 
-                    Bitmap copy = new Bitmap(source);
-                    Primary.Art.ReplaceLand(i, copy);
+                    // The image is frozen, so both clients can share it.
+                    Primary.Art.ReplaceLand(i, source);
                     _events.RaiseLandTileChanged(this, i);
                     _compare[i] = true;
                     lastCopiedId = i;
@@ -552,7 +554,7 @@ namespace UoFiddler.Plugin.Compare.UserControls
                 tileViewSec.Invalidate();
                 if (lastCopiedId >= 0)
                 {
-                    pictureBoxOrg.BackgroundImage = Primary.Art.IsValidLand(lastCopiedId) ? Primary.Art.GetLand(lastCopiedId) : null;
+                    pictureBoxOrg.BackgroundImage = Primary.Art.IsValidLand(lastCopiedId) ? Primary.Art.GetLand(lastCopiedId).ToSharedBitmap() : null;
                 }
             }
         }
@@ -584,14 +586,14 @@ namespace UoFiddler.Plugin.Compare.UserControls
                     }
 
                     // Can still fail to decode.
-                    Bitmap source = SecGet(i);
+                    UoImage source = SecGet(i);
                     if (source == null)
                     {
                         continue;
                     }
 
-                    Bitmap copy = new Bitmap(source);
-                    Primary.Art.ReplaceLand(i, copy);
+                    // The image is frozen, so both clients can share it.
+                    Primary.Art.ReplaceLand(i, source);
                     _events.RaiseLandTileChanged(this, i);
                     _compare[i] = true;
                     changed = true;

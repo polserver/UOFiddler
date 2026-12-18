@@ -1,10 +1,10 @@
 using System;
 using System.Buffers.Binary;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Text;
 using Ultima.Helpers;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -96,26 +96,17 @@ namespace Ultima
         }
 
         /// <summary>
-        /// Applies Hue to Bitmap
+        /// Tints an unfrozen Argb1555 image in place. Hue a clone of a store image, never the cached instance.
         /// </summary>
-        /// <param name="bmp"></param>
-        /// <param name="onlyHueGrayPixels"></param>
-        public unsafe void ApplyTo(Bitmap bmp, bool onlyHueGrayPixels)
+        public void ApplyTo(UoImage image, bool onlyHueGrayPixels)
         {
-            BitmapData bd = bmp.LockBits(
-                new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadWrite, PixelFormat.Format16bppArgb1555);
+            ArgumentNullException.ThrowIfNull(image);
+            if (image.Format != UoPixelFormat.Argb1555)
+            {
+                throw new ArgumentException("Hues apply to Argb1555 images only.", nameof(image));
+            }
 
-            try
-            {
-                for (int y = 0; y < bd.Height; ++y)
-                {
-                    ApplyTo(new Span<ushort>((byte*)bd.Scan0 + ((long)y * bd.Stride), bd.Width), onlyHueGrayPixels);
-                }
-            }
-            finally
-            {
-                bmp.UnlockBits(bd);
-            }
+            ApplyTo(image.GetWritablePixels16(), onlyHueGrayPixels);
         }
 
         /// <summary>

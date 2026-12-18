@@ -16,6 +16,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Ultima.Helpers;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 using Ultima.Uop;
 
@@ -116,7 +117,7 @@ namespace Ultima.Tests.Synthetic
             Dictionary<int, string> result = new Dictionary<int, string>();
             for (int id = 0; id < count; id++)
             {
-                System.Drawing.Bitmap bmp = client.Gumps.GetGump(id);
+                UoImage bmp = client.Gumps.GetGump(id);
                 if (bmp != null)
                 {
                     result[id] = $"{bmp.Width}x{bmp.Height}:{Pixels.Format(Pixels.Read(bmp))}";
@@ -187,9 +188,9 @@ namespace Ultima.Tests.Synthetic
             ushort[] replacedStored = GumpFixture.Pixels6x3(11);
             ushort[] replacedMythic = Pixels10x4(12);
             ushort[] added = GumpFixture.Pixels6x3(13);
-            client.Gumps.ReplaceGump(_storedId, Pixels.Create(GumpFixture.Width, GumpFixture.Height, replacedStored));
-            client.Gumps.ReplaceGump(_largeMythicId, Pixels.Create(10, 4, replacedMythic));
-            client.Gumps.ReplaceGump(_addedId, Pixels.Create(GumpFixture.Width, GumpFixture.Height, added));
+            client.Gumps.ReplaceGump(_storedId, Pixels.Image(GumpFixture.Width, GumpFixture.Height, replacedStored));
+            client.Gumps.ReplaceGump(_largeMythicId, Pixels.Image(10, 4, replacedMythic));
+            client.Gumps.ReplaceGump(_addedId, Pixels.Image(GumpFixture.Width, GumpFixture.Height, added));
             client.Gumps.RemoveGump(_mythicId);
             Dictionary<int, string> expectedPixels = PixelsOf(client, 32);
 
@@ -285,7 +286,7 @@ namespace Ultima.Tests.Synthetic
             // A cache of one: had the save cached the patched gump it encodes, the gump read before it would be evicted.
             using UltimaClient client = new UltimaClient(
                 ClientFiles.FromDirectory(dir.Path), new ClientOptions { CacheCapacityGumps = 1 });
-            System.Drawing.Bitmap read = client.Gumps.GetGump(_storedId);
+            UoImage read = client.Gumps.GetGump(_storedId);
 
             string saved = SaveThroughSaver(client, Path.Combine(dir.Output, "new"), out _);
 
@@ -303,7 +304,7 @@ namespace Ultima.Tests.Synthetic
             GumpStoreTests.WriteGumps(dir, 0);
 
             using UltimaClient client = dir.OpenClient();
-            client.Gumps.ReplaceGump(3, Pixels.Create(GumpFixture.Width, GumpFixture.Height, GumpFixture.Pixels6x3(5)));
+            client.Gumps.ReplaceGump(3, Pixels.Image(GumpFixture.Width, GumpFixture.Height, GumpFixture.Pixels6x3(5)));
 
             ParsedUop old = ParsedUop.Read(SaveThroughMul(client, Path.Combine(dir.Output, "old")));
             ParsedUop result = ParsedUop.Read(SaveThroughSaver(client, Path.Combine(dir.Output, "new"), out bool wroteMul));

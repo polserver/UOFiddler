@@ -10,14 +10,16 @@
  ***************************************************************************/
 
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
 {
     public class AsciiFontStoreTests
     {
-        private static string Format(System.Drawing.Bitmap bmp)
+        private static string Format(UoImage bmp)
         {
             return Pixels.Format(Pixels.Read(bmp));
         }
@@ -63,7 +65,7 @@ namespace Ultima.Tests.Synthetic
             await Assert.That(Pixels.Diff(File.ReadAllBytes(unchanged), source)).IsEqualTo("identical");
 
             ushort[] replacement = { 0x8001, 0x8002, 0x8003 };
-            first.AsciiFonts.Fonts[1].ReplaceCharacter(4, Pixels.Create(3, 1, replacement));
+            first.AsciiFonts.Fonts[1].ReplaceCharacter(4, Pixels.Image(3, 1, replacement));
 
             await Assert.That(Format(first.AsciiFonts.Fonts[1].Characters[4])).IsEqualTo(Pixels.Format(replacement));
             await Assert.That(Format(second.AsciiFonts.Fonts[1].Characters[4]))
@@ -108,6 +110,38 @@ namespace Ultima.Tests.Synthetic
             UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
             await Assert.That(client.AsciiFonts.Fonts[0]).IsNotNull();
             await Assert.That(FileHandles.CanDelete(dir.FilePath("fonts.mul"))).IsTrue();
+        }
+
+        [Test]
+        public async Task DrawText_PlacesGlyphsOnBaseline()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            dir.Write("fonts.mul", AsciiFontFixture.Build(0));
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+
+            AsciiFont font = client.AsciiFonts.Fonts[0];
+            font.ReplaceCharacter('A' - 0x20, Pixels.Image(3, 4, new ushort[12].Select(_ => (ushort)0x8001).ToArray()));
+            font.ReplaceCharacter('B' - 0x20, Pixels.Image(2, 2, new ushort[] { 0x8002, 0x8002, 0x8002, 0x8002 }));
+            font.Height = 4;
+
+            UoImage text = client.AsciiFonts.DrawText(0, "AB");
+
+            await Assert.That(text.Format).IsEqualTo(UoPixelFormat.Argb32);
+            await Assert.That(text.Width).IsEqualTo(7);
+            await Assert.That(text.Height).IsEqualTo(6);
+
+            // dy = 6: A (3x4) sits at x 2..4, y 2..5; B (2x2) at x 5..6, y 4..5, starting at x = 2.
+            uint[] pixels = text.Pixels32.ToArray();
+            for (int y = 0; y < 6; ++y)
+            {
+                for (int x = 0; x < 7; ++x)
+                {
+                    bool a = x is >= 2 and <= 4 && y is >= 2 and <= 5;
+                    bool b = x is >= 5 and <= 6 && y is >= 4 and <= 5;
+                    uint expected = a ? 0xFF000008u : b ? 0xFF000010u : 0u;
+                    await Assert.That(pixels[(y * 7) + x]).IsEqualTo(expected);
+                }
+            }
         }
     }
 }

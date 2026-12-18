@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 
@@ -322,7 +323,7 @@ namespace UoFiddler.Plugin.MultiEditor.UI
                 : $"Slot {id} (0x{id:X}) is empty in multi.mul, but MultiCollection.uop has a {multi.Width}x{multi.Height} multi there.";
             try
             {
-                _preview.Image = multi.GetImage();
+                _preview.Image = multi.GetImage().ToBitmap();
             }
             catch (Exception)
             {

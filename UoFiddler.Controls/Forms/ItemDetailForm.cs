@@ -16,7 +16,10 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes;
+
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
 using UoFiddler.Controls.Helpers;
@@ -84,15 +87,24 @@ namespace UoFiddler.Controls.Forms
                     return;
                 }
 
-                Bitmap hueBit = new Bitmap(_client.Art.GetStatic(_index));
-                if (_hue >= 0)
-                {
-                    Hue hue = _client.Hues.List[_hue];
-                    hue.ApplyTo(hueBit, _partialHue);
-                }
-
-                ShowBitmap(hueBit, true);
+                ShowBitmap(CreateHuedBitmap(_index, _hue >= 0), true);
             }
+        }
+
+        /// <summary>
+        /// A new bitmap of static <paramref name="id"/>, hued with the selected hue when <paramref name="hued"/>;
+        /// null when the static has no art.
+        /// </summary>
+        private Bitmap CreateHuedBitmap(int id, bool hued)
+        {
+            UoImage art = _client.Art.GetStatic(id);
+            if (art != null && hued)
+            {
+                art = art.Clone();
+                _client.Hues.List[_hue].ApplyTo(art, _partialHue);
+            }
+
+            return art.ToBitmap();
         }
 
         /// <summary>
@@ -124,7 +136,7 @@ namespace UoFiddler.Controls.Forms
         {
             animateToolStripMenuItem.Visible = false;
             ItemData item = _client.TileData.ItemTable[_index];
-            Bitmap bit = _client.Art.GetStatic(_index);
+            Bitmap bit = _client.Art.GetStatic(_index).ToSharedBitmap();
 
             Text = $"Item Detail 0x{_index:X} '{item.Name}'";
 
@@ -185,13 +197,7 @@ namespace UoFiddler.Controls.Forms
                 _frame = 0;
             }
 
-            Bitmap animBit = new Bitmap(_client.Art.GetStatic(_index + _info.FrameData[_frame]));
-            if (_hue >= 0)
-            {
-                Hue hue = _client.Hues.List[_hue];
-                hue.ApplyTo(animBit, _partialHue);
-            }
-            ShowBitmap(animBit, true);
+            ShowBitmap(CreateHuedBitmap(_index + _info.FrameData[_frame], _hue >= 0), true);
         }
 
         private HuePopUpItemForm _showForm;
@@ -236,7 +242,7 @@ namespace UoFiddler.Controls.Forms
 
                 _animationTimer.Dispose();
                 _animationTimer = null;
-                ShowBitmap(_client.Art.GetStatic(_index), false);
+                ShowBitmap(_client.Art.GetStatic(_index).ToSharedBitmap(), false);
             }
         }
 
@@ -289,21 +295,14 @@ namespace UoFiddler.Controls.Forms
             string fileExtension = Utils.GetFileExtensionFor(imageFormat);
             string fileName = Path.Combine(_settings.OutputPath, $"Item {Utils.FormatExportId(_index, _appSettings)}.{fileExtension}");
 
-            using (Bitmap bit = new Bitmap(_client.Art.GetStatic(_index).Width, _client.Art.GetStatic(_index).Height))
+            UoImage art = _client.Art.GetStatic(_index);
+            using (Bitmap bit = new Bitmap(art.Width, art.Height))
             {
                 using (Graphics newGraphic = Graphics.FromImage(bit))
+                using (Bitmap sourceBitmap = CreateHuedBitmap(_index, _hue > 0))
                 {
                     newGraphic.Clear(Color.Transparent);
-                    using (Bitmap huedBitmap = new Bitmap(_client.Art.GetStatic(_index)))
-                    {
-                        if (_hue > 0)
-                        {
-                            Hue hue = _client.Hues.List[_hue];
-                            hue.ApplyTo(huedBitmap, _partialHue);
-                        }
-
-                        newGraphic.DrawImage(huedBitmap, 0, 0);
-                    }
+                    newGraphic.DrawImage(sourceBitmap, 0, 0);
                 }
 
                 bit.Save(fileName, imageFormat);

@@ -18,6 +18,7 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Gdi;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -716,7 +717,7 @@ namespace UoFiddler.Controls.UserControls
             {
                 g.Clear(_settings.PreviewBackgroundColor);
 
-                Bitmap art = (tileId == 0 || !Client.Art.IsValidStatic(tileId)) ? null : Client.Art.GetStatic(tileId);
+                Bitmap art = (tileId == 0 || !Client.Art.IsValidStatic(tileId)) ? null : Client.Art.GetStatic(tileId).ToSharedBitmap();
                 if (art != null)
                 {
                     g.DrawImage(art, (size.Width - art.Width) / 2, Math.Max(5, (size.Height - art.Height) / 2));

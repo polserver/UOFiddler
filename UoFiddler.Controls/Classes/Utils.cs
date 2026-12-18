@@ -13,6 +13,8 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
+using Ultima.Gdi;
+using Ultima.Imaging;
 using UoFiddler.Controls.Classes.Settings;
 
 namespace UoFiddler.Controls.Classes
@@ -87,6 +89,27 @@ namespace UoFiddler.Controls.Classes
             return appSettings.ExportFilenameDecimalPadded
                 ? id.ToString("D5")
                 : id.ToString();
+        }
+
+        /// <summary>
+        /// Reads an image file as Argb1555 art or a gump; a .bmp has its pure black and white made transparent first.
+        /// </summary>
+        public static UoImage LoadArtImage(string fileName)
+        {
+            using (Bitmap bmpTemp = new Bitmap(fileName))
+            {
+                Bitmap bitmap = new Bitmap(bmpTemp);
+
+                if (fileName.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase))
+                {
+                    bitmap = ConvertBmpAndDispose(bitmap);
+                }
+
+                using (bitmap)
+                {
+                    return bitmap.ToUoImage(UoPixelFormat.Argb1555);
+                }
+            }
         }
 
         /// <summary>

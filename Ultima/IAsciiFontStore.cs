@@ -9,7 +9,7 @@
  *
  ***************************************************************************/
 
-using System.Drawing;
+using Ultima.Imaging;
 
 namespace Ultima
 {
@@ -30,6 +30,6 @@ namespace Ultima
 
         void Save(string fileName);
 
-        Bitmap DrawText(int fontId, string text);
+        UoImage DrawText(int fontId, string text);
     }
 }
