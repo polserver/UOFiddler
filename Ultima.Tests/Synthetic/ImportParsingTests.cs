@@ -797,6 +797,12 @@ namespace Ultima.Tests.Synthetic
                 }
 
                 string expected = Outcome(() => Convert.ToHexString(OldCheckAndFixWave(wave)));
+                if (expected.StartsWith("throws OutOfMemoryException", StringComparison.Ordinal))
+                {
+                    // The old reader allocated a length taken from the file; whether that fails depends on the machine's memory limit.
+                    continue;
+                }
+
                 string actual = Outcome(() => Convert.ToHexString(SoundStore.CheckAndFixWave(wave)));
                 await Assert.That(actual).IsEqualTo(expected);
                 accepted += expected.StartsWith("throws", StringComparison.Ordinal) ? 0 : 1;

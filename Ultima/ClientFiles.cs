@@ -219,10 +219,11 @@ namespace Ultima
                 Paths.Clear();
             }
 
+            DirectoryListing listing = DirectoryListing.Read(root);
             foreach (string file in _uoFiles)
             {
-                string filePath = Path.Combine(root, file);
-                Paths[file] = File.Exists(filePath) ? filePath : string.Empty;
+                string found = listing.Find(file);
+                Paths[file] = found != null ? Path.Combine(root, found) : string.Empty;
             }
         }
 
@@ -235,11 +236,10 @@ namespace Ultima
             Paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             RootDirectory = directory ?? string.Empty;
 
+            DirectoryListing listing = DirectoryListing.Read(RootDirectory);
             foreach (string file in _uoFiles)
             {
-                string filePath = Path.Combine(RootDirectory, file);
-
-                Paths[file] = File.Exists(filePath) ? file : string.Empty;
+                Paths[file] = listing.Find(file) ?? string.Empty;
             }
         }
 
@@ -252,20 +252,20 @@ namespace Ultima
         {
             RootDirectory = path;
 
+            DirectoryListing listing = DirectoryListing.Read(path);
+
             foreach (string file in _uoFiles)
             {
-                string filePath;
-
                 // file was set
                 if (!string.IsNullOrEmpty(Paths[file]))
                 {
                     // and was relative like "art.mul"
                     if (string.IsNullOrEmpty(Path.GetDirectoryName(Paths[file])))
                     {
-                        filePath = Path.Combine(RootDirectory, Paths[file]);
-                        if (File.Exists(filePath))
+                        string relative = listing.Find(Paths[file]);
+                        if (relative != null)
                         {
-                            Paths[file] = filePath;
+                            Paths[file] = Path.Combine(RootDirectory, relative);
                             continue;
                         }
                     }
@@ -278,8 +278,8 @@ namespace Ultima
                 }
 
                 // file was not set, or relative and non existent
-                filePath = Path.Combine(RootDirectory, file);
-                Paths[file] = File.Exists(filePath) ? filePath : string.Empty;
+                string found = listing.Find(file);
+                Paths[file] = found != null ? Path.Combine(RootDirectory, found) : string.Empty;
             }
         }
 
@@ -324,6 +324,53 @@ namespace Ultima
             }
 
             return File.Exists(entry) ? entry : null;
+        }
+
+        /// <summary>
+        /// The file names of one directory, read once, so each known client file is found regardless of
+        /// the casing it has on disk (a Windows install copied to a case-sensitive file system).
+        /// An exact match wins; otherwise the first of the case-insensitive matches in ordinal order.
+        /// </summary>
+        private sealed class DirectoryListing
+        {
+            private readonly HashSet<string> _exact = new HashSet<string>(StringComparer.Ordinal);
+            private readonly Dictionary<string, string> _ignoringCase = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            public static DirectoryListing Read(string directory)
+            {
+                DirectoryListing listing = new DirectoryListing();
+
+                if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+                {
+                    return listing;
+                }
+
+                List<string> names = new List<string>();
+                foreach (string path in Directory.EnumerateFiles(directory))
+                {
+                    names.Add(Path.GetFileName(path));
+                }
+
+                names.Sort(StringComparer.Ordinal);
+                foreach (string name in names)
+                {
+                    listing._exact.Add(name);
+                    listing._ignoringCase.TryAdd(name, name);
+                }
+
+                return listing;
+            }
+
+            /// <returns>The name as it is on disk, or null when no file matches.</returns>
+            public string Find(string name)
+            {
+                if (_exact.Contains(name))
+                {
+                    return name;
+                }
+
+                return _ignoringCase.TryGetValue(name, out string actual) ? actual : null;
+            }
         }
     }
 }

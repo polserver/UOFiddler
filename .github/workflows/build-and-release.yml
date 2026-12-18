@@ -61,6 +61,32 @@ jobs:
           name: ${{ env.Asset_Name }}.zip
           path: ./UoFiddler/bin/Release/
 
+  core-linux:
+    name: Core (Linux)
+    runs-on: ubuntu-latest
+
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+      DOTNET_NOLOGO: 1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Install .NET Core
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build the SDK tests
+        run: dotnet build Ultima.Tests --configuration Release
+
+      - name: Run the SDK tests
+        run: dotnet test --project Ultima.Tests --configuration Release --no-build
+
   release:
     name: Release
     needs: build

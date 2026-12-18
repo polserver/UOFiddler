@@ -59,11 +59,6 @@ namespace Ultima.Tests.Synthetic
             return Pixels.Format(Pixels.Read(image));
         }
 
-        private static string Format(Bitmap bmp)
-        {
-            return Pixels.Format(Pixels.Read(bmp));
-        }
-
         [Test]
         public async Task Extent_tells_a_patch_inside_the_file_from_an_empty_or_outside_one()
         {

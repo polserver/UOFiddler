@@ -155,7 +155,11 @@ namespace Ultima.Tests.Synthetic
                 await Assert.That(Convert.ToHexString(ReadEntry(index, 1))).IsEqualTo("6565");
             }
 
-            await Assert.That(CanDelete(dir.FilePath("verdata.mul"))).IsFalse();
+            // Only Windows refuses to delete a file that is open without a lock.
+            if (OperatingSystem.IsWindows())
+            {
+                await Assert.That(CanDelete(dir.FilePath("verdata.mul"))).IsFalse();
+            }
 
             client.Dispose();
 

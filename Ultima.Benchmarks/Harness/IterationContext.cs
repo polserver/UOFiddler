@@ -168,14 +168,6 @@ namespace Ultima.Benchmarks.Harness
             }
         }
 
-        public void AddBitmap(Bitmap bitmap)
-        {
-            using (Untimed())
-            {
-                Hashing.AppendBitmap(_hash, bitmap);
-            }
-        }
-
         public void AddImage(UoImage image)
         {
             using (Untimed())

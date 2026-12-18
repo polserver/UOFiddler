@@ -10,8 +10,6 @@
  ***************************************************************************/
 
 using System;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -193,62 +191,6 @@ namespace Ultima.Tests.Synthetic
             return ms.ToArray();
         }
 
-        /// <summary>
-        /// The facet decoder as it was: runs written into an ARGB1555 lock of a 32bpp bitmap, which GDI+
-        /// widens on unlock. Reads <paramref name="file"/> as the store does.
-        /// </summary>
-        private static unsafe Bitmap PreviousFacetImage(byte[] file)
-        {
-            BinaryReader reader = new BinaryReader(new MemoryStream(file));
-            int width = reader.ReadInt16();
-            int height = reader.ReadInt16();
-
-            Bitmap bmp = new Bitmap(width, height);
-            // The store locked WriteOnly, which leaves pixels no run reaches as whatever the lock buffer held;
-            // ReadWrite starts them from the new bitmap's zeroes, which is what the store now gives them.
-            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadWrite, PixelFormat.Format16bppArgb1555);
-            ushort* line = (ushort*)bd.Scan0;
-            int delta = bd.Stride >> 1;
-
-            for (int y = 0; y < height; y++, line += delta)
-            {
-                int colorsCount = reader.ReadInt32() / 3;
-                ushort* endline = line + delta;
-                ushort* cur = line;
-                for (int c = 0; c < colorsCount; c++)
-                {
-                    byte count = reader.ReadByte();
-                    short color = reader.ReadInt16();
-                    ushort* end = cur + count;
-                    while (cur < end)
-                    {
-                        if (cur > endline)
-                        {
-                            break;
-                        }
-
-                        *cur++ = (ushort)(color ^ 0x8000);
-                    }
-                }
-            }
-
-            bmp.UnlockBits(bd);
-            return bmp;
-        }
-
-        private static unsafe uint[] Argb(Bitmap bmp)
-        {
-            uint[] pixels = new uint[bmp.Width * bmp.Height];
-            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-            for (int y = 0; y < bmp.Height; ++y)
-            {
-                new ReadOnlySpan<uint>((byte*)bd.Scan0 + (y * bd.Stride), bmp.Width).CopyTo(pixels.AsSpan(y * bmp.Width));
-            }
-
-            bmp.UnlockBits(bd);
-            return pixels;
-        }
-
         [Test]
         public async Task Facet_images_match_the_previous_decoder_pixel_for_pixel()
         {
@@ -279,12 +221,41 @@ namespace Ultima.Tests.Synthetic
             dir.Write("facet00.mul", file);
             using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
 
+            // Captured from the earlier decoder, which wrote the runs into an ARGB1555 lock of a GDI 32bpp bitmap
+            // that widened them on unlock.
+            uint[] expected =
+            {
+                0xFF000000, 0xFF080808, 0xFF101010, 0xFF181818, 0xFF212121, 0xFF292929, 0xFF313131, 0xFF393939,
+                0xFF424242, 0xFF4A4A4A, 0xFF525252, 0xFF5A5A5A, 0xFF636363, 0xFF6B6B6B, 0xFF737373, 0xFF7B7B7B,
+                0xFF848484, 0xFF8C8C8C, 0xFF949494, 0xFF9C9C9C, 0xFFA5A5A5, 0xFFADADAD, 0xFFB5B5B5, 0xFFBDBDBD,
+                0xFFC6C6C6, 0xFFCECECE, 0xFFD6D6D6, 0xFFDEDEDE, 0xFFE7E7E7, 0xFFEFEFEF, 0xFFF7F7F7, 0xFFFFFFFF,
+                0xFFFF0000, 0x000000FF, 0x000000FF, 0x0000FF00, 0x0000FF00, 0x0000FF00, 0x00000000, 0x00000000,
+                0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+                0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+                0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+                0x00000000, 0x00000000, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5,
+                0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5,
+                0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5,
+                0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF218CA5,
+                0xFF218CA5, 0xFF218CA5, 0xFF218CA5, 0xFF000008, 0xFF000008, 0xFF000008, 0xFF000008, 0xFF000008,
+                0xFF000008, 0xFF000008, 0xFF000008, 0xFF000008, 0xFF000008, 0xFF000010, 0xFF000010, 0xFF000010,
+                0xFF000010, 0xFF000010, 0xFF000010, 0xFF000010, 0xFF000010, 0xFF000010, 0xFF000010, 0xFF000010,
+                0xFF000010, 0xFF000010, 0xFF000010, 0xFF000010, 0xFF000010, 0xFF000010, 0xFF000010, 0xFF000010,
+                0xFF000010, 0xFF000010, 0xFF000010, 0xFF000010, 0xFF000010, 0x00000000, 0x00000000, 0x00000000,
+                0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+                0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+                0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+                0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xFF42D629, 0xFF42D629, 0xFF42D629,
+                0xFF42D629, 0xFF42D629, 0xFF42D629, 0xFF42D629, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+                0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+                0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+                0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000
+            };
+
             UoImage actual = client.MultiMaps.GetFacetImage(0);
-            using Bitmap expected = PreviousFacetImage(file);
 
             await Assert.That(actual.Format).IsEqualTo(UoPixelFormat.Argb32);
-            await Assert.That(expected.PixelFormat).IsEqualTo(PixelFormat.Format32bppArgb);
-            await Assert.That(actual.Pixels32.SequenceEqual(Argb(expected))).IsTrue();
+            await Assert.That(Pixels.Format32(actual.Pixels32.ToArray())).IsEqualTo(Pixels.Format32(expected));
         }
     }
 }

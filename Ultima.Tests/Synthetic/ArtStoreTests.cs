@@ -253,7 +253,11 @@ namespace Ultima.Tests.Synthetic
 
             UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
             await Assert.That(client.Art.GetRawLand(3)).IsNotNull();
-            await Assert.That(CanDelete(dir.FilePath("art.mul"))).IsFalse();
+            // Only Windows refuses to delete a file that is open without a lock.
+            if (OperatingSystem.IsWindows())
+            {
+                await Assert.That(CanDelete(dir.FilePath("art.mul"))).IsFalse();
+            }
 
             client.Dispose();
 

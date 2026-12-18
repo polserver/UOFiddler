@@ -9,7 +9,10 @@
  *
  ***************************************************************************/
 
+using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
+using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic
@@ -52,6 +55,51 @@ namespace Ultima.Tests.Synthetic
             ClientFiles files = ClientFiles.FromDirectory(dir.Path);
 
             await Assert.That(files.GetFilePath("ArtIdx.MUL")).IsEqualTo(dir.FilePath("artidx.mul"));
+        }
+
+        [Test]
+        public async Task ClientFiles_FindsFilesIgnoringCase()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            (byte[] index, byte[] data) = ArtFixture.Build(ArtFixture.ClassicSlots, new Dictionary<int, byte[]>
+            {
+                [ArtFixture.StaticBase + 7] = ArtFixture.EncodeStatic(
+                    ArtFixture.StaticWidth, ArtFixture.StaticHeight, ArtFixture.StaticPixels(1))
+            });
+            dir.Write("ARTIDX.MUL", index);
+            dir.Write("Art.mul", data);
+
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+            UoImage item = client.Art.GetStatic(7);
+
+            await Assert.That(item).IsNotNull();
+            await Assert.That(Pixels.Format(Pixels.Read(item))).IsEqualTo(ArtStoreTests.StaticPixels(1));
+        }
+
+        [Test]
+        public async Task An_exact_match_wins_over_other_casings()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            dir.Write("HUES.MUL", new byte[] { 1 });
+            dir.Write("hues.mul", new byte[] { 2 });
+
+            ClientFiles files = ClientFiles.FromDirectory(dir.Path);
+
+            // Case-sensitive file system: two files, the exact name wins. Case-insensitive: one file, written last as 2.
+            await Assert.That(File.ReadAllBytes(files.GetFilePath("hues.mul"))[0]).IsEqualTo((byte)2);
+        }
+
+        [Test]
+        public async Task Load_mul_path_keeps_the_casing_found_on_disk()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            dir.Write("Hues.MUL", new byte[] { 1 });
+
+            ClientFiles files = new ClientFiles();
+            files.LoadMulPath(dir.Path);
+
+            await Assert.That(files.Paths["hues.mul"]).IsEqualTo("Hues.MUL");
+            await Assert.That(files.GetFilePath("hues.mul")).IsEqualTo(dir.FilePath("Hues.MUL"));
         }
 
         [Test]

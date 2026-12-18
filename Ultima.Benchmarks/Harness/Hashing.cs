@@ -13,8 +13,6 @@ using System;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Hashing;
 using System.Linq;
@@ -30,38 +28,11 @@ namespace Ultima.Benchmarks.Harness
     {
         private const int _chunkSize = 1 << 20;
 
-        public static unsafe void AppendBitmap(XxHash64 hash, Bitmap bitmap)
-        {
-            Span<byte> header = stackalloc byte[12];
-            if (bitmap == null)
-            {
-                BinaryPrimitives.WriteInt32LittleEndian(header, -1);
-                hash.Append(header.Slice(0, 4));
-                return;
-            }
-
-            int width = bitmap.Width;
-            int height = bitmap.Height;
-            PixelFormat format = bitmap.PixelFormat;
-            BinaryPrimitives.WriteInt32LittleEndian(header, width);
-            BinaryPrimitives.WriteInt32LittleEndian(header.Slice(4), height);
-            BinaryPrimitives.WriteInt32LittleEndian(header.Slice(8), (int)format);
-            hash.Append(header);
-
-            int rowBytes = ((width * Image.GetPixelFormatSize(format)) + 7) / 8;
-            BitmapData data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, format);
-            try
-            {
-                for (int y = 0; y < height; y++)
-                {
-                    hash.Append(new ReadOnlySpan<byte>((byte*)data.Scan0 + ((long)y * data.Stride), rowBytes));
-                }
-            }
-            finally
-            {
-                bitmap.UnlockBits(data);
-            }
-        }
+        // System.Drawing.Imaging.PixelFormat values, kept as numbers so the benchmarks need no GDI.
+        private const int _gdiFormat8bppIndexed = 198659;
+        private const int _gdiFormat16bppRgb555 = 135173;
+        private const int _gdiFormat16bppArgb1555 = 397319;
+        private const int _gdiFormat32bppArgb = 2498570;
 
         /// <summary>
         /// Hashes <paramref name="image"/> exactly as <see cref="AppendBitmap"/> hashes the bitmap of the same
@@ -77,16 +48,16 @@ namespace Ultima.Benchmarks.Harness
                 return;
             }
 
-            PixelFormat format = image.Format switch
+            int format = image.Format switch
             {
-                UoPixelFormat.Argb1555 => PixelFormat.Format16bppArgb1555,
-                UoPixelFormat.Rgb555 => PixelFormat.Format16bppRgb555,
-                UoPixelFormat.Indexed8 => PixelFormat.Format8bppIndexed,
-                _ => PixelFormat.Format32bppArgb,
+                UoPixelFormat.Argb1555 => _gdiFormat16bppArgb1555,
+                UoPixelFormat.Rgb555 => _gdiFormat16bppRgb555,
+                UoPixelFormat.Indexed8 => _gdiFormat8bppIndexed,
+                _ => _gdiFormat32bppArgb,
             };
             BinaryPrimitives.WriteInt32LittleEndian(header, image.Width);
             BinaryPrimitives.WriteInt32LittleEndian(header.Slice(4), image.Height);
-            BinaryPrimitives.WriteInt32LittleEndian(header.Slice(8), (int)format);
+            BinaryPrimitives.WriteInt32LittleEndian(header.Slice(8), format);
             hash.Append(header);
             hash.Append(image.Bytes);
         }
