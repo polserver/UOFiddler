@@ -13,6 +13,7 @@ using System;
 using System.IO;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Multis;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Controls.Forms

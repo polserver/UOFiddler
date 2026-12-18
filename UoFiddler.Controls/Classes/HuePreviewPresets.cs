@@ -11,6 +11,7 @@
 
 using System.Collections.Generic;
 using Ultima;
+using Ultima.TileData;
 
 namespace UoFiddler.Controls.Classes
 {

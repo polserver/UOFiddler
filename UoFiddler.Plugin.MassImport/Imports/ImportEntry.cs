@@ -116,7 +116,7 @@ namespace UoFiddler.Plugin.MassImport.Imports
         /// Flag columns named in the header of the CSV last read by <see cref="GetTileDataInfo"/>, or
         /// null when it has no header, so flags are read by position.
         /// </summary>
-        protected Dictionary<int, Ultima.TileFlag> FlagColumns { get; private set; }
+        protected Dictionary<int, Ultima.TileData.TileFlag> FlagColumns { get; private set; }
 
         /// <summary>
         /// The tiledata CSVs read so far by the import this entry belongs to, shared by its entries so

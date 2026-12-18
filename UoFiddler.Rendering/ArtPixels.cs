@@ -11,8 +11,9 @@ using System;
 using System.Buffers;
 using System.Drawing;
 using System.Drawing.Imaging;
-using Ultima;
+using Ultima.Art;
 using Ultima.Imaging;
+using Ultima.Textures;
 
 namespace UoFiddler.Rendering
 {

@@ -18,9 +18,9 @@ namespace UoFiddler.Controls.Forms
     public partial class MapClearStaticsForm : Form
     {
         private readonly Action _refreshMap;
-        private readonly Ultima.Map _map;
+        private readonly Ultima.Maps.Map _map;
 
-        public MapClearStaticsForm(Action refreshMap, Ultima.Map map)
+        public MapClearStaticsForm(Action refreshMap, Ultima.Maps.Map map)
         {
             InitializeComponent();
 

@@ -11,7 +11,8 @@
 
 using System;
 using System.IO;
-using Ultima.Helpers;
+using Ultima.Gumps;
+using Ultima.IO;
 
 namespace Ultima.Uop
 {

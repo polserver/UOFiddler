@@ -11,6 +11,7 @@
 
 using System;
 using Ultima;
+using Ultima.Text;
 
 namespace UoFiddler.Controls.Classes.TilesInfo
 {

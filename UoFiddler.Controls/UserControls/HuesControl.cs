@@ -17,6 +17,7 @@ using System.Linq;
 using System.Windows.Forms;
 using System.Windows.Forms.VisualStyles;
 using Ultima;
+using Ultima.Hues;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;

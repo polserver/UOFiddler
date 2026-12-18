@@ -16,9 +16,11 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Animations;
 using Ultima.Gdi;
 using Ultima.Imaging;
 
+using Ultima.TileData;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Classes.TabCommands;
@@ -315,7 +317,7 @@ namespace UoFiddler.Controls.UserControls
         }
 
         /// <summary>
-        /// <see cref="ArtStore.IsValidStatic"/> read from <see cref="ArtStore.GetValidStatics"/>: ids out of
+        /// <see cref="Ultima.Art.ArtStore.IsValidStatic"/> read from <see cref="Ultima.Art.ArtStore.GetValidStatics"/>: ids out of
         /// range count as id 0, as there.
         /// </summary>
         private static bool IsValidStatic(bool[] validStatics, int id)

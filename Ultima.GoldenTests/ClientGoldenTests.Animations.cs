@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using TUnit.Core;
+using Ultima.Animations;
 using Ultima.Imaging;
 
 namespace Ultima.GoldenTests

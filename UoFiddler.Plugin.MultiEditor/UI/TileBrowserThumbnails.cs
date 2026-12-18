@@ -16,6 +16,7 @@ using System.Globalization;
 using System.Text;
 using Ultima;
 using Ultima.Gdi;
+using Ultima.TileData;
 
 namespace UoFiddler.Plugin.MultiEditor.UI
 {

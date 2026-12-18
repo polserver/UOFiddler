@@ -15,7 +15,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using Ultima;
-using Ultima.Helpers;
+using Ultima.Maps;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Forms

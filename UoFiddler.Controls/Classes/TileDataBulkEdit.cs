@@ -12,7 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using Ultima;
+using Ultima.TileData;
 
 namespace UoFiddler.Controls.Classes
 {

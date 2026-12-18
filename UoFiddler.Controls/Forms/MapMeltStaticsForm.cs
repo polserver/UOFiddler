@@ -12,7 +12,7 @@
 using System;
 using System.IO;
 using System.Windows.Forms;
-using Ultima;
+using Ultima.Maps;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.TabCommands;
 

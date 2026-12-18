@@ -1,4 +1,4 @@
-namespace Ultima
+namespace Ultima.Windows
 {
     public class WindowProcessStream : ProcessStream
     {

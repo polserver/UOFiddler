@@ -30,7 +30,6 @@ using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 using Ultima;
-using Ultima.Helpers;
 using UoFiddler.Classes;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;

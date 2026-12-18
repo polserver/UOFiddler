@@ -8,7 +8,7 @@
  ***************************************************************************/
 
 using System.Collections.Generic;
-using Ultima;
+using Ultima.Art;
 using UoFiddler.Rendering;
 
 namespace UoFiddler.Plugin.MultiEditor.Rendering

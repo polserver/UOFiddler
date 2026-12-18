@@ -14,8 +14,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Ultima.Helpers;
+using Ultima.IO;
 using Ultima.Tests.Fixtures;
+using Ultima.Text;
 
 namespace Ultima.Tests.Synthetic
 {

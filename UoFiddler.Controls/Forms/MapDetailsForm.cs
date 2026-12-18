@@ -12,6 +12,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Maps;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Controls.Forms

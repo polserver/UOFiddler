@@ -12,8 +12,10 @@
 using System;
 using System.Drawing;
 using System.IO;
-using Ultima;
+using Ultima.Art;
+using Ultima.Gumps;
 using Ultima.Imaging;
+using Ultima.Textures;
 
 namespace UoFiddler.Plugin.Compare.Classes
 {

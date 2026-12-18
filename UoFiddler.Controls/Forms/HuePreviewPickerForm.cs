@@ -20,6 +20,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using System.Xml.Linq;
 using Ultima;
+using Ultima.Animations;
 using Ultima.Gdi;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;

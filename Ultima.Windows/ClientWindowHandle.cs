@@ -1,7 +1,7 @@
 using System;
 using Microsoft.Win32.SafeHandles;
 
-namespace Ultima
+namespace Ultima.Windows
 {
     public class ClientWindowHandle : CriticalHandleZeroOrMinusOneIsInvalid
     {

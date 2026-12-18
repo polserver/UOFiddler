@@ -12,7 +12,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Ultima.Animations;
 using Ultima.Benchmarks.Harness;
+using Ultima.IO;
 
 namespace Ultima.Benchmarks.Workloads
 {

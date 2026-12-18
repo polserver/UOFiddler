@@ -12,6 +12,9 @@
 using System;
 using System.Collections.Generic;
 using Ultima;
+using Ultima.Art;
+using Ultima.Multis;
+using Ultima.TileData;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Rendering;
 

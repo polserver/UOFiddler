@@ -12,7 +12,7 @@
 using System;
 using System.Collections.Generic;
 using Ultima;
-using Ultima.Helpers;
+using Ultima.Maps;
 
 namespace UoFiddler.Classes
 {

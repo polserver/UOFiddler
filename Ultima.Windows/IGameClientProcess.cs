@@ -9,7 +9,7 @@
  *
  ***************************************************************************/
 
-namespace Ultima
+namespace Ultima.Windows
 {
     /// <summary>
     /// The running Ultima Online game client: its window, the player's location read from its memory,

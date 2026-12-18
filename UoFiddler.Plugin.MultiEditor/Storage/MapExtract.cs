@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Maps;
 using UoFiddler.Plugin.MultiEditor.Model;
 using UoFiddler.Plugin.MultiEditor.UI;
 

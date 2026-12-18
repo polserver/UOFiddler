@@ -11,8 +11,8 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
-using Ultima;
 using Ultima.Gdi;
+using Ultima.Multis;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MultiEditor.UI

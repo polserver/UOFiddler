@@ -15,6 +15,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Ultima.Animations;
+using Ultima.Multis;
+using Ultima.Sounds;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic

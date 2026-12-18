@@ -24,6 +24,7 @@ using System.Windows.Forms;
 using System.Xml;
 using Ultima;
 using Ultima.Gdi;
+using Ultima.Multis;
 using Ultima.Uop;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;

@@ -14,7 +14,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using System.Xml;
-using Ultima;
+using Ultima.Art;
 using UoFiddler.Controls.Classes;
 
 namespace UoFiddler.Plugin.MultiEditor.Editing

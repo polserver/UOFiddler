@@ -15,8 +15,10 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using Ultima.Benchmarks.Harness;
-using Ultima.Helpers;
+using Ultima.Gumps;
 using Ultima.Imaging;
+using Ultima.IO;
+using Ultima.Uop;
 
 namespace Ultima.Benchmarks.Workloads
 {

@@ -14,7 +14,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
-using Ultima.Helpers;
+using Ultima.IO;
 
 namespace Ultima.Tests.Synthetic
 {

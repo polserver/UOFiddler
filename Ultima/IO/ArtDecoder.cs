@@ -10,6 +10,7 @@
  ***************************************************************************/
 
 using System;
+using Ultima.Art;
 using Ultima.Imaging;
 
 namespace Ultima.IO

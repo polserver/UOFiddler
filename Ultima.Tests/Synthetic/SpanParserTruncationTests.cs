@@ -15,6 +15,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Ultima.Fonts;
+using Ultima.Maps;
+using Ultima.Skills;
 using Ultima.Tests.Fixtures;
 using Ultima.Uop;
 

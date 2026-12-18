@@ -11,6 +11,7 @@
 
 using System.Threading.Tasks;
 using TUnit.Core;
+using Ultima.Maps;
 
 namespace Ultima.GoldenTests
 {

@@ -14,6 +14,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using Ultima.Maps;
 
 namespace Ultima.Statics
 {

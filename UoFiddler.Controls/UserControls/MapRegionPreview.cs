@@ -19,7 +19,6 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Ultima;
 using Ultima.Gdi;
 using Ultima.Imaging;
 using Ultima.Maps;

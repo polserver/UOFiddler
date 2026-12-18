@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using Ultima;
+using Ultima.TileData;
 using UoFiddler.Plugin.MultiEditor.Rendering;
 
 namespace UoFiddler.Plugin.MultiEditor.Model

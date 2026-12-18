@@ -12,8 +12,10 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using Ultima.Art;
 using Ultima.Benchmarks.Harness;
 using Ultima.Imaging;
+using Ultima.IO;
 
 namespace Ultima.Benchmarks.Workloads
 {

@@ -10,7 +10,7 @@
  ***************************************************************************/
 
 using System;
-using Ultima.Helpers;
+using Ultima.Uop;
 
 namespace Ultima.IO
 {

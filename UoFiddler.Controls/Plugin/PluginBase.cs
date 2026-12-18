@@ -21,7 +21,7 @@ namespace UoFiddler.Controls.Plugin
     /// <para>
     /// A plugin is created for one profile session by <see cref="PluginManager"/>, which fills its constructor
     /// parameters from the session's services: <see cref="Ultima.UltimaClient"/> (the loaded client),
-    /// <see cref="Classes.ClientSessions"/> (extra clients), <see cref="Ultima.IGameClientProcess"/> (the running
+    /// <see cref="Classes.ClientSessions"/> (extra clients), <see cref="Ultima.Windows.IGameClientProcess"/> (the running
     /// game client), <see cref="IItemsSelection"/> (the Items tab's selection), <see cref="Classes.AppEvents"/> (the
     /// session's change notifications), <see cref="PluginMenus"/> (the Items and Map context-menu hooks),
     /// <c>ILogger&lt;TPlugin&gt;</c> or <c>ILoggerFactory</c>, and anything else registered with the container. A

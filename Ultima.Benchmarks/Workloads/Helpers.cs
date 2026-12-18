@@ -11,6 +11,7 @@
 
 using System.Linq;
 using Ultima.Benchmarks.Harness;
+using Ultima.IO;
 
 namespace Ultima.Benchmarks.Workloads
 {

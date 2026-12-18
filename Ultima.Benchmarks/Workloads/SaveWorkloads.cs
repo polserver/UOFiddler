@@ -16,7 +16,10 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using Ultima.Benchmarks.Harness;
+using Ultima.Maps;
+using Ultima.Multis;
 using Ultima.Statics;
+using Ultima.Text;
 using Ultima.Uop;
 
 namespace Ultima.Benchmarks.Workloads

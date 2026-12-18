@@ -11,7 +11,7 @@
 
 using System;
 using System.IO;
-using Ultima;
+using Ultima.Art;
 using Ultima.Imaging;
 
 

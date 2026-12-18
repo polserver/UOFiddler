@@ -15,8 +15,18 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using Ultima.Animations;
+using Ultima.Art;
 using Ultima.Benchmarks.Harness;
+using Ultima.Fonts;
+using Ultima.Hues;
 using Ultima.Imaging;
+using Ultima.IO;
+using Ultima.Multis;
+using Ultima.Skills;
+using Ultima.Sounds;
+using Ultima.Text;
+using Ultima.Textures;
 
 namespace Ultima.Benchmarks.Workloads
 {

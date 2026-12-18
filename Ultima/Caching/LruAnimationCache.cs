@@ -10,6 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Ultima.Animations;
 
 namespace Ultima.Caching
 {

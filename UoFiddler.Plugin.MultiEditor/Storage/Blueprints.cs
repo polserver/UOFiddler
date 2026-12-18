@@ -18,6 +18,8 @@ using System.Linq;
 using System.Text;
 using Ultima;
 using Ultima.Gdi;
+using Ultima.Multis;
+using Ultima.TileData;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Plugin.MultiEditor.Model;
 

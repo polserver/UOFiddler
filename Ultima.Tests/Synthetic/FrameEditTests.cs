@@ -13,7 +13,9 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
+using Ultima.Animations;
 using Ultima.Imaging;
+using Ultima.IO;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic

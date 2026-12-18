@@ -12,6 +12,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
+using Ultima.Multis;
 using Ultima.Tests.Fixtures;
 
 namespace Ultima.Tests.Synthetic

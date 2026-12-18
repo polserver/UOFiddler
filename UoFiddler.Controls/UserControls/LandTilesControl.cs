@@ -25,6 +25,7 @@ using System.Windows.Forms;
 using Ultima;
 using Ultima.Gdi;
 using Ultima.Imaging;
+using Ultima.TileData;
 using Ultima.Uop;
 
 using UoFiddler.Controls.Classes;

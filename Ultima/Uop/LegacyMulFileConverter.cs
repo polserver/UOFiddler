@@ -7,7 +7,7 @@ using System.IO.Compression;
 using System.Runtime.ExceptionServices;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Ultima.Helpers;
+using Ultima.IO;
 using Ultima.Maps;
 
 namespace Ultima.Uop
@@ -640,7 +640,7 @@ namespace Ultima.Uop
         }
 
         /// <summary>
-        /// Entry count that makes <see cref="ArtStore.IsUOAHS"/> classify an artidx.mul as High Seas.
+        /// Entry count that makes <see cref="Ultima.Art.ArtStore.IsUOAHS"/> classify an artidx.mul as High Seas.
         /// Kept in sync with the 0x13FDC threshold in Ultima/ArtStore.cs.
         /// </summary>
         private const int _uoahsArtIdxEntryCount = 0x13FDC;

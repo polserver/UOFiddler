@@ -11,6 +11,7 @@
 
 using System;
 using Ultima.Imaging;
+using Ultima.Textures;
 
 namespace Ultima.IO
 {

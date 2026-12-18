@@ -10,9 +10,10 @@
 using System;
 using System.Drawing;
 using Ultima;
-using UoFiddler.Plugin.MultiEditor.Tools;
+using Ultima.TileData;
 using UoFiddler.Plugin.MultiEditor.Editing;
 using UoFiddler.Plugin.MultiEditor.Model;
+using UoFiddler.Plugin.MultiEditor.Tools;
 using UoFiddler.Rendering;
 
 namespace UoFiddler.Plugin.MultiEditor.Rendering
@@ -423,7 +424,7 @@ namespace UoFiddler.Plugin.MultiEditor.Rendering
 
         private Color RadarColor(ushort id)
         {
-            return Ultima.Helpers.HueHelpers.HueToColor(_client.RadarColors.GetItemColor(id));
+            return Ultima.Hues.HueHelpers.HueToColor(_client.RadarColors.GetItemColor(id));
         }
 
         /// <summary>Wall and door lines of a tile on the edges of its cell.</summary>

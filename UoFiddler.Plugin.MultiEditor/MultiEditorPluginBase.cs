@@ -10,6 +10,7 @@
 using System;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Maps;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Controls.Plugin;

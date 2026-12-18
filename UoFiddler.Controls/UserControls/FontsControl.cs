@@ -17,6 +17,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Windows.Forms;
 using Ultima;
+using Ultima.Fonts;
 using Ultima.Gdi;
 using Ultima.Imaging;
 using UoFiddler.Controls.Classes;

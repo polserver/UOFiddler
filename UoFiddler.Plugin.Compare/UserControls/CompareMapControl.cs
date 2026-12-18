@@ -23,6 +23,7 @@ using System.Windows.Forms;
 using Ultima;
 using Ultima.Gdi;
 using Ultima.Imaging;
+using Ultima.Maps;
 using UoFiddler.Controls.Classes;
 using UoFiddler.Controls.Classes.Settings;
 using UoFiddler.Plugin.Compare.Classes;

@@ -42,7 +42,7 @@ namespace Ultima.Tests.Fixtures
     }
 
     /// <summary>
-    /// Synthetic mobile animations: anim.idx/anim.mul entries in the layout <see cref="AnimIdx.Save"/>
+    /// Synthetic mobile animations: anim.idx/anim.mul entries in the layout <see cref="Ultima.Animations.AnimIdx.Save"/>
     /// writes (palette, frame count, frame offsets, frames of RLE runs), and AnimationFrame*.uop and
     /// AnimationSequence.uop entries in the layout the UOP loader reads.
     /// </summary>
@@ -83,7 +83,7 @@ namespace Ultima.Tests.Fixtures
         }
 
         /// <summary>
-        /// The pixels <see cref="AnimationFrame"/> decodes for <paramref name="frame"/>; mirrored
+        /// The pixels <see cref="Ultima.Animations.AnimationFrame"/> decodes for <paramref name="frame"/>; mirrored
         /// left-right for <paramref name="flip"/>.
         /// </summary>
         public static ushort[] Pixels(FixtureFrame frame, ushort[] palette, bool flip)

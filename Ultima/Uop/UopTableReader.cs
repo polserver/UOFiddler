@@ -13,7 +13,7 @@ using System;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.IO;
-using Ultima.Helpers;
+using Ultima.IO;
 
 namespace Ultima.Uop
 {

@@ -14,7 +14,7 @@ using System.IO;
 using System.Runtime.Versioning;
 using Microsoft.Win32;
 
-namespace Ultima
+namespace Ultima.Windows
 {
     /// <summary>
     /// Finds the client through the install keys the official installers write to the registry.

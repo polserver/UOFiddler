@@ -127,7 +127,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
             foreach (ushort id in ids)
             {
                 // An arch or opening the table lists under a window heading is one, flagged or not.
-                bool window = (Client.TileData.ItemTable[id].Flags & Ultima.TileFlag.Window) != 0 || listedAsWindows.Contains(id);
+                bool window = (Client.TileData.ItemTable[id].Flags & Ultima.TileData.TileFlag.Window) != 0 || listedAsWindows.Contains(id);
                 if (Class(id) != usual)
                 {
                     style.Add($"More{++more}", id);
@@ -281,7 +281,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                 }
 
                 heights.Add(Client.TileData.ItemTable[slot.TileId].Height);
-                if ((Client.TileData.ItemTable[slot.TileId].Flags & Ultima.TileFlag.Window) != 0)
+                if ((Client.TileData.ItemTable[slot.TileId].Flags & Ultima.TileData.TileFlag.Window) != 0)
                 {
                     ++windows;
                 }
@@ -354,7 +354,7 @@ namespace UoFiddler.Plugin.MultiEditor.Styles
                     continue;
                 }
 
-                System.Drawing.Color colour = Ultima.Helpers.HueHelpers.HueToColor(Client.RadarColors.GetItemColor(piece.Value));
+                System.Drawing.Color colour = Ultima.Hues.HueHelpers.HueToColor(Client.RadarColors.GetItemColor(piece.Value));
                 int index = clusters.FindIndex(c =>
                 {
                     int dr = c.Colour.R - colour.R, dg = c.Colour.G - colour.G, db = c.Colour.B - colour.B;

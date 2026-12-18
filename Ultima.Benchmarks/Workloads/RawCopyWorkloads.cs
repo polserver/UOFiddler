@@ -20,8 +20,10 @@ using System.IO.Hashing;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using Ultima.Art;
 using Ultima.Benchmarks.Harness;
-using Ultima.Helpers;
+using Ultima.Gumps;
+using Ultima.IO;
 using Ultima.Uop;
 
 namespace Ultima.Benchmarks.Workloads

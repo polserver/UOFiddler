@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Ultima.Hues;
 using Ultima.Imaging;
 using Ultima.Tests.Fixtures;
 

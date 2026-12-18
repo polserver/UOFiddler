@@ -11,9 +11,9 @@
 
 using System;
 using System.Collections.Generic;
-using Ultima;
-using Ultima.Helpers;
+using Ultima.Hues;
 using Ultima.Imaging;
+using Ultima.Maps;
 
 namespace UoFiddler.Controls.Classes
 {

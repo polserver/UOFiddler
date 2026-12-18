@@ -11,7 +11,7 @@
 
 using System;
 using System.Windows.Forms;
-using Ultima;
+using Ultima.Windows;
 
 namespace UoFiddler.Plugin.ExamplePlugin.UserControls
 {
