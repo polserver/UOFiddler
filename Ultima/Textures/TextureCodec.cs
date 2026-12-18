@@ -32,7 +32,7 @@ namespace Ultima.Textures
 
         /// <summary>
         /// Decodes a texmaps.mul entry, or a verdata texture patch, whose index extra is
-        /// <paramref name="extra"/> (0 for 64x64, else 128x128) into a new frozen image. Returns null when
+        /// <paramref name="extra"/> (0 for 64x64, else 128x128) into a new unfrozen image. Returns null when
         /// <paramref name="data"/> is shorter than that size needs.
         /// </summary>
         internal static UoImage DecodeEntry(ReadOnlySpan<byte> data, int extra)
@@ -59,7 +59,7 @@ namespace Ultima.Textures
                 dest[i] = (ushort)(source[i] ^ 0x8000);
             }
 
-            return image.Freeze();
+            return image;
         }
     }
 }

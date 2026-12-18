@@ -102,6 +102,42 @@ namespace Ultima.Tests.Synthetic
         }
 
         [Test]
+        public async Task GumpFromUopContainer_MatchesStore_WithInferredExtension()
+        {
+            const string pattern = "gumpartlegacymul";
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            dir.Write("gumpartLegacyMUL.uop", UopFixture.Build(new[]
+            {
+                UopEntry.Stored(pattern, ".tga", 5, UopFixture.WithExtra(6, 3, GumpFixture.Encode(6, 3, GumpFixture.Pixels6x3(1)))),
+                UopEntry.Zlib(pattern, ".tga", 9, UopFixture.WithExtra(6, 3, GumpFixture.Encode(6, 3, GumpFixture.Pixels6x3(2))))
+            }));
+
+            using UltimaClient client = new UltimaClient(ClientFiles.FromDirectory(dir.Path));
+            using UopContainer container = UopContainer.Open(dir.FilePath("gumpartLegacyMUL.uop"), 16);
+
+            foreach (int id in new[] { 5, 9 })
+            {
+                byte[] entry = container.Read(id);
+                int width = BitConverter.ToInt32(entry, 0);
+                int height = BitConverter.ToInt32(entry, 4);
+                UoImage decoded = GumpDecoder.Decode(entry.AsSpan(8), (width << 16) | height);
+
+                await Assert.That(SameBytes(decoded, client.Gumps.GetGump(id))).IsTrue();
+            }
+
+            await Assert.That(container.Read(6)).IsNull();
+        }
+
+        [Test]
+        public async Task UopContainer_without_an_extension_needs_a_known_file_name()
+        {
+            using SyntheticDirectory dir = new SyntheticDirectory();
+            dir.Write("other.uop", UopFixture.Build(new List<UopEntry>()));
+
+            await Assert.That(() => UopContainer.Open(dir.FilePath("other.uop"), 4)).Throws<ArgumentException>();
+        }
+
+        [Test]
         public async Task Disposed_container_throws()
         {
             using SyntheticDirectory dir = new SyntheticDirectory();

@@ -19,6 +19,7 @@ namespace Ultima.Skia
     /// <summary>
     /// Conversions between <see cref="UoImage"/> and SkiaSharp <see cref="SKBitmap"/>. Skia bitmaps are always
     /// <see cref="SKColorType.Bgra8888"/> with <see cref="SKAlphaType.Unpremul"/>, so a round trip keeps every value.
+    /// On Linux the consumer adds a SkiaSharp native-assets package (e.g. SkiaSharp.NativeAssets.Linux.NoDependencies).
     /// </summary>
     public static class UoImageSkiaExtensions
     {

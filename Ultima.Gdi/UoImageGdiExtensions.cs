@@ -66,6 +66,7 @@ namespace Ultima.Gdi
 
         /// <summary>
         /// One bitmap per frozen image instance, shared by every caller; do not dispose it.
+        /// For the UI thread only: GDI+ objects are not thread-safe, so background work uses <see cref="ToBitmap"/>.
         /// Null for a null or empty image.
         /// </summary>
         public static Bitmap ToSharedBitmap(this UoImage image)

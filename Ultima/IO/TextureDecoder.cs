@@ -22,8 +22,9 @@ namespace Ultima.IO
     {
         /// <summary>
         /// Decodes a texture entry whose index extra is <paramref name="extra"/> (0 for 64x64, else 128x128)
-        /// into a new frozen <see cref="UoPixelFormat.Argb1555"/> image; null when the entry is shorter than
-        /// that size needs. <see cref="UoImage.Clone"/> it to edit.
+        /// into a new unfrozen <see cref="UoPixelFormat.Argb1555"/> image the caller owns (like
+        /// <see cref="ArtDecoder"/> and <see cref="GumpDecoder"/>: the stores freeze what they cache); null when
+        /// the entry is shorter than that size needs.
         /// </summary>
         public static UoImage Decode(ReadOnlySpan<byte> entry, int extra) => TextureCodec.DecodeEntry(entry, extra);
     }

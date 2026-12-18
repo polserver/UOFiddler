@@ -36,19 +36,34 @@ namespace Ultima.IO
 
         /// <summary>
         /// Opens <paramref name="uopPath"/> and maps the entries for ids 0 to
-        /// <paramref name="entryCount"/> - 1, named with <paramref name="entryExtension"/> (".tga" for art,
-        /// ".dat" for gumps and sounds).
+        /// <paramref name="entryCount"/> - 1, named with <paramref name="entryExtension"/>. When it is null
+        /// the extension is inferred from the file name, as the stores use it: ".tga" for
+        /// artLegacyMUL.uop and gumpartLegacyMUL.uop, ".dat" for soundLegacyMUL.uop. Any other file name
+        /// needs an explicit extension.
         /// </summary>
         /// <exception cref="System.IO.FileNotFoundException">The file does not exist.</exception>
-        /// <exception cref="ArgumentException">The file is not a UOP container.</exception>
-        public static UopContainer Open(string uopPath, int entryCount, string entryExtension = ".dat")
+        /// <exception cref="ArgumentException">The file is not a UOP container, or
+        /// <paramref name="entryExtension"/> is null and the file name is not a known one.</exception>
+        public static UopContainer Open(string uopPath, int entryCount, string entryExtension = null)
         {
             ArgumentException.ThrowIfNullOrEmpty(uopPath);
             ArgumentOutOfRangeException.ThrowIfNegative(entryCount);
-            ArgumentNullException.ThrowIfNull(entryExtension);
+
+            entryExtension ??= InferExtension(uopPath);
 
             UopFileAccessor accessor = new UopFileAccessor(uopPath, entryExtension, entryCount, 0, false);
             return new UopContainer(new FileIndex(accessor, uopPath));
+        }
+
+        private static string InferExtension(string uopPath)
+        {
+            return System.IO.Path.GetFileNameWithoutExtension(uopPath).ToLowerInvariant() switch
+            {
+                "artlegacymul" or "gumpartlegacymul" => ".tga",
+                "soundlegacymul" => ".dat",
+                _ => throw new ArgumentException(
+                    $"The entry extension of '{System.IO.Path.GetFileName(uopPath)}' is not known: pass it explicitly.", nameof(uopPath))
+            };
         }
 
         /// <summary>

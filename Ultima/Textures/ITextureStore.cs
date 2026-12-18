@@ -32,7 +32,7 @@ namespace Ultima.Textures
         void Remove(int index);
 
         /// <summary>
-        /// Replaces Texture
+        /// Replaces Texture. The store freezes the image: the caller gives up write access.
         /// </summary>
         /// <exception cref="ArgumentException">Thrown when the image is not Argb1555 or not 64x64 or 128x128</exception>
         void Replace(int index, UoImage image);

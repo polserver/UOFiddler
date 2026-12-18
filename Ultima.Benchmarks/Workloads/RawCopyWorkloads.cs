@@ -116,8 +116,8 @@ namespace Ultima.Benchmarks.Workloads
                     }
                 },
                 Save = (c, dir) => c.Gumps.Save(dir),
-                SavedIdx = "Gumpidx.mul",
-                SavedMul = "Gumpart.mul",
+                SavedIdx = "gumpidx.mul",
+                SavedMul = "gumpart.mul",
                 UopType = FileType.GumpartLegacyMul,
             };
             yield return new Spec

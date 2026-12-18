@@ -238,7 +238,7 @@ namespace Ultima.Textures
                     return null;
                 }
 
-                return TextureCodec.DecodeEntry(entry.GetBytes(0, max), extra);
+                return TextureCodec.DecodeEntry(entry.GetBytes(0, max), extra)?.Freeze();
             }
         }
 
