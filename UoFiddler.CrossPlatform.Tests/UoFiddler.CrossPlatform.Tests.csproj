@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="TUnit" Version="1.92.1" />
+    <ProjectReference Include="../UoFiddler.CrossPlatform/UoFiddler.CrossPlatform.csproj" />
+    <Compile Include="../Ultima.Tests/Fixtures/SyntheticDirectory.cs" Link="Fixtures/SyntheticDirectory.cs" />
+    <Compile Include="../Ultima.Tests/Fixtures/ArtFixture.cs" Link="Fixtures/ArtFixture.cs" />
+    <Compile Include="../Ultima.Tests/Fixtures/MulFixture.cs" Link="Fixtures/MulFixture.cs" />
+    <Compile Include="../Ultima.Tests/Fixtures/GraphicsFixtures.cs" Link="Fixtures/GraphicsFixtures.cs" />
+  </ItemGroup>
+</Project>
