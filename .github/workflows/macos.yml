@@ -1,0 +1,39 @@
+name: macOS port
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: 11.0.x
+      - name: Build portable solution
+        run: dotnet build UoFiddler.CrossPlatform.slnx --configuration Release
+      - name: SDK regression tests
+        run: dotnet test --project Ultima.Tests --configuration Release --no-build
+      - name: Portable editing tests
+        run: dotnet test --project UoFiddler.CrossPlatform.Tests --configuration Release --no-build
+      - name: Skia native smoke test
+        run: dotnet run --project Ultima.Samples.Console --configuration Release --no-build -- --selftest
+      - name: Publish Apple Silicon and Intel bundles
+        run: |
+          scripts/publish-macos.sh osx-arm64
+          scripts/publish-macos.sh osx-x64
+          ditto -c -k --sequesterRsrc --keepParent artifacts/macos/osx-arm64/UOFiddler.app artifacts/UOFiddler-osx-arm64.zip
+          ditto -c -k --sequesterRsrc --keepParent artifacts/macos/osx-x64/UOFiddler.app artifacts/UOFiddler-osx-x64.zip
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: UOFiddler-macOS-preview
+          path: artifacts/UOFiddler-osx-*.zip
+          retention-days: 7

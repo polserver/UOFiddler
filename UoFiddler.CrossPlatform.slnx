@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Ultima/Ultima.csproj" />
+  <Project Path="Ultima.Skia/Ultima.Skia.csproj" />
+  <Project Path="Ultima.Samples.Console/Ultima.Samples.Console.csproj" />
+  <Project Path="Ultima.Tests/Ultima.Tests.csproj" />
+  <Project Path="UoFiddler.CrossPlatform/UoFiddler.CrossPlatform.csproj" />
+  <Project Path="UoFiddler.CrossPlatform.Tests/UoFiddler.CrossPlatform.Tests.csproj" />
+</Solution>
